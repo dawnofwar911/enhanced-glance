@@ -33,6 +33,16 @@ class HostKeyPolicyTest {
         assertEquals(mapOf(HostKeyPolicy.ORIGAMI_PACKAGE to expected), HostKeyPolicy.TRUSTED)
     }
 
+    @Test fun origamiRotatedCertificateIsPinnedExplicitly() {
+        // Origami's new release certificate (its PR #34/#36 pins), in both forms, each written out.
+        assertEquals(origamiReleaseCert, HostKeyPolicy.ORIGAMI_RELEASE_SHA256_COLONS)
+        assertEquals(HostKeyPolicy.ORIGAMI_RELEASE_SHA256, HostKeyPolicy.normalizeSha256(HostKeyPolicy.ORIGAMI_RELEASE_SHA256_COLONS))
+        assertTrue(HostKeyPolicy.ORIGAMI_RELEASE_SHA256 in HostKeyPolicy.TRUSTED.getValue(HostKeyPolicy.ORIGAMI_PACKAGE))
+        assertTrue(HostKeyPolicy.isAllowlisted(HostKeyPolicy.ORIGAMI_PACKAGE, listOf(HostKeyPolicy.ORIGAMI_RELEASE_SHA256_COLONS)))
+        // The pins stay colon-less; the colon form is never a pin of its own.
+        assertTrue(HostKeyPolicy.TRUSTED.values.flatten().none { ':' in it })
+    }
+
     @Test fun decisions() {
         fun d(allowlisted: Boolean = false, approved: Boolean = false, denied: Boolean = false, clear: Boolean = false, currentHost: Boolean = false) =
             HostKeyPolicy.decide(allowlisted, approved, denied, clear, currentHost)

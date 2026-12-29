@@ -64,6 +64,17 @@ object GlanceBundles {
      */
     const val KEY_TITLE_FORMAT = "titleFormat"
 
+    /**
+     * Header action (additive, 2026-12-29): ArrayList<String> of substrings of the title,
+     * subtitle or bold support to emphasise (the F1 card's followed drivers in its top 3 or
+     * podium, "NOR"). The CharSequences also carry them as bold StyleSpans; this key is for a
+     * launcher that draws plain text. Absent when there is nothing to emphasise.
+     */
+    const val KEY_EMPHASIS = "emphasis"
+
+    /** SmartspaceAction.extras key a source fills for [KEY_EMPHASIS]. */
+    const val EXTRA_EMPHASIS = "dev.dawnofwar911.enhancedglance.EMPHASIS"
+
     // Bold
     const val KEY_EYEBROW = "eyebrow"
     const val KEY_HEADLINE = "headline"
@@ -172,6 +183,7 @@ object GlanceBundles {
         LauncherIntents.pendingFor(context, t, a)?.let { putParcelable(KEY_PENDING_INTENT, it) }
         // A running timer: the title's countdown format and when it ends, so a 1-row card ticks
         if (a === t.headerAction) {
+            a.extras?.getStringArrayList(EXTRA_EMPHASIS)?.takeIf { it.isNotEmpty() }?.let { putStringArrayList(KEY_EMPHASIS, ArrayList(it)) }
             headerCountdown(
                 format = a.extras?.getString(GlanceTimers.EXTRA_TITLE_FORMAT),
                 extrasEndsAt = a.extras?.getLong(GlanceTimers.EXTRA_ENDS_AT, -1L) ?: -1L,

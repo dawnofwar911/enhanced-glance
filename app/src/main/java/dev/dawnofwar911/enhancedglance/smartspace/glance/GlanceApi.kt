@@ -93,6 +93,11 @@ object GlanceApi {
         val postedAt: Long,
         /** Up to two buttons (action1_* / action2_*) that POST to an https url. */
         val buttons: List<GlanceButton> = emptyList(),
+        /**
+         * Who posted it ([GlancePostPolicy]): "launcher" (Origami's relay, with its key), "key",
+         * "permission", or the trusted package that sent it. Null for cards stored before this.
+         */
+        val source: String? = null,
     )
 
     fun scoreFor(priority: String?): Float = when (priority?.trim()?.lowercase()) {
@@ -254,6 +259,7 @@ class GlanceCardStore private constructor(context: Context) {
                     .putOpt("expiresAt", c.expiresAt)
                     .putOpt("tapUri", c.tapUri)
                     .put("postedAt", c.postedAt)
+                    .putOpt("source", c.source)
                     .apply { if (c.buttons.isNotEmpty()) put("buttons", GlanceButtons.toJson(c.buttons)) },
             )
         }
@@ -275,6 +281,7 @@ class GlanceCardStore private constructor(context: Context) {
                 tapUri = o.optString("tapUri").takeIf { o.has("tapUri") },
                 postedAt = o.getLong("postedAt"),
                 buttons = GlanceButtons.fromJson(o.optJSONArray("buttons")),
+                source = o.optString("source").takeIf { o.has("source") },
             )
         }
     }.getOrElse {

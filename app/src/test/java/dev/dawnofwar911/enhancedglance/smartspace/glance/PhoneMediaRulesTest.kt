@@ -25,6 +25,7 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.PhoneMediaRules.ACTION_
 import dev.dawnofwar911.enhancedglance.smartspace.glance.PhoneMediaRules.ACTION_SKIP_TO_NEXT
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -104,8 +105,37 @@ class PhoneMediaRulesTest {
         assertEquals("com.example.player", PhoneMediaRules.subtitle(null, null) { "com.example.player" })
     }
 
-    @Test fun subtitleKeepsAnEmptyNotificationNameAsOrigamiDoes() {
-        // Origami only skips a null app name, not an empty one.
-        assertEquals("", PhoneMediaRules.subtitle(null, "") { "BBC Sounds" })
+    @Test fun subtitleTreatsABlankNotificationNameOrArtistAsNone() {
+        // Origami PR #38's ask: never an empty line where the app's label would do.
+        assertEquals("BBC Sounds", PhoneMediaRules.subtitle(null, "") { "BBC Sounds" })
+        assertEquals("BBC Sounds", PhoneMediaRules.subtitle("  ", " ") { "BBC Sounds" })
+        assertEquals("Spotify", PhoneMediaRules.subtitle(" ", "Spotify") { "BBC Sounds" })
+    }
+
+    // The house (Cast / Home Assistant) cards: the app's label stands in for a missing artist.
+    @Test fun houseDetailIsTheArtistWhenThereIsOne() {
+        assertEquals("Artist", PhoneMediaRules.houseDetail("Track", "Artist", "Spotify"))
+    }
+
+    @Test fun houseDetailFallsBackToTheAppWithNoArtist() {
+        assertEquals("Spotify", PhoneMediaRules.houseDetail("Track", null, "Spotify"))
+        assertEquals("Spotify", PhoneMediaRules.houseDetail("Track", "", "Spotify"))
+        assertEquals("Spotify", PhoneMediaRules.houseDetail("Track", " ", "Spotify", statusText = "Casting"))
+        assertNull(PhoneMediaRules.houseDetail("Track", null, null))
+        assertNull(PhoneMediaRules.houseDetail("Track", null, ""))
+    }
+
+    @Test fun houseDetailWithNoTitleIsOnlyAStatusThatSaysMore() {
+        // The app is the title then (Netflix on a TV): never repeat it underneath.
+        assertNull(PhoneMediaRules.houseDetail(null, null, "Netflix"))
+        assertNull(PhoneMediaRules.houseDetail(null, null, "Netflix", statusText = "Netflix"))
+        assertEquals("Stranger Things", PhoneMediaRules.houseDetail(null, null, "Netflix", statusText = "Stranger Things"))
+        assertNull(PhoneMediaRules.houseDetail(null, "Artist", "Netflix"))
+    }
+
+    @Test fun houseSubtitleOrder() {
+        assertEquals("Spotify · on Kitchen", PhoneMediaRules.houseSubtitle("Spotify", "on Kitchen", merged = false))
+        assertEquals("on Kitchen · Spotify", PhoneMediaRules.houseSubtitle("Spotify", "on Kitchen", merged = true))
+        assertEquals("on Kitchen", PhoneMediaRules.houseSubtitle(null, "on Kitchen", merged = false))
     }
 }

@@ -77,8 +77,31 @@ object PhoneMediaRules {
      * substitute app name when allowed; null when there is no notification or it can't be read),
      * else the label of the session's own package ([packageLabel], read only when needed; the
      * package name when it has no label). Origami: `artist?.takeIf { it.isNotEmpty() }
-     * ?: sbn?.getAppName(context) ?: context.getAppName(tracking.packageName)`.
+     * ?: sbn?.getAppName(context) ?: context.getAppName(tracking.packageName)`. Enhanced Glance
+     * (2026-12-29, Origami PR #38's ask): a blank artist or notification name counts as none, so
+     * the card never shows an empty line where the app's label would do.
      */
     fun subtitle(artist: CharSequence?, notificationAppName: CharSequence?, packageLabel: () -> CharSequence): CharSequence =
-        artist?.takeIf { it.isNotEmpty() } ?: notificationAppName ?: packageLabel()
+        artist?.takeIf { it.isNotBlank() } ?: notificationAppName?.takeIf { it.isNotBlank() } ?: packageLabel()
+
+    /**
+     * The house (Cast / Home Assistant) Now Playing card's line under the title, before "on
+     * <device>": with a track title, its artist, else the app's name (Spotify on a speaker with no
+     * artist, a podcast app) so the app's label stands in as on the phone's card; with no title
+     * (the app is the title: Netflix on a TV) only a [statusText] that says more than the app's
+     * name. Null when there is nothing to add.
+     */
+    fun houseDetail(title: String?, artist: String?, app: String?, statusText: String? = null): String? =
+        if (title != null) {
+            artist?.takeIf { it.isNotBlank() } ?: app?.takeIf { it.isNotBlank() }
+        } else {
+            statusText?.takeIf { it.isNotBlank() && NowPlayingMatch.normalize(it) != NowPlayingMatch.normalize(app) }
+        }
+
+    /**
+     * The house card's subtitle: [detail] then [on] ("on Kitchen speaker"), or the device first
+     * when the card stands for the phone's own playback ([merged]), so it isn't cut off.
+     */
+    fun houseSubtitle(detail: String?, on: String, merged: Boolean, separator: String = " · "): String =
+        (if (merged) listOfNotNull(on, detail) else listOfNotNull(detail, on)).joinToString(separator)
 }

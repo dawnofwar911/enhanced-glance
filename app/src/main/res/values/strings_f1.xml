@@ -33,8 +33,6 @@
     </plurals>
     <!-- "FL VER 1:27.335" -->
     <string name="f1_field_fastest_lap">FL %1$s %2$s</string>
-    <!-- "1 VER · 2 PIA · 3 ANT" one entry -->
-    <string name="f1_result_entry">%1$d %2$s</string>
     <string name="f1_track_safety_car">Safety car</string>
     <string name="f1_track_vsc">Virtual safety car</string>
     <string name="f1_track_vsc_short">VSC</string>
@@ -86,6 +84,7 @@
     <string name="f1_live_card_description">Live timing while a session runs</string>
     <string name="f1_live_fields">Live card shows</string>
     <string name="f1_live_fields_none">Session only</string>
+    <string name="f1_field_name_top3">Top 3 (with gaps on the 2-row Glance)</string>
     <string name="f1_field_name_leader">Leader and gap</string>
     <string name="f1_field_name_followed">Your drivers\' positions and gaps</string>
     <string name="f1_field_name_lap">Lap count</string>

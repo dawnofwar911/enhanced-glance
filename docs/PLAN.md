@@ -396,6 +396,13 @@ A shared `glance-core` library used by both Origami and this app is possible lat
     retires, final result), tap target (F1 app, live timing on the web, in-app standings)
   - [x] Alerts as notifications ("F1 alerts" channel), each event once across processes
   - [x] Standings screen (session order, drivers, teams)
+  - [x] Top 3 live field (`top3`, 2026-12-29): `f1/core/F1Top.kt` (pure, `F1TopTest` on the
+    replay). 2-row: "VER · NOR +1.2 · PIA +3.4" as the supporting line (short gap to the leader,
+    "+1L" lapped, none when unknown), the other fields beside the eyebrow; 1-row: codes only
+    ("VER NOR PIA") after flag and lap. Followed drivers in it are bold (StyleSpan) and sent as
+    header `emphasis` in the launcher API; outside it they keep their own field. Replaces the
+    leader field when both are on. Default on; a one-time DataStore migration swaps a stored
+    `leader` for `top3`. The results card always leads with the podium "1 VER 2 PIA 3 ANT".
   - [x] Debug replay: 2026 Abu Dhabi race at 10x / 30x / 60x from the bundled
     `assets/f1/replay_abu_dhabi_2026_race.jsonl` (355 KB as text, 44 KB deflated in the APK; never `.gz`, which AGP renames; built from OpenF1 with `tools/f1replay`),
     through the same state, card and alerts. In main assets, not debug-only: CI ships the release APK

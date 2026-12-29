@@ -23,7 +23,6 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
-import java.security.MessageDigest
 
 /**
  * Fold Launcher: takes GLANCE_POST / GLANCE_REMOVE broadcasts from apps holding the launcher's
@@ -32,16 +31,17 @@ import java.security.MessageDigest
  */
 open class GlancePostReceiver : BroadcastReceiver() {
 
-    /** Whether this broadcast may change the cards. */
-    protected open fun isAllowed(context: Context, intent: Intent): Boolean = true
+    /** The source a broadcast posts as ([GlancePostPolicy]), or null when it may not change the cards. */
+    protected open fun accept(context: Context, intent: Intent): String? = GlancePostPolicy.SOURCE_PERMISSION
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
         if (!GlanceApi.isPost(action) && !GlanceApi.isRemove(action)) return
-        if (!isAllowed(context, intent)) return
+        val source = accept(context, intent) ?: return
         val store = GlanceCardStore.get(context)
         when {
-            GlanceApi.isPost(action) -> GlanceApi.cardFrom(intent.extras, System.currentTimeMillis())?.let { store.post(it) }
+            GlanceApi.isPost(action) -> GlanceApi.cardFrom(intent.extras, System.currentTimeMillis())
+                ?.let { store.post(it.copy(source = source)) }
             else -> intent.getStringExtra(GlanceApi.EXTRA_ID)?.trim()
                 ?.takeIf { it.isNotEmpty() }
                 ?.let { store.remove(it) }
@@ -53,30 +53,32 @@ open class GlancePostReceiver : BroadcastReceiver() {
 
 /**
  * Fold Launcher: the open door, for apps that can't hold another app's permission (Tasker,
- * Home Assistant). Off unless the user turns on "Allow apps to post to At a Glance"; then a
- * broadcast must carry the user's key (this app's own, or the launcher's handed over with
- * set_host_key), or on Android 14+ come from a trusted app that shared its identity with
- * BroadcastOptions.setShareIdentityEnabled(true).
+ * Home Assistant). A broadcast carrying the launcher's key (handed over with set_host_key by a
+ * trusted launcher, while "Use the launcher's key" is on) is taken even while "Allow apps to
+ * post" is off: that is Origami relaying its Cards API. Anything else needs "Allow apps to post"
+ * and this app's own key, or on Android 14+ a trusted app that shared its identity with
+ * BroadcastOptions.setShareIdentityEnabled(true). See [GlancePostPolicy].
  */
 class GlanceOpenPostReceiver : GlancePostReceiver() {
 
-    override fun isAllowed(context: Context, intent: Intent): Boolean {
+    override fun accept(context: Context, intent: Intent): String? {
         val store = GlanceCardStore.get(context)
-        if (!store.allowOpen.value) {
-            Log.d(GlanceApi.TAG, "Ignored a broadcast: \"Allow apps to post\" is off")
-            return false
+        val sender = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) sentFromPackage else null
+        val source = GlancePostPolicy.accept(
+            allowOpen = store.allowOpen.value,
+            key = intent.getStringExtra(GlanceApi.EXTRA_KEY),
+            ownKey = store.key.value,
+            hostKey = store.hostKey.value,
+            useHostKey = store.useHostKey.value,
+            sender = sender,
+            trusted = store.trustedSet(),
+        )
+        if (source == null) {
+            Log.d(
+                GlanceApi.TAG,
+                if (store.allowOpen.value) "Ignored a broadcast without the right key" else "Ignored a broadcast: \"Allow apps to post\" is off",
+            )
         }
-        val key = intent.getStringExtra(GlanceApi.EXTRA_KEY)?.trim()
-        // This app's key, or the launcher's (set_host_key) while "Use the launcher's key" is on.
-        if (key != null && store.acceptedKeys().any { sameKey(key, it) }) return true
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            val sender = sentFromPackage
-            if (sender != null && sender in store.trustedSet()) return true
-        }
-        Log.d(GlanceApi.TAG, "Ignored a broadcast without the right key")
-        return false
+        return source
     }
-
-    private fun sameKey(a: String, b: String) =
-        MessageDigest.isEqual(a.lowercase().toByteArray(), b.lowercase().toByteArray())
 }
