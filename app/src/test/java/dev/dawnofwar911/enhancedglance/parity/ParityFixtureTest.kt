@@ -63,6 +63,7 @@ class ParityFixtureTest {
                 }
             }
         }
+        println("parity: $file ${sections.joinToString { it.first }}: $count cases checked, ${failures.size} differ")
         if (failures.isNotEmpty()) fail("$file: ${failures.size} case(s) differ:\n" + failures.joinToString("\n"))
         assertTrue("$file has no cases", count > 0)
     }
