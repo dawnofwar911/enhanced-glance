@@ -25,6 +25,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
+import android.os.Build
 import androidx.core.content.ContextCompat
 import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.f1.core.F1Alert
@@ -54,7 +55,8 @@ object F1Notifications {
         )
     }
 
-    fun canNotify(context: Context): Boolean =
+    /** Android 13 asks for the notification permission; Android 12 lets apps notify by default. */
+    fun canNotify(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     /** Posts one alert; [id] (stable per event) also keys the notification, so a repeat replaces it. */

@@ -78,9 +78,9 @@ object F1Text {
                 bits += when {
                     car.retired -> context.getString(R.string.f1_field_retired, car.code)
                     car.position == null -> car.code
-                    car.position == 1 || car.gapToLeader.isNullOrBlank() || !car.gapToLeader!!.startsWith("+") ->
-                        context.getString(R.string.f1_field_position, car.code, car.position!!)
-                    else -> context.getString(R.string.f1_field_position_gap, car.code, car.position!!, car.gapToLeader!!)
+                    car.position == 1 || car.gapToLeader.isNullOrBlank() || !car.gapToLeader.startsWith("+") ->
+                        context.getString(R.string.f1_field_position, car.code, car.position)
+                    else -> context.getString(R.string.f1_field_position_gap, car.code, car.position, car.gapToLeader)
                 }
             }
             if (F1LiveField.GAINED in fields && live.isRace && !car.retired) {
@@ -109,7 +109,7 @@ object F1Text {
         val parts = podium.mapNotNull { car -> car.position?.let { context.getString(R.string.f1_result_entry, it, car.code) } }.toMutableList()
         followed.filter { f -> podium.none { it.number == f.number } }.take(MAX_FOLLOWED).forEach { car ->
             parts += if (car.retired || car.position == null) context.getString(R.string.f1_field_retired, car.code)
-            else context.getString(R.string.f1_field_position, car.code, car.position!!)
+            else context.getString(R.string.f1_field_position, car.code, car.position)
         }
         return parts.joinToString(SEPARATOR)
     }

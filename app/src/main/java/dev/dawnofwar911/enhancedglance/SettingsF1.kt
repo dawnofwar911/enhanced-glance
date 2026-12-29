@@ -19,6 +19,7 @@ package dev.dawnofwar911.enhancedglance
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -124,7 +125,7 @@ internal fun F1SettingsScreen(tick: Int) {
             }
         }
         val notifyGranted = remember(tick) { F1Notifications.canNotify(context) }
-        if (alerts.isNotEmpty() && !notifyGranted) {
+        if (alerts.isNotEmpty() && !notifyGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ClickRow(stringResource(R.string.f1_permission_notifications), stringResource(R.string.f1_permission_notifications_description)) {
                 runCatching {
                     context.startActivity(

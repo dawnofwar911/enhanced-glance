@@ -161,7 +161,8 @@ class F1Provider(context: Context) :
             F1Card.Live(weekend, session)
         }
         val target = toTarget(card, live, settings.copy(liveCard = true), now)
-        return Snapshot(listOf(target.copy(id = target.id + "-replay")), redrawAt = now + 1_000L)
+        // The hub redraws as the replay moves; this is only the floor.
+        return Snapshot(listOf(target.copy(id = target.id + "-replay")), redrawAt = now + 5_000L)
     }
 
     private fun toTarget(card: F1Card, live: F1Live?, settings: F1Settings, now: Long, results: F1Results? = null): SmartspaceTarget {
