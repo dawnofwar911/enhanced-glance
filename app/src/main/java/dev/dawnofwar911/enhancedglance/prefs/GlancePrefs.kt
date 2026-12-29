@@ -146,6 +146,22 @@ class GlancePrefs private constructor(context: Context) {
         // (rounded to two decimals), for rain and weather when Android won't give one in the background
         val lastLocation = Pref(stringPreferencesKey("glance_last_location"), "")
 
+        // Enhanced Glance only: the F1 live tracker (f1/). Origami's single switch, [f1], still
+        // turns the source on and off; these are new. Followed drivers by code ("NOR"), teams by
+        // name ("McLaren"); sessions by F1Kind.settingKey; countdown "off" / "1h" / "1d" / "1w"
+        // (Origami's fixed 24 h lead is "1d", the default); live fields by F1LiveField.key; alerts
+        // by F1AlertKind.key (none by default); tap "app" (Origami's behaviour) / "live_timing" /
+        // "standings".
+        val f1FollowDrivers = Pref(stringSetPreferencesKey("f1_follow_drivers"), emptySet())
+        val f1FollowTeams = Pref(stringSetPreferencesKey("f1_follow_teams"), emptySet())
+        val f1Sessions = Pref(stringSetPreferencesKey("f1_sessions"), setOf("race", "sprint", "qualifying", "sprint_qualifying", "practice"))
+        val f1Countdown = Pref(stringPreferencesKey("f1_countdown"), "1d")
+        val f1LiveCard = Pref(booleanPreferencesKey("f1_live_card"), true)
+        val f1ResultsHours = Pref(intPreferencesKey("f1_results_hours"), 3)
+        val f1LiveFields = Pref(stringSetPreferencesKey("f1_live_fields"), setOf("leader", "followed", "lap", "flags"))
+        val f1Alerts = Pref(stringSetPreferencesKey("f1_alerts"), emptySet())
+        val f1Tap = Pref(stringPreferencesKey("f1_tap"), "app")
+
         // Enhanced Glance only: the card the ranker last put in front (GlanceRanker hysteresis)
         val frontCardId = Pref(stringPreferencesKey("glance_front_card_id"), "")
 
