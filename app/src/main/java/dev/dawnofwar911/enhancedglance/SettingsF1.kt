@@ -158,6 +158,10 @@ internal fun F1SettingsScreen(tick: Int) {
                 F1LiveService.stop(context)
             }
         }
+        val replayError = remember(version, tick) { F1LiveHub.replayError }
+        if (replay == null && replayError != null) {
+            ClickRow(stringResource(R.string.f1_replay_failed), replayError) {}
+        }
         F1Replay.SPEEDS.forEach { speed ->
             ClickRow(stringResource(R.string.f1_replay_start, speed), stringResource(R.string.f1_replay_start_description)) {
                 F1LiveService.startReplay(context, speed)
