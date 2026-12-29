@@ -17,10 +17,23 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.glance
 
+import android.content.Context
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
+import android.widget.Toast
+import dev.dawnofwar911.enhancedglance.R
+import dev.dawnofwar911.enhancedglance.smartspace.provider.NowPlayingProvider
+import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -30,20 +43,120 @@ import org.json.JSONObject
  *
  * [url] is null for an inert button, as in Preview cards: it draws but does nothing.
  *
- * Enhanced Glance: buttons are read and stored exactly as in Origami so a posted card keeps them,
- * but the widget doesn't draw them yet (pressing needs a confirm dialog and a background POST,
- * planned with the house sources). Origami's Home Assistant and Cast calls are not ported.
+ * [homeAssistant] is set instead of [url] on the house Now Playing cards: a media_player service
+ * call to the user's own Home Assistant (see [GlanceHomeAssistant]).
+ *
+ * Enhanced Glance: a widget button opens GlanceButtonActivity (no UI of its own), which asks
+ * first when [confirm] is set (Origami's dialog) and then calls [GlanceButtons.press].
  */
 data class GlanceButton(
     val label: String,
     val url: String?,
     val confirm: Boolean,
-)
+    val homeAssistant: GlanceHomeAssistant.Call? = null,
+    /** Set instead of [url] on a house Now Playing card from a Google Cast receiver ([GlanceCast]). */
+    val cast: GlanceCast.Call? = null,
+    /**
+     * Enhanced Glance: set instead of [url] on the phone's own Now Playing card: Play, Pause or
+     * Next on the media session it shows ([MediaCall]).
+     */
+    val media: MediaCall? = null,
+) {
+    /** Enhanced Glance: a press on the phone's own media session (by its app's package). */
+    data class MediaCall(val packageName: String, val command: GlanceCast.Command)
+}
 
 object GlanceButtons {
     const val MAX_BUTTONS = 2
     const val MAX_LABEL = 20
     const val MAX_URL = 2048
+    private const val TIMEOUT_MS = 10_000
+    private const val DEBOUNCE_MS = 1_000L
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** Urls with a request in flight, and when each button was last pressed, for debouncing. */
+    private val inFlight = mutableSetOf<String>()
+    private var lastPressKey: String? = null
+    private var lastPressAt = 0L
+
+    /**
+     * A tap on a button, once confirmed when it asks to be (the caller shows the dialog and passes
+     * [confirmed]). Must run on the main thread.
+     */
+    fun press(context: Context, button: GlanceButton, confirmed: Boolean = false) {
+        button.media?.let { call ->
+            runCatching {
+                SmartspaceProvider.get(context.applicationContext).source<NowPlayingProvider>()?.press(call)
+            }.onFailure { Log.w(GlanceCast.TAG, "Media button failed", it) }
+            return
+        }
+        button.cast?.let { call ->
+            runCatching { GlanceCast.press(context, call) }
+                .onFailure { Log.w(GlanceCast.TAG, "Cast button failed", it) }
+            return
+        }
+        button.homeAssistant?.let { call ->
+            runCatching { GlanceHomeAssistant.press(context, call) }
+                .onFailure { Log.w(GlanceHomeAssistant.TAG, "Home Assistant button failed", it) }
+            return
+        }
+        val url = button.url ?: return
+        val now = SystemClock.elapsedRealtime()
+        val key = "${button.label}\u0000$url"
+        if (key == lastPressKey && now - lastPressAt < DEBOUNCE_MS) return
+        lastPressKey = key
+        lastPressAt = now
+        if (url in inFlight) return
+        // Never send without the confirmation the sender asked for.
+        if (button.confirm && !confirmed) return
+        send(context, url)
+    }
+
+    private fun send(context: Context, url: String) {
+        if (!inFlight.add(url)) return
+        val app = context.applicationContext
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { post(url) }
+            inFlight.remove(url)
+            val message = when {
+                result -> R.string.glance_button_done
+                isHomeAssistant(url) -> R.string.glance_button_failed_home_assistant
+                else -> R.string.glance_button_failed
+            }
+            Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** True on a 2xx answer. */
+    private fun post(url: String): Boolean = runCatching {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = TIMEOUT_MS
+            connection.readTimeout = TIMEOUT_MS
+            connection.instanceFollowRedirects = false
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            val body = "{}".toByteArray()
+            connection.setFixedLengthStreamingMode(body.size)
+            connection.outputStream.use { it.write(body) }
+            val code = connection.responseCode
+            if (code !in 200..299) Log.w(GlanceApi.TAG, "Button POST answered $code")
+            code in 200..299
+        } finally {
+            connection.disconnect()
+        }
+    }.getOrElse {
+        Log.w(GlanceApi.TAG, "Button POST failed", it)
+        false
+    }
+
+    private fun isHomeAssistant(url: String): Boolean {
+        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return false
+        val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
+        return host.endsWith("nabu.casa") || uri.path.orEmpty().startsWith("/api/webhook/")
+    }
 
     /** Reads action1_* and action2_* from a GLANCE_POST broadcast. Bad buttons are dropped, logged. */
     fun from(extras: Bundle): List<GlanceButton> = (1..MAX_BUTTONS).mapNotNull { n ->

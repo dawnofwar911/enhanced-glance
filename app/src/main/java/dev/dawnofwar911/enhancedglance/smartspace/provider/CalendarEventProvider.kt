@@ -29,7 +29,10 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
+import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceFlights
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceLeaveBy
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTiming
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
@@ -56,7 +59,7 @@ class CalendarEventProvider(context: Context) :
     // and on calendar changes through a JobScheduler content trigger (GlanceScheduler).
     override suspend fun snapshot(env: Env): Snapshot = withContext(Dispatchers.IO) {
         val now = env.now
-        val target = buildTarget(now, skipFlights = false)
+        val target = buildTarget(now, skipFlights = env.prefs[GlancePrefs.flights], leaveBy = if (env.prefs[GlancePrefs.leaveBy]) GlanceLeaveBy.shown.value else emptySet())
         val redrawAt = if (target != null) nextMinute(now) else nextLeadIn(now)
         Snapshot(listOfNotNull(target), redrawAt = redrawAt)
     }
@@ -86,9 +89,12 @@ class CalendarEventProvider(context: Context) :
         }
     }
 
-    // Enhanced Glance: flights and leave-by aren't ported yet, so no event is left to them here.
-    private fun buildTarget(now: Long, @Suppress("UNUSED_PARAMETER") skipFlights: Boolean): SmartspaceTarget? {
-        val events = queryEvents(now)
+    // Flights get their own card (FlightProvider); leave them out here while it's on.
+    // Fold: events the leave-by card is covering are left out too (LeaveByProvider runs first).
+    private fun buildTarget(now: Long, skipFlights: Boolean, leaveBy: Set<String> = emptySet()): SmartspaceTarget? {
+        val events = queryEvents(now).let { all ->
+            if (skipFlights) all.filter { GlanceFlights.parse(it.title, it.location) == null } else all
+        }.filter { GlanceLeaveBy.key(it.id, it.begin) !in leaveBy }
         val phase = GlanceTiming.pick(events, now) ?: return null
         return toTarget(phase)
     }

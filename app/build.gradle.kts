@@ -62,7 +62,13 @@ android {
 
     lint {
         checkReleaseBuilds = false
+        // CI runs lintDebug and publishes the report; existing findings don't fail the build.
         abortOnError = false
+    }
+
+    testOptions {
+        // JVM unit tests (app/src/test) cover pure logic; Android stubs answer with defaults.
+        unitTests.isReturnDefaultValues = true
     }
 }
 
@@ -75,4 +81,9 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.smartspacer.sdk.plugin)
+    implementation(libs.okhttp)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.serialization.json)
+    testImplementation(libs.mockito.core)
 }

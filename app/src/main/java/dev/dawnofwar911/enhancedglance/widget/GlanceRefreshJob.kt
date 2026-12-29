@@ -22,7 +22,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import dev.dawnofwar911.enhancedglance.smartspace.glance.LauncherVisibility
+import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 
 /** Enhanced Glance: runs GlanceScheduler's jobs: a refresh with the network, or a plain redraw. */
 class GlanceRefreshJob : JobService() {
@@ -35,7 +38,11 @@ class GlanceRefreshJob : JobService() {
         val network = id == GlanceScheduler.JOB_PERIODIC || id == GlanceScheduler.JOB_FETCH_SOON || id == GlanceScheduler.JOB_FETCH_NOW
         running[id] = scope.launch {
             try {
-                GlanceUpdater.update(applicationContext, network = network)
+                if (id == GlanceScheduler.JOB_POLL_WINDOW) {
+                    pollWindow()
+                } else {
+                    GlanceUpdater.update(applicationContext, network = network)
+                }
             } finally {
                 if (id == GlanceScheduler.JOB_CALENDAR) GlanceScheduler.scheduleCalendar(applicationContext)
                 jobFinished(params, false)
@@ -44,7 +51,24 @@ class GlanceRefreshJob : JobService() {
         return true
     }
 
+    /**
+     * Opens the poll window for a minute: the house sources connect, poll and redraw the widget as
+     * answers come in (each redraw is its own broadcast); a last refresh closes it.
+     */
+    private suspend fun pollWindow() {
+        val app = applicationContext
+        LauncherVisibility.open(LauncherVisibility.Reason.JOB)
+        try {
+            SmartspaceProvider.get(app).startLive()
+            delay(GlanceScheduler.POLL_WINDOW_MS)
+            GlanceUpdater.update(app, network = true)
+        } finally {
+            LauncherVisibility.close(LauncherVisibility.Reason.JOB)
+        }
+    }
+
     override fun onStopJob(params: JobParameters): Boolean {
+        if (params.jobId == GlanceScheduler.JOB_POLL_WINDOW) LauncherVisibility.close(LauncherVisibility.Reason.JOB)
         running.remove(params.jobId)?.cancel()
         // The periodic job comes round again anyway; a one-off fetch is asked for again by the next render.
         return false

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The disc behind a crest that barely shows over the wallpaper (GlanceCrestContrast; Origami's
+     GlanceCrestContrast.backing: near-white over dark wallpapers). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#EBFFFFFF" />
+</shape>

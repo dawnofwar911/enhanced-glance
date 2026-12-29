@@ -40,6 +40,12 @@ abstract class SmartspaceDataSource(
     open val isAvailable: Boolean = true
     open val disabledTargets: List<SmartspaceTarget> = emptyList()
 
+    /**
+     * Enhanced Glance: answers before the other sources, which can then read what it decided
+     * (leave-by: the calendar leaves its event out). Origami gets this from a shared StateFlow.
+     */
+    open val runsFirst: Boolean = false
+
     /** Enhanced Glance: whether it reads the network (fetched in refresh jobs, cached for redraws). */
     open val usesNetwork: Boolean = false
 
@@ -57,6 +63,16 @@ abstract class SmartspaceDataSource(
     abstract suspend fun snapshot(env: Env): Snapshot
 
     open fun requiresSetup(): Boolean = false
+
+    /** Enhanced Glance: [requiresSetup] for a source whose setup depends on another setting. */
+    open fun requiresSetup(prefs: Preferences): Boolean = requiresSetup()
+
+    /**
+     * Enhanced Glance: start listening for changes (torch, media sessions, Bluetooth) so the widget
+     * redraws as they happen. Called while the process is kept alive (the notification listener is
+     * bound, the app is open); a source that listens to nothing leaves it empty.
+     */
+    open fun startLive() {}
 
     /** The runtime permission this source's setup asks for, offered on the permissions screen. */
     open val setupPermission: String? = null

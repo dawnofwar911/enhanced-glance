@@ -22,8 +22,11 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -70,6 +73,38 @@ class GlancePrefs private constructor(context: Context) {
         val flights = Pref(booleanPreferencesKey("enable_smartspace_flights"), true)
         val singleLine = Pref(booleanPreferencesKey("smartspace_single_line"), true)
 
+        // Origami's remaining sources (PreferenceManager2, fold-launcher 16-dev a8d8a44)
+        val torch = Pref(booleanPreferencesKey("enable_smartspace_torch"), true)
+        val nowPlaying = Pref(booleanPreferencesKey("enable_smartspace_now_playing"), true)
+        val houseNowPlaying = Pref(booleanPreferencesKey("enable_smartspace_house_now_playing"), true)
+        val houseCast = Pref(booleanPreferencesKey("smartspace_house_source_cast"), true)
+        val houseHomeAssistant = Pref(booleanPreferencesKey("smartspace_house_source_home_assistant"), true)
+        val houseIgnored = Pref(stringSetPreferencesKey("smartspace_house_ignored"), emptySet())
+        val houseAllowed = Pref(stringSetPreferencesKey("smartspace_house_allowed"), emptySet())
+        val phoneTimers = Pref(booleanPreferencesKey("enable_smartspace_phone_timers"), true)
+        val googleHomeTimers = Pref(booleanPreferencesKey("enable_smartspace_google_home_timers"), false)
+        val walletPasses = Pref(booleanPreferencesKey("enable_smartspace_wallet_passes"), true)
+        val parcels = Pref(booleanPreferencesKey("enable_smartspace_parcels"), true)
+        val headphoneBattery = Pref(booleanPreferencesKey("enable_smartspace_headphone_battery"), false)
+        val octopus = Pref(booleanPreferencesKey("enable_smartspace_octopus"), false)
+        val octopusCheapPence = Pref(floatPreferencesKey("smartspace_octopus_cheap_pence"), 10f)
+        val octopusPeakPence = Pref(floatPreferencesKey("smartspace_octopus_peak_pence"), 30f)
+        val birthdays = Pref(booleanPreferencesKey("enable_smartspace_birthdays"), false)
+        val weatherWarnings = Pref(booleanPreferencesKey("enable_smartspace_weather_warnings"), false)
+        val weatherWarningRegion = Pref(stringPreferencesKey("smartspace_weather_warning_region"), "auto")
+        val leaveBy = Pref(booleanPreferencesKey("enable_smartspace_leave_by"), true)
+        val leaveByBufferMinutes = Pref(intPreferencesKey("smartspace_leave_by_buffer_minutes"), 10)
+        val leaveByMode = Pref(stringPreferencesKey("smartspace_leave_by_mode"), "driving")
+        val onboarding = Pref(booleanPreferencesKey("enable_smartspace_onboarding"), true)
+        // Enhanced Glance: when "Preview cards" ends (Origami keeps this in memory), epoch millis
+        val previewUntil = Pref(longPreferencesKey("glance_preview_until"), 0L)
+        // OnboardingProvider.PREF_HAS_OPENED_SETTINGS
+        val hasOpenedSettings = Pref(booleanPreferencesKey("pref_hasOpenedSettings"), false)
+        val showDate = Pref(booleanPreferencesKey("smartspace_show_date"), true)
+        val showTime = Pref(booleanPreferencesKey("smartspace_show_time"), false)
+        val timeFormat = Pref(stringPreferencesKey("smartspace_time_format"), "system")
+        val calendar = Pref(stringPreferencesKey("smartspace_calendar"), "gregorian")
+
         // Origami's opt-in plate behind the 2-row Glance (PreferenceManager.glanceBoldPlate)
         val boldPlate = Pref(booleanPreferencesKey("pref_foldGlanceBoldPlate"), false)
 
@@ -86,6 +121,10 @@ class GlancePrefs private constructor(context: Context) {
 
         // Enhanced Glance only: seconds between cards while [autoRotate] is on
         val rotateSeconds = Pref(intPreferencesKey("glance_rotate_seconds"), 8)
+
+        // Enhanced Glance only: how the widget pages between cards: "taps" (tap zones, the default)
+        // or "stack" (a StackView, one card per vertical swipe). For every Enhanced Glance widget.
+        val widgetPaging = Pref(stringPreferencesKey("glance_widget_paging"), "taps")
 
         // Enhanced Glance only: "auto" (from the wallpaper), "light" or "dark" text
         val textColor = Pref(stringPreferencesKey("glance_text_color"), "auto")

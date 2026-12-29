@@ -45,6 +45,15 @@
             android:layout_width="match_parent"
             android:layout_height="@dimen/glance_bold_headline_slot" />
 
+        <!-- A running countdown (timers): ticked by the system, so the widget needn't redraw each second -->
+        <Chronometer
+            android:id="@+id/headline_chrono"
+            style="@style/GlanceBoldHeadline"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/glance_bold_headline_slot"
+            android:countDown="true"
+            android:visibility="gone" />
+
         <ProgressBar
             android:id="@+id/progress"
             style="@android:style/Widget.Material.ProgressBar.Horizontal"
@@ -78,6 +87,30 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1" />
+        </LinearLayout>
+
+        <!-- Up to two buttons a posted card or a house player carries (Origami's tonal pills) -->
+        <LinearLayout
+            android:id="@+id/buttons"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal"
+            android:visibility="gone">
+            <TextView
+                android:id="@+id/button_1"
+                style="@style/GlanceButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="0dp"
+                android:visibility="gone" />
+            <TextView
+                android:id="@+id/button_2"
+                style="@style/GlanceButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout

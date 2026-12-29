@@ -34,11 +34,21 @@ object GlanceUpdater {
     private const val TAG = "GlanceUpdater"
     private val mutex = Mutex()
 
+    /** Stack swipe: the last render sent to each widget ([GlanceRenderer.stackKey]); kept in memory only. */
+    private val lastStack = HashMap<Int, String>()
+
+    /**
+     * Forget the last Stack render of [ids] (null: every widget), so the next update sends one:
+     * the system asked for an update (a widget added or restored), a widget was resized or deleted.
+     */
+    fun forgetStack(ids: IntArray? = null) = synchronized(lastStack) {
+        if (ids == null) lastStack.clear() else ids.forEach { lastStack.remove(it) }
+    }
+
     /**
      * Draws every widget, and hands the same ranked cards to launcher mode (Smartspacer and the
-     * native API), which keeps rendering even with no widget placed. A [scroll] (a pip or edge
-     * tap) redraws only the widget it is for, with the jump added, since a widget's list can only
-     * be moved by an update.
+     * native API), which keeps rendering even with no widget placed. A [scroll] (a page tap: a
+     * dot, or the left / right third) redraws only the widget it is for, moved one card.
      */
     suspend fun update(context: Context, network: Boolean, scroll: GlanceRenderer.Scroll? = null) = mutex.withLock {
         val app = context.applicationContext
@@ -48,13 +58,19 @@ object GlanceUpdater {
         val launcher = scroll == null && LauncherFeed.isActive(app)
         if (ids.isEmpty() && !launcher) return@withLock
         try {
-            val result = SmartspaceProvider(app).collect(network)
+            val result = SmartspaceProvider.get(app).collect(network)
             if (scroll == null) LauncherFeed.publish(app, result.targets)
             val prefs = GlancePrefs.get(app).snapshot()
             ids.forEach { id ->
                 val sizes = sizesOf(manager, id)
+                // Stack swipe: an unchanged render is not sent (a new StackView would end a swipe
+                // and go back to the first card; GlanceRenderer.stackKey).
+                val stackKey = if (scroll == null) GlanceRenderer.stackKey(app, result.targets, prefs, sizes) else null
+                if (stackKey != null && synchronized(lastStack) { lastStack[id] } == stackKey) return@forEach
+                synchronized(lastStack) { lastStack.remove(id) }
                 try {
                     manager.updateAppWidget(id, GlanceRenderer.build(app, result.targets, prefs, id, sizes, scroll))
+                    if (stackKey != null) synchronized(lastStack) { lastStack[id] = stackKey }
                 } catch (e: RuntimeException) {
                     // Most likely too big (every size repeats every card); draw the two basic sizes only.
                     Log.w(TAG, "Widget $id update failed with ${sizes.size} sizes, retrying with fewer", e)
@@ -62,7 +78,10 @@ object GlanceUpdater {
                 }
             }
             if (scroll == null) {
-                GlanceScheduler.scheduleRedraw(app, result.redrawAt)
+                // A Persian or Lunar date is plain text, redrawn when it changes.
+                val now = System.currentTimeMillis()
+                val dateChange = GlanceRenderer.nextDateChange(prefs, now)
+                GlanceScheduler.scheduleRedraw(app, listOfNotNull(result.redrawAt, dateChange.takeIf { ids.isNotEmpty() }).minOrNull())
                 GlanceScheduler.scheduleFetch(app, result.fetchAt)
             }
         } catch (e: CancellationException) {
@@ -78,7 +97,7 @@ object GlanceUpdater {
      * The sizes the launcher shows this widget at (one per screen / orientation; a Fold has its
      * cover and inner screens), or portrait and landscape from the min/max options before that.
      */
-    private fun sizesOf(manager: AppWidgetManager, id: Int): List<SizeF> {
+    internal fun sizesOf(manager: AppWidgetManager, id: Int): List<SizeF> {
         val options = manager.getAppWidgetOptions(id) ?: return emptyList()
         val sizes = BundleCompat.getParcelableArrayList(options, AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)
         if (!sizes.isNullOrEmpty()) return sizes

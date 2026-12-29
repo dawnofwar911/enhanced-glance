@@ -34,6 +34,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 class GlanceWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        // Anything but our own redraw sends the Stack swipe widget a fresh render (GlanceRenderer.stackKey).
+        if (intent.action != ACTION_REDRAW && intent.action != ACTION_SCROLL) GlanceUpdater.forgetStack()
         when (intent.action) {
             AppWidgetManager.ACTION_APPWIDGET_UPDATE,
             AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED,
@@ -50,7 +52,7 @@ class GlanceWidgetProvider : AppWidgetProvider() {
                 redraw(context, network = false)
             }
             // The last widget went; launcher mode may still want the cards kept fresh.
-            AppWidgetManager.ACTION_APPWIDGET_DISABLED -> if (!LauncherFeed.isActive(context)) GlanceScheduler.cancelAll(context)
+            AppWidgetManager.ACTION_APPWIDGET_DISABLED -> stopIfUnused(context)
             ACTION_SCROLL -> {
                 val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
                 if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return
@@ -63,6 +65,11 @@ class GlanceWidgetProvider : AppWidgetProvider() {
             }
             else -> super.onReceive(context, intent)
         }
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        GlancePager.forget(context, appWidgetIds)
+        GlanceUpdater.forgetStack(appWidgetIds)
     }
 
     private fun redraw(context: Context, network: Boolean, scroll: GlanceRenderer.Scroll? = null) {
@@ -79,12 +86,19 @@ class GlanceWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_REDRAW = "dev.dawnofwar911.enhancedglance.action.REDRAW"
 
-        /** Move one widget's cards: to [EXTRA_PAGE] (a pip), or by [EXTRA_DELTA] (an edge tap). */
+        /** Move one widget's cards: to [EXTRA_PAGE] (a dot), or by [EXTRA_DELTA] (the left / right third). */
         const val ACTION_SCROLL = "dev.dawnofwar911.enhancedglance.action.SCROLL"
         const val EXTRA_PAGE = "page"
         const val EXTRA_DELTA = "delta"
         private const val BROADCAST_BUDGET_MS = 8_000L
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+        /** The last widget went: launcher mode may still want the cards kept fresh. */
+        fun stopIfUnused(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val widgets = manager.getAppWidgetIds(android.content.ComponentName(context, GlanceWidgetProvider::class.java)).size
+            if (widgets == 0 && !LauncherFeed.isActive(context)) GlanceScheduler.cancelAll(context)
+        }
 
         /** Redraw every widget from what is cached now. */
         fun requestUpdate(context: Context) {
