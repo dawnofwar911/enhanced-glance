@@ -29,6 +29,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.annotation.SuppressLint
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -83,7 +85,13 @@ class FootballLiveService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
-            startForeground(NOTIFICATION_ID, notification(this, FootballLive.summary), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            val notification = notification(this, FootballLive.summary)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                // specialUse is Android 14+; before it a typeless foreground service is allowed.
+                startForeground(NOTIFICATION_ID, notification)
+            }
         } catch (e: RuntimeException) {
             // Not allowed to run in the foreground now: the one-off job keeps the widget going.
             Log.w(TAG, "couldn't go foreground: ${e.javaClass.simpleName}")
@@ -179,6 +187,9 @@ class FootballLiveService : Service() {
          * before [kickOff]. Only with a widget placed and exact alarms allowed (USE_EXACT_ALARM,
          * granted at install). An exact alarm's PendingIntent may start a foreground service.
          */
+        // USE_EXACT_ALARM (granted at install) is declared and canScheduleExactAlarms() is checked;
+        // lint only knows SCHEDULE_EXACT_ALARM.
+        @SuppressLint("MissingPermission")
         fun armKickOff(context: Context, kickOff: Long?) {
             val widget = hasWidget(context)
             val key = "$kickOff/$widget"

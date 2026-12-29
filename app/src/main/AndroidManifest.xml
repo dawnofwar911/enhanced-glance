@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Only so the live-match notification can show in the drawer if the user allows it; never
+         asked for (a foreground service runs either way). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Earbuds battery (Origami's HeadphoneBatteryProvider): off until turned on, then asked for -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Birthdays (Origami's BirthdayProvider): off until turned on -->
