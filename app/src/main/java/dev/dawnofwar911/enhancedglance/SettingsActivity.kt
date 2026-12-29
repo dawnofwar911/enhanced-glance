@@ -429,6 +429,30 @@ private fun WidgetPagingRows(prefs: Preferences) {
             manager.requestPinAppWidget(ComponentName(context, GlanceSwipeWidgetProvider::class.java), null, null)
         }
     }
+    // Swipe test: which way it pages. Up-down by default, as the home screen takes sideways drags.
+    var directionOpen by remember { mutableStateOf(false) }
+    val directions = listOf(
+        GlanceSwipeRenderer.DIRECTION_VERTICAL to stringResource(R.string.settings_swipe_direction_vertical),
+        GlanceSwipeRenderer.DIRECTION_HORIZONTAL to stringResource(R.string.settings_swipe_direction_horizontal),
+    )
+    val direction = prefs[GlancePrefs.swipeDirection]
+    ClickRow(
+        stringResource(R.string.settings_swipe_direction),
+        directions.firstOrNull { it.first == direction }?.second ?: directions[0].second,
+    ) { directionOpen = true }
+    if (directionOpen) {
+        ChoiceDialog(stringResource(R.string.settings_swipe_direction), directions, direction, { directionOpen = false }) {
+            setPref(context, GlancePrefs.swipeDirection, it)
+            directionOpen = false
+        }
+    }
+    if (direction == GlanceSwipeRenderer.DIRECTION_HORIZONTAL) {
+        Text(
+            stringResource(R.string.settings_swipe_direction_horizontal_note),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+    }
 }
 
 @Composable

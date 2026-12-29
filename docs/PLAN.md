@@ -146,7 +146,8 @@ public API and published libraries**, so it ships as a second widget for testing
   AOSP's own widget demos (`compose/remote/integration-tests/player-view-demos`, `RcTicker`,
   `TickerWidgetProvider`) do the same: write at document API level 7 with the widgets profile,
   then `RemoteViews(DrawInstructions)`.
-- **Paging**: a `row` of `fillParentMaxWidth()` pages (each exactly the row's viewport width:
+- **Paging**: a `row` of `fillParentMaxWidth()` pages (or, up-down, a `column` of
+  `fillParentMaxHeight()` pages under a vertical scroll modifier, driven the same way by touch Y) (each exactly the row's viewport width:
   `LayoutManager` resolves fillParentMaxWidth to `mViewportWidth`) under a horizontal scroll
   modifier, driven by the app's own pager (`GlanceSwipeRenderer.Pager` / `PagerScroll`):
   - A TouchExpression **on the row itself** drags the scroll position with the finger. Its window
@@ -174,6 +175,32 @@ public API and published libraries**, so it ships as a second widget for testing
     card in view: each page has its own click (host action), and clicks are hit-tested with the
     scroll offset, so only the page in view gets them; a drag never clicks (the player clicks only
     without movement).
+- **Swipe direction** (Settings → Look → Swipe direction: **Up-down**, the default, or Sideways).
+  Seen on the Samsung foldable in Origami (screen recording 2026-12-29 15:50, after the own-pager
+  build 48ce059): sideways drags started on the widget, moved it 5 to 20 percent, then snapped back
+  (0:04.4, 0:11.6, 0:12.4, 0:13.1, 0:15.2); dragging back from the last card never moved the widget,
+  and the home screen's previous page slid in instead (0:17.3, 0:18.9, 0:20.3, 0:23.0, 0:25.5; a
+  full home page change at 0:17.4 and 0:28). Only a steep, mostly-downward drag paged it (0:14.0 to
+  0:16.0). Why:
+  - The system player never calls `requestDisallowInterceptTouchEvent`
+    ([android17 RemoteComposeView.onTouchEvent](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/core/java/com/android/internal/widget/remotecompose/player/platform/RemoteComposeView.java));
+    the androidx player's `Header.FEATURE_DISALLOW_INTERCEPT_TOUCH` (alpha26) isn't in the
+    android17 player, so a document can't ask for it.
+  - Launcher3's `Workspace.determineScrollingStart` (Origami's too) takes any drag within 60 degrees
+    of horizontal once it passes the touch slop (up to 5 times the slop between 30 and 60 degrees)
+    and cancels the widget's gesture; the pager then settles on the nearest page, i.e. back.
+    Steeper drags are never taken by the workspace, and `LauncherAppWidgetHostView` already stops
+    the drag layer (swipe up for apps, down for notifications) from taking a gesture that starts on
+    a DrawInstructions widget (`isTaggedAsScrollable`: layout id 0). So up-down paging gets the
+    whole gesture; sideways stays as an option for launchers that don't page sideways.
+  - Release rule (android17 `TouchExpression.getStopPosition`, not settable from a document): the
+    page nearest `position + velocity / 2`. A drag held still at release needs half a page; a moving
+    one changes page past a quarter of a page at half a page per second, and a flick from a few
+    pixels. The drag follows the finger 1:1 from the first move (no slop on TouchExpression), on the
+    whole widget (the strip fills it).
+  - Left as is: a very slow drag that stays inside the widget for the launcher's long-press time
+    (0.75 x the system long-press timeout) can still pick the widget up, as the player doesn't tell
+    the workspace a scrollable child took the touch.
 - **Fallback** (`GlanceSwipeRenderer.support()`): API < 35, `getSupportedVersion() < 7`, or the
   flag off (checked by parcelling a RemoteViews(DrawInstructions) and seeing whether the payload
   survives), or a render that throws → the normal widget (tap-zone pager) for that widget.
@@ -210,7 +237,7 @@ The engine (sources, cache, ranker) is the same in both; only what draws the car
 | --- | --- | --- |
 | Where | any launcher, One UI and Pixel included | launchers that take a third-party At a Glance |
 | Drawn by | RemoteViews (`widget/`) | the launcher's own At a Glance view |
-| Paging | one card per tap (default); Stack swipe; swipe test widget (Remote Compose) | sideways pager, as in Origami |
+| Paging | one card per tap (default); Stack swipe; swipe test widget (Remote Compose, up-down by default, sideways as a setting) | sideways pager, as in Origami |
 | Live bits | TextClock, Chronometer | the launcher's view (countdowns, progress) |
 
 Both can run at once. Every render (`GlanceUpdater`) draws the widgets and publishes the same

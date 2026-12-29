@@ -71,7 +71,7 @@
 
     <!-- Widget paging experiments (docs/PLAN.md, Rendering) -->
     <string name="widget_swipe_name">Enhanced Glance (swipe test)</string>
-    <string name="widget_swipe_description">Experimental: swipe sideways between cards (Remote Compose, Android 16 QPR2 and later)</string>
+    <string name="widget_swipe_description">Experimental: swipe up or down between cards (Remote Compose, Android 16 QPR2 and later)</string>
     <string name="settings_widget_paging">Widget paging</string>
     <string name="settings_paging_taps">Taps (left / right third)</string>
     <string name="settings_paging_stack">Stack swipe (swipe up or down)</string>
@@ -81,4 +81,8 @@
     <string name="settings_swipe_engine">Swipe engine: %1$s</string>
     <string name="settings_swipe_engine_rc">remote compose</string>
     <string name="settings_swipe_engine_fallback">fallback</string>
+    <string name="settings_swipe_direction">Swipe direction</string>
+    <string name="settings_swipe_direction_vertical">Up-down</string>
+    <string name="settings_swipe_direction_horizontal">Sideways</string>
+    <string name="settings_swipe_direction_horizontal_note">Most home screens take a sideways drag for their own pages once it moves a little, so sideways only pages the widget when you drag steeply or flick. Up-down drags always reach the widget.</string>
 </resources>
