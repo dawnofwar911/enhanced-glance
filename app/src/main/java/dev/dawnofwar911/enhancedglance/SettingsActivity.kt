@@ -94,6 +94,7 @@ import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import dev.dawnofwar911.enhancedglance.widget.GlanceRenderer
 import dev.dawnofwar911.enhancedglance.widget.GlanceSwipeRenderer
 import dev.dawnofwar911.enhancedglance.widget.GlanceSwipeWidgetProvider
+import dev.dawnofwar911.enhancedglance.widget.GlanceUpdater
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -224,7 +225,7 @@ private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -
         Sources2Section(prefs) // Fold: Octopus Energy key, Met Office region
         LeaveBySection(prefs) // Fold: leave-by buffer and travel mode
         DateAndTimeSection(prefs)
-        LookSection(prefs)
+        LookSection(prefs, tick)
         LauncherSection(tick)
         ApiSection()
         Spacer(Modifier.height(24.dp))
@@ -336,7 +337,7 @@ private fun AlarmAppRow(prefs: Preferences) {
 }
 
 @Composable
-private fun LookSection(prefs: Preferences) {
+private fun LookSection(prefs: Preferences, tick: Int) {
     val context = LocalContext.current
     Heading(stringResource(R.string.settings_look))
     SwitchRow(
@@ -367,6 +368,7 @@ private fun LookSection(prefs: Preferences) {
         ) { setPref(context, GlancePrefs.rotateSeconds, it) }
     }
     WidgetPagingRows(prefs)
+    HomeWidgetsRow(prefs, tick)
     var colourOpen by remember { mutableStateOf(false) }
     val colours = listOf(
         "auto" to stringResource(R.string.settings_text_auto),
@@ -455,6 +457,57 @@ private fun WidgetPagingRows(prefs: Preferences) {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
     }
+}
+
+/**
+ * "Widgets on your home screen": every Enhanced Glance widget the launcher has, by id, with the
+ * mode it is drawn in, so the normal widget and the swipe test can be told apart (they look the
+ * same at rest). Read again on every resume ([tick]) and when a setting changes.
+ */
+@Composable
+private fun HomeWidgetsRow(prefs: Preferences, tick: Int) {
+    val context = LocalContext.current
+    val lines = remember(tick, prefs) { homeWidgetLines(context, prefs) }
+    ClickRow(
+        stringResource(R.string.settings_home_widgets),
+        if (lines.isEmpty()) stringResource(R.string.settings_home_widgets_none) else lines.joinToString("\n"),
+    ) {}
+}
+
+private fun homeWidgetLines(context: Context, prefs: Preferences): List<String> {
+    val manager = context.getSystemService(AppWidgetManager::class.java) ?: return emptyList()
+    fun ids(provider: Class<*>): IntArray = runCatching {
+        manager.getAppWidgetIds(ComponentName(context, provider))
+    }.getOrNull() ?: IntArray(0)
+    fun rows(id: Int): String {
+        val height = runCatching { GlanceUpdater.sizesOf(manager, id) }.getOrNull()?.maxOfOrNull { it.height } ?: 0f
+        return context.getString(
+            if (height >= GlanceRenderer.BOLD_MIN_HEIGHT_DP) R.string.settings_home_widgets_two_row else R.string.settings_home_widgets_one_row,
+        )
+    }
+    val mainMode = when {
+        prefs[GlancePrefs.widgetPaging] == GlanceRenderer.PAGING_STACK -> context.getString(R.string.settings_paging_stack)
+        prefs[GlancePrefs.autoRotate] -> context.getString(R.string.settings_home_widgets_rotate, prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30))
+        else -> context.getString(R.string.settings_paging_taps)
+    }
+    val swipeMode = if (GlanceSwipeRenderer.support().engine == GlanceSwipeRenderer.Engine.REMOTE_COMPOSE) {
+        context.getString(
+            if (prefs[GlancePrefs.swipeDirection] == GlanceSwipeRenderer.DIRECTION_HORIZONTAL) {
+                R.string.settings_home_widgets_swipe_sideways
+            } else {
+                R.string.settings_home_widgets_swipe_updown
+            },
+        )
+    } else {
+        context.getString(R.string.settings_home_widgets_swipe_fallback, mainMode)
+    }
+    val main = ids(GlanceWidgetProvider::class.java).sorted().map { id ->
+        context.getString(R.string.settings_home_widgets_line, id, context.getString(R.string.widget_name), mainMode, rows(id))
+    }
+    val swipe = ids(GlanceSwipeWidgetProvider::class.java).sorted().map { id ->
+        context.getString(R.string.settings_home_widgets_line, id, context.getString(R.string.widget_swipe_name), swipeMode, rows(id))
+    }
+    return main + swipe
 }
 
 @Composable

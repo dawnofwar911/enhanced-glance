@@ -233,6 +233,33 @@ public API and published libraries**, so it ships as a second widget for testing
   redrawn at midnight (each minute with the time shown), countdowns don't tick, and the plate
   follows the 2-row plate setting.
 
+### Stack swipe: blank after returning home (29 Dec 2026 recording)
+
+Seen on the Samsung foldable (Android 17) in Origami (dev.dawnofwar911.foldlauncher, the host
+in the log; not One UI Home): widget 118 (Enhanced Glance, Stack swipe) went blank every time the owner
+came back to the home screen (from Enhanced Glance settings at 16:56:45, recents at 16:57:05,
+the pin dialog at 16:57:14) and stayed blank until he swiped on it; the swipe test widget (119,
+Remote Compose) and the launcher's own Glance never did. The app process stayed alive (pid 28020
+throughout), nothing failed to inflate and nothing was too large. Each time, Origami's
+AppWidgetHost.startListening (LAUNCHER_ONRESUME) re-applied the stored render, sometimes followed
+by the app's own update. RemoteViews recycles the old layout (same layout id), so the
+RemoteCollectionItems action becomes RemoteCollectionItemsAdapter.setData -> notifyDataSetChanged
+-> AdapterViewAnimator.refreshChildren, which swaps every card's view inside StackView's existing
+frames; the front card then stayed undrawn until a swipe ran a new transition. Re-applies while the
+home screen was in view (resizing) didn't do it. There is no RemoteViewsService to fix: the stack
+uses RemoteCollectionItems, and from Android 15 an intent adapter is converted to the same items
+action anyway.
+
+Fix: the stack is a nested RemoteViews (glance_stack_body.xml) removed and added into stack_host
+on every render. A nested view added without a stable id is never recycled, so every apply,
+the launcher's re-apply included, builds a new StackView from setAdapter -> showOnly(0), the path
+a newly added widget takes, which always drew. The empty view (the front card drawn directly)
+stays as the fallback. A re-apply now shows the first card again rather than the one swiped to.
+
+Telling the widgets apart: the picker names them "Enhanced Glance" and "Enhanced Glance (swipe
+test)", and Settings > Look > "Widgets on your home screen" lists each widget id with its mode
+(Taps / rotate / Stack swipe; swipe test sideways or up-down, or its fallback) and 1-row / 2-row.
+
 ### Update strategy (no foreground service)
 - `TextClock` and `Chronometer` handle second-by-second changes on their own.
 - `updatePeriodMillis` (30 min) as a floor.

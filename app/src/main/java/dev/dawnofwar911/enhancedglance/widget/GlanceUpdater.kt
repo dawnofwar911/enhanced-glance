@@ -100,7 +100,7 @@ object GlanceUpdater {
      * The sizes the launcher shows this widget at (one per screen / orientation; a Fold has its
      * cover and inner screens), or portrait and landscape from the min/max options before that.
      */
-    private fun sizesOf(manager: AppWidgetManager, id: Int): List<SizeF> {
+    internal fun sizesOf(manager: AppWidgetManager, id: Int): List<SizeF> {
         val options = manager.getAppWidgetOptions(id) ?: return emptyList()
         val sizes = BundleCompat.getParcelableArrayList(options, AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)
         if (!sizes.isNullOrEmpty()) return sizes

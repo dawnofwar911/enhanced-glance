@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Enhanced Glance: the "Stack swipe" widget (Settings > Look > Widget paging). A StackView of
+<!-- Enhanced Glance: the "Stack swipe" widget (Settings > Look > Widget paging). This root holds
+     the plate and stack_host; the stack itself (stack_empty, stack_clip and the StackView below)
+     is glance_stack_body.xml, added into stack_host on every render. A StackView of
      full cards, one card per vertical swipe, laid out so it looks like one normal card (text on
      the wallpaper, or on the plate setting's plate) and only the swipe shows it is a stack.
 
@@ -34,42 +36,11 @@
         android:src="@drawable/glance_plate"
         android:visibility="gone" />
 
+    <!-- The stack (glance_stack_body.xml) goes here: GlanceRenderer.stack removes it and adds a
+         new one on every render, so the launcher never re-applies a render onto a live StackView
+         (docs/PLAN.md, "Stack swipe: blank after returning home"). -->
     <FrameLayout
-        android:id="@+id/stack_empty"
+        android:id="@+id/stack_host"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:visibility="gone" />
-
-    <FrameLayout
-        android:id="@+id/stack_clip"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipChildren="true">
-
-        <LinearLayout
-            android:id="@+id/stack_bleed"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_margin="-4dp"
-            android:gravity="bottom"
-            android:orientation="vertical"
-            android:weightSum="0.9">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:orientation="horizontal"
-                android:weightSum="0.2">
-
-                <StackView
-                    android:id="@+id/glance_stack"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:loopViews="true"
-                    android:theme="@style/GlanceStackTheme" />
-            </LinearLayout>
-        </LinearLayout>
-    </FrameLayout>
+        android:layout_height="match_parent" />
 </FrameLayout>
