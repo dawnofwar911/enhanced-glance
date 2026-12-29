@@ -54,7 +54,6 @@
     <string name="glance_house_source_cast_description">Nest speakers and displays, Chromecast and TVs with Chromecast built in. No setup needed</string>
     <string name="glance_house_source_ha">Home Assistant</string>
     <string name="glance_house_source_ha_description">Media players from your Home Assistant (optional)</string>
-    <string name="glance_house_source_ha_setup">Optional: add your Home Assistant URL and token below</string>
     <string name="glance_house_source_label_cast">Google Cast</string>
     <string name="google_home_sign_in">Sign in to Google Home</string>
     <string name="google_home_sign_in_description">Show timers from your Google Home and Nest speakers. Works on home Wi-Fi only and uses an unofficial Google API.</string>

@@ -1,0 +1,684 @@
+/*
+ * Copyright (c) 2024, Lawnchair
+ * Copyright (c) 2026 dawnofwar911 (Origami / Enhanced Glance changes)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+
+package dev.dawnofwar911.enhancedglance
+
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.ListItemColors
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+
+/*
+ * Origami's preference components (lawnchair/ui/preferences/components: PreferenceLayout,
+ * PreferenceScaffold, TopBar, PreferenceGroup, PreferenceTemplate, SwitchPreference,
+ * ClickablePreference, PreferenceCategory, SliderPreference, ListPreference, MainSwitchPreference,
+ * WarningPreference), trimmed to what these settings use: rows are Material 3 segmented list items
+ * on surfaceContainer, grouped into rounded cards under a primary-coloured heading, under a large
+ * collapsing top bar. Enhanced Glance adds an optional icon at the start of every row.
+ */
+
+/** True on the unfolded Fold (and tablets), where the settings show as two panes. */
+internal val LocalIsExpandedScreen = compositionLocalOf { false }
+
+/** True for a top-level page shown in the right pane, where there is nothing to go back to. */
+internal val LocalHideBackArrow = compositionLocalOf { false }
+
+/**
+ * One settings page: Origami's PreferenceLayout (Scaffold, large collapsing title, or a pinned
+ * small one on a large screen) with a scrolling column of groups.
+ */
+@Composable
+internal fun SettingsPage(
+    label: String,
+    backArrowVisible: Boolean = !LocalHideBackArrow.current,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val expanded = LocalIsExpandedScreen.current
+    val scrollBehavior = if (expanded) {
+        TopAppBarDefaults.pinnedScrollBehavior()
+    } else {
+        TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    }
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            val navigationIcon: @Composable () -> Unit = {
+                if (backArrowVisible) {
+                    Box(Modifier.padding(horizontal = 4.dp)) {
+                        FilledTonalIconButton(
+                            onClick = { back?.onBackPressed() },
+                            shapes = IconButtonDefaults.shapes(),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            ),
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.settings_back))
+                        }
+                    }
+                }
+            }
+            val actionsRow: @Composable RowScope.() -> Unit = {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) { actions() }
+            }
+            if (expanded) {
+                TopAppBar(
+                    title = { Text(label, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    navigationIcon = navigationIcon,
+                    actions = actionsRow,
+                    scrollBehavior = scrollBehavior,
+                    colors = TopAppBarDefaults.topAppBarColors().copy(
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
+                )
+            } else {
+                LargeTopAppBar(
+                    title = { Text(label, fontWeight = FontWeight.Medium) },
+                    navigationIcon = navigationIcon,
+                    actions = actionsRow,
+                    scrollBehavior = scrollBehavior,
+                    colors = TopAppBarDefaults.topAppBarColors().copy(
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    ),
+                )
+            }
+        },
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(top = padding.calculateTopPadding())
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            content()
+            Spacer(Modifier.height(padding.calculateBottomPadding() + 16.dp))
+        }
+    }
+}
+
+/** Origami's PreferenceGroup: a heading, then the rows in one rounded card, then a note. */
+@Composable
+internal fun PreferenceGroup(
+    heading: String? = null,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier) {
+        PreferenceGroupHeading(heading)
+        Column(
+            Modifier
+                .padding(horizontal = 16.dp)
+                .clip(MaterialTheme.shapes.large),
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+        ) { content() }
+        if (description != null) PreferenceGroupDescription(description)
+    }
+}
+
+@Composable
+internal fun PreferenceGroupHeading(heading: String?) {
+    if (heading != null) {
+        Column(
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .height(48.dp)
+                .padding(horizontal = 32.dp)
+                .fillMaxWidth(),
+        ) {
+            Text(
+                text = heading,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+    } else {
+        Spacer(Modifier.requiredHeight(8.dp))
+    }
+}
+
+/** The small note under a group (Origami's PreferenceGroupDescription). */
+@Composable
+internal fun PreferenceGroupDescription(text: String) {
+    Row(Modifier.padding(start = 32.dp, end = 32.dp, top = 12.dp)) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+internal fun segmentedColors(container: Color = MaterialTheme.colorScheme.surfaceContainer): ListItemColors =
+    ListItemDefaults.segmentedColors(
+        containerColor = container,
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+        supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
+/** Origami's PreferenceTemplate: one segmented row, clickable when [onClick] is set. */
+@Composable
+internal fun PreferenceTemplate(
+    title: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    description: (@Composable () -> Unit)? = null,
+    startWidget: (@Composable () -> Unit)? = null,
+    endWidget: (@Composable () -> Unit)? = null,
+    shapes: ListItemShapes = ListItemDefaults.shapes(),
+    colors: ListItemColors = segmentedColors(),
+    onClick: (() -> Unit)? = null,
+) {
+    val titleContent = @Composable {
+        CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleMedium) { title() }
+    }
+    val descriptionContent = description?.let {
+        @Composable { CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.bodyMedium) { it() } }
+    }
+    if (onClick == null) {
+        SegmentedListItem(
+            content = titleContent,
+            shapes = shapes,
+            modifier = modifier,
+            enabled = enabled,
+            leadingContent = startWidget,
+            trailingContent = endWidget,
+            supportingContent = descriptionContent,
+            verticalAlignment = Alignment.CenterVertically,
+            colors = colors,
+        )
+    } else {
+        SegmentedListItem(
+            onClick = onClick,
+            content = titleContent,
+            shapes = shapes,
+            modifier = modifier,
+            enabled = enabled,
+            leadingContent = startWidget,
+            trailingContent = endWidget,
+            supportingContent = descriptionContent,
+            verticalAlignment = Alignment.CenterVertically,
+            colors = colors,
+        )
+    }
+}
+
+/** The icon at the start of a row, in a 32 dp box as Origami's PreferenceCategory draws it. */
+@Composable
+internal fun RowIcon(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(32.dp)) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = tint)
+    }
+}
+
+private fun iconWidget(icon: ImageVector?): (@Composable () -> Unit)? {
+    if (icon == null) return null
+    return { RowIcon(icon) }
+}
+
+/** Origami's Switch with the check / cross in its thumb. */
+@Composable
+internal fun SettingsSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, enabled: Boolean = true, modifier: Modifier = Modifier) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
+        modifier = modifier.height(24.dp),
+        thumbContent = {
+            Icon(
+                if (checked) Icons.Filled.Check else Icons.Filled.Close,
+                contentDescription = null,
+                modifier = Modifier.size(SwitchDefaults.IconSize),
+            )
+        },
+    )
+}
+
+/**
+ * Origami's SwitchPreference. With [onClick] it is two targets: the row opens a page and the
+ * switch, behind a divider, turns the thing on or off.
+ */
+@Composable
+internal fun SwitchPreference(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    icon: ImageVector? = null,
+    description: String? = null,
+    enabled: Boolean = true,
+    onClick: (() -> Unit)? = null,
+) {
+    PreferenceTemplate(
+        title = { Text(label) },
+        enabled = enabled,
+        description = description?.let { { Text(it) } },
+        startWidget = iconWidget(icon),
+        endWidget = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onClick != null) VerticalDivider(Modifier.height(32.dp))
+                SettingsSwitch(
+                    checked = checked,
+                    onCheckedChange = onCheckedChange,
+                    enabled = enabled,
+                    modifier = Modifier.padding(start = if (onClick != null) 12.dp else 0.dp),
+                )
+            }
+        },
+        onClick = { if (onClick != null) onClick() else onCheckedChange(!checked) },
+    )
+}
+
+/** Origami's ClickablePreference, with an icon and an optional widget at the end. */
+@Composable
+internal fun ClickablePreference(
+    label: String,
+    icon: ImageVector? = null,
+    subtitle: String? = null,
+    enabled: Boolean = true,
+    endWidget: (@Composable () -> Unit)? = null,
+    onClick: (() -> Unit)?,
+) {
+    PreferenceTemplate(
+        title = { Text(label) },
+        enabled = enabled,
+        description = subtitle?.let { { Text(it) } },
+        startWidget = iconWidget(icon),
+        endWidget = endWidget,
+        onClick = onClick,
+    )
+}
+
+/** Origami's PreferenceCategory: an icon, a name and a summary, opening a page. */
+@Composable
+internal fun PreferenceCategory(
+    label: String,
+    icon: ImageVector,
+    description: String?,
+    isSelected: Boolean = false,
+    onNavigate: () -> Unit,
+) {
+    PreferenceTemplate(
+        title = {
+            Text(label, color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+        },
+        description = description?.let { { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
+        startWidget = {
+            RowIcon(icon, tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        },
+        colors = segmentedColors(
+            if (isSelected) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer,
+        ),
+        onClick = onNavigate,
+    )
+}
+
+/** Origami's SliderPreference: the name and value on one line, the slider under them. */
+@Composable
+internal fun SliderPreference(
+    label: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    step: Float,
+    valueText: (Float) -> String,
+    icon: ImageVector? = null,
+    onChange: (Float) -> Unit,
+) {
+    var current by remember(value) { mutableFloatStateOf(value.coerceIn(valueRange.start, valueRange.endInclusive)) }
+    val steps = if (step <= 0f) 0 else (((valueRange.endInclusive - valueRange.start) / step).roundToInt() - 1).coerceAtLeast(0)
+    fun snap(v: Float) = if (step <= 0f) v else ((v - valueRange.start) / step).roundToInt() * step + valueRange.start
+    PreferenceTemplate(
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(label, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                Text(
+                    valueText(snap(current)),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        startWidget = iconWidget(icon),
+        description = {
+            Slider(
+                value = current,
+                onValueChange = { current = it },
+                onValueChangeFinished = { onChange(snap(current)) },
+                valueRange = valueRange,
+                steps = steps,
+                modifier = Modifier.padding(top = 2.dp, bottom = 8.dp).height(24.dp),
+            )
+        },
+    )
+}
+
+/** An Int slider (see [SliderPreference]). */
+@Composable
+internal fun IntSliderPreference(
+    label: String,
+    value: Int,
+    range: IntRange,
+    step: Int = 1,
+    valueText: (Int) -> String,
+    icon: ImageVector? = null,
+    onChange: (Int) -> Unit,
+) {
+    SliderPreference(
+        label = label,
+        value = value.toFloat(),
+        valueRange = range.first.toFloat()..range.last.toFloat(),
+        step = step.toFloat(),
+        valueText = { valueText(it.roundToInt()) },
+        icon = icon,
+    ) { onChange(it.roundToInt()) }
+}
+
+/** Origami's ListPreference: the row shows the choice; tapping opens a sheet of radio buttons. */
+@Composable
+internal fun ListPreference(
+    label: String,
+    options: List<Pair<String, String>>,
+    selected: String,
+    icon: ImageVector? = null,
+    description: String? = null,
+    onSelect: (String) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val current = options.firstOrNull { it.first == selected }?.second ?: options.firstOrNull()?.second
+    ClickablePreference(
+        label = label,
+        icon = icon,
+        subtitle = listOfNotNull(current, description).joinToString("\n"),
+    ) { open = true }
+    if (open) {
+        ChoiceSheet(label, options, selected, onDismiss = { open = false }) {
+            onSelect(it)
+            open = false
+        }
+    }
+}
+
+/** The bottom sheet of radio buttons behind a [ListPreference]. */
+@Composable
+internal fun ChoiceSheet(
+    title: String,
+    options: List<Pair<String, String>>,
+    selected: String,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.padding(bottom = 16.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                options.forEach { (value, text) ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .selectable(selected = value == selected, onClick = { onSelect(value) })
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = value == selected, onClick = null, modifier = Modifier.padding(8.dp))
+                        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A row listing the chosen options; tapping opens a sheet of checkboxes with Cancel / OK. */
+@Composable
+internal fun MultiChoicePreference(
+    label: String,
+    options: List<Pair<String, String>>,
+    selected: Set<String>,
+    none: String,
+    icon: ImageVector? = null,
+    summary: String? = null,
+    onSave: (Set<String>) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val labels = options.filter { it.first in selected }.map { it.second }
+    ClickablePreference(label = label, icon = icon, subtitle = summary ?: labels.joinToString().ifEmpty { none }) {
+        if (options.isNotEmpty()) open = true
+    }
+    if (open) {
+        var picked by remember { mutableStateOf(selected) }
+        ModalBottomSheet(onDismissRequest = { open = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            Column(Modifier.padding(bottom = 16.dp)) {
+                Text(label, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    options.forEach { (value, text) ->
+                        val checked = value in picked
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { picked = if (checked) picked - value else picked + value }
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(8.dp))
+                            Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    OutlinedButton(onClick = { open = false }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                    Spacer(Modifier.size(8.dp))
+                    Button(onClick = {
+                        onSave(picked)
+                        open = false
+                    }) { Text(stringResource(android.R.string.ok)) }
+                }
+            }
+        }
+    }
+}
+
+/** A row that edits one line of text in a dialog. */
+@Composable
+internal fun TextFieldPreference(
+    label: String,
+    summary: String,
+    initial: String,
+    icon: ImageVector? = null,
+    onSave: (String) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    ClickablePreference(label = label, icon = icon, subtitle = summary) { open = true }
+    if (open) {
+        var text by remember { mutableStateOf(initial) }
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(label) },
+            text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onSave(text.trim())
+                    open = false
+                }) { Text(stringResource(android.R.string.ok)) }
+            },
+            dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.cancel)) } },
+        )
+    }
+}
+
+@Composable
+internal fun ConfirmDialog(text: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { Text(text) },
+        confirmButton = {
+            TextButton(onClick = {
+                onConfirm()
+                onDismiss()
+            }) { Text(stringResource(android.R.string.ok)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+    )
+}
+
+/** Origami's WarningPreference: an error-coloured note with a warning icon. */
+@Composable
+internal fun WarningPreference(text: String, onClick: (() -> Unit)? = null) {
+    PreferenceTemplate(
+        title = {
+            CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.bodyMedium) {
+                Text(text, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        startWidget = { RowIcon(Icons.Rounded.Warning, tint = MaterialTheme.colorScheme.error) },
+        onClick = onClick,
+    )
+}
+
+/**
+ * Origami's MainSwitchPreference: a pill-shaped switch row at the top of a page that turns the
+ * whole thing on, in primaryContainer while on; [content] shows only while it is on.
+ */
+@Composable
+internal fun MainSwitchPreference(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    description: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        SegmentedListItem(
+            onClick = { onCheckedChange(!checked) },
+            selected = checked,
+            shapes = ListItemDefaults.shapes().copy(
+                shape = MaterialTheme.shapes.medium,
+                selectedShape = MaterialTheme.shapes.extraLarge,
+                pressedShape = CircleShape,
+                focusedShape = CircleShape,
+                hoveredShape = CircleShape,
+            ),
+            trailingContent = {
+                SettingsSwitch(checked = checked, onCheckedChange = onCheckedChange, modifier = Modifier.padding(16.dp))
+            },
+            colors = ListItemDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
+        ) {
+            Text(label, style = MaterialTheme.typography.titleMedium)
+        }
+    }
+    if (description != null) {
+        Row(Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp)) {
+            Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    AnimatedVisibility(
+        visible = checked,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically(),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    }
+}
