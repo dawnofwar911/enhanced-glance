@@ -34,6 +34,7 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButton
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCast
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceHomeAssistant
+import dev.dawnofwar911.enhancedglance.smartspace.glance.NowPlayingMatch
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceImages
 import dev.dawnofwar911.enhancedglance.smartspace.glance.HomeAssistantCredentials
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
@@ -308,32 +309,15 @@ class NowPlayingProvider(context: Context) :
         playing: Boolean,
         playingCount: Int,
     ): String? {
-        val n = GlanceHomeAssistant::normalize
-        val phoneTitle = n(phone.title)
-        val phoneArtist = n(phone.artist)
-        val houseApp = n(app)
-        val houseDevice = n(device)
-        val why = run {
-            if (phoneTitle.isNotEmpty() && n(title) == phoneTitle) {
-                val pa = n(artist)
-                if (phoneArtist.isEmpty() || pa.isEmpty() || phoneArtist == pa || phoneArtist.contains(pa) || pa.contains(phoneArtist)) {
-                    return@run "same track"
-                }
-            }
-            if (!phone.remote) return@run null
-            // Every name the session goes by: its title, artist, app labels and other metadata.
-            val sessionNames = (listOfNotNull(phone.title?.toString(), phone.artist?.toString()) + phone.apps + phone.extras)
-                .map { n(it) }.filter { it.isNotEmpty() }
-            when {
-                houseApp.isNotEmpty() && houseApp in sessionNames -> "remote session names the cast app"
-                houseDevice.isNotEmpty() && sessionNames.any { it == houseDevice || it.contains(houseDevice) } ->
-                    "remote session names the device"
-                houseApp.isNotEmpty() && phone.packageName != null && n(phone.packageName).contains(houseApp) ->
-                    "remote session of the same package"
-                playing && playingCount == 1 -> "remote session, only device playing"
-                else -> null
-            }
-        }
+        val session = NowPlayingMatch.Session(
+            title = phone.title,
+            artist = phone.artist,
+            packageName = phone.packageName,
+            apps = phone.apps,
+            remote = phone.remote,
+            extras = phone.extras,
+        )
+        val why = NowPlayingMatch.why(session, title, artist, app, device, playing, playingCount)
         logCompare(phone, title, artist, app, device, why)
         return why
     }

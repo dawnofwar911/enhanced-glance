@@ -25,36 +25,73 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import dev.dawnofwar911.enhancedglance.R
+import dev.dawnofwar911.enhancedglance.launcher.GlanceBundles
 import dev.dawnofwar911.enhancedglance.launcher.LauncherFeed
 import dev.dawnofwar911.enhancedglance.launcher.LauncherIntents
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButton
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButtons
+import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Enhanced Glance: a button on a widget card (a posted card's action1/action2, a house player's
  * play/pause/next). Origami presses it from its own view and shows its confirm dialog there; a
  * widget can only open an activity, so this one does both: the confirm dialog when the button
  * asks for one, else it presses straight away and closes without showing anything.
+ *
+ * The cards are read asynchronously ([LauncherFeed.targetsAsync]): on a cold start that is a
+ * render from caches of up to 4 s, which must not block the main thread. The activity is
+ * translucent and shows nothing while it loads, then acts and finishes.
+ *
+ * Buttons are found by the card's id and the button's stable id (GlanceBundles.buttonIds), as in
+ * GlanceActionReceiver and the API's performAction, so a re-rank or a card update between the
+ * render and the tap can't press another button.
  */
 class GlanceButtonActivity : Activity() {
 
+    private val scope = MainScope()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent.getBooleanExtra(EXTRA_OPEN, false)) {
-            open(intent.getStringExtra(EXTRA_TARGET))
+        val targetId = intent.getStringExtra(EXTRA_TARGET)
+        if (targetId == null) {
             finish()
             return
         }
-        val button = find(intent)
-        if (button == null) {
-            finish()
-            return
+        val open = intent.getBooleanExtra(EXTRA_OPEN, false)
+        val buttonId = intent.getStringExtra(EXTRA_BUTTON)
+        scope.launch {
+            val target = runCatching { LauncherFeed.targetsAsync(this@GlanceButtonActivity) }
+                .getOrDefault(emptyList())
+                .firstOrNull { it.id == targetId }
+            if (isFinishing || isDestroyed) return@launch
+            if (open) {
+                open(targetId, target)
+                finish()
+                return@launch
+            }
+            val button = target?.let { t -> buttonId?.let { GlanceBundles.findButton(t, it) } }
+            if (button == null) {
+                finish()
+                return@launch
+            }
+            if (!button.confirm) {
+                GlanceButtons.press(this@GlanceButtonActivity, button)
+                finish()
+                return@launch
+            }
+            confirm(button)
         }
-        if (!button.confirm) {
-            GlanceButtons.press(this, button)
-            finish()
-            return
-        }
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private fun confirm(button: GlanceButton) {
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle(getString(R.string.glance_button_confirm_title, button.label))
             .setPositiveButton(button.label) { _, _ -> GlanceButtons.press(this, button, confirmed = true) }
@@ -68,9 +105,7 @@ class GlanceButtonActivity : Activity() {
      * stack's template, which is this activity). Opens what the card opens in the other modes: its
      * own action, else the calendar for the date card.
      */
-    private fun open(targetId: String?) {
-        targetId ?: return
-        val target = LauncherFeed.targets(this).firstOrNull { it.id == targetId }
+    private fun open(targetId: String, target: SmartspaceTarget?) {
         val action = target?.let { t -> listOfNotNull(t.headerAction, t.baseAction).firstOrNull { it.pendingIntent != null || it.intent != null } }
         when {
             target != null && action != null -> LauncherIntents.run(this, target, action)
@@ -79,16 +114,10 @@ class GlanceButtonActivity : Activity() {
         }
     }
 
-    private fun find(intent: Intent): GlanceButton? {
-        val targetId = intent.getStringExtra(EXTRA_TARGET) ?: return null
-        val index = intent.getIntExtra(EXTRA_INDEX, -1)
-        val target = LauncherFeed.targets(this).firstOrNull { it.id == targetId } ?: return null
-        return target.glanceButtons.getOrNull(index)
-    }
-
     companion object {
         const val EXTRA_TARGET = "glance_button_target"
-        const val EXTRA_INDEX = "glance_button_index"
+        /** The button's stable id (GlanceBundles.buttonIds), never its position. */
+        const val EXTRA_BUTTON = "glance_button_id"
         const val EXTRA_OPEN = "glance_open"
         private const val REQUEST_TEMPLATE = 0x5743
 
@@ -110,23 +139,23 @@ class GlanceButtonActivity : Activity() {
             .putExtra(EXTRA_TARGET, targetId)
             .putExtra(EXTRA_OPEN, true)
 
-        /** Stack swipe: the fill-in for the button [index] of the card [targetId]. */
-        fun buttonFillIn(targetId: String, index: Int): Intent = Intent()
-            .setData(Uri.parse("enhancedglance://button/${Uri.encode(targetId)}/$index"))
+        /** Stack swipe: the fill-in for the button [buttonId] of the card [targetId]. */
+        fun buttonFillIn(targetId: String, buttonId: String): Intent = Intent()
+            .setData(Uri.parse("enhancedglance://button/${Uri.encode(targetId)}/${Uri.encode(buttonId)}"))
             .putExtra(EXTRA_TARGET, targetId)
-            .putExtra(EXTRA_INDEX, index)
+            .putExtra(EXTRA_BUTTON, buttonId)
 
-        fun intent(context: Context, targetId: String, index: Int): Intent =
+        fun intent(context: Context, targetId: String, buttonId: String): Intent =
             Intent(context, GlanceButtonActivity::class.java)
-                .setData(Uri.parse("enhancedglance://button/${Uri.encode(targetId)}/$index"))
+                .setData(Uri.parse("enhancedglance://button/${Uri.encode(targetId)}/${Uri.encode(buttonId)}"))
                 .putExtra(EXTRA_TARGET, targetId)
-                .putExtra(EXTRA_INDEX, index)
+                .putExtra(EXTRA_BUTTON, buttonId)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
 
-        fun pending(context: Context, targetId: String, index: Int): PendingIntent = PendingIntent.getActivity(
+        fun pending(context: Context, targetId: String, buttonId: String): PendingIntent = PendingIntent.getActivity(
             context,
-            (targetId.hashCode() * 31 + index) and 0x7fffffff,
-            intent(context, targetId, index),
+            "$targetId/$buttonId".hashCode() and 0x7fffffff,
+            intent(context, targetId, buttonId),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     }

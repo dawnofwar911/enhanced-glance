@@ -22,3 +22,6 @@ okhttp = "com.squareup.okhttp3:okhttp:5.5.1"
 # Swipe test widget only: writes Remote Compose documents for RemoteViews(DrawInstructions)
 # (maven.google.com, androidx.compose.remote, alpha). The player is the system's own copy.
 compose-remote-creation = "androidx.compose.remote:remote-creation-android:1.0.0-alpha26"
+# Unit tests (JVM, app/src/test): the pure logic (classifiers, ranker, timers, matchers).
+junit = "junit:junit:4.13.2"
+mockito-core = "org.mockito:mockito-core:5.14.2"

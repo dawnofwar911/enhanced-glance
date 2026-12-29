@@ -1,6 +1,7 @@
 name: Enhanced Glance build
 
-# Builds the signed Enhanced Glance APK (package dev.dawnofwar911.enhancedglance).
+# Builds the signed Enhanced Glance APK (package dev.dawnofwar911.enhancedglance), after the JVM
+# unit tests (:app:testDebugUnitTest) and lint (:app:lintDebug; findings are summarised, not fatal).
 # - Every pull request and push to main: APK attached to the run as an artifact.
 # - Every push to main: APK also published to the rolling "glance-nightly" pre-release,
 #   so the phone (or Obtainium) can always grab the latest build from one link.
@@ -59,6 +60,38 @@ jobs:
             } > keystore.properties
             echo "Signing with the committed CI key (signing/)"
           fi
+
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest
+
+      - name: Lint
+        run: ./gradlew :app:lintDebug
+
+      - name: Lint summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import collections, os, xml.etree.ElementTree as ET
+          path = "app/build/reports/lint-results-debug.xml"
+          if not os.path.exists(path):
+              print("No lint report"); raise SystemExit
+          issues = ET.parse(path).getroot().findall("issue")
+          by = collections.Counter((i.get("severity"), i.get("id")) for i in issues)
+          lines = [f"Lint: {len(issues)} issues"] + [f"- {n} x {sev} {iid}" for (sev, iid), n in by.most_common(25)]
+          print("\n".join(lines))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("\n".join(lines) + "\n")
+          PY
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: reports-${{ github.run_number }}
+          path: |
+            app/build/reports/tests/
+            app/build/test-results/
+            app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
 
       - name: Build APK
         run: ./gradlew :app:assembleRelease

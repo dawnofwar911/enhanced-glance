@@ -74,6 +74,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.dawnofwar911.enhancedglance.launcher.GlanceHostTrust
 import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.Preferences
 import dev.dawnofwar911.enhancedglance.launcher.GlanceSmartspacer
@@ -120,6 +121,7 @@ class SettingsActivity : ComponentActivity() {
                     val tick by resumed.collectAsState()
                     var page by remember { mutableStateOf(Page.MAIN) }
                     BackHandler(enabled = page != Page.MAIN) { page = Page.MAIN }
+                    HostKeyRequestDialog()
                     when (page) {
                         Page.MAIN -> MainScreen(tick, onPinWidget = ::pinWidget, onFootballTeams = { page = Page.FOOTBALL })
                         Page.FOOTBALL -> FootballTeamsScreen()
@@ -572,6 +574,26 @@ private fun ApiSection() {
             dismissButton = { TextButton(onClick = { confirmNewKey = false }) { Text(stringResource(android.R.string.cancel)) } },
         )
     }
+}
+
+/**
+ * set_host_key from a launcher that isn't on the trusted list (docs/LAUNCHER_API.md, section 11):
+ * asked once, on the next settings open. Allow stores its key and remembers the app (by package
+ * and signing certificate); Don't allow remembers the no.
+ */
+@Composable
+private fun HostKeyRequestDialog() {
+    val context = LocalContext.current
+    val trust = remember { GlanceHostTrust.get(context) }
+    val request by trust.pending.collectAsState()
+    val r = request ?: return
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text(stringResource(R.string.glance_api_host_request_title, r.label)) },
+        text = { Text(stringResource(R.string.glance_api_host_request_text, r.label, r.packageName)) },
+        confirmButton = { TextButton(onClick = { trust.answer(allow = true) }) { Text(stringResource(R.string.glance_api_host_request_allow)) } },
+        dismissButton = { TextButton(onClick = { trust.answer(allow = false) }) { Text(stringResource(R.string.glance_api_host_request_deny)) } },
+    )
 }
 
 /** Origami's football teams picker, simplified: your teams in order, and ESPN search to add more. */

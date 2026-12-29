@@ -23,7 +23,6 @@ import android.os.Handler
 import android.os.Looper
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButton
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButtons
-import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCardStore
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
 import dev.dawnofwar911.enhancedglance.widget.GlanceButtonActivity
@@ -85,7 +84,7 @@ class GlanceProviderService : Service() {
                 val context = this@GlanceProviderService
                 when (val resolved = resolve(targetId, actionId)) {
                     is Resolved.Button -> Bundle().apply {
-                        putParcelable(GlanceBundles.KEY_PENDING_INTENT, GlanceButtonActivity.pending(context, targetId, resolved.index))
+                        putParcelable(GlanceBundles.KEY_PENDING_INTENT, GlanceButtonActivity.pending(context, targetId, resolved.buttonId))
                         putString(KEY_KIND, KIND_BUTTON)
                     }
                     is Resolved.Action -> LauncherIntents.pendingFor(context, resolved.target, resolved.action)?.let { pi ->
@@ -128,7 +127,7 @@ class GlanceProviderService : Service() {
 
     private sealed interface Resolved {
         class Action(val target: SmartspaceTarget, val action: SmartspaceAction) : Resolved
-        class Button(val target: SmartspaceTarget, val index: Int, val button: GlanceButton) : Resolved
+        class Button(val target: SmartspaceTarget, val index: Int, val button: GlanceButton, val buttonId: String) : Resolved
     }
 
     /**
@@ -150,14 +149,18 @@ class GlanceProviderService : Service() {
             GlanceBundles.buttonIds(buttons).indexOf(actionId)
         }
         val button = buttons.getOrNull(index) ?: return null
-        return Resolved.Button(target, index, button)
+        val buttonId = GlanceBundles.buttonIds(buttons).getOrNull(index) ?: return null
+        return Resolved.Button(target, index, button, buttonId)
     }
 
     private fun perform(targetId: String?, actionId: String?, activityOptions: Bundle?): Boolean {
         enforce()
         if (targetId == null || actionId == null) return false
         if (targetId == HOST_TARGET) {
-            return actionId == ACTION_SET_HOST_KEY && withOurIdentity { setHostKey(activityOptions) }
+            if (actionId != ACTION_SET_HOST_KEY) return false
+            // Who is asking, read before the identity is cleared: READ_GLANCE alone may not set a key.
+            val uid = Binder.getCallingUid()
+            return withOurIdentity { setHostKey(uid, activityOptions) }
         }
         return withOurIdentity {
             when (val resolved = resolve(targetId, actionId)) {
@@ -175,16 +178,18 @@ class GlanceProviderService : Service() {
     }
 
     /**
-     * set_host_key (docs/LAUNCHER_API.md): the launcher hands over its own GLANCE_POST key, so the
-     * same key posts to both. An empty key clears it. Returns true when stored.
+     * set_host_key (docs/LAUNCHER_API.md, section 11): the launcher hands over its own GLANCE_POST
+     * key, so the same key posts to both. An empty key clears it. Only a trusted caller's key is
+     * stored straight away (Origami with its signing certificate, or an app the user allowed);
+     * any other caller's waits for the user's answer in settings ([GlanceHostTrust]). Returns true
+     * when stored or cleared.
      */
-    private fun setHostKey(options: Bundle?): Boolean {
+    private fun setHostKey(uid: Int, options: Bundle?): Boolean {
         options ?: return false
         val key = runCatching { options.getString(EXTRA_HOST_KEY) }.getOrNull()?.trim() ?: return false
         if (key.length > MAX_HOST_KEY_LENGTH) return false
         val name = runCatching { options.getString(EXTRA_HOST_NAME) }.getOrNull()?.trim().orEmpty().take(MAX_HOST_NAME_LENGTH)
-        GlanceCardStore.get(this).setHostKey(key, name)
-        return true
+        return GlanceHostTrust.get(this).setHostKey(uid, key, name)
     }
 
     /** The manifest already guards binding; this also covers a binder handed on to another app. */

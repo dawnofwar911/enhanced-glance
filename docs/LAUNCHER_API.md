@@ -494,10 +494,30 @@ provider.performActionWithOptions("__host__", "set_host_key", Bundle().apply {
 | `dev.dawnofwar911.glance.host_name` | String | The launcher's name for Enhanced Glance's settings ("Using Origami's key"). Up to 40 characters. |
 
 - **Returns** `true` when stored (or cleared); `false` when the options or the key extra are
-  missing, the key is too long, or `actionId` under `"__host__"` is anything else. A provider
-  older than this change also returns `false` (`"__host__"` is no card), so a launcher needn't check
-  versions first.
-- **Who may call it**: only callers that pass the same `READ_GLANCE` check as every other method.
+  missing, the key is too long, `actionId` under `"__host__"` is anything else, the caller is
+  not trusted (below), or the key is waiting for the user's answer. A provider older than this
+  change also returns `false` (`"__host__"` is no card), so a launcher needn't check versions
+  first. A launcher simply sends it again after each bind, as Origami does.
+- **Who may call it**: `READ_GLANCE` is needed, as for every method, but is not enough, since a
+  stored key lets broadcasts carrying it post cards. The caller is checked with
+  `Binder.getCallingUid()`:
+  - **Trusted without asking**: Origami, package `dev.dawnofwar911.foldlauncher`, signed with
+    its CI certificate, SHA-256
+    `C7:77:03:D6:AC:E6:DE:1F:3A:4D:9F:18:7D:47:64:98:70:20:54:F7:AC:03:49:F4:EB:3D:E2:6B:D9:EA:DB:2E`
+    (checked with `PackageManager.hasSigningCertificate`, so a rotated key's lineage counts).
+    Source: the committed CI keystore `fold/signing/fold-ci.p12` in dawnofwar911/origami (alias
+    `fold`, CN=Fold Launcher CI, O=dawnofwar911; see `fold/signing/README.md` there), matched
+    against the APK signing block of the `fold-nightly` release built from main @ `1514705`
+    (2026-12-29). The list is `HostKeyPolicy.TRUSTED`; if Origami moves to its private
+    `KEYSTORE` secret, that certificate's hash is added there.
+  - **Any other caller** (another launcher, an Origami build with a different key or package
+    such as `.debug`): the key is held, the call returns `false`, and the next time Enhanced
+    Glance's settings open they ask once: "*App* wants to share its Glance key. Allow?". Allow
+    stores the key and remembers the app by package and signing certificate, so its later calls
+    store straight away; Don't allow remembers the no, and its later calls return `false` without
+    asking. A newer request from an unanswered app replaces the held one.
+  - **Clearing** (`""`): a trusted or allowed caller, or the app whose key is stored now. Nobody
+    else can clear another app's key.
 - **Storage**: in Enhanced Glance's private app storage, kept the same way as its own key (which is
   stored unencrypted in private preferences); never logged.
 - **Which keys work** (the open receiver, both action names, post and remove):
@@ -512,6 +532,20 @@ provider.performActionWithOptions("__host__", "set_host_key", Bundle().apply {
 - The stored key stays after the launcher unbinds; the launcher clears it by sending `""`.
 
 ## Changelog
+
+### set_host_key caller check, stable button ids (2026-12-29)
+
+Additive, no AIDL change.
+
+- **`set_host_key` is restricted.** `READ_GLANCE` alone no longer stores a key: Origami signed
+  with its CI certificate is trusted; any other caller's key waits for a one-time confirmation in
+  Enhanced Glance's settings and the call returns `false` until then. Section 11.
+- **Button PendingIntents carry the button's id.** The `pendingIntent` on a button Bundle and the
+  one `getActionIntent` returns for a button now name the button by its stable `id`, not its
+  position, so a card that changed between the read and the tap can't press another button.
+- **Change notifications cover pictures and buttons.** The generation now also bumps when an
+  icon or bold visual changes what it shows (a new weather icon at the same temperature, album
+  art replacing the placeholder) and when a button's url, confirm or target changes.
 
 ### v1 final + set_host_key (2026-12-29)
 
