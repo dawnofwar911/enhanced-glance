@@ -26,9 +26,9 @@ import kotlinx.coroutines.runBlocking
 
 /**
  * Wakes the live service when a shown session's live window opens (five minutes before it).
- * With "Alarms & reminders" allowed this is an exact alarm, which Android counts as a reason to
- * start a foreground service from the background; without it, an inexact one, and the start
- * may be refused (the refresh job then keeps the card current instead).
+ * An exact alarm (USE_EXACT_ALARM, as live football uses), which Android counts as a reason to
+ * start a foreground service from the background. Should exact alarms ever be unavailable, an
+ * inexact one, and the start may be refused (the refresh job then keeps the card current).
  */
 object F1LiveAlarm {
     fun canExact(context: Context): Boolean = context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true

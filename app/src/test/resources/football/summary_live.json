@@ -1,0 +1,50 @@
+{
+ "header": {
+  "id": "401879186",
+  "league": {
+   "slug": "eng.1",
+   "abbreviation": "Premier League",
+   "shortName": "Premier League"
+  },
+  "competitions": [
+   {
+    "date": "2026-12-29T19:30Z",
+    "status": {
+     "displayClock": "23'",
+     "period": 1,
+     "type": {
+      "id": "25",
+      "name": "STATUS_FIRST_HALF",
+      "state": "in",
+      "completed": false,
+      "description": "First Half",
+      "detail": "23'",
+      "shortDetail": "23'",
+      "statusPrimary": "23'"
+     },
+     "displayPeriod": "1st"
+    },
+    "competitors": [
+     {
+      "homeAway": "home",
+      "score": "1",
+      "team": {
+       "id": "367",
+       "displayName": "Tottenham Hotspur",
+       "shortDisplayName": "Spurs"
+      }
+     },
+     {
+      "homeAway": "away",
+      "score": "0",
+      "team": {
+       "id": "331",
+       "displayName": "Brighton & Hove Albion",
+       "shortDisplayName": "Brighton"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}
