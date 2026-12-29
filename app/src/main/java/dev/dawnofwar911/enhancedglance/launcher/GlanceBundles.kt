@@ -102,12 +102,14 @@ object GlanceBundles {
     /**
      * The stable ids of a card's buttons, in order: unique within the card, the same on every
      * render while the card shows the same buttons. Posted cards: "button.action1"/"button.action2";
-     * Cast: "button.cast.play|pause|next"; Home Assistant: "button.ha.<service>".
+     * Cast: "button.cast.play|pause|next"; Home Assistant: "button.ha.<service>"; the phone's own
+     * media session: "button.media.play|pause|next".
      */
     fun buttonIds(buttons: List<GlanceButton>): List<String> {
         val seen = HashSet<String>()
         return buttons.mapIndexed { i, b ->
             val base = BUTTON_ID_PREFIX + when {
+                b.media != null -> "media." + b.media.command.name.lowercase(Locale.ROOT)
                 b.cast != null -> "cast." + b.cast.command.name.lowercase(Locale.ROOT)
                 b.homeAssistant != null -> "ha." + b.homeAssistant.service
                 else -> "action${i + 1}"
@@ -138,9 +140,9 @@ object GlanceBundles {
                             putString(KEY_LABEL, b.label)
                             putString(KEY_URL, b.url)
                             putBoolean(KEY_CONFIRM, b.confirm)
-                            // A house player's play/pause/next (Cast or Home Assistant): no url,
-                            // pressed inside Enhanced Glance
-                            putBoolean(KEY_HOUSE, b.cast != null || b.homeAssistant != null)
+                            // A Now Playing play/pause/next (the phone's session, Cast or Home
+                            // Assistant): no url, pressed inside Enhanced Glance
+                            putBoolean(KEY_HOUSE, b.media != null || b.cast != null || b.homeAssistant != null)
                             // Opens Enhanced Glance's own confirm (when asked for) and presses it
                             putParcelable(KEY_PENDING_INTENT, GlanceButtonActivity.pending(context, t.id, i))
                         }

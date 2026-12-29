@@ -194,7 +194,7 @@ object GlanceSwipeRenderer {
             GlanceRenderer.openIntent(context, target)?.let { views.setOnClickPendingIntent(ACTION_OPEN + index, it) }
             if (target != null) {
                 target.glanceButtons.take(2).forEachIndexed { b, _ ->
-                    views.setOnClickPendingIntent(ACTION_BUTTON + index * 2 + b, GlanceButtonActivity.pending(context, target.id, b))
+                    views.setOnClickPendingIntent(ACTION_BUTTON + index * 2 + b, GlanceActionReceiver.buttonPending(context, target, b))
                 }
             }
         }

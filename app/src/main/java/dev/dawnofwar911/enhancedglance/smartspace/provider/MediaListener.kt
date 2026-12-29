@@ -84,6 +84,10 @@ class MediaListener(private val context: Context, private val onChange: (MediaLi
         tracking?.pressButton(keyCode)
     }
 
+    /** Enhanced Glance: the session a Now Playing button is for: the tracked one, else any of [packageName]'s. Main thread. */
+    fun controllerFor(packageName: String): MediaNotificationController? =
+        tracking?.takeIf { it.packageName == packageName } ?: controllers.firstOrNull { it.packageName == packageName }
+
     fun toggle() {
         Log.d(TAG, "Toggle")
         pressButton(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
@@ -129,6 +133,50 @@ class MediaListener(private val context: Context, private val onChange: (MediaLi
             if (!hasTitle()) return false
             return controller.playbackState?.state == PlaybackState.STATE_PLAYING
         }
+
+        /** Fold: one text from the session's metadata (display subtitle, album...), or null. */
+        fun getMetadataText(key: String): CharSequence? = try {
+            controller.metadata?.getText(key)
+        } catch (e: RuntimeException) {
+            null
+        }
+
+        /**
+         * Fold: true when this session plays on another device (a cast or the system's shared
+         * controls for one), so the house card for that device is the same playback.
+         */
+        val isRemote: Boolean
+            get() = try {
+                controller.playbackInfo?.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE
+            } catch (e: RuntimeException) {
+                false
+            }
+
+        /**
+         * Enhanced Glance: what the session's own transport controls allow, for the card's Play/Pause
+         * and Next buttons. A session that lists no actions still takes the media keys.
+         */
+        private val actions: Long
+            get() = runCatching { controller.playbackState?.actions }.getOrNull() ?: 0L
+
+        val isPaused: Boolean
+            get() = hasTitle() && runCatching { controller.playbackState?.state == PlaybackState.STATE_PAUSED }.getOrDefault(false)
+
+        val canPause: Boolean
+            get() = actions == 0L || actions and (PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE) != 0L
+
+        val canPlay: Boolean
+            get() = actions == 0L || actions and (PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PLAY_PAUSE) != 0L
+
+        val canNext: Boolean
+            get() = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L
+
+        /** Enhanced Glance: a Play/Pause/Next button on the phone's card, through the transport controls. */
+        fun play() = runCatching { controller.transportControls.play() }.onFailure { pressButton(KeyEvent.KEYCODE_MEDIA_PLAY) }
+
+        fun pause() = runCatching { controller.transportControls.pause() }.onFailure { pressButton(KeyEvent.KEYCODE_MEDIA_PAUSE) }
+
+        fun next() = runCatching { controller.transportControls.skipToNext() }.onFailure { pressButton(KeyEvent.KEYCODE_MEDIA_NEXT) }
 
         fun pressButton(keyCode: Int) {
             controller.dispatchMediaButtonEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))

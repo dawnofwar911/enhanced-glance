@@ -426,7 +426,10 @@ object GlanceRenderer {
         setIcon(views, R.id.support_icon, if (temp != null) header?.icon else null, null, target)
     }
 
-    /** Origami's tonal pill buttons (posted cards, house players); a tap goes to GlanceButtonActivity. */
+    /**
+     * Origami's tonal pill buttons (posted cards, Now Playing): a tap is a broadcast to
+     * GlanceActionReceiver, or GlanceButtonActivity when the button asks first (and in the stack).
+     */
     private fun bindButtons(context: Context, views: RemoteViews, target: SmartspaceTarget, colors: Colors, taps: Taps) {
         val buttons = target.glanceButtons.take(2)
         views.setViewVisibility(R.id.buttons, if (buttons.isNotEmpty()) View.VISIBLE else View.GONE)
@@ -440,7 +443,7 @@ object GlanceRenderer {
             if (taps == Taps.STACK) {
                 views.setOnClickFillInIntent(id, GlanceButtonActivity.buttonFillIn(target.id, i))
             } else {
-                views.setOnClickPendingIntent(id, GlanceButtonActivity.pending(context, target.id, i))
+                views.setOnClickPendingIntent(id, GlanceActionReceiver.buttonPending(context, target, i))
             }
         }
     }
