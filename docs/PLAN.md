@@ -114,8 +114,8 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
     - Left as is: the card is sized from the size the launcher reports; if that is off, the card's
       right edge is off by the same amount. During a swipe the outgoing and incoming cards overlap
       for about 0.1 s.
-  - **Swipe test widget** ("Enhanced Glance (swipe test)", `GlanceSwipeWidgetProvider`): see
-    "Swipe test: Remote Compose" below.
+  - **Swipe test widget**: removed 29 Dec 2026 once the main widget's Stack swipe worked; see
+    "Swipe test: Remote Compose (removed)" below.
 - **Pips**: each card carries the row of dots with its own dot lit, so the dots always match the card
   in view. Tapping a dot jumps to that card.
 - **Taps**: everything in the paged widget is a direct PendingIntent (no collection, so no fill-in
@@ -128,110 +128,27 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
 - **Background plate**: optional rounded plate drawable with adjustable alpha; text colour follows the
   wallpaper's light/dark hint by default.
 
-### Swipe test: Remote Compose (RemoteViews.DrawInstructions)
+### Swipe test: Remote Compose (removed)
 
-Checked 2026-12-29 against the platform docs, AOSP source and maven.google.com. **Feasible with
-public API and published libraries**, so it ships as a second widget for testing.
+A second widget, "Enhanced Glance (swipe test)" (`GlanceSwipeWidgetProvider`, `GlanceSwipeRenderer`,
+`db71ec5` / `ee107a4`), drew the cards as a Remote Compose document
+(`RemoteViews(RemoteViews.DrawInstructions)`, API 35+, `androidx.compose.remote:remote-creation-android`
+alpha) with host-side swipe paging, up-down or sideways (Settings → Look → Swipe direction).
+**Removed on 29 Dec 2026** at the owner's request once the main widget's Stack swipe worked: the
+provider, renderer, appwidget-provider XML, manifest receiver, strings, the Swipe direction and
+"Add the swipe test widget" rows, its lines in "Widgets on your home screen", the
+`glance_swipe_direction` pref and the Remote Compose dependency and keep rules are all gone. The
+main widget's Taps / Stack modes are unchanged. What it taught, for any later try:
 
-- **Platform API (public, API 35)**: `RemoteViews(RemoteViews.DrawInstructions)`,
-  `DrawInstructions.Builder(List<byte[]>).build()`, `DrawInstructions.getSupportedVersion()`
-  ([RemoteViews](https://developer.android.com/reference/android/widget/RemoteViews),
-  [DrawInstructions](https://developer.android.com/reference/android/widget/RemoteViews.DrawInstructions),
-  [Builder](https://developer.android.com/reference/android/widget/RemoteViews.DrawInstructions.Builder)).
-  There is **no `RemoteViews(DrawInstructions, fallback)`** constructor, and a sized/landscape
-  RemoteViews must not mix XML and DrawInstructions (IllegalArgumentException), so the fallback is
-  chosen by the app at runtime.
-- **Host side**: no launcher opt-in. `RemoteViews.apply` in the **launcher's own process**
-  inflates the framework's `com.android.internal.widget.remotecompose.player.RemoteComposePlayer`
-  when the RemoteViews has draw instructions, and maps document host actions to
-  `setOnClickPendingIntent(id, …)` via `addIdActionListener`
-  ([RemoteViews.java](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/widget/RemoteViews.java)).
-  It is gated by the read-only aconfig flag `android.appwidget.flags.draw_data_parcel`
-  ([flags.aconfig](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/appwidget/flags/flags.aconfig)),
-  ENABLED in the AOSP release configs ap3a and bp1a
-  ([build/release](https://android.googlesource.com/platform/build/release/+/refs/heads/main/aconfig/bp1a/android.appwidget.flags/draw_data_parcel_flag_values.textproto)).
-  With it off, the instructions are silently dropped when parcelled. Any launcher that hosts
-  widgets through `AppWidgetHostView` (One UI Home included, presumably) gets it from the
-  framework; a launcher that inflates RemoteViews some other way would not.
-- **System player versions** (`CoreDocument.DOCUMENT_API_LEVEL` / protocol): android16-release
-  6 / 1.0, android16-qpr2-release 8 / 1.2, android17-release 9 / 1.3
-  ([android17 CoreDocument](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/core/java/com/android/internal/widget/remotecompose/core/CoreDocument.java)).
-  The player refuses a document with a newer protocol (`RemoteComposePlayer.setDocument` →
-  `canBeDisplayed`).
-- **Libraries** (maven.google.com, group `androidx.compose.remote`, latest **1.0.0-alpha26**:
-  remote-core, remote-creation(-core/-android/-compose), remote-player-core/-view/-compose,
-  remote-tooling-preview; [group index](https://dl.google.com/android/maven2/androidx/compose/remote/group-index.xml)).
-  This app uses only `remote-creation-android:1.0.0-alpha26` (writes documents; the player is the
-  system's). The creation API is `@RestrictTo(LIBRARY_GROUP)` in alpha (lint warning only).
-  AOSP's own widget demos (`compose/remote/integration-tests/player-view-demos`, `RcTicker`,
-  `TickerWidgetProvider`) do the same: write at document API level 7 with the widgets profile,
-  then `RemoteViews(DrawInstructions)`.
-- **Paging**: a `row` of `fillParentMaxWidth()` pages (or, up-down, a `column` of
-  `fillParentMaxHeight()` pages under a vertical scroll modifier, driven the same way by touch Y) (each exactly the row's viewport width:
-  `LayoutManager` resolves fillParentMaxWidth to `mViewportWidth`) under a horizontal scroll
-  modifier, driven by the app's own pager (`GlanceSwipeRenderer.Pager` / `PagerScroll`):
-  - A TouchExpression **on the row itself** drags the scroll position with the finger. Its window
-    is the page nearest the position, one page either side (`lo`/`hi`, float expressions at the
-    top of the document), and it stops with `STOP_NOTCHES_EVEN` over 2 notches of one page
-    (`notchMax = lo + 2 pages`), so every stop is a whole page and a fling moves at most one.
-    One page = the scroll modifier's max (`(pages - 1) x page width`, loaded at each layout) /
-    (pages - 1), so the stops are exactly the pages' x positions on any widget width.
-  - Easing `{0, 2.4, 40 x width, 4 x width}` px: a whole page settles in about 0.3 s.
-  - The scroll modifier only draws the row at that position (its own TouchExpression is a
-    placeholder on a scratch variable; the modifier applies its position only when it has one).
-  - Why not the first version (`addModifierScroll`'s TouchExpression inside the scroll modifier,
-    `STOP_NOTCHES_SINGLE_EVEN` on 17): seen on the Samsung foldable (2026-12-29), cards stopped
-    part-way with the neighbours cut off at the edges. In the android17 player
-    ([TouchExpression](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/core/java/com/android/internal/widget/remotecompose/core/operations/TouchExpression.java),
-    [ScrollModifierOperation](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/core/java/com/android/internal/widget/remotecompose/core/operations/layout/modifiers/ScrollModifierOperation.java)):
-    (1) SINGLE_EVEN bounds a stop to the position at touch-down plus or minus one page, not to a
-    page, so a swipe started while the last one is settling ends off-page and keeps the offset;
-    (2) the default easing (max velocity 7, acceleration 5; time = distance / 14 capped at 2 s)
-    crawls for up to 2 s, which looks stopped; (3) `ScrollModifierOperation.onTouchCancel` never
-    ends its TouchExpression, so a gesture the launcher takes over (ACTION_CANCEL) leaves the row
-    where the finger was. A TouchExpression on the component itself is ended with `touchUp` on
-    cancel too (`Component.onTouchCancel`), so it settles.
-  - Snapping and dragging run in the launcher; the app hears nothing until a tap. Taps open the
-    card in view: each page has its own click (host action), and clicks are hit-tested with the
-    scroll offset, so only the page in view gets them; a drag never clicks (the player clicks only
-    without movement).
-- **Swipe direction** (Settings → Look → Swipe direction: **Up-down**, the default, or Sideways).
-  Seen on the Samsung foldable in Origami (screen recording 2026-12-29 15:50, after the own-pager
-  build 48ce059): sideways drags started on the widget, moved it 5 to 20 percent, then snapped back
-  (0:04.4, 0:11.6, 0:12.4, 0:13.1, 0:15.2); dragging back from the last card never moved the widget,
-  and the home screen's previous page slid in instead (0:17.3, 0:18.9, 0:20.3, 0:23.0, 0:25.5; a
-  full home page change at 0:17.4 and 0:28). Only a steep, mostly-downward drag paged it (0:14.0 to
-  0:16.0). Why:
-  - The system player never calls `requestDisallowInterceptTouchEvent`
-    ([android17 RemoteComposeView.onTouchEvent](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/core/java/com/android/internal/widget/remotecompose/player/platform/RemoteComposeView.java));
-    the androidx player's `Header.FEATURE_DISALLOW_INTERCEPT_TOUCH` (alpha26) isn't in the
-    android17 player, so a document can't ask for it.
-  - Launcher3's `Workspace.determineScrollingStart` (Origami's too) takes any drag within 60 degrees
-    of horizontal once it passes the touch slop (up to 5 times the slop between 30 and 60 degrees)
-    and cancels the widget's gesture; the pager then settles on the nearest page, i.e. back.
-    Steeper drags are never taken by the workspace, and `LauncherAppWidgetHostView` already stops
-    the drag layer (swipe up for apps, down for notifications) from taking a gesture that starts on
-    a DrawInstructions widget (`isTaggedAsScrollable`: layout id 0). So up-down paging gets the
-    whole gesture; sideways stays as an option for launchers that don't page sideways.
-  - Release rule (android17 `TouchExpression.getStopPosition`, not settable from a document): the
-    page nearest `position + velocity / 2`. A drag held still at release needs half a page; a moving
-    one changes page past a quarter of a page at half a page per second, and a flick from a few
-    pixels. The drag follows the finger 1:1 from the first move (no slop on TouchExpression), on the
-    whole widget (the strip fills it).
-  - One UI Home (Samsung foldable, recording 2026-12-29 16:22, up-down build ee107a4): the swipe test
-    widget never changed card; two downward drags on it opened the notification shade instead
-    (0:01.8 and 0:07.6), so One UI's home screen, unlike Launcher3, takes downward drags that start
-    on a DrawInstructions widget. Stack swipe paged in the same recording.
-  - Left as is: a very slow drag that stays inside the widget for the launcher's long-press time
-    (0.75 x the system long-press timeout) can still pick the widget up, as the player doesn't tell
-    the workspace a scrollable child took the touch.
-- **Fallback** (`GlanceSwipeRenderer.support()`): API < 35, `getSupportedVersion() < 7`, or the
-  flag off (checked by parcelling a RemoteViews(DrawInstructions) and seeing whether the payload
-  survives), or a render that throws → the normal widget (tap-zone pager) for that widget.
-  Settings → Look shows "Swipe engine: remote compose / fallback" with the reason.
-- **Limits of the test document**: text only (no icons or album art yet), the date is static text
-  redrawn at midnight (each minute with the time shown), countdowns don't tick, and the plate
-  follows the 2-row plate setting.
+- Sideways drags on a widget are taken by the home screen: Launcher3's
+  `Workspace.determineScrollingStart` (Origami's too) cancels any drag within 60 degrees of
+  horizontal, and the system player never calls `requestDisallowInterceptTouchEvent`.
+- One UI Home (Samsung foldable, recording 2026-12-29 16:22) also takes downward drags that start on
+  a DrawInstructions widget (they opened the notification shade), so up-down paging never changed
+  card there either. Stack swipe paged in the same recording.
+- The android17 player's scroll-modifier TouchExpression doesn't settle on whole pages or on
+  cancel; a TouchExpression on the component itself with `STOP_NOTCHES_EVEN` did.
+- The full write-up is in git history (docs/PLAN.md before the removal commit).
 
 ### Stack swipe: blank after returning home (29 Dec 2026 recording)
 
@@ -239,7 +156,7 @@ Seen on the Samsung foldable (Android 17) in Origami (dev.dawnofwar911.foldlaunc
 in the log; not One UI Home): widget 118 (Enhanced Glance, Stack swipe) went blank every time the owner
 came back to the home screen (from Enhanced Glance settings at 16:56:45, recents at 16:57:05,
 the pin dialog at 16:57:14) and stayed blank until he swiped on it; the swipe test widget (119,
-Remote Compose) and the launcher's own Glance never did. The app process stayed alive (pid 28020
+Remote Compose, since removed) and the launcher's own Glance never did. The app process stayed alive (pid 28020
 throughout), nothing failed to inflate and nothing was too large. Each time, Origami's
 AppWidgetHost.startListening (LAUNCHER_ONRESUME) re-applied the stored render, sometimes followed
 by the app's own update. RemoteViews recycles the old layout (same layout id), so the
@@ -256,9 +173,8 @@ the launcher's re-apply included, builds a new StackView from setAdapter -> show
 a newly added widget takes, which always drew. The empty view (the front card drawn directly)
 stays as the fallback. A re-apply now shows the first card again rather than the one swiped to.
 
-Telling the widgets apart: the picker names them "Enhanced Glance" and "Enhanced Glance (swipe
-test)", and Settings > Look > "Widgets on your home screen" lists each widget id with its mode
-(Taps / rotate / Stack swipe; swipe test sideways or up-down, or its fallback) and 1-row / 2-row.
+Settings > Look > "Widgets on your home screen" lists each widget id with its mode (Taps / rotate /
+Stack swipe) and 1-row / 2-row. (It also told the swipe test widget apart until that was removed.)
 
 ### Stack swipe: no swipe at all after 84f6d10 (29 Dec 2026, 18:31)
 
@@ -314,7 +230,7 @@ The engine (sources, cache, ranker) is the same in both; only what draws the car
 | --- | --- | --- |
 | Where | any launcher, One UI and Pixel included | launchers that take a third-party At a Glance |
 | Drawn by | RemoteViews (`widget/`) | the launcher's own At a Glance view |
-| Paging | one card per tap (default); Stack swipe; swipe test widget (Remote Compose, up-down by default, sideways as a setting) | sideways pager, as in Origami |
+| Paging | one card per tap (default); Stack swipe | sideways pager, as in Origami |
 | Live bits | TextClock, Chronometer | the launcher's view (countdowns, progress) |
 
 Both can run at once. Every render (`GlanceUpdater`) draws the widgets and publishes the same
@@ -410,7 +326,7 @@ A shared `glance-core` library used by both Origami and this app is possible lat
   Next only while playing and when it can skip. A session the user pauses keeps its card with
   **Play** for 60 s (`PAUSED_KEEP_MS`), then the card clears (the widget schedules a redraw for the
   expiry through `Snapshot.redrawAt`, so it clears even if the process is gone). Where they work:
-  - widget (tap zones and swipe test): a broadcast to `GlanceActionReceiver` (`CODE_BUTTON`, by card
+  - widget (tap zones): a broadcast to `GlanceActionReceiver` (`CODE_BUTTON`, by card
     id and the button's stable id), so no activity opens; a button that asks to confirm still goes
     through `GlanceButtonActivity`'s dialog, and the Stack swipe mode still uses its fill-in template.
   - native API: the button Bundles carry the ids above with `house = true`; `performAction(target,

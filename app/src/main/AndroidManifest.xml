@@ -87,20 +87,6 @@
                 android:resource="@xml/glance_widget_info" />
         </receiver>
 
-        <!-- Swipe test: the cards as a Remote Compose document (RemoteViews(DrawInstructions), API 35+)
-             with host-side swipe paging; the normal widget where the device can't play one. -->
-        <receiver
-            android:name=".widget.GlanceSwipeWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_swipe_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/glance_widget_swipe_info" />
-        </receiver>
-
         <receiver
             android:name=".smartspace.glance.GlancePostReceiver"
             android:exported="true"
