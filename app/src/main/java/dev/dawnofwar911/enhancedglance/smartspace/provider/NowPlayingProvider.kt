@@ -538,8 +538,12 @@ class NowPlayingProvider(context: Context) :
         val icon = sbn.notification.smallIcon ?: defaultIcon
 
         val mediaInfo = tracking.info!!
-        val subtitle = mediaInfo.artist?.takeIf { it.isNotEmpty() }
-            ?: sbnAppName(sbn)
+        // Origami's fallback: artist, else the notification's app name, else the session package's
+        // label (PhoneMediaRules.subtitle).
+        val subtitle = PhoneMediaRules.subtitle(
+            mediaInfo.artist,
+            runCatching { sbnAppName(sbn) }.getOrNull(),
+        ) { appName(tracking.packageName) }
         // Fold (Origami PR #33): a tap opens the media app: the notification's intent, else the
         // session's own activity, else the app's launcher activity; only with none of those does it
         // play/pause (here through GlanceActionReceiver, a widget can't run Origami's onClick).

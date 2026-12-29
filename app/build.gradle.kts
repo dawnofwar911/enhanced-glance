@@ -85,5 +85,6 @@ dependencies {
     implementation(libs.compose.remote.creation)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.serialization.json)
     testImplementation(libs.mockito.core)
 }

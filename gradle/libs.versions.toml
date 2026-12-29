@@ -25,3 +25,7 @@ compose-remote-creation = "androidx.compose.remote:remote-creation-android:1.0.0
 # Unit tests (JVM, app/src/test): the pure logic (classifiers, ranker, timers, matchers).
 junit = "junit:junit:4.13.2"
 mockito-core = "org.mockito:mockito-core:5.14.2"
+# Parity fixtures (app/src/test/resources, from Origami fold/parity): parsed with the JSON element
+# API only, so no serialization plugin. Same version as Origami's catalogue. Not org.json: the
+# Android stub answers empties in JVM tests.
+kotlinx-serialization-json = "org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0"

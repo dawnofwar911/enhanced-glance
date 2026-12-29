@@ -70,4 +70,15 @@ object PhoneMediaRules {
     data class Keep(val pausedSince: Long, val leftMs: Long) {
         val keeps: Boolean get() = leftMs > 0
     }
+
+    /**
+     * The phone card's subtitle, as Origami's NowPlayingProvider.getSmartspaceTarget (main f28c0d7):
+     * the artist when it isn't empty, else the notification's app name ([notificationAppName], its
+     * substitute app name when allowed; null when there is no notification or it can't be read),
+     * else the label of the session's own package ([packageLabel], read only when needed; the
+     * package name when it has no label). Origami: `artist?.takeIf { it.isNotEmpty() }
+     * ?: sbn?.getAppName(context) ?: context.getAppName(tracking.packageName)`.
+     */
+    fun subtitle(artist: CharSequence?, notificationAppName: CharSequence?, packageLabel: () -> CharSequence): CharSequence =
+        artist?.takeIf { it.isNotEmpty() } ?: notificationAppName ?: packageLabel()
 }
