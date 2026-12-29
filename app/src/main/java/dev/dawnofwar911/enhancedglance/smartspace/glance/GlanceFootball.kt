@@ -29,7 +29,10 @@ import org.json.JSONObject
  * "all" covers every competition (league, cups, Europe).
  *
  * - From 24 h before: "Spurs v Arsenal · 17:30" (score 3, last hour rising to 8.5)
- * - Live: "Spurs 2–1 Arsenal · 67'" (score 9.3), refreshed every 60 s
+ * - Live: "Spurs 2–1 Arsenal · 67'" (score 9.3). Enhanced Glance: refreshed every 25 s while
+ *   someone can see it ([FootballLive]), from the league scoreboard (summary as the fallback; the
+ *   team page skips a match in progress and is CDN-cached for minutes), and the minute ticks
+ *   locally between fetches ([GlanceFootballClock]).
  * - Full time: "FT Spurs 2–1 Arsenal" for 2 h (score 3)
  */
 object GlanceFootball {
@@ -39,7 +42,16 @@ object GlanceFootball {
 
     const val FIXTURES_MAX_AGE_MS = 3 * 60 * 60_000L
     const val RESULTS_MAX_AGE_MS = 30 * 60_000L
-    const val LIVE_POLL_MS = 60_000L
+    /**
+     * Enhanced Glance: how often a live match is fetched while someone can see it. ESPN's live
+     * endpoints are edge-cached for 1-10 s and its clock moves in whole minutes, so 25 s catches a
+     * goal within about half a minute without hammering the API (a 5 KB gzipped scoreboard).
+     */
+    const val LIVE_POLL_MS = 25_000L
+    /** Enhanced Glance: a live fetch younger than this is reused (two triggers close together). */
+    const val LIVE_MAX_AGE_MS = 10_000L
+    /** Enhanced Glance: keep polling this long after full time, for late corrections. */
+    const val FULL_TIME_TAIL_MS = 5 * 60_000L
     const val LEAD_MS = 24 * 60 * 60_000L
     const val LAST_HOUR_MS = 60 * 60_000L
     const val FULL_TIME_SHOWN_MS = 2 * 60 * 60_000L
@@ -70,6 +82,12 @@ object GlanceFootball {
         val state: State,
         /** "67'", "HT", "FT"… */
         val clock: String?,
+        /** Enhanced Glance: ESPN's status.clock, seconds played ("1080.0" while showing 18'). */
+        val clockSeconds: Double? = null,
+        /** Enhanced Glance: ESPN's status.period (1, 2; 3 and 4 in extra time; 5 penalties). */
+        val period: Int = 0,
+        /** Enhanced Glance: ESPN's status.type.name (STATUS_FIRST_HALF, STATUS_HALFTIME…). */
+        val statusName: String? = null,
     )
 
     sealed interface Phase {
@@ -85,6 +103,9 @@ object GlanceFootball {
     fun teamUrl(teamId: String, league: String) = "$BASE/${slug(league)}/teams/${id(teamId)}"
     fun scoreboardUrl(leagueSlug: String, kickOff: Long): String =
         "$BASE/${slug(leagueSlug)}/scoreboard?dates=${ESPN_DATE.format(Instant.ofEpochMilli(kickOff).atZone(ESPN_ZONE))}"
+    /** Enhanced Glance: one match's summary (header carries the same status and score), the live fallback. */
+    fun summaryUrl(leagueSlug: String, matchId: String): String =
+        "$BASE/${slug(leagueSlug)}/summary?event=${matchId.filter { it.isDigit() }}"
 
     private fun slug(s: String) = s.trim().lowercase().filter { it.isLetterOrDigit() || it == '.' || it == '_' }.ifEmpty { DEFAULT_LEAGUE }
     private fun id(s: String) = s.trim().filter { it.isDigit() }.ifEmpty { DEFAULT_TEAM_ID }
@@ -102,6 +123,10 @@ object GlanceFootball {
         val slug = root.optJSONArray("leagues")?.optJSONObject(0)?.optString("slug")
         return root.optJSONArray("events").objects().firstOrNull { it.optString("id") == matchId }?.let { parseEvent(it, slug) }
     }
+
+    /** Enhanced Glance: the match in a summary response (its header is shaped like an event). */
+    fun parseSummary(json: String): Match? =
+        JSONObject(json).optJSONObject("header")?.let { parseEvent(it, null) }
 
     private fun parseEvent(event: JSONObject, leagueSlug: String?): Match? {
         val competition = event.optJSONArray("competitions")?.optJSONObject(0) ?: return null
@@ -140,6 +165,22 @@ object GlanceFootball {
             away = away,
             state = state,
             clock = clock,
+            clockSeconds = status?.optDouble("clock")?.takeIf { !it.isNaN() && it >= 0.0 },
+            period = status?.optInt("period", 0) ?: 0,
+            statusName = type?.optString("name")?.takeIf { it.isNotBlank() },
+        )
+    }
+
+    /**
+     * Enhanced Glance: [fresh] with the scores of [before] when the feed dropped them for a moment
+     * (seen on the team schedule mid-match: {"score": null} between two "1–0" answers), so a
+     * live card never falls back to 0–0.
+     */
+    fun keepScores(before: Match?, fresh: Match): Match {
+        if (before == null || before.id != fresh.id || fresh.state == State.PRE) return fresh
+        return fresh.copy(
+            home = if (fresh.home.score == null) fresh.home.copy(score = before.home.score) else fresh.home,
+            away = if (fresh.away.score == null) fresh.away.copy(score = before.away.score) else fresh.away,
         )
     }
 
@@ -165,9 +206,14 @@ object GlanceFootball {
         return Phase.Upcoming(next, minutes)
     }
 
-    /** True while the match should be polled every minute: from 5 min before kick-off until it ends. */
+    /** True while the match should be polled live: from 5 min before kick-off until it ends. */
     fun isMatchTime(match: Match, now: Long): Boolean =
         match.state != State.POST && now >= match.kickOff - 5 * MINUTE && now - match.kickOff < MAX_MATCH_MS
+
+    /** Enhanced Glance: [isMatchTime], or full time was seen less than [FULL_TIME_TAIL_MS] ago. */
+    fun isLiveWindow(match: Match, now: Long, fullTimeAt: Long?): Boolean =
+        isMatchTime(match, now) ||
+            (match.state == State.POST && fullTimeAt != null && now - fullTimeAt in 0L until FULL_TIME_TAIL_MS)
 
     fun score(phase: Phase): Float = when (phase) {
         is Phase.Live -> SCORE_LIVE
