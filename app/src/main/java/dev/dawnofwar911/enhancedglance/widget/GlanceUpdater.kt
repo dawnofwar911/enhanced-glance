@@ -48,7 +48,7 @@ object GlanceUpdater {
         val launcher = scroll == null && LauncherFeed.isActive(app)
         if (ids.isEmpty() && !launcher) return@withLock
         try {
-            val result = SmartspaceProvider(app).collect(network)
+            val result = SmartspaceProvider.get(app).collect(network)
             if (scroll == null) LauncherFeed.publish(app, result.targets)
             val prefs = GlancePrefs.get(app).snapshot()
             ids.forEach { id ->

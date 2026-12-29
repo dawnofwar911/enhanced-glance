@@ -26,6 +26,9 @@
     <string name="settings_permission_location">Approximate location, for rain soon and the weather</string>
     <string name="settings_permission_background_title">Location all the time (optional)</string>
     <string name="settings_permission_background">Lets rain and weather follow you while the app is closed. Without it they use where you last opened the app.</string>
+    <string name="settings_permission_notifications">Timers, now playing, Wallet passes and parcels come from notifications. Turn on Enhanced Glance in the list.</string>
+    <string name="settings_permission_nearby_title">Nearby devices</string>
+    <string name="settings_permission_nearby">Shows your earbuds\' battery when they connect</string>
     <string name="settings_permission_granted">Allowed</string>
     <string name="settings_permission_allow">Allow</string>
     <string name="settings_look">Look</string>
@@ -42,7 +45,7 @@
     <string name="settings_api_actions">Send GLANCE_POST / GLANCE_REMOVE to this app (dev.dawnofwar911.enhancedglance). Both Origami\'s action names and dev.dawnofwar911.enhancedglance.action.GLANCE_POST / GLANCE_REMOVE work, with the same extras.</string>
 
     <!-- Launcher mode -->
-    <string name="launcher_heading">Use in Lawnchair-style launchers</string>
+    <string name="launcher_heading">Use in other launchers</string>
     <string name="launcher_intro">Launchers that take a third-party At a Glance can show these cards in their own At a Glance, with sideways swiping, through Smartspacer. You don\'t need the widget for this.</string>
     <string name="launcher_step_install">1. Install Smartspacer</string>
     <string name="launcher_step_install_description">Not installed. Opens Smartspacer\'s releases page.</string>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copied from Origami (fold-launcher 16-dev a8d8a44) for the parity port, unchanged unless marked. -->
+<resources>
+    <string name="smartspace_now_playing">Now playing</string>
+    <string name="smartspace_phone_timers">Timers</string>
+    <string name="smartspace_timer">Timer</string>
+    <string name="smartspace_timer_done">%1$s · Time\'s up</string>
+    <string name="smartspace_timer_left">%1$s · %2$s left</string>
+    <string name="smartspace_timer_paused">%1$s · Paused · %2$s</string>
+    <string name="smartspace_timer_running">%1$s · Running</string>
+    <string name="smartspace_torch">Flashlight status</string>
+    <string name="torch_action_off">Tap to turn off</string>
+    <string name="torch_status_on">Flashlight on</string>
+    <string name="title_missing_notification_access">Notification access needed</string>
+</resources>

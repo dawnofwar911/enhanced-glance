@@ -58,6 +58,16 @@ abstract class SmartspaceDataSource(
 
     open fun requiresSetup(): Boolean = false
 
+    /** Enhanced Glance: [requiresSetup] for a source whose setup depends on another setting. */
+    open fun requiresSetup(prefs: Preferences): Boolean = requiresSetup()
+
+    /**
+     * Enhanced Glance: start listening for changes (torch, media sessions, Bluetooth) so the widget
+     * redraws as they happen. Called while the process is kept alive (the notification listener is
+     * bound, the app is open); a source that listens to nothing leaves it empty.
+     */
+    open fun startLive() {}
+
     /** The runtime permission this source's setup asks for, offered on the permissions screen. */
     open val setupPermission: String? = null
 

@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.Preferences
 import dev.dawnofwar911.enhancedglance.launcher.GlanceSmartspacer
+import dev.dawnofwar911.enhancedglance.notify.GlanceNotifications
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceApi
@@ -122,6 +123,7 @@ class SettingsActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumed.value++
+        SmartspaceProvider.get(this).startLive()
         // In front, Android always gives the location: keep it for rain and weather in the background.
         runBlocking { runCatching { GlanceLocation.remember(this@SettingsActivity) } }
         GlanceWidgetProvider.requestRefresh(this)
@@ -157,7 +159,7 @@ private fun <T> setPref(context: Context, pref: GlancePrefs.Pref<T>, value: T) {
 private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -> Unit) {
     val context = LocalContext.current
     val prefs = prefsState() ?: return
-    val sources = remember { SmartspaceProvider(context).dataSources }
+    val sources = remember { SmartspaceProvider.get(context).dataSources }
     Column(
         Modifier
             .safeDrawingPadding()
@@ -170,7 +172,7 @@ private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -
             Button(onClick = onPinWidget) { Text(stringResource(R.string.settings_add_widget)) }
         }
 
-        PermissionsSection(tick)
+        PermissionsSection(tick, headphones = prefs[GlancePrefs.headphoneBattery])
 
         Heading(stringResource(R.string.what_to_show))
         sources.filter { it.isAvailable }.forEach { source ->
@@ -205,14 +207,35 @@ private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -
 }
 
 @Composable
-private fun PermissionsSection(@Suppress("UNUSED_PARAMETER") tick: Int) {
+private fun PermissionsSection(@Suppress("UNUSED_PARAMETER") tick: Int, headphones: Boolean) {
     val context = LocalContext.current
     fun granted(permission: String) =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
     val calendar = granted(Manifest.permission.READ_CALENDAR)
     val location = granted(Manifest.permission.ACCESS_COARSE_LOCATION)
     val background = granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+    val notifications = GlanceNotifications.isAccessGranted(context)
     Heading(stringResource(R.string.settings_permissions))
+    // Origami reads the launcher's notification listener; here the app has its own.
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.title_missing_notification_access)) },
+        supportingContent = {
+            Text(
+                if (notifications) {
+                    stringResource(R.string.settings_permission_granted)
+                } else {
+                    stringResource(R.string.settings_permission_notifications)
+                },
+            )
+        },
+        trailingContent = {
+            if (!notifications) {
+                FilledTonalButton(onClick = { runCatching { context.startActivity(GlanceNotifications.accessIntent(context)) } }) {
+                    Text(stringResource(R.string.settings_permission_allow))
+                }
+            }
+        },
+    )
     PermissionRow(
         stringResource(R.string.smartspace_calendar_permission_title),
         stringResource(R.string.settings_permission_calendar),
@@ -225,6 +248,14 @@ private fun PermissionsSection(@Suppress("UNUSED_PARAMETER") tick: Int) {
         location,
         Manifest.permission.ACCESS_COARSE_LOCATION,
     )
+    if (headphones) {
+        PermissionRow(
+            stringResource(R.string.settings_permission_nearby_title),
+            stringResource(R.string.settings_permission_nearby),
+            granted(Manifest.permission.BLUETOOTH_CONNECT),
+            Manifest.permission.BLUETOOTH_CONNECT,
+        )
+    }
     if (location) {
         PermissionRow(
             stringResource(R.string.settings_permission_background_title),

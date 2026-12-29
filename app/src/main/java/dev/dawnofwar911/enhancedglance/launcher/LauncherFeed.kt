@@ -80,7 +80,7 @@ object LauncherFeed {
         val app = context.applicationContext
         val cold = try {
             runBlocking(Dispatchers.Default) {
-                withTimeoutOrNull(COLD_TIMEOUT_MS) { SmartspaceProvider(app).collect(network = false).targets }
+                withTimeoutOrNull(COLD_TIMEOUT_MS) { SmartspaceProvider.get(app).collect(network = false).targets }
             }
         } catch (e: Exception) {
             Log.w(TAG, "Cold render failed", e)
