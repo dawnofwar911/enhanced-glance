@@ -199,7 +199,6 @@ object GlanceRenderer {
         if (tonal && visuals.isNotEmpty()) {
             views.setImageViewIcon(R.id.visual_tonal, visuals[0])
             views.setInt(R.id.visual_tonal, "setColorFilter", colors.accent)
-            views.setColorStateList(R.id.visual_tonal, "setBackgroundTintList", ColorStateList.valueOf(withAlpha(colors.accent, 0x33)))
         }
         listOf(R.id.visual_1, R.id.visual_2).forEachIndexed { i, id ->
             val icon = if (!tonal) visuals.getOrNull(i) else null
