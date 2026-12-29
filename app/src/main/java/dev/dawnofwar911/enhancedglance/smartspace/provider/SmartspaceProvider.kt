@@ -48,7 +48,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 class SmartspaceProvider private constructor(private val context: Context) {
 
-    // Origami's order (fold-launcher 16-dev a8d8a44), keeping only the sources ported so far.
+    // Origami's order (fold-launcher 16-dev a8d8a44): every source.
     val dataSources: List<SmartspaceDataSource> = listOf(
         WeatherProvider(context), // stands in for SmartspaceWidgetReader (date + weather)
         BatteryStatusProvider(context),
@@ -56,6 +56,7 @@ class SmartspaceProvider private constructor(private val context: Context) {
         NowPlayingProvider(context),
         CalendarEventProvider(context),
         TimerProvider(context),
+        GoogleHomeTimerProvider(context),
         // Fold: flights, Wallet passes, parcels, next alarm, earbuds, cards from other apps
         FlightProvider(context),
         WalletPassProvider(context),
@@ -63,10 +64,15 @@ class SmartspaceProvider private constructor(private val context: Context) {
         NextAlarmProvider(context),
         HeadphoneBatteryProvider(context),
         GlanceApiProvider(context),
-        // Fold: F1, football
+        // Fold: F1, football, Octopus Energy, birthdays, Met Office warnings
         F1Provider(context),
         FootballProvider(context),
+        OctopusEnergyProvider(context),
+        BirthdayProvider(context),
+        WeatherWarningProvider(context),
         RainProvider(context), // Fold: rain soon
+        LeaveByProvider(context), // Fold: leave by
+        OnboardingProvider(context),
     )
 
     /** The source of type [T], for taps and receivers that act on one. */
@@ -96,31 +102,32 @@ class SmartspaceProvider private constructor(private val context: Context) {
         val env = SmartspaceDataSource.Env(now, network, prefs)
         val timeout = if (network) NETWORK_TIMEOUT_MS else REDRAW_TIMEOUT_MS
 
-        val answers: List<Pair<SmartspaceDataSource.State, SmartspaceDataSource.Snapshot>?> = coroutineScope {
-            dataSources.map { source ->
-                async {
-                    when {
-                        !source.isAvailable || !prefs[source.enabledPref] ->
-                            SmartspaceDataSource.State(targets = source.disabledTargets) to SmartspaceDataSource.Snapshot(emptyList())
-                        source.requiresSetup(prefs) ->
-                            SmartspaceDataSource.State(targets = source.disabledTargets, requiresSetup = listOf(source)) to
-                                SmartspaceDataSource.Snapshot(emptyList())
-                        else -> try {
-                            withTimeoutOrNull(timeout) { source.snapshot(env) }
-                                ?.let { SmartspaceDataSource.State(targets = it.targets) to it }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            // Origami turns a failing source off; a widget would lose it for good on
-                            // one bad render, so its cached cards stand in instead.
-                            Log.d(TAG, "${source.javaClass.simpleName} failed", e)
-                            null
-                        }
-                    }
-                }
-            }.awaitAll()
+        suspend fun ask(source: SmartspaceDataSource): Pair<SmartspaceDataSource.State, SmartspaceDataSource.Snapshot>? = when {
+            !source.isAvailable || !prefs[source.enabledPref] ->
+                SmartspaceDataSource.State(targets = source.disabledTargets) to SmartspaceDataSource.Snapshot(emptyList())
+            source.requiresSetup(prefs) ->
+                SmartspaceDataSource.State(targets = source.disabledTargets, requiresSetup = listOf(source)) to
+                    SmartspaceDataSource.Snapshot(emptyList())
+            else -> try {
+                withTimeoutOrNull(timeout) { source.snapshot(env) }
+                    ?.let { SmartspaceDataSource.State(targets = it.targets) to it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Origami turns a failing source off; a widget would lose it for good on
+                // one bad render, so its cached cards stand in instead.
+                Log.d(TAG, "${source.javaClass.simpleName} failed", e)
+                null
+            }
         }
 
+        // Sources that others read (leave-by) answer first; the rest in parallel.
+        val first = dataSources.withIndex().filter { it.value.runsFirst }.associate { (i, source) -> i to ask(source) }
+        val answers: List<Pair<SmartspaceDataSource.State, SmartspaceDataSource.Snapshot>?> = coroutineScope {
+            dataSources.mapIndexed { index, source ->
+                async { if (index in first) first[index] else ask(source) }
+            }.awaitAll()
+        }
         var total = SmartspaceDataSource.State()
         val toSave = ArrayList<GlanceCardCache.Entry>()
         val redraws = ArrayList<Long>()

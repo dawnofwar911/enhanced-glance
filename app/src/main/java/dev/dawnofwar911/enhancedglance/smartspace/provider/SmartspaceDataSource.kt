@@ -40,6 +40,12 @@ abstract class SmartspaceDataSource(
     open val isAvailable: Boolean = true
     open val disabledTargets: List<SmartspaceTarget> = emptyList()
 
+    /**
+     * Enhanced Glance: answers before the other sources, which can then read what it decided
+     * (leave-by: the calendar leaves its event out). Origami gets this from a shared StateFlow.
+     */
+    open val runsFirst: Boolean = false
+
     /** Enhanced Glance: whether it reads the network (fetched in refresh jobs, cached for redraws). */
     open val usesNetwork: Boolean = false
 

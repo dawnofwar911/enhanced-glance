@@ -25,6 +25,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.BatteryManager
 import android.provider.CalendarContract
+import android.provider.ContactsContract
 import android.util.Log
 
 /**
@@ -36,7 +37,8 @@ import android.util.Log
  * - Network sources: a periodic job every 15 min (JobScheduler's floor) with a network
  *   constraint, plus a one-off job when a source wants data sooner (rain within the hour, a
  *   live match).
- * - Calendar changes: a content-trigger job on the calendar provider.
+ * - Calendar and contacts changes: a content-trigger job on both providers.
+ * - The poll window ([JOB_POLL_WINDOW]): a minute every 15 min on Wi-Fi for the house sources.
  * - Plugging in: a job that runs when charging starts (unplugging is caught while the process
  *   lives, and by the charging card's own redraws).
  * - updatePeriodMillis (30 min) in the widget info is the floor under all of it.
@@ -49,6 +51,14 @@ object GlanceScheduler {
     const val JOB_CALENDAR = 1003
     const val JOB_CHARGING = 1004
     const val JOB_FETCH_NOW = 1005
+
+    /**
+     * Enhanced Glance: the poll window. Origami's house sources (Google Home speaker timers, Cast
+     * and Home Assistant now playing) work while the home screen is in front; here they work for
+     * [POLL_WINDOW_MS] every 15 min, besides while the app is open and while a launcher is bound.
+     */
+    const val JOB_POLL_WINDOW = 1006
+    const val POLL_WINDOW_MS = 60_000L
 
     private const val PERIOD_MS = 15 * 60_000L
     private const val NEAR_MS = 5 * 60_000L
@@ -123,6 +133,16 @@ object GlanceScheduler {
             )
         }
         if (jobs.getPendingJob(JOB_CALENDAR) == null) scheduleCalendar(context)
+        if (jobs.getPendingJob(JOB_POLL_WINDOW) == null) {
+            schedule(
+                jobs,
+                JobInfo.Builder(JOB_POLL_WINDOW, service(context))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
+                    .setPeriodic(PERIOD_MS)
+                    .setPersisted(true)
+                    .build(),
+            )
+        }
         val charging = context.getSystemService(BatteryManager::class.java)?.isCharging == true
         if (charging) {
             jobs.cancel(JOB_CHARGING)
@@ -139,6 +159,10 @@ object GlanceScheduler {
             JobInfo.Builder(JOB_CALENDAR, service(context))
                 .addTriggerContentUri(
                     JobInfo.TriggerContentUri(CalendarContract.CONTENT_URI, JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS),
+                )
+                // Birthdays come from contacts too
+                .addTriggerContentUri(
+                    JobInfo.TriggerContentUri(ContactsContract.Contacts.CONTENT_URI, JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS),
                 )
                 .setTriggerContentUpdateDelay(2_000L)
                 .setTriggerContentMaxDelay(30_000L)

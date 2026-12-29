@@ -59,7 +59,7 @@ class CalendarEventProvider(context: Context) :
     // and on calendar changes through a JobScheduler content trigger (GlanceScheduler).
     override suspend fun snapshot(env: Env): Snapshot = withContext(Dispatchers.IO) {
         val now = env.now
-        val target = buildTarget(now, skipFlights = env.prefs[GlancePrefs.flights], leaveBy = GlanceLeaveBy.shown.value)
+        val target = buildTarget(now, skipFlights = env.prefs[GlancePrefs.flights], leaveBy = if (env.prefs[GlancePrefs.leaveBy]) GlanceLeaveBy.shown.value else emptySet())
         val redrawAt = if (target != null) nextMinute(now) else nextLeadIn(now)
         Snapshot(listOfNotNull(target), redrawAt = redrawAt)
     }

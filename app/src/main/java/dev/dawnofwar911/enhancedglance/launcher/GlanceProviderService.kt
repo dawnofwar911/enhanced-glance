@@ -18,6 +18,8 @@ package dev.dawnofwar911.enhancedglance.launcher
 
 import android.app.Service
 import android.content.Intent
+import dev.dawnofwar911.enhancedglance.smartspace.glance.LauncherVisibility
+import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import android.os.Binder
 import android.os.Bundle
 import android.os.IBinder
@@ -85,8 +87,23 @@ class GlanceProviderService : Service() {
         }
     }
 
-    override fun onBind(intent: Intent?): IBinder? =
-        if (intent?.action == null || intent.action == ACTION_GLANCE_PROVIDER) binder else null
+    override fun onBind(intent: Intent?): IBinder? {
+        if (intent?.action != null && intent.action != ACTION_GLANCE_PROVIDER) return null
+        // A launcher's At a Glance is showing: the house sources poll as Origami's do on the home screen.
+        LauncherVisibility.open(LauncherVisibility.Reason.LAUNCHER)
+        SmartspaceProvider.get(this).startLive()
+        return binder
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        LauncherVisibility.close(LauncherVisibility.Reason.LAUNCHER)
+        return false
+    }
+
+    override fun onDestroy() {
+        LauncherVisibility.close(LauncherVisibility.Reason.LAUNCHER)
+        super.onDestroy()
+    }
 
     /** The manifest already guards binding; this also covers a binder handed on to another app. */
     private fun enforce() = enforceCallingOrSelfPermission(PERMISSION_READ_GLANCE, "Needs $PERMISSION_READ_GLANCE")

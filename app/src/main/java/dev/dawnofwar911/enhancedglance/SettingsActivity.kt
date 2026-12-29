@@ -83,6 +83,7 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCardStore
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceFootballTeams
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceLocation
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceNet
+import dev.dawnofwar911.enhancedglance.smartspace.glance.LauncherVisibility
 import dev.dawnofwar911.enhancedglance.smartspace.glance.PermissionRequestActivity
 import dev.dawnofwar911.enhancedglance.smartspace.provider.NextAlarmProvider
 import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
@@ -103,6 +104,8 @@ class SettingsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Origami's onboarding card goes once the settings have been opened.
+        runBlocking { GlancePrefs.get(this@SettingsActivity).set(GlancePrefs.hasOpenedSettings, true) }
         setContent {
             val ctx = LocalContext.current
             val scheme = if (isSystemInDarkTheme()) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
@@ -123,10 +126,17 @@ class SettingsActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumed.value++
+        // Origami's house sources work while the home screen shows; here while the app is open too.
+        LauncherVisibility.open(LauncherVisibility.Reason.APP)
         SmartspaceProvider.get(this).startLive()
         // In front, Android always gives the location: keep it for rain and weather in the background.
         runBlocking { runCatching { GlanceLocation.remember(this@SettingsActivity) } }
         GlanceWidgetProvider.requestRefresh(this)
+    }
+
+    override fun onPause() {
+        LauncherVisibility.close(LauncherVisibility.Reason.APP)
+        super.onPause()
     }
 
     private fun pinWidget() {
@@ -172,7 +182,7 @@ private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -
             Button(onClick = onPinWidget) { Text(stringResource(R.string.settings_add_widget)) }
         }
 
-        PermissionsSection(tick, headphones = prefs[GlancePrefs.headphoneBattery])
+        PermissionsSection(tick, headphones = prefs[GlancePrefs.headphoneBattery], birthdays = prefs[GlancePrefs.birthdays])
 
         Heading(stringResource(R.string.what_to_show))
         sources.filter { it.isAvailable }.forEach { source ->
@@ -207,7 +217,7 @@ private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -
 }
 
 @Composable
-private fun PermissionsSection(@Suppress("UNUSED_PARAMETER") tick: Int, headphones: Boolean) {
+private fun PermissionsSection(@Suppress("UNUSED_PARAMETER") tick: Int, headphones: Boolean, birthdays: Boolean) {
     val context = LocalContext.current
     fun granted(permission: String) =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
@@ -248,6 +258,14 @@ private fun PermissionsSection(@Suppress("UNUSED_PARAMETER") tick: Int, headphon
         location,
         Manifest.permission.ACCESS_COARSE_LOCATION,
     )
+    if (birthdays) {
+        PermissionRow(
+            stringResource(R.string.settings_permission_contacts_title),
+            stringResource(R.string.settings_permission_contacts),
+            granted(Manifest.permission.READ_CONTACTS),
+            Manifest.permission.READ_CONTACTS,
+        )
+    }
     if (headphones) {
         PermissionRow(
             stringResource(R.string.settings_permission_nearby_title),
