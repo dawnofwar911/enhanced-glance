@@ -75,6 +75,10 @@ object F1LiveHub {
     @Volatile var replay: ReplayRun? = null
         private set
 
+    /** Why the last debug replay couldn't start (its data missing or unreadable); null once one starts. */
+    @Volatile var replayError: String? = null
+        private set
+
     private val versionFlow = MutableStateFlow(0L)
 
     /** Bumped on every change: the live notification and the standings screen follow it. */
@@ -123,6 +127,7 @@ object F1LiveHub {
 
     /** The debug replay takes over the state (the saved live state is left alone). */
     fun startReplay(context: Context, replay: F1Replay, speed: Int) {
+        replayError = null
         synchronized(lock) {
             this.replay = ReplayRun(replay, System.currentTimeMillis(), speed)
             state = F1State(replay.initial)
@@ -131,6 +136,12 @@ object F1LiveHub {
             source = Source.REPLAY
         }
         GlanceWidgetProvider.requestUpdate(context)
+    }
+
+    /** The replay couldn't start: settings show [message] under Debug. */
+    fun replayFailed(message: String) {
+        replayError = message
+        versionFlow.value++
     }
 
     fun replayFinished(at: Long) {

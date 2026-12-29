@@ -397,7 +397,7 @@ A shared `glance-core` library used by both Origami and this app is possible lat
   - [x] Alerts as notifications ("F1 alerts" channel), each event once across processes
   - [x] Standings screen (session order, drivers, teams)
   - [x] Debug replay: 2026 Abu Dhabi race at 10x / 30x / 60x from the bundled
-    `assets/f1/replay_abu_dhabi_2026_race.jsonl.gz` (42 KB; built from OpenF1 with `tools/f1replay`),
+    `assets/f1/replay_abu_dhabi_2026_race.jsonl` (355 KB as text, 44 KB deflated in the APK; never `.gz`, which AGP renames; built from OpenF1 with `tools/f1replay`),
     through the same state, card and alerts. In main assets, not debug-only: CI ships the release APK
   - [x] Settings keys: Origami's `enable_smartspace_f1` kept (the old provider's only key); new
     `f1_follow_drivers`, `f1_follow_teams`, `f1_sessions`, `f1_countdown` (default `1d`, the old

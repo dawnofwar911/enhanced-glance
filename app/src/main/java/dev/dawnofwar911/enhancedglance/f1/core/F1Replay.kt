@@ -16,6 +16,7 @@
 
 package dev.dawnofwar911.enhancedglance.f1.core
 
+import java.util.zip.GZIPInputStream
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -82,6 +83,20 @@ class F1Replay(
 
     companion object {
         const val FORMAT = "eg-f1-replay/1"
+
+        /**
+         * The bundled replay, plain text in app/src/main/assets. Never name an asset `*.gz`: the
+         * Android Gradle plugin packages `x.gz` as `x`, decompressed, so opening `x.gz` on the
+         * device fails with FileNotFoundException (the main-44 replay bug). The APK deflates it.
+         */
+        const val ASSET = "f1/replay_abu_dhabi_2026_race.jsonl"
+
+        /** A replay file's bytes: plain text, or gzipped (a file made by tools/f1replay). */
+        fun decode(bytes: ByteArray): F1Replay {
+            val gzipped = bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()
+            val text = if (gzipped) GZIPInputStream(bytes.inputStream()).bufferedReader().readText() else bytes.decodeToString()
+            return parse(text)
+        }
         val SPEEDS = listOf(10, 30, 60)
 
         fun parse(text: String): F1Replay {
