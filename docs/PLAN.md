@@ -83,6 +83,38 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
   (`dev.dawnofwar911.enhancedglance.action.GLANCE_POST`) and Origami's
   (`dev.dawnofwar911.foldlauncher.action.GLANCE_POST`), same extras.
 
+## Two modes: widget and launcher
+
+The engine (sources, cache, ranker) is the same in both; only what draws the cards differs.
+
+| | Widget mode | Launcher mode |
+| --- | --- | --- |
+| Where | any launcher, One UI and Pixel included | launchers that take a third-party At a Glance |
+| Drawn by | RemoteViews (`widget/`) | the launcher's own At a Glance view |
+| Paging | vertical list (no horizontal pager in RemoteViews) | sideways pager, as in Origami |
+| Live bits | TextClock, Chronometer | the launcher's view (countdowns, progress) |
+
+Both can run at once. Every render (`GlanceUpdater`) draws the widgets and publishes the same
+ranked list to `launcher/LauncherFeed`; when the cards changed, launchers are told. With no widget
+placed, renders and jobs carry on while a launcher has asked for the cards in the last two days.
+
+Launcher mode has two ways in:
+
+- **Smartspacer** (`launcher/GlanceSmartspacer*`, plugin SDK `com.kieronquinn.smartspacer:sdk-plugin:1.1.2`,
+  same `sdk-core` 1.1.2 as Origami's `sdk-client` 1.3): a Smartspacer target with the ranked cards
+  (front card first, date card left to Smartspacer's own date; Basic template, Head-to-Head for a
+  live/finished match with crests) and a weather complication beside the date. Works in Origami's
+  and Lawnchair's "Smartspacer" At a Glance mode and any other launcher with Smartspacer support.
+  Shows title, subtitle, icon: no bold 2-row layout. Needs the Smartspacer app.
+  Setup: Settings → "Use in Lawnchair-style launchers".
+- **Native API** (`launcher/GlanceProviderService`, AIDL in `app/src/main/aidl/.../api/`): a bound
+  service found by the action `dev.dawnofwar911.enhancedglance.action.GLANCE_PROVIDER`, guarded by
+  the runtime permission `dev.dawnofwar911.enhancedglance.permission.READ_GLANCE`. It hands out the
+  full cards (bold info, crests, progress, countdowns, buttons) as Bundles shaped like Origami's
+  `SmartspaceTarget`, with a change listener, so Origami can draw them with its own
+  `BcSmartspaceView` pager and no Smartspacer. Spec: [LAUNCHER_API.md](LAUNCHER_API.md). Origami
+  still needs its side (a fifth At a Glance mode that binds the service).
+
 ## What is shared with Origami
 For now, code is **copied** from fold-launcher `16-dev` (f70b574), keeping each file's Apache 2.0
 header and the attribution in NOTICE. Launcher-only dependencies are replaced:
@@ -125,8 +157,11 @@ A shared `glance-core` library used by both Origami and this app is possible lat
 - [ ] **M4 House**: Google Home/Nest speaker timers (googlehome/) and house-wide now playing over Cast;
   optional Home Assistant now playing and cards. Polled via WorkManager, since a widget has no
   always-on process.
-- [ ] **M5 Extras**: leave-by, Octopus, weather warnings; optional Smartspacer target (thin wrapper
-  over the engine) if the plugin SDK stays small.
+- [ ] **M5 Extras**: leave-by, Octopus, weather warnings.
+- [ ] **M6 Launcher mode**
+  - [x] Smartspacer target (ranked cards) + weather complication, settings section
+  - [x] native launcher API v1 (bound service, AIDL, Bundle schema, listener) and docs/LAUNCHER_API.md
+  - [ ] Origami: an "Enhanced Glance" At a Glance mode that binds the native API
 
 ## Install / sideload
 1. On the phone, open the repo's **Releases → glance-nightly** and download the APK (or point

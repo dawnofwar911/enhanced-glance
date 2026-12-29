@@ -23,6 +23,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -72,6 +74,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.Preferences
+import dev.dawnofwar911.enhancedglance.launcher.GlanceSmartspacer
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceApi
@@ -195,6 +198,7 @@ private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -
         ) { setPref(context, GlancePrefs.singleLine, it) }
 
         LookSection(prefs)
+        LauncherSection(tick)
         ApiSection()
         Spacer(Modifier.height(24.dp))
     }
@@ -316,6 +320,44 @@ private fun LookSection(prefs: Preferences) {
 }
 
 /** Origami's GlanceApiPreferences, without the setup guide and copied examples. */
+/** Launcher mode: Smartspacer setup, and a note on launchers that read the native API. */
+@Composable
+private fun LauncherSection(tick: Int) {
+    val context = LocalContext.current
+    val installed = remember(tick) { GlanceSmartspacer.isInstalled(context) }
+    Heading(stringResource(R.string.launcher_heading))
+    Text(
+        stringResource(R.string.launcher_intro),
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    )
+    if (installed) {
+        ClickRow(stringResource(R.string.launcher_step_open), stringResource(R.string.launcher_step_open_description)) {
+            GlanceSmartspacer.launchIntent(context)?.let { runCatching { context.startActivity(it) } }
+        }
+    } else {
+        ClickRow(stringResource(R.string.launcher_step_install), stringResource(R.string.launcher_step_install_description)) {
+            runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse(GlanceSmartspacer.RELEASES_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        }
+    }
+    ClickRow(stringResource(R.string.launcher_step_target), stringResource(R.string.launcher_step_target_description)) {
+        if (installed) GlanceSmartspacer.launchIntent(context)?.let { runCatching { context.startActivity(it) } }
+    }
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.launcher_step_launcher)) },
+        supportingContent = { Text(stringResource(R.string.launcher_step_launcher_description)) },
+    )
+    Text(
+        stringResource(R.string.launcher_native_note),
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+}
+
 @Composable
 private fun ApiSection() {
     val context = LocalContext.current

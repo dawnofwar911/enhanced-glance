@@ -22,6 +22,7 @@ import android.content.Context
 import android.util.Log
 import android.util.SizeF
 import androidx.core.os.BundleCompat
+import dev.dawnofwar911.enhancedglance.launcher.LauncherFeed
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import kotlinx.coroutines.CancellationException
@@ -34,17 +35,21 @@ object GlanceUpdater {
     private val mutex = Mutex()
 
     /**
-     * Draws every widget. A [scroll] (a pip or edge tap) redraws only the widget it is for, with
-     * the jump added, since a widget's list can only be moved by an update.
+     * Draws every widget, and hands the same ranked cards to launcher mode (Smartspacer and the
+     * native API), which keeps rendering even with no widget placed. A [scroll] (a pip or edge
+     * tap) redraws only the widget it is for, with the jump added, since a widget's list can only
+     * be moved by an update.
      */
     suspend fun update(context: Context, network: Boolean, scroll: GlanceRenderer.Scroll? = null) = mutex.withLock {
         val app = context.applicationContext
         val manager = AppWidgetManager.getInstance(app)
         val all = manager.getAppWidgetIds(ComponentName(app, GlanceWidgetProvider::class.java))
         val ids = if (scroll != null) all.filter { it == scroll.widgetId }.toIntArray() else all
-        if (ids.isEmpty()) return@withLock
+        val launcher = scroll == null && LauncherFeed.isActive(app)
+        if (ids.isEmpty() && !launcher) return@withLock
         try {
             val result = SmartspaceProvider(app).collect(network)
+            if (scroll == null) LauncherFeed.publish(app, result.targets)
             val prefs = GlancePrefs.get(app).snapshot()
             ids.forEach { id ->
                 val sizes = sizesOf(manager, id)
