@@ -39,7 +39,7 @@ import kotlinx.serialization.json.JsonObject
 
 /**
  * The one live F1 state in the process, whoever feeds it: the live service's socket, OpenF1
- * polls, a job-mode snapshot, or the debug replay. Each change re-derives [F1Live], posts the
+ * polls, a job-mode snapshot, or a replay (Preview a race, Developer options). Each change re-derives [F1Live], posts the
  * alerts it brings (each id once, remembered across processes), and redraws the widget, at
  * most every 10 s (1.5 s in a replay) and not while the screen is off (the screen coming on
  * redraws).
@@ -58,7 +58,24 @@ object F1LiveHub {
 
     enum class Source { NONE, SIGNALR, OPENF1, SNAPSHOT, REPLAY }
 
-    data class ReplayRun(val replay: F1Replay, val startedAt: Long, val speed: Int, val finishedAt: Long? = null)
+    /**
+     * A replay playing through the hub: [preview] for "Preview a race" in F1 settings, false for
+     * the developer replay. Both are labelled "Replay" on the card and in notifications.
+     */
+    data class ReplayRun(
+        val replay: F1Replay,
+        val startedAt: Long,
+        val speed: Int,
+        val finishedAt: Long? = null,
+        val preview: Boolean = false,
+    ) {
+        /** How long the results card stays once the race is over, before the replay ends. */
+        fun resultsMs(settingsResultsMs: Long): Long =
+            if (preview) F1Replay.PREVIEW_RESULTS_MS else (settingsResultsMs / speed).coerceAtLeast(60_000L)
+
+        /** The meeting as the card and notifications name it ("Abu Dhabi GP"). */
+        fun meetingName(live: F1Live?): String = F1Replay.shortMeeting(live?.meeting, replay.name)
+    }
 
     private val lock = Any()
     private var state: F1State? = null
@@ -75,7 +92,7 @@ object F1LiveHub {
     @Volatile var replay: ReplayRun? = null
         private set
 
-    /** Why the last debug replay couldn't start (its data missing or unreadable); null once one starts. */
+    /** Why the last replay couldn't start (its data missing or unreadable); null once one starts. */
     @Volatile var replayError: String? = null
         private set
 
@@ -125,11 +142,11 @@ object F1LiveHub {
         changed(context)
     }
 
-    /** The debug replay takes over the state (the saved live state is left alone). */
-    fun startReplay(context: Context, replay: F1Replay, speed: Int) {
+    /** A replay takes over the state (the saved live state is left alone). */
+    fun startReplay(context: Context, replay: F1Replay, speed: Int, preview: Boolean) {
         replayError = null
         synchronized(lock) {
-            this.replay = ReplayRun(replay, System.currentTimeMillis(), speed)
+            this.replay = ReplayRun(replay, System.currentTimeMillis(), speed, preview = preview)
             state = F1State(replay.initial)
             loaded = true
             previous = F1Live.from(state!!)
@@ -138,7 +155,7 @@ object F1LiveHub {
         GlanceWidgetProvider.requestUpdate(context)
     }
 
-    /** The replay couldn't start: settings show [message] under Debug. */
+    /** The replay couldn't start: settings show [message] on the preview row and in Developer options. */
     fun replayFailed(message: String) {
         replayError = message
         versionFlow.value++
@@ -186,7 +203,7 @@ object F1LiveHub {
                 // A replay may be watched again: its alerts are remembered for that run only.
                 val id = if (run != null) "replay-${run.startedAt}-${alert.id}" else alert.id
                 if (!posted.add(id)) continue
-                F1Notifications.alert(context, alert, current, id)
+                F1Notifications.alert(context, alert, current, id, replay = run != null)
             }
             if (run == null) prefs.edit().putStringSet(POSTED_KEY, posted.toList().takeLast(POSTED_MAX).toSet()).apply()
         }

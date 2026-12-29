@@ -34,7 +34,6 @@ import dev.dawnofwar911.enhancedglance.BuildConfig
 import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.launcher.GlanceHostTrust
 import dev.dawnofwar911.enhancedglance.launcher.LauncherFeed
-import dev.dawnofwar911.enhancedglance.launcher.SettingsImporter
 import dev.dawnofwar911.enhancedglance.notify.GlanceNotifications
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCardStore
@@ -163,9 +162,6 @@ object GlanceDebugReport {
         appendLine("home assistant: url ${!ha?.baseUrl.isNullOrEmpty()}, token ${!ha?.token.isNullOrEmpty()}")
         appendLine("google home: signed in ${GoogleHomeCredentials.get(context).signedIn.value}")
 
-        appendLine()
-        appendLine("== Last settings import (import_settings) ==")
-        appendLine(SettingsImporter.lastImport(context) ?: "none")
 
         appendLine()
         appendLine("== Settings (set keys; others are at their defaults) ==")

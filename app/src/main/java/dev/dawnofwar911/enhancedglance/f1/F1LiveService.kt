@@ -67,7 +67,8 @@ import kotlinx.serialization.json.JsonObject
  * - capped at [MAX_RUN_MS] whatever happens.
  * When Android won't let it start (from the background without an exemption), the widget's
  * refresh job takes over at a slower pace with one-shot snapshots (see F1Provider).
- * Also plays the debug replay ([ACTION_REPLAY]) through the same state, card and alerts.
+ * Also plays the bundled replay ([ACTION_REPLAY]) through the same state, card and alerts: "Preview
+ * a race" in F1 settings at [F1Replay.PREVIEW_SPEED], or Developer options at a chosen speed.
  */
 class F1LiveService : Service() {
 
@@ -106,7 +107,8 @@ class F1LiveService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val notification = F1Notifications.live(this, null, F1LiveHub.replay, viaOpenF1 = false)
+        val startingReplay = intent?.action == ACTION_REPLAY
+        val notification = F1Notifications.live(this, null, F1LiveHub.replay, viaOpenF1 = false, startingReplay = startingReplay)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(F1Notifications.LIVE_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -124,8 +126,9 @@ class F1LiveService : Service() {
                 stopSelf()
             }
             ACTION_REPLAY -> {
-                val speed = intent.getIntExtra(EXTRA_SPEED, 30).takeIf { it in F1Replay.SPEEDS } ?: 30
-                restart { replay(speed) }
+                val preview = intent.getBooleanExtra(EXTRA_PREVIEW, false)
+                val speed = if (preview) F1Replay.PREVIEW_SPEED else intent.getIntExtra(EXTRA_SPEED, 30).takeIf { it in F1Replay.SPEEDS } ?: 30
+                restart { replay(speed, preview) }
             }
             else -> if (work?.isActive != true || F1LiveHub.replay != null) restart { live() }
         }
@@ -254,7 +257,7 @@ class F1LiveService : Service() {
         }
     }
 
-    private suspend fun replay(speed: Int) {
+    private suspend fun replay(speed: Int, preview: Boolean) {
         val replay = try {
             assets.open(REPLAY_ASSET).use { F1Replay.decode(it.readBytes()) }
         } catch (e: CancellationException) {
@@ -269,7 +272,7 @@ class F1LiveService : Service() {
             }
             return
         }
-        F1LiveHub.startReplay(this, replay, speed)
+        F1LiveHub.startReplay(this, replay, speed, preview)
         val run = F1LiveHub.replay ?: return
         val cursor = F1Replay.Cursor(replay)
         var finishedAt: Long? = null
@@ -281,8 +284,9 @@ class F1LiveService : Service() {
                 F1LiveHub.replayFinished(now)
                 GlanceWidgetProvider.requestUpdate(this)
             }
-            // The results card stays for its hours, sped up like the race (at least a minute).
-            val resultsMs = (F1Config.read(this).resultsMs / speed).coerceAtLeast(60_000L)
+            // The results card stays for a while (the preview: a short fixed time; the developer
+            // replay: its hours, sped up like the race, at least a minute), then the replay ends.
+            val resultsMs = run.resultsMs(F1Config.read(this).resultsMs)
             if (finishedAt != null && now - finishedAt > resultsMs) break
             delay(REPLAY_TICK_MS)
         }
@@ -307,6 +311,7 @@ class F1LiveService : Service() {
         const val ACTION_STOP = "dev.dawnofwar911.enhancedglance.action.F1_LIVE_STOP"
         const val ACTION_REPLAY = "dev.dawnofwar911.enhancedglance.action.F1_REPLAY"
         const val EXTRA_SPEED = "speed"
+        const val EXTRA_PREVIEW = "preview"
         const val REPLAY_ASSET = F1Replay.ASSET
 
         private const val MAX_RUN_MS = 4 * 60 * 60_000L
@@ -341,13 +346,14 @@ class F1LiveService : Service() {
             }
         }
 
-        /** The debug replay, from settings (the app is in front, so Android lets it start). */
-        fun startReplay(context: Context, speed: Int) {
-            runCatching {
-                context.startForegroundService(
-                    Intent(context, F1LiveService::class.java).setAction(ACTION_REPLAY).putExtra(EXTRA_SPEED, speed),
-                )
-            }.onFailure { Log.w(TAG, "Couldn't start the replay", it) }
+        /** "Preview a race", from F1 settings (the app is in front, so Android lets it start). */
+        fun startPreview(context: Context) = start(context, Intent(context, F1LiveService::class.java).setAction(ACTION_REPLAY).putExtra(EXTRA_PREVIEW, true))
+
+        /** The developer replay at [speed], from Developer options. */
+        fun startReplay(context: Context, speed: Int) = start(context, Intent(context, F1LiveService::class.java).setAction(ACTION_REPLAY).putExtra(EXTRA_SPEED, speed))
+
+        private fun start(context: Context, intent: Intent) {
+            runCatching { context.startForegroundService(intent) }.onFailure { Log.w(TAG, "Couldn't start the replay", it) }
         }
 
         fun stop(context: Context) {

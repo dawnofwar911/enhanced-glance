@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Enhanced Glance: trusted apps screen, debug report (built-in Glance removal hand-over). -->
+<!-- Enhanced Glance: trusted apps screen, Troubleshooting (debug report, developer options). -->
 <resources>
     <string name="glance_api_trusted_screen">Trusted apps</string>
     <string name="glance_api_trusted_screen_description">On Android 14+, these apps can post without the key, as long as they share their identity with the broadcast. Most apps don\'t, so use the key.</string>
@@ -18,4 +18,7 @@
     <string name="debug_report_subject">Enhanced Glance debug logs</string>
     <string name="debug_report_failed">Couldn\'t write the debug report</string>
     <string name="debug_report_share_failed">Couldn\'t open the share sheet</string>
+    <string name="developer_options">Developer options</string>
+    <string name="developer_options_show">Testing tools. Tap to show</string>
+    <string name="developer_options_hide">Tap to hide</string>
 </resources>
