@@ -167,6 +167,15 @@
             </intent-filter>
         </service>
 
+        <!-- A card's button: confirms first when the card asks, then presses it -->
+        <activity
+            android:name=".widget.GlanceButtonActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Taps that run code (turn the torch off, play/pause, card buttons) -->
         <receiver
             android:name=".widget.GlanceActionReceiver"

@@ -62,7 +62,9 @@ object GlanceUpdater {
                 }
             }
             if (scroll == null) {
-                GlanceScheduler.scheduleRedraw(app, result.redrawAt)
+                // A Persian or Lunar date is plain text, redrawn when it changes.
+                val dateChange = GlanceRenderer.nextDateChange(prefs, System.currentTimeMillis())
+                GlanceScheduler.scheduleRedraw(app, listOfNotNull(result.redrawAt, dateChange.takeIf { ids.isNotEmpty() }).minOrNull())
                 GlanceScheduler.scheduleFetch(app, result.fetchAt)
             }
         } catch (e: CancellationException) {

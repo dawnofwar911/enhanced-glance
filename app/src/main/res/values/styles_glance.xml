@@ -48,4 +48,17 @@
         <item name="android:textSize">@dimen/glance_bold_support_size</item>
         <item name="android:fontFamily">sans-serif</item>
     </style>
+
+    <!-- Origami's glance_button: a small tonal pill -->
+    <style name="GlanceButton" parent="GlanceText">
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:background">@drawable/glance_button_pill</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingBottom">4dp</item>
+        <item name="android:shadowRadius">0</item>
+    </style>
 </resources>

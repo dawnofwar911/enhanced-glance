@@ -17,6 +17,7 @@
 package dev.dawnofwar911.enhancedglance.launcher
 
 import android.content.Context
+import dev.dawnofwar911.enhancedglance.widget.GlanceButtonActivity
 import android.graphics.drawable.Icon
 import android.os.Bundle
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
@@ -68,6 +69,10 @@ object GlanceBundles {
     const val KEY_LABEL = "label"
     const val KEY_URL = "url"
     const val KEY_CONFIRM = "confirm"
+    const val KEY_HOUSE = "house"
+
+    /** performAction's actionId for a card's button n (0 or 1): pressed without asking. */
+    const val ACTION_BUTTON_PREFIX = "button:"
 
     fun feed(context: Context, targets: List<SmartspaceTarget>, generation: Long): Bundle = Bundle().apply {
         putInt(KEY_VERSION, API_VERSION)
@@ -86,11 +91,16 @@ object GlanceBundles {
             putParcelableArrayList(
                 KEY_BUTTONS,
                 ArrayList(
-                    t.glanceButtons.map { b ->
+                    t.glanceButtons.mapIndexed { i, b ->
                         Bundle().apply {
                             putString(KEY_LABEL, b.label)
                             putString(KEY_URL, b.url)
                             putBoolean(KEY_CONFIRM, b.confirm)
+                            // A house player's play/pause/next (Cast or Home Assistant): no url,
+                            // pressed inside Enhanced Glance
+                            putBoolean(KEY_HOUSE, b.cast != null || b.homeAssistant != null)
+                            // Opens Enhanced Glance's own confirm (when asked for) and presses it
+                            putParcelable(KEY_PENDING_INTENT, GlanceButtonActivity.pending(context, t.id, i))
                         }
                     },
                 ),

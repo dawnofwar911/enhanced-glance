@@ -25,6 +25,7 @@ import dev.dawnofwar911.enhancedglance.SettingsActivity
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCardCache
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlancePreview
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceRanker
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTimers
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceNotices
@@ -98,6 +99,20 @@ class SmartspaceProvider private constructor(private val context: Context) {
     suspend fun collect(network: Boolean): Result = withContext(Dispatchers.Default) {
         val prefs = GlancePrefs.get(context).snapshot()
         val now = System.currentTimeMillis()
+        // Fold: "Preview cards" swaps every source's sample() in for the real cards.
+        GlancePreview.endsAt(prefs, now)?.let { endsAt ->
+            val samples = dataSources.flatMap { source ->
+                runCatching { source.sample(now) }
+                    .onFailure { Log.d(TAG, "sample() failed", it) }
+                    .getOrDefault(emptyList())
+            }
+            return@withContext Result(
+                targets = GlancePreview.frame(samples, context.getString(R.string.smartspace_sample), endsAt, now),
+                redrawAt = GlancePreview.nextFrameAt(endsAt, now),
+                fetchAt = null,
+                requiresSetup = emptyList(),
+            )
+        }
         val cached = withContext(Dispatchers.IO) { GlanceCardCache.load(context, now) }
         val env = SmartspaceDataSource.Env(now, network, prefs)
         val timeout = if (network) NETWORK_TIMEOUT_MS else REDRAW_TIMEOUT_MS

@@ -106,7 +106,7 @@ Launcher mode has two ways in:
   live/finished match with crests) and a weather complication beside the date. Works in Origami's
   and Lawnchair's "Smartspacer" At a Glance mode and any other launcher with Smartspacer support.
   Shows title, subtitle, icon: no bold 2-row layout. Needs the Smartspacer app.
-  Setup: Settings → "Use in Lawnchair-style launchers".
+  Setup: Settings → "Use in other launchers".
 - **Native API** (`launcher/GlanceProviderService`, AIDL in `app/src/main/aidl/.../api/`): a bound
   service found by the action `dev.dawnofwar911.enhancedglance.action.GLANCE_PROVIDER`, guarded by
   the runtime permission `dev.dawnofwar911.enhancedglance.permission.READ_GLANCE`. It hands out the
@@ -150,18 +150,64 @@ A shared `glance-core` library used by both Origami and this app is possible lat
   - [x] swipe between cards (vertical ListView, all cards up to 8), tap a dot or an edge to page,
     auto-rotate now an opt-in setting
   - [x] background plate (2-row, with opacity) and text colour from the wallpaper's dark-text hint
-  - [ ] posted cards' buttons (stored, not drawn yet)
-  - [ ] "Preview cards" and date/time format settings
-- [ ] **M3 Listener**: NotificationListenerService for timers (Google Clock, Samsung Clock), now playing,
-  parcels, boarding passes/flights; Chronometer countdowns; earbuds battery.
-- [ ] **M4 House**: Google Home/Nest speaker timers (googlehome/) and house-wide now playing over Cast;
-  optional Home Assistant now playing and cards. Polled via WorkManager, since a widget has no
-  always-on process.
-- [ ] **M5 Extras**: leave-by, Octopus, weather warnings.
+  - [x] posted cards' buttons and house players' play/pause/next (tonal pills; confirm dialog activity)
+  - [x] "Preview cards" and date/time format settings
+- [x] **M3 Listener**: own NotificationListenerService for timers (Google Clock, Samsung Clock), now playing,
+  parcels, Wallet passes; flights from the calendar; Chronometer countdowns; earbuds battery; torch.
+- [x] **M4 House**: Google Home/Nest speaker timers (googlehome/) and house-wide now playing over Cast;
+  optional Home Assistant now playing. Polled inside the poll window (below), not WorkManager.
+- [x] **M5 Extras**: leave-by, Octopus, weather warnings, birthdays, onboarding.
 - [ ] **M6 Launcher mode**
   - [x] Smartspacer target (ranked cards) + weather complication, settings section
   - [x] native launcher API v1 (bound service, AIDL, Bundle schema, listener) and docs/LAUNCHER_API.md
   - [ ] Origami: an "Enhanced Glance" At a Glance mode that binds the native API
+
+## Parity with Origami
+
+Ported from fold-launcher `16-dev` a8d8a44 (Wallet classifier from `fold/glance-wallet-promo`
+3044c1b), keeping Origami's behaviour, wording, setting keys and defaults. Branch `glance-parity`.
+
+### Ported (same as Origami)
+- [x] Every source, in Origami's order and with its scores: date + weather, battery, torch, now playing
+  (phone + house), calendar, phone timers, Google Home speaker timers, flights, Wallet passes, parcels,
+  next alarm, earbuds, cards from other apps, F1, football, Octopus Energy, birthdays, Met Office
+  warnings, rain soon, leave-by, onboarding
+- [x] Ranking (GlanceRanker, front card hysteresis), cold-start card cache, timer de-duplication
+  (phone vs speaker), calendar leaving flight and leave-by events to their own cards
+- [x] Wallet: only real passes; offers/promos skipped (category, channel, wording); header names the
+  Wallet the pass came from; never a bare "Pass"
+- [x] The 2-row bold layout (eyebrow, headline, support, progress track, crests/album art/tonal icon,
+  pills), 1-row layout, pips, plate
+- [x] Card buttons (posted cards' action1/action2, house players' play/pause/next) with the confirm
+  dialog when asked; also in the launcher API (`docs/LAUNCHER_API.md`)
+- [x] Settings: every Origami At a Glance setting that applies to a widget (sources, alarm app,
+  football teams, house now playing + ignored devices, Google Home sign-in, Home Assistant, Preview
+  cards, Octopus, Met Office region, leave-by buffer/mode, date and time, one card at a time, plate,
+  open cards API)
+
+### Adapted (a widget can't do it Origami's way)
+- [x] Notification sources read the app's own NotificationListenerService (Origami: the launcher's,
+  behind notification dots). It also keeps the process alive for the torch, media session and
+  Bluetooth listeners. No foreground service.
+- [x] Countdowns tick as `Chronometer`s (1-row title and 2-row headline) instead of redrawing each
+  second; progress tracks are redrawn every minute instead of animating.
+- [x] "Home screen in front" (`LauncherVisibility`) is a poll window: a minute every 15 min on
+  Wi-Fi (job), while the app is open, and while a launcher has the Glance API bound. Speaker timers,
+  Cast and Home Assistant only poll inside it; their last answer stays on the widget in between.
+- [x] Code taps (torch off, play/pause with no notification to open) go through a broadcast
+  receiver; buttons through a dialog activity (Origami runs them in its own view).
+- [x] Onboarding is one card ("Welcome to Enhanced Glance · Tap to choose what it shows").
+- [x] Preview cards change card every 4 s by redrawing the widget (alarms may batch a little).
+- [x] Persian and Lunar dates are formatted by the app and redrawn at each change (TextClock only
+  knows the Gregorian calendar).
+- [x] Swiping is vertical (ListView); see Rendering above. Smartspacer shows a timer's end time
+  ("Timer", "Pasta · until 14:32") since it can't count down, and has no room for buttons or tracks.
+
+### Not possible in a widget
+- [ ] Placement (top of first page, every page), overlay and built-in widget mode: launcher features.
+- [ ] Wavy progress track: RemoteViews has only the plain `ProgressBar`.
+- [ ] Rolling digits: a `Chronometer` changes its text, it can't animate it.
+- [ ] Crest contrast (darkening a crest against the wallpaper): needs the launcher's view and wallpaper colours per pixel.
 
 ## Install / sideload
 1. On the phone, open the repo's **Releases → glance-nightly** and download the APK (or point
