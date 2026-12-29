@@ -49,10 +49,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -64,7 +62,6 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -74,6 +71,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.dawnofwar911.enhancedglance.debug.GlanceDebugReport
 import dev.dawnofwar911.enhancedglance.launcher.GlanceHostTrust
 import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.Preferences
@@ -85,7 +83,6 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceApi
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCardStore
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceFootballTeams
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceLocation
-import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceNet
 import dev.dawnofwar911.enhancedglance.smartspace.glance.LauncherVisibility
 import dev.dawnofwar911.enhancedglance.smartspace.glance.PermissionRequestActivity
 import dev.dawnofwar911.enhancedglance.smartspace.provider.NextAlarmProvider
@@ -94,7 +91,6 @@ import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import dev.dawnofwar911.enhancedglance.widget.GlanceRenderer
 import dev.dawnofwar911.enhancedglance.widget.GlanceUpdater
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -126,9 +122,11 @@ class SettingsActivity : ComponentActivity() {
                             tick,
                             onPinWidget = ::pinWidget,
                             onFootballTeams = { page = Page.FOOTBALL },
+                            onTrustedApps = { page = Page.TRUSTED },
                             onF1 = { page = Page.F1 },
                         )
                         Page.FOOTBALL -> FootballTeamsScreen()
+                        Page.TRUSTED -> TrustedAppsScreen()
                         Page.F1 -> F1SettingsScreen(tick)
                     }
                 }
@@ -159,7 +157,7 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
-    private enum class Page { MAIN, FOOTBALL, F1 }
+    private enum class Page { MAIN, FOOTBALL, TRUSTED, F1 }
 
     companion object {
         const val EXTRA_PERMISSIONS = "permissions"
@@ -179,7 +177,7 @@ internal fun <T> setPref(context: Context, pref: GlancePrefs.Pref<T>, value: T) 
 }
 
 @Composable
-private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -> Unit, onF1: () -> Unit) {
+private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -> Unit, onTrustedApps: () -> Unit, onF1: () -> Unit) {
     val context = LocalContext.current
     val prefs = prefsState() ?: return
     val sources = remember { SmartspaceProvider.get(context).dataSources }
@@ -235,7 +233,8 @@ private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -
         DateAndTimeSection(prefs)
         LookSection(prefs, tick)
         LauncherSection(tick)
-        ApiSection()
+        ApiSection(onTrustedApps)
+        TroubleshootingSection()
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -499,7 +498,7 @@ private fun LauncherSection(tick: Int) {
 }
 
 @Composable
-private fun ApiSection() {
+private fun ApiSection(onTrustedApps: () -> Unit) {
     val context = LocalContext.current
     val store = remember { GlanceCardStore.get(context) }
     val allow by store.allowOpen.collectAsState()
@@ -508,6 +507,7 @@ private fun ApiSection() {
     val hostNameSaved by store.hostName.collectAsState()
     val useHostKey by store.useHostKey.collectAsState()
     val cards by store.cards.collectAsState()
+    val trusted by store.trustedPackages.collectAsState()
     var confirmNewKey by remember { mutableStateOf(false) }
     val copied = stringResource(R.string.glance_api_key_copied)
     // As Origami: tap a key to copy it; Android 13+ shows its own clipboard confirmation.
@@ -516,6 +516,9 @@ private fun ApiSection() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
     }
     Heading(stringResource(R.string.glance_api_heading))
+    ClickRow(stringResource(R.string.glance_api_guide), stringResource(R.string.glance_api_guide_description)) {
+        openGlanceApiGuide(context)
+    }
     SwitchRow(stringResource(R.string.glance_api_allow), stringResource(R.string.glance_api_allow_description), allow) {
         store.setAllowOpen(it)
     }
@@ -534,9 +537,25 @@ private fun ApiSection() {
     }
     val ownTitle = stringResource(if (hostKey.isNotEmpty() && useHostKey) R.string.glance_api_own_key else R.string.glance_api_key)
     ClickRow(ownTitle, stringResource(R.string.glance_api_key_description, key)) { copy(ownTitle, key) }
+    // Origami's copy-example rows, aimed at this app; they carry the key that works here now.
+    val exampleKey = if (hostKey.isNotEmpty() && useHostKey) hostKey else key
+    val haLabel = stringResource(R.string.glance_api_copy_ha)
+    ClickRow(haLabel, stringResource(R.string.glance_api_copy_ha_description)) {
+        copyGlanceApiExample(context, haLabel, GlanceApiExamples.homeAssistant(context.packageName, exampleKey))
+    }
+    val taskerLabel = stringResource(R.string.glance_api_copy_tasker)
+    ClickRow(taskerLabel, stringResource(R.string.glance_api_copy_tasker_description)) {
+        copyGlanceApiExample(context, taskerLabel, GlanceApiExamples.tasker(context.packageName, exampleKey))
+    }
     ClickRow(stringResource(R.string.glance_api_new_key), stringResource(R.string.glance_api_new_key_description)) {
         confirmNewKey = true
     }
+    val trustedCount = store.trustedSet(trusted).size + remember(trusted) { GlanceHostTrust.get(context).approvedApps().size }
+    ClickRow(
+        stringResource(R.string.glance_api_trusted_screen),
+        context.resources.getQuantityString(R.plurals.glance_api_trusted_count, trustedCount, trustedCount),
+        onClick = onTrustedApps,
+    )
     ClickRow(stringResource(R.string.glance_api_test), stringResource(R.string.glance_api_test_description)) {
         val now = System.currentTimeMillis()
         store.post(
@@ -580,6 +599,17 @@ private fun ApiSection() {
     }
 }
 
+/** Gap #12: the shareable debug report (logs and state), as Origami's and Enhanced Feed's. */
+@Composable
+private fun TroubleshootingSection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    Heading(stringResource(R.string.debug_heading))
+    ClickRow(stringResource(R.string.debug_report_share), stringResource(R.string.debug_report_share_description)) {
+        scope.launch { GlanceDebugReport.share(context) }
+    }
+}
+
 /**
  * set_host_key from a launcher that isn't on the trusted list (docs/LAUNCHER_API.md, section 11):
  * asked once, on the next settings open. Allow stores its key and remembers the app (by package
@@ -597,123 +627,6 @@ private fun HostKeyRequestDialog() {
         text = { Text(stringResource(R.string.glance_api_host_request_text, r.label, r.packageName)) },
         confirmButton = { TextButton(onClick = { trust.answer(allow = true) }) { Text(stringResource(R.string.glance_api_host_request_allow)) } },
         dismissButton = { TextButton(onClick = { trust.answer(allow = false) }) { Text(stringResource(R.string.glance_api_host_request_deny)) } },
-    )
-}
-
-/** Origami's football teams picker, simplified: your teams in order, and ESPN search to add more. */
-@Composable
-private fun FootballTeamsScreen() {
-    val context = LocalContext.current
-    val prefs = prefsState() ?: return
-    val teams = GlanceFootballTeams.decode(
-        prefs[GlancePrefs.footballTeams],
-        prefs[GlancePrefs.footballTeamId],
-        prefs[GlancePrefs.footballLeague],
-    )
-    fun save(list: List<GlanceFootballTeams.Team>) = setPref(context, GlancePrefs.footballTeams, GlanceFootballTeams.encode(list))
-    val scope = rememberCoroutineScope()
-    var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<GlanceFootballTeams.Team>>(emptyList()) }
-    var error by remember { mutableStateOf(false) }
-    var searched by remember { mutableIntStateOf(0) }
-    Column(
-        Modifier
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 16.dp),
-    ) {
-        Text(
-            stringResource(R.string.glance_football_teams),
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.padding(horizontal = 24.dp),
-        )
-        Heading(stringResource(R.string.glance_football_your_teams))
-        if (teams.isEmpty()) {
-            Text(stringResource(R.string.glance_football_no_teams), modifier = Modifier.padding(horizontal = 16.dp))
-        }
-        teams.forEachIndexed { index, team ->
-            ListItem(
-                headlineContent = { Text(team.label) },
-                supportingContent = {
-                    Text(
-                        stringResource(
-                            R.string.glance_football_card_name,
-                            team.name,
-                            stringResource(if (team.national) R.string.glance_football_national else R.string.glance_football_club),
-                        ),
-                    )
-                },
-                trailingContent = {
-                    Row {
-                        TextButton(enabled = index > 0, onClick = {
-                            save(teams.toMutableList().apply { add(index - 1, removeAt(index)) })
-                        }) { Text("↑") }
-                        TextButton(enabled = index < teams.size - 1, onClick = {
-                            save(teams.toMutableList().apply { add(index + 1, removeAt(index)) })
-                        }) { Text("↓") }
-                        TextButton(onClick = { save(teams.filterIndexed { i, _ -> i != index }) }) {
-                            Text(stringResource(R.string.glance_football_remove))
-                        }
-                    }
-                },
-            )
-        }
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                label = { Text(stringResource(R.string.glance_football_search)) },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(enabled = query.isNotBlank(), onClick = {
-                val q = query
-                scope.launch {
-                    error = false
-                    results = try {
-                        searchTeams(context, q)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        error = true
-                        emptyList()
-                    }
-                    searched++
-                }
-            }) { Text(stringResource(R.string.settings_search)) }
-        }
-        if (error) Text(stringResource(R.string.glance_football_error), modifier = Modifier.padding(16.dp))
-        if (!error && searched > 0 && results.isEmpty()) {
-            Text(stringResource(R.string.glance_football_no_results), modifier = Modifier.padding(16.dp))
-        }
-        results.forEach { team ->
-            val following = teams.any { it.espnId == team.espnId }
-            ListItem(
-                headlineContent = { Text(team.name) },
-                supportingContent = {
-                    Text(team.subtitle ?: stringResource(if (team.national) R.string.glance_football_national else R.string.glance_football_club))
-                },
-                trailingContent = {
-                    TextButton(enabled = !following && teams.size < GlanceFootballTeams.MAX_TEAMS, onClick = {
-                        save(teams + team.copy(subtitle = null))
-                    }) {
-                        Text(stringResource(if (following) R.string.glance_football_added else R.string.glance_football_add))
-                    }
-                },
-            )
-        }
-    }
-}
-
-/** ESPN's v2 search, then v3 when v2 finds nothing or fails (as Origami's picker does). */
-private suspend fun searchTeams(context: Context, query: String): List<GlanceFootballTeams.Team> {
-    val v2 = runCatching {
-        GlanceFootballTeams.parseSearchV2(GlanceNet.get(context, GlanceFootballTeams.searchUrlV2(query), 10 * 60_000L, diskCache = false, staleOk = false))
-    }.getOrNull()
-    if (!v2.isNullOrEmpty()) return v2
-    return GlanceFootballTeams.parseSearchV3(
-        GlanceNet.get(context, GlanceFootballTeams.searchUrlV3(query), 10 * 60_000L, diskCache = false, staleOk = false),
     )
 }
 
