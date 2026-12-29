@@ -336,10 +336,11 @@ A shared `glance-core` library used by both Origami and this app is possible lat
     card opens what the card opens. Android 12 has no template data, so there the button opens the
     card. One button only (Smartspacer's template has one).
 - [x] **M5 Extras**: leave-by, Octopus, weather warnings, birthdays, onboarding.
-- [ ] **M6 Launcher mode**
+- [x] **M6 Launcher mode**
   - [x] Smartspacer target (ranked cards) + weather complication, settings section
   - [x] native launcher API v1 (bound service, AIDL, Bundle schema, listener) and docs/LAUNCHER_API.md
-  - [ ] Origami: an "Enhanced Glance" At a Glance mode that binds the native API
+  - [x] Origami: an "Enhanced Glance" At a Glance mode that binds the native API (Origami PR #31,
+    `1514705`, on `main`)
 
 ## Parity with Origami
 
