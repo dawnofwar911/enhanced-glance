@@ -17,7 +17,6 @@
 package dev.dawnofwar911.enhancedglance.f1.core
 
 import java.io.File
-import java.util.zip.GZIPInputStream
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -38,9 +37,17 @@ object F1Fixtures {
     fun subscribeState(): F1State = F1State().also { it.applyFull(subscribeResult()) }
 
     /** The bundled replay (app/src/main/assets), found from the module or the repo root. */
-    fun replayText(): String {
-        val rel = "src/main/assets/f1/replay_abu_dhabi_2026_race.jsonl.gz"
-        val file = listOf(File(rel), File("app/$rel"), File("enhanced-glance/app/$rel")).first { it.exists() }
-        return GZIPInputStream(file.inputStream()).bufferedReader().readText()
+    fun replayText(): String = replayFile().readText()
+
+    /** The asset file itself (null when it isn't where [F1Replay.ASSET] says). */
+    fun replayFileOrNull(): File? {
+        val rel = "src/main/assets/${F1Replay.ASSET}"
+        return listOf(File(rel), File("app/$rel"), File("enhanced-glance/app/$rel")).firstOrNull { it.exists() }
     }
+
+    fun replayFile(): File = requireNotNull(replayFileOrNull()) { "missing asset ${F1Replay.ASSET}" }
+
+    /** app/src/main/assets, from the module or the repo root. */
+    fun assetsDir(): File =
+        listOf(File("src/main/assets"), File("app/src/main/assets"), File("enhanced-glance/app/src/main/assets")).first { it.isDirectory }
 }

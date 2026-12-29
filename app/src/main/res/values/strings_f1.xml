@@ -120,6 +120,9 @@
     <string name="f1_replay_start_description">Plays the race through the live card and alerts</string>
     <string name="f1_replay_stop">Stop the replay</string>
     <string name="f1_replay_running">Playing at %dx</string>
+    <string name="f1_replay_failed">The replay couldn\'t start</string>
+    <string name="f1_replay_missing">The replay data is missing from this build</string>
+    <string name="f1_replay_unreadable">The replay data in this build couldn\'t be read</string>
 
     <!-- Standings -->
     <string name="f1_standings_title">F1 standings</string>
