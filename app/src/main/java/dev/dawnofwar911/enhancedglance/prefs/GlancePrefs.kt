@@ -24,6 +24,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -95,6 +96,8 @@ class GlancePrefs private constructor(context: Context) {
         val leaveByBufferMinutes = Pref(intPreferencesKey("smartspace_leave_by_buffer_minutes"), 10)
         val leaveByMode = Pref(stringPreferencesKey("smartspace_leave_by_mode"), "driving")
         val onboarding = Pref(booleanPreferencesKey("enable_smartspace_onboarding"), true)
+        // Enhanced Glance: when "Preview cards" ends (Origami keeps this in memory), epoch millis
+        val previewUntil = Pref(longPreferencesKey("glance_preview_until"), 0L)
         // OnboardingProvider.PREF_HAS_OPENED_SETTINGS
         val hasOpenedSettings = Pref(booleanPreferencesKey("pref_hasOpenedSettings"), false)
         val showDate = Pref(booleanPreferencesKey("smartspace_show_date"), true)

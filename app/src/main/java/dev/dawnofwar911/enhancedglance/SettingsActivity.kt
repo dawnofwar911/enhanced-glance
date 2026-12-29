@@ -86,6 +86,7 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceNet
 import dev.dawnofwar911.enhancedglance.smartspace.glance.LauncherVisibility
 import dev.dawnofwar911.enhancedglance.smartspace.glance.PermissionRequestActivity
 import dev.dawnofwar911.enhancedglance.smartspace.provider.NextAlarmProvider
+import dev.dawnofwar911.enhancedglance.smartspace.provider.NowPlayingProvider
 import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 import kotlinx.coroutines.CancellationException
@@ -154,13 +155,13 @@ class SettingsActivity : ComponentActivity() {
 }
 
 @Composable
-private fun prefsState(): Preferences? {
+internal fun prefsState(): Preferences? {
     val context = LocalContext.current
     val flow = remember { GlancePrefs.get(context).data }
     return flow.collectAsState(initial = null).value
 }
 
-private fun <T> setPref(context: Context, pref: GlancePrefs.Pref<T>, value: T) {
+internal fun <T> setPref(context: Context, pref: GlancePrefs.Pref<T>, value: T) {
     runBlocking { GlancePrefs.get(context).set(pref, value) }
     GlanceWidgetProvider.requestRefresh(context)
 }
@@ -190,6 +191,7 @@ private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -
                 setPref(context, source.enabledPref, it)
             }
             if (source is NextAlarmProvider && prefs[GlancePrefs.nextAlarm]) AlarmAppRow(prefs)
+            if (source is NowPlayingProvider && prefs[GlancePrefs.nowPlaying]) HouseNowPlayingSection(prefs, tick)
             if (source.enabledPref === GlancePrefs.football && prefs[GlancePrefs.football]) {
                 val teams = GlanceFootballTeams.decode(
                     prefs[GlancePrefs.footballTeams],
@@ -209,6 +211,12 @@ private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -
             checked = prefs[GlancePrefs.singleLine],
         ) { setPref(context, GlancePrefs.singleLine, it) }
 
+        GoogleHomeSection()
+        HomeAssistantSection() // Fold: Home Assistant URL + token (house Now Playing)
+        PreviewSection(prefs) // Fold: sample of every source for two minutes
+        Sources2Section(prefs) // Fold: Octopus Energy key, Met Office region
+        LeaveBySection(prefs) // Fold: leave-by buffer and travel mode
+        DateAndTimeSection(prefs)
         LookSection(prefs)
         LauncherSection(tick)
         ApiSection()
@@ -586,7 +594,7 @@ private suspend fun searchTeams(context: Context, query: String): List<GlanceFoo
 }
 
 @Composable
-private fun Heading(text: String) {
+internal fun Heading(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,
@@ -596,7 +604,7 @@ private fun Heading(text: String) {
 }
 
 @Composable
-private fun SwitchRow(title: String, description: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, description: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = if (description != null) { { Text(description) } } else null,
@@ -606,7 +614,7 @@ private fun SwitchRow(title: String, description: String? = null, checked: Boole
 }
 
 @Composable
-private fun ClickRow(title: String, description: String? = null, indent: Boolean = false, onClick: () -> Unit) {
+internal fun ClickRow(title: String, description: String? = null, indent: Boolean = false, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = if (description != null) { { Text(description) } } else null,
@@ -617,7 +625,7 @@ private fun ClickRow(title: String, description: String? = null, indent: Boolean
 }
 
 @Composable
-private fun SliderRow(title: String, value: Int, range: IntRange, label: (Int) -> String, onChange: (Int) -> Unit) {
+internal fun SliderRow(title: String, value: Int, range: IntRange, label: (Int) -> String, onChange: (Int) -> Unit) {
     var current by remember(value) { mutableStateOf(value.toFloat()) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
@@ -633,7 +641,7 @@ private fun SliderRow(title: String, value: Int, range: IntRange, label: (Int) -
 }
 
 @Composable
-private fun ChoiceDialog(
+internal fun ChoiceDialog(
     title: String,
     options: List<Pair<String, String>>,
     selected: String,

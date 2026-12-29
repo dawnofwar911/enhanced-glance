@@ -58,6 +58,11 @@ class GlanceClickActivity : Activity() {
             )
             return
         }
+        // A card's button: pressed (or confirmed first) by GlanceButtonActivity
+        intent.getStringExtra(GlanceButtonActivity.EXTRA_TARGET)?.let { targetId ->
+            startActivity(GlanceButtonActivity.intent(this, targetId, intent.getIntExtra(GlanceButtonActivity.EXTRA_INDEX, -1)))
+            return
+        }
         val pending = IntentCompat.getParcelableExtra(intent, EXTRA_PENDING, PendingIntent::class.java)
         if (pending != null) {
             pending.send(this, 0, null, null, null, null, launchOptions())

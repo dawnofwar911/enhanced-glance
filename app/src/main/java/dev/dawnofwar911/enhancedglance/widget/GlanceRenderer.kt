@@ -98,6 +98,7 @@ object GlanceRenderer {
         sizes: List<SizeF>,
         scroll: Scroll? = null,
     ): RemoteViews {
+        dateFormats = dateFormats(context, prefs, System.currentTimeMillis())
         val pages: List<SmartspaceTarget?> = targets.take(MAX_PAGES).ifEmpty { listOf(null) } // nothing: the date
         val colors = colors(context, prefs[GlancePrefs.textColor])
         if (pages.size == 1) return responsive { bold -> single(context, pages[0], bold, colors, prefs) }
@@ -240,6 +241,7 @@ object GlanceRenderer {
             else -> bindCard(views, target!!, colors)
         }
         bindPips(views, index, count, colors)
+        if (!isDate) bindButtons(context, views, target!!, colors, taps)
         // The card opens its action; the date opens the calendar, like Origami's.
         val action = tapIntent(context, target)
         when (taps) {
@@ -385,6 +387,29 @@ object GlanceRenderer {
         setIcon(views, R.id.support_icon, if (temp != null) header?.icon else null, null, target)
     }
 
+    /** Origami's tonal pill buttons (posted cards, house players); a tap goes to GlanceButtonActivity. */
+    private fun bindButtons(context: Context, views: RemoteViews, target: SmartspaceTarget, colors: Colors, taps: Taps) {
+        val buttons = target.glanceButtons.take(2)
+        views.setViewVisibility(R.id.buttons, if (buttons.isNotEmpty()) View.VISIBLE else View.GONE)
+        BUTTONS.forEachIndexed { i, id ->
+            val button = buttons.getOrNull(i)
+            views.setViewVisibility(id, if (button != null) View.VISIBLE else View.GONE)
+            if (button == null) return@forEachIndexed
+            views.setTextViewText(id, button.label)
+            views.setTextColor(id, colors.primary)
+            views.setInt(id, "setBackgroundResource", if (colors.darkText) R.drawable.glance_button_pill_dark else R.drawable.glance_button_pill)
+            when (taps) {
+                Taps.DIRECT -> views.setOnClickPendingIntent(id, GlanceButtonActivity.pending(context, target.id, i))
+                Taps.FILL_IN -> views.setOnClickFillInIntent(
+                    id,
+                    Intent()
+                        .putExtra(GlanceButtonActivity.EXTRA_TARGET, target.id)
+                        .putExtra(GlanceButtonActivity.EXTRA_INDEX, i),
+                )
+            }
+        }
+    }
+
     private fun bindPips(views: RemoteViews, index: Int, count: Int, colors: Colors) {
         views.setViewVisibility(R.id.pips, if (count > 1) View.VISIBLE else View.GONE)
         PIPS.forEachIndexed { i, id ->
@@ -394,11 +419,76 @@ object GlanceRenderer {
         }
     }
 
-    /** Origami's skeleton "EEEMMMd" ("Tue 29 Dec"), on a TextClock so it ticks over by itself. */
+    /** The date's TextClock formats for this render: (12-hour, 24-hour). Set by [build]. */
+    private var dateFormats: Pair<String, String> = "EEE d MMM" to "EEE d MMM"
+
+    /**
+     * Origami's IcuDateTextView patterns, on a TextClock so it ticks over by itself: "EEEMMMd"
+     * ("Tue 29 Dec"), or with "Show time" the time ("HH:mm" / "hh:mm aa", by the time format
+     * setting) and with "Show date" the date after it (" dd MMMM"). TextClock only knows the
+     * Gregorian calendar, so for Persian and Lunar the text is formatted here (android.icu) as a
+     * quoted literal and the widget redraws when it changes ([nextDateChange]).
+     */
+    fun dateFormats(context: Context, prefs: Preferences, now: Long): Pair<String, String> {
+        val showTime = prefs[GlancePrefs.showTime]
+        val showDate = prefs[GlancePrefs.showDate]
+        val calendar = prefs[GlancePrefs.calendar]
+        val format = prefs[GlancePrefs.timeFormat]
+        fun skeleton(h24: Boolean): String = if (showTime) {
+            (if (h24) "HH:mm" else "hh:mm aa") + if (showDate) " dd MMMM" else ""
+        } else {
+            "EEEMMMd"
+        }
+        val (s12, s24) = when (format) {
+            "12_hour_format" -> skeleton(false) to skeleton(false)
+            "24_hour_format" -> skeleton(true) to skeleton(true)
+            else -> skeleton(false) to skeleton(true)
+        }
+        if (calendar == "persian" || calendar == "lunar") {
+            val h24 = when (format) {
+                "12_hour_format" -> false
+                "24_hour_format" -> true
+                else -> DateFormat.is24HourFormat(context)
+            }
+            val locale = if (calendar == "persian") {
+                android.icu.util.ULocale("fa_IR@calendar=persian")
+            } else {
+                android.icu.util.ULocale("zh@calendar=chinese")
+            }
+            val text = runCatching {
+                android.icu.text.DateFormat.getInstanceForSkeleton(letters(if (h24) s24 else s12), locale).format(java.util.Date(now))
+            }.getOrNull()
+            if (text != null) {
+                val literal = "'" + text.replace("'", "''") + "'"
+                return literal to literal
+            }
+        }
+        val locale = Locale.getDefault()
+        return DateFormat.getBestDateTimePattern(locale, letters(s12)) to DateFormat.getBestDateTimePattern(locale, letters(s24))
+    }
+
+    /** When a Persian or Lunar date formatted by [dateFormats] next changes; null for a ticking TextClock. */
+    fun nextDateChange(prefs: Preferences, now: Long): Long? {
+        val calendar = prefs[GlancePrefs.calendar]
+        if (calendar != "persian" && calendar != "lunar") return null
+        if (prefs[GlancePrefs.showTime]) return now - now % 60_000L + 60_000L + 50
+        val midnight = java.util.Calendar.getInstance().apply {
+            timeInMillis = now
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+            add(java.util.Calendar.DAY_OF_MONTH, 1)
+        }
+        return midnight.timeInMillis + 50
+    }
+
+    /** A skeleton holds pattern letters only. */
+    private fun letters(skeleton: String) = skeleton.filter { it.isLetter() }
+
     private fun setDateFormat(views: RemoteViews) {
-        val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEMMMd")
-        views.setCharSequence(R.id.date, "setFormat12Hour", pattern)
-        views.setCharSequence(R.id.date, "setFormat24Hour", pattern)
+        views.setCharSequence(R.id.date, "setFormat12Hour", dateFormats.first)
+        views.setCharSequence(R.id.date, "setFormat24Hour", dateFormats.second)
     }
 
     /** Resource icons are tinted (weather icons and pictures are not), as BcSmartspaceCard does. */
@@ -471,6 +561,7 @@ object GlanceRenderer {
 
     private fun withAlpha(color: Int, alpha: Int) = (color and 0x00FFFFFF) or (alpha shl 24)
 
+    private val BUTTONS = intArrayOf(R.id.button_1, R.id.button_2)
     private val PIPS = intArrayOf(R.id.pip_0, R.id.pip_1, R.id.pip_2, R.id.pip_3, R.id.pip_4, R.id.pip_5, R.id.pip_6, R.id.pip_7)
     private const val REQUEST_CALENDAR = 1
 }

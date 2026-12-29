@@ -18,6 +18,9 @@ package dev.dawnofwar911.enhancedglance.launcher
 
 import android.app.Service
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButtons
 import dev.dawnofwar911.enhancedglance.smartspace.glance.LauncherVisibility
 import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import android.os.Binder
@@ -68,6 +71,16 @@ class GlanceProviderService : Service() {
             if (targetId == null || actionId == null) return false
             return withOurIdentity {
                 val target = LauncherFeed.targets(this@GlanceProviderService).firstOrNull { it.id == targetId }
+                // A button: the launcher has asked for any confirmation the card wants already.
+                if (actionId.startsWith(GlanceBundles.ACTION_BUTTON_PREFIX)) {
+                    val button = actionId.removePrefix(GlanceBundles.ACTION_BUTTON_PREFIX).toIntOrNull()
+                        ?.let { target?.glanceButtons?.getOrNull(it) }
+                        ?: return@withOurIdentity false
+                    Handler(Looper.getMainLooper()).post {
+                        GlanceButtons.press(this@GlanceProviderService, button, confirmed = true)
+                    }
+                    return@withOurIdentity true
+                }
                 val action = when {
                     target == null -> null
                     actionId == ACTION_HEADER || actionId == target.headerAction?.id -> target.headerAction

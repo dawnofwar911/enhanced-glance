@@ -103,7 +103,7 @@ oneway interface IGlanceListener {
 | `getTargets()` | The ranked cards as a Bundle (schema below). Front card first. If Enhanced Glance's process was just started it renders from its caches first (at most ~4 s), so call it off the main thread. |
 | `registerListener(l)` | `l.onTargetsChanged(generation)` is called whenever the cards change (anything a launcher would draw). The listener carries no cards: call `getTargets()` then. Listeners die with the binding (RemoteCallbackList). |
 | `unregisterListener(l)` | Stop notifications. |
-| `performAction(targetId, actionId)` | Runs a card's action inside Enhanced Glance. `actionId` is `"header"`, `"base"`, or the action's own `id`. Returns `false` if the card or action is gone. Fallback only: prefer sending the action's `pendingIntent` yourself (you are in front; Android may block a launch from a bound app). |
+| `performAction(targetId, actionId)` | Runs a card's action inside Enhanced Glance. `actionId` is `"header"`, `"base"`, the action's own `id`, or `"button:<n>"` for a card's button (see the Button Bundle in section 4). Returns `false` if the card or action is gone. Fallback only: prefer sending the action's `pendingIntent` yourself (you are in front; Android may block a launch from a bound app). |
 | `requestUpdate()` | Asks for a fresh render from caches now (the launcher came into view, the screen turned on). Replaces Origami's `LauncherVisibility` hook. Changes arrive through the listener. |
 
 All calls are synchronous binder calls except `onTargetsChanged` (oneway). Call them off the main
@@ -160,8 +160,25 @@ Bold Bundle (`GlanceBold.Info`, the 2-row layout); every key optional:
 
 `sample` is never sent (it's for in-app previews).
 
-Button Bundle (`GlanceButton`): `label` (String), `url` (String, https), `confirm` (boolean).
-Pressing one is up to the launcher (Origami: its existing background POST with optional confirm).
+Button Bundle (`GlanceButton`, up to two per card, drawn as Origami's tonal pills):
+
+| Key | Type | |
+| --- | --- | --- |
+| `label` | String | the button's text |
+| `url` | String? | https url a posted card's button POSTs to; null on a house player's button |
+| `confirm` | boolean | the sender asked for "Are you sure?" before pressing |
+| `house` | boolean | a house Now Playing button (Cast / Home Assistant play, pause, next): no url, Enhanced Glance sends it |
+| `pendingIntent` | PendingIntent | opens Enhanced Glance's own confirm dialog when `confirm` is set, then presses; send it while you are in front |
+
+Pressing a button, either way:
+
+- **Send its `pendingIntent`** (simplest): Enhanced Glance asks first when `confirm` is set
+  (`"<label>?"` with the label and Cancel) and presses it.
+- **Draw your own confirm** (Origami's dialog) when `confirm` is set, then call
+  `performAction(targetId, "button:<n>")` with the button's index (`"button:0"`, `"button:1"`).
+  This presses without asking, so never call it for a `confirm` button the user hasn't confirmed.
+  Returns `false` if the card or button is gone. The result shows as a toast from Enhanced Glance
+  ("Done" / "Couldn't reach …").
 
 The date card is a normal target with `featureType = FEATURE_WEATHER`, an empty title and the
 temperature as subtitle; draw it as Origami draws its date card.
@@ -183,6 +200,10 @@ temperature as subtitle; draw it as Origami draws its date card.
   and its normal alarms and jobs keep the cards fresh. Binding with `BIND_AUTO_CREATE or
   BIND_NOT_FOREGROUND` is enough.
 - On connect: `registerListener`, then `getTargets()` once, then `requestUpdate()`.
+- While at least one launcher is bound, Enhanced Glance treats the At a Glance as on screen (its
+  "poll window", Origami's `LauncherVisibility`): Google Home speaker timers and the house Now
+  Playing cards (Cast, Home Assistant) poll live, as they do on Origami's home screen. Unbinding
+  when the At a Glance leaves the screen is what stops that polling.
 - After any launcher asks for cards, Enhanced Glance keeps rendering for about two days even with no
   widget placed; then it goes quiet until a launcher asks again.
 

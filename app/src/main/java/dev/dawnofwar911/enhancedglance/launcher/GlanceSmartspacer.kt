@@ -39,6 +39,12 @@ import com.kieronquinn.app.smartspacer.sdk.model.uitemplatedata.Icon as SsIcon
  *
  * The date card isn't a target: Smartspacer draws its own date, and the weather goes beside it as
  * a complication ([GlanceSmartspacerWeather]).
+ *
+ * How the cards map: a live or finished match with crests is Smartspacer's head-to-head card;
+ * everything else is its Basic card (title, subtitle, icon), Pixel's feature type kept where
+ * Smartspacer knows it. A running timer shows "Timer" and when it ends, since Smartspacer can't
+ * count down. What Basic has no room for is left out: the 2-row Glance's progress track, album
+ * art and crests on other cards, and card buttons (open the app for those).
  */
 object GlanceSmartspacer {
     private const val TAG = "GlanceSmartspacer"
@@ -98,6 +104,14 @@ object GlanceSmartspacer {
             subtitle = null
         }
         if (title.isBlank()) return null
+        // A running countdown (timers): Smartspacer can't tick a title by itself, so it shows what
+        // doesn't go stale: "Timer" and "Pasta · until 14:32" (the 2-row Glance's eyebrow and support).
+        val bold = card.bold
+        val countdown = bold?.countdownEndsAt?.takeIf { it > System.currentTimeMillis() }
+        if (bold != null && countdown != null && !bold.eyebrow.isNullOrBlank() && !bold.support.isNullOrBlank()) {
+            title = bold.eyebrow.toString()
+            subtitle = bold.support
+        }
         val component = ComponentName(context, GlanceSmartspacerTarget::class.java)
         // Our glyphs are single-colour vectors (tinted like the rest of At a Glance); bitmaps keep their colours.
         val icon = header.icon?.let { SsIcon(it, header.contentDescription, shouldTint = it.type == Icon.TYPE_RESOURCE) }
