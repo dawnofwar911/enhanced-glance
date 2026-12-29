@@ -15,6 +15,19 @@
         android:label="@string/glance_api_permission_label"
         android:protectionLevel="dangerous" />
 
+    <!-- Launcher mode, native API (docs/LAUNCHER_API.md): a launcher holding this permission (the
+         user grants it at runtime) binds GlanceProviderService to read the ranked cards. -->
+    <permission
+        android:name="${applicationId}.permission.READ_GLANCE"
+        android:description="@string/launcher_api_permission_description"
+        android:label="@string/launcher_api_permission_label"
+        android:protectionLevel="dangerous" />
+
+    <!-- Launcher mode through Smartspacer: settings checks whether it is installed. -->
+    <queries>
+        <package android:name="com.kieronquinn.app.smartspacer" />
+    </queries>
+
     <application
         android:name=".EnhancedGlanceApp"
         android:allowBackup="true"
@@ -87,6 +100,42 @@
                 <action android:name="dev.dawnofwar911.enhancedglance.action.GLANCE_REMOVE" />
             </intent-filter>
         </receiver>
+
+        <!-- Launcher mode, native API: bound by launchers while their At a Glance is in view. Not a
+             foreground service. -->
+        <service
+            android:name=".launcher.GlanceProviderService"
+            android:exported="true"
+            android:permission="${applicationId}.permission.READ_GLANCE">
+            <intent-filter>
+                <action android:name="dev.dawnofwar911.enhancedglance.action.GLANCE_PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="dev.dawnofwar911.enhancedglance.API_VERSION"
+                android:value="1" />
+        </service>
+
+        <!-- Launcher mode through Smartspacer: the Enhanced Glance target and the weather complication.
+             Action and permission as the Smartspacer plugin SDK requires. -->
+        <provider
+            android:name=".launcher.GlanceSmartspacerTarget"
+            android:authorities="${applicationId}.smartspacer.target"
+            android:exported="true"
+            android:permission="com.kieronquinn.app.smartspacer.permission.ACCESS_SMARTSPACER_TARGETS">
+            <intent-filter>
+                <action android:name="com.kieronquinn.app.smartspacer.TARGET" />
+            </intent-filter>
+        </provider>
+
+        <provider
+            android:name=".launcher.GlanceSmartspacerWeather"
+            android:authorities="${applicationId}.smartspacer.weather"
+            android:exported="true"
+            android:permission="com.kieronquinn.app.smartspacer.permission.ACCESS_SMARTSPACER_COMPLICATIONS">
+            <intent-filter>
+                <action android:name="com.kieronquinn.app.smartspacer.COMPLICATION" />
+            </intent-filter>
+        </provider>
 
         <service
             android:name=".widget.GlanceRefreshJob"

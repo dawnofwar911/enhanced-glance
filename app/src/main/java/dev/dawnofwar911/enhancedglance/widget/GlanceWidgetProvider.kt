@@ -20,6 +20,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import dev.dawnofwar911.enhancedglance.launcher.LauncherFeed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,7 +49,8 @@ class GlanceWidgetProvider : AppWidgetProvider() {
                 GlanceScheduler.fetchNow(context)
                 redraw(context, network = false)
             }
-            AppWidgetManager.ACTION_APPWIDGET_DISABLED -> GlanceScheduler.cancelAll(context)
+            // The last widget went; launcher mode may still want the cards kept fresh.
+            AppWidgetManager.ACTION_APPWIDGET_DISABLED -> if (!LauncherFeed.isActive(context)) GlanceScheduler.cancelAll(context)
             ACTION_SCROLL -> {
                 val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
                 if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return

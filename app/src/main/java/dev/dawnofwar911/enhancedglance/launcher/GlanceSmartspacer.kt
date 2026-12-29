@@ -1,0 +1,162 @@
+/*
+ * Copyright (C) 2026 dawnofwar911
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package dev.dawnofwar911.enhancedglance.launcher
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
+import android.util.Log
+import com.kieronquinn.app.smartspacer.sdk.model.uitemplatedata.TapAction
+import com.kieronquinn.app.smartspacer.sdk.model.uitemplatedata.Text
+import com.kieronquinn.app.smartspacer.sdk.provider.SmartspacerComplicationProvider
+import com.kieronquinn.app.smartspacer.sdk.provider.SmartspacerTargetProvider
+import com.kieronquinn.app.smartspacer.sdk.utils.ComplicationTemplate
+import com.kieronquinn.app.smartspacer.sdk.utils.TargetTemplate
+import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
+import com.kieronquinn.app.smartspacer.sdk.model.SmartspaceAction as SsAction
+import com.kieronquinn.app.smartspacer.sdk.model.SmartspaceTarget as SsTarget
+import com.kieronquinn.app.smartspacer.sdk.model.uitemplatedata.Icon as SsIcon
+
+/**
+ * Launcher mode through Smartspacer: the engine's ranked cards as Smartspacer targets, so any
+ * launcher with Smartspacer support shows them in its own At a Glance (a sideways pager).
+ *
+ * The date card isn't a target: Smartspacer draws its own date, and the weather goes beside it as
+ * a complication ([GlanceSmartspacerWeather]).
+ */
+object GlanceSmartspacer {
+    private const val TAG = "GlanceSmartspacer"
+    const val PACKAGE = "com.kieronquinn.app.smartspacer"
+    const val RELEASES_URL = "https://github.com/KieronQuinn/Smartspacer/releases"
+
+    /** Feature types Smartspacer's Basic template accepts and draws like Pixel does; the rest go as undefined. */
+    private val PASS_THROUGH = setOf(
+        SmartspaceTarget.FeatureType.FEATURE_CALENDAR,
+        SmartspaceTarget.FeatureType.FEATURE_REMINDER,
+        SmartspaceTarget.FeatureType.FEATURE_UPCOMING_ALARM,
+        SmartspaceTarget.FeatureType.FEATURE_TIMER,
+        SmartspaceTarget.FeatureType.FEATURE_STOPWATCH,
+        SmartspaceTarget.FeatureType.FEATURE_TIPS,
+    )
+
+    /** "Spurs 2–1 Arsenal": the two scores. */
+    private val SCORE = Regex("""(?<![\d:])(\d{1,2})\s?[–-]\s?(\d{1,2})(?![\d:])""")
+
+    fun isInstalled(context: Context): Boolean = try {
+        context.packageManager.getApplicationInfo(PACKAGE, 0).enabled
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    fun launchIntent(context: Context): Intent? =
+        context.packageManager.getLaunchIntentForPackage(PACKAGE)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /** Tells Smartspacer to read the target and the complication again. */
+    fun notifyChanged(context: Context) {
+        if (!isInstalled(context)) return
+        try {
+            SmartspacerTargetProvider.notifyChange(context, GlanceSmartspacerTarget::class.java)
+            SmartspacerComplicationProvider.notifyChange(context, GlanceSmartspacerWeather::class.java)
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't notify Smartspacer", e)
+        }
+    }
+
+    /** Front card first, the rest by score, as in the widget and Origami's pager. */
+    fun targets(context: Context, cards: List<SmartspaceTarget>): List<SsTarget> =
+        cards.filter { it.featureType != SmartspaceTarget.FeatureType.FEATURE_WEATHER }.mapNotNull { card ->
+            try {
+                targetOf(context, card)
+            } catch (e: Exception) {
+                Log.w(TAG, "Couldn't map ${card.id}", e)
+                null
+            }
+        }
+
+    private fun targetOf(context: Context, card: SmartspaceTarget): SsTarget? {
+        val header = card.headerAction ?: return null
+        var title = header.title.toString()
+        var subtitle = header.subtitle?.takeIf { it.isNotBlank() }
+        if (title.isBlank()) {
+            title = subtitle?.toString().orEmpty()
+            subtitle = null
+        }
+        if (title.isBlank()) return null
+        val component = ComponentName(context, GlanceSmartspacerTarget::class.java)
+        // Our glyphs are single-colour vectors (tinted like the rest of At a Glance); bitmaps keep their colours.
+        val icon = header.icon?.let { SsIcon(it, header.contentDescription, shouldTint = it.type == Icon.TYPE_RESOURCE) }
+        val tap = LauncherIntents.pendingFor(context, card, header)?.let { TapAction(id = header.id, pendingIntent = it) }
+        val template = headToHead(context, card, component, title, subtitle, icon, tap) ?: TargetTemplate.Basic(
+            id = card.id,
+            componentName = component,
+            featureType = if (card.featureType in PASS_THROUGH) card.featureType.ordinal else SsTarget.FEATURE_UNDEFINED,
+            title = Text(title),
+            subtitle = subtitle?.let { Text(it) },
+            icon = icon,
+            onClick = tap,
+        )
+        return template.create().also { it.score = card.score }
+    }
+
+    /** A live or finished match with both crests: Smartspacer's head-to-head card (crests and scores). */
+    private fun headToHead(
+        context: Context,
+        card: SmartspaceTarget,
+        component: ComponentName,
+        title: String,
+        subtitle: CharSequence?,
+        icon: SsIcon?,
+        tap: TapAction?,
+    ): TargetTemplate? {
+        if (card.featureType != SmartspaceTarget.FeatureType.FEATURE_SPORTS) return null
+        val bold = card.bold ?: return null
+        if (bold.visuals.size < 2) return null
+        val score = SCORE.find(bold.headline?.toString() ?: return null) ?: return null
+        return TargetTemplate.HeadToHead(
+            context = context,
+            id = card.id,
+            componentName = component,
+            title = Text(title),
+            subtitle = subtitle?.let { Text(it) },
+            icon = icon,
+            onClick = tap,
+            headToHeadTitle = Text(bold.support?.toString() ?: bold.eyebrow?.toString() ?: ""),
+            headToHeadFirstCompetitorIcon = SsIcon(bold.visuals[0], shouldTint = false),
+            headToHeadFirstCompetitorText = Text(score.groupValues[1]),
+            headToHeadSecondCompetitorIcon = SsIcon(bold.visuals[1], shouldTint = false),
+            headToHeadSecondCompetitorText = Text(score.groupValues[2]),
+        )
+    }
+
+    /** The date card's weather (icon and temperature) as a complication beside Smartspacer's date. */
+    fun weather(context: Context, cards: List<SmartspaceTarget>): List<SsAction> {
+        val card = cards.firstOrNull { it.featureType == SmartspaceTarget.FeatureType.FEATURE_WEATHER } ?: return emptyList()
+        val header = card.headerAction ?: return emptyList()
+        val temperature = header.subtitle?.takeIf { it.isNotBlank() } ?: return emptyList()
+        return listOf(
+            ComplicationTemplate.Basic(
+                id = "enhancedGlanceWeather",
+                // The weather icons are drawn in colour.
+                icon = header.icon?.let { SsIcon(it, header.contentDescription, shouldTint = false) },
+                content = Text(temperature),
+                onClick = LauncherIntents.pendingFor(context, card, header)?.let { TapAction(id = header.id, pendingIntent = it) },
+            ).create(),
+        )
+    }
+}
