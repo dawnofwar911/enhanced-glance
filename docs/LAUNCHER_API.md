@@ -181,6 +181,16 @@ Action Bundle (`SmartspaceAction`):
 | `contentDescription` | CharSequence? | |
 | `icon` | `android.graphics.drawable.Icon`? | resource icons (in the provider's package, single-colour glyphs: tint them; the weather icons are in colour) or bitmaps |
 | `pendingIntent` | PendingIntent? | immutable, owned by Enhanced Glance; send it on tap (section 5). Absent when the card has no tap |
+| `titleFormat` | String? | **Header action only** (2026-12-29). While a timer runs (phone or Google Home speaker): the title with the time left as `%s`, e.g. `"Timer · %s left"`. A `java.util.Formatter` format with exactly one `%s` and every literal `%` doubled (the same string Enhanced Glance's own 1-row widget gives its Chronometer). Sent only together with `countdownEndsAt` |
+| `countdownEndsAt` | long? | **Header action only** (2026-12-29). Epoch ms the countdown in `titleFormat` reaches zero. Absent when paused, ringing or not a timer |
+
+**Ticking a 1-row title** (Origami's default height): when the header has both keys, draw
+`String.format(titleFormat, GlanceTimers.formatRemaining(countdownEndsAt - now))` once a second
+(`"4:32"`, `"1:02:03"`; Origami's `GlanceTimers.formatRemaining` is the same function) until
+`countdownEndsAt`, then fall back to `title`. `title` always carries the value at render time, so a
+launcher that ignores the keys still shows a correct (minute-fresh) title. Enhanced Glance stops
+sending the keys once the end has passed and re-renders when the timer rings, pauses or is
+dismissed. The 2-row layout keeps using the bold `countdownEndsAt`.
 
 The card's tap is always a PendingIntent: Intents and `onClick` runnables never cross the process.
 
@@ -470,6 +480,8 @@ same `sdk-core` 1.1.2 as `sdk-client` 1.3):
 - Smartspacer is told (`notifyChange`) whenever a render changes the cards.
 
 That path shows title, subtitle and icon only: no bold 2-row layout, progress or live countdowns.
+The header `titleFormat` / `countdownEndsAt` keys (section 4) are native-API only: Smartspacer's
+`Text` has no countdown, so its timer cards show the end time as before.
 
 ## 11. One GLANCE_POST key for both (set_host_key)
 
@@ -541,7 +553,131 @@ provider.performActionWithOptions("__host__", "set_host_key", Bundle().apply {
   Glance's own key stays listed below it ("This app's own key").
 - The stored key stays after the launcher unbinds; the launcher clears it by sending `""`.
 
+## 12. Settings import from Origami (import_settings)
+
+Origami is removing its built-in At a Glance. So that the move needs no re-entering, Origami hands
+its Glance settings and the credentials it kept to Enhanced Glance in one call over the native API.
+No AIDL change: a `performActionWithOptions` call with the reserved target, like `set_host_key`.
+
+```kotlin
+val options = Bundle().apply {
+    putInt("dev.dawnofwar911.glance.import.version", 1)
+    putBundle("dev.dawnofwar911.glance.import.prefs", Bundle().apply {
+        putBoolean("enable_smartspace_f1", true)                       // Origami's PM2 key names
+        putString("smartspace_football_teams", teamsJson)
+        putFloat("smartspace_octopus_cheap_pence", 12.5f)
+        putStringArrayList("smartspace_house_ignored", arrayListOf("media_player.yoto"))
+    })
+    putString("dev.dawnofwar911.glance.import.octopus_api_key", apiKey)  // decrypted by Origami
+    putString("dev.dawnofwar911.glance.import.octopus_account", account)
+    putString("dev.dawnofwar911.glance.import.ha_url", haUrl)
+    putString("dev.dawnofwar911.glance.import.ha_token", haToken)
+    putString("dev.dawnofwar911.glance.import.google_home_master_token", masterToken)
+    putString("dev.dawnofwar911.glance.import.google_home_android_id", androidId)
+    putString("dev.dawnofwar911.glance.import.google_home_email", email)
+    putBoolean("dev.dawnofwar911.glance.import.api_allow_open", allowOpen)
+    putString("dev.dawnofwar911.glance.import.api_trusted_packages", trustedCsv)
+    putParcelable("dev.dawnofwar911.glance.import.result", object : ResultReceiver(handler) {
+        override fun onReceiveResult(code: Int, report: Bundle?) { /* code 1 = imported, 0 = refused */ }
+    })
+}
+val ok = provider.performActionWithOptions("__host__", "import_settings", options)
+```
+
+### Options
+
+Every key is optional. All start `dev.dawnofwar911.glance.import.`:
+
+| Key (after the prefix) | Type | Meaning |
+| --- | --- | --- |
+| `version` | int | Schema version of the options, `1`. Informational |
+| `prefs` | Bundle | Origami's Glance settings, by Origami's own key names (below). Values: `boolean`, `int`, `long`, `float` (or `double`), `String`, and `ArrayList<String>` / `String[]` for the string sets |
+| `prefs_json` | String | The same as a JSON object (string sets as JSON arrays of strings), for an exporter that already has JSON. On a clash `prefs` wins |
+| `overwrite` | boolean | Default `false`. `true` lets imported values replace values the user already changed in Enhanced Glance |
+| `octopus_api_key`, `octopus_account` | String | Octopus Energy API key and account number (`A-…`; cleaned as the settings screen cleans it) |
+| `ha_url`, `ha_token` | String | Home Assistant base URL (scheme, host and port kept, as the settings screen does) and long-lived access token |
+| `google_home_master_token`, `google_home_android_id`, `google_home_email` | String | Google Home sign-in: master token and Android id are one credential (both or neither); email is optional |
+| `api_allow_open` | boolean | GLANCE_POST "Allow apps to post to At a Glance" (Origami's `fold_glance_api` `allow_open`) |
+| `api_trusted_packages` | String | GLANCE_POST trusted packages, comma- or space-separated (Origami's `trusted_packages`) |
+| `result` | `android.os.ResultReceiver` | Receives the report (below). Without it the import still runs |
+
+**Settings keys accepted in `prefs`** (each with Enhanced Glance's default, which is Origami's):
+`enable_smartspace_battery_status`, `enable_smartspace_calendar_events`,
+`enable_smartspace_next_alarm`, `smartspace_alarm_app`, `enable_smartspace_app_cards`,
+`enable_smartspace_f1`, `enable_smartspace_football`, `smartspace_football_team_id`,
+`smartspace_football_league`, `smartspace_football_teams`, `enable_smartspace_rain`,
+`enable_smartspace_flights`, `smartspace_single_line`, `enable_smartspace_torch`,
+`enable_smartspace_now_playing`, `enable_smartspace_house_now_playing`,
+`smartspace_house_source_cast`, `smartspace_house_source_home_assistant`,
+`smartspace_house_ignored` (set), `smartspace_house_allowed` (set), `enable_smartspace_phone_timers`,
+`enable_smartspace_google_home_timers`, `enable_smartspace_wallet_passes`,
+`enable_smartspace_parcels`, `enable_smartspace_headphone_battery`, `enable_smartspace_octopus`,
+`smartspace_octopus_cheap_pence` (float), `smartspace_octopus_peak_pence` (float),
+`enable_smartspace_birthdays`, `enable_smartspace_weather_warnings`,
+`smartspace_weather_warning_region`, `enable_smartspace_leave_by`,
+`smartspace_leave_by_buffer_minutes` (int), `smartspace_leave_by_mode`,
+`enable_smartspace_onboarding`, `pref_hasOpenedSettings`, `smartspace_show_date`,
+`smartspace_show_time`, `smartspace_time_format`, `smartspace_calendar`,
+`pref_foldGlanceBoldPlate`. The list is `GlancePrefs.importable`. Enhanced Glance's own settings
+(`glance_*`, `enable_smartspace_weather`) are never imported; launcher-only keys (`enable_smartspace`,
+`smartspace_mode`, `glance_placement`, `glance_height_rows`, `smartspace_max_count`, glass) are
+reported as `unknown` and ignored.
+
+### What is written (idempotent, the user's own values win)
+
+- A setting is written only when Enhanced Glance has it **unset or at its default**, or when
+  `overwrite` is `true`. A value the user changed in Enhanced Glance is kept and reported as `kept`.
+  A value equal to what Enhanced Glance already uses is not written (`unchanged`), so a default is
+  never stored as if the user had chosen it.
+- A credential part (Octopus key, Octopus account, Home Assistant URL, Home Assistant token) is
+  filled only when Enhanced Glance's is **empty**, or with `overwrite`. The Google Home sign-in is
+  written only when Enhanced Glance is signed out, or with `overwrite`. Credentials go into the same
+  Android Keystore-encrypted no-backup files the settings screen writes; they are never logged.
+- `api_allow_open` is written only when the setting was never set in Enhanced Glance;
+  `api_trusted_packages` only when Enhanced Glance's list is empty (or with `overwrite`).
+- Sending the same import again changes nothing (everything is `unchanged`), so Origami may simply
+  send it after every bind until it has seen `code 1`, or offer it again from its switch-over flow.
+- Not imported: Origami's own GLANCE_POST key (it keeps using `set_host_key`, section 11), posted
+  cards (they expire), the card cache, previews.
+
+### Returns and the report
+
+`performActionWithOptions` returns `true` when the import ran, `false` when the caller is not
+trusted, the options are missing, or a provider older than this change answers (`"__host__"` is no
+card there). The `result` receiver then gets:
+
+- code `1` (imported) with a Bundle: `version` (int, `1`) and `applied`, `unchanged`, `kept`,
+  `unknown`, `invalid` (each `ArrayList<String>`): the settings keys and the credential names
+  `octopus.api_key`, `octopus.account`, `home_assistant.url`, `home_assistant.token`,
+  `google_home.account`, `glance_api.allow_open`, `glance_api.trusted_packages`. Names only, never
+  values. A name appears only when it was sent.
+- code `0` (refused) with a Bundle holding only `version`.
+
+The last import (time, caller, `overwrite`, the names per outcome) is also in Enhanced Glance's
+debug report.
+
+### Who may call it
+
+Only a **trusted launcher**: `READ_GLANCE`, plus the same certificate check as `set_host_key`
+(section 11): the calling UID's package is in `HostKeyPolicy.TRUSTED` and
+`PackageManager.hasSigningCertificate(package, sha256, CERT_INPUT_SHA256)` matches, i.e. Origami
+signed with `origami-release` (v3 lineage), or the retired `fold-ci` certificate while
+`ACCEPT_LEGACY_ORIGAMI_CI_CERT` is on (same removal plan). Unlike `set_host_key` there is **no
+"ask the user" path**: the call carries credentials, so any other caller is refused (`false`,
+code `0`).
+
 ## Changelog
+
+### Header countdown keys, import_settings (2026-12-29)
+
+Additive, no AIDL change; v1 clients are unaffected.
+
+- **Header action `titleFormat` + `countdownEndsAt`** while a phone or speaker timer runs, so a
+  1-row card can tick its title every second (section 4). The Smartspacer path is unchanged.
+- **`import_settings`**: `performActionWithOptions("__host__", "import_settings", options)` moves
+  Origami's Glance settings and credentials into Enhanced Glance; fills only what is unset or at
+  its default unless `overwrite`; reports per key through a `ResultReceiver`; Origami (by signing
+  certificate) only. Section 12.
 
 ### set_host_key trusts Origami's rotated key (2026-12-29)
 

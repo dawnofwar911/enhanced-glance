@@ -83,18 +83,43 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
       (`transformViewAtIndex`); each item sits in a `StackFrame` padded 4dp (`FRAME_PADDING`).
       The card that slides in on a swipe up (relative index 0) is hidden at rest
       (`transformViewForTransition`, `toIndex == 0`).
-    - So the stack is oversized and clipped: `stack_bleed` reaches 4dp past each edge (the frame
-      padding); the stack is that height / 0.9 tall, bottom aligned (weightSum 0.9), so the front
-      card fills the height exactly; it's 5 x that width wide (weightSum 0.2) and every item is
-      given the widget's width (`setViewLayoutWidth`, dp, from OPTION_APPWIDGET_SIZES; one sized
-      layout per reported size, up to 4, the launcher picks the closest), so the shift is about 4
-      widths and the cards behind start a widget or more to the right. `stack_clip` (the widget's
-      bounds) clips them whatever the host does. Items take the full height offered (huge
-      `minHeight`). With no sizes known: the screen width less 32dp.
-    - Swipe down: the front card follows the finger down and fades (StackSlider, 1:1), the next
-      card drops in from above-right in 100 ms (`STACK_RELAYOUT_DURATION`). Swipe up: the
-      previous card slides up from below. The threshold is StackView's own (20% of 70% of the
-      stack's height, about 16% of the widget's height).
+    - So the stack is oversized and clipped (`GlanceStackGeometry`, checked by
+      `GlanceStackGeometryTest`): `stack_bleed` reaches 4dp past each edge (the frame padding);
+      every item is given the widget's width **and height** (`setViewLayoutWidth` /
+      `setViewLayoutHeight`, dp, from OPTION_APPWIDGET_SIZES; one sized layout per reported size,
+      up to 4, the launcher picks the closest); the stack is that width / 0.9 wide (weightSum 0.9,
+      start aligned) and **5 x** that height tall (weightSum 0.2, bottom aligned). The items are
+      then far shorter than 90% of the stack, so the vertical shift is the stack's height less
+      the item's: the front card is exactly the widget at the bottom, and the cards behind sit
+      1.4 to 4 widget heights above it (and a little to the right), out of view. `stack_clip`
+      (the widget's bounds) clips them whatever the host does. With no sizes known: the screen
+      width less 32dp at 40dp / 100dp.
+    - Swipe down: the front card follows the finger down 1:1 (StackSlider). StackView's own
+      threshold is 20% of its slide (70% of the stack's height), here 0.7 of the widget's height,
+      so when it lets go the card is mostly below the widget, and it is out of view after a few
+      percent of its slide-out; then the next card drops in from above in 100 ms
+      (`STACK_RELAYOUT_DURATION`). Swipe up: the previous card waits 3.5 widget heights below and
+      follows the finger, so it stays out of view during the drag; past the threshold the front
+      card goes up and out in 100 ms and the previous card rises into place. One card's text at
+      a time, though the cards are see-through.
+    - **Overlap fixed 2026-12-29 (19:39 recording, main-31 fff6163, Origami):** with the stack
+      only 1/0.9 of the widget's height the threshold was 16% of the widget's height, so
+      StackView let go of the outgoing card at 71% opacity (`viewAlphaInterpolator`), still almost
+      in place, and it took up to 400 ms (`DEFAULT_ANIMATION_DURATION`) to slide 0.78 of a widget
+      height and fade, while the next card was at the front after 100 ms: "Tue 29 Dec" over
+      "Spurs 0-0 Brighton", then "Choose Hello Fresh" over it. The second card in the recording
+      is that outgoing card (half transparent: its crest's white only reads where the wallpaper
+      behind is light), not the empty view: AdapterView.updateEmptyStatus shows the empty view
+      only with the stack GONE and hides it as soon as the stack has items. Opaque cards were not
+      an option (the plate setting may be off and RemoteViews can't sample the wallpaper), nor
+      were StackView's in/out animations (StackView drives its own transitions in
+      `transformViewForTransition`; `inAnimation` / `outAnimation` are not used by it), so the
+      fix makes StackView's own distances bigger than the widget.
+      In the same recording, the "ghost" at the top of Origami's resize frame is one card, the
+      2-row (bold) layout (eyebrow line, headline, large crests) drawn while the frame was dragged
+      shorter than 2 rows: the host re-picks a sized layout as the frame moves. Existing widgets
+      need no re-adding after an update: MY_PACKAGE_REPLACED forgets every Stack key and redraws
+      every widget id (GlanceWidgetProvider.onReceive).
     - No glow: StackView's drag highlight and tap outline take `resOutColor` / `clickColor`
       (private attrs, `?colorPrimary` in `Widget.Material.StackView`) from `?android:stackViewStyle`
       (public). The StackView's `android:theme` (`GlanceStackTheme`) points that at an empty style,
@@ -117,8 +142,7 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
       that button. Caveat: a refresh that changes the number of cards can move the stack to another
       card (`checkForAndHandleDataChanged`).
     - Left as is: the card is sized from the size the launcher reports; if that is off, the card's
-      right edge is off by the same amount. During a swipe the outgoing and incoming cards overlap
-      for about 0.1 s.
+      right edge (and, since the overlap fix, its vertical centre) is off by the same amount.
   - **Swipe test widget**: removed 29 Dec 2026 once the main widget's Stack swipe worked; see
     "Swipe test: Remote Compose (removed)" below.
 - **Pips**: each card carries the row of dots with its own dot lit, so the dots always match the card
@@ -356,7 +380,7 @@ A shared `glance-core` library used by both Origami and this app is possible lat
   - [x] Live data: `F1LiveService`, a `specialUse` foreground service that runs only from 5 min
     before a shown session until live timing says it's over (cap 4 h); one WebSocket, no wake lock;
     with the screen off and no alerts on the socket closes until the screen is back; widget redraws
-    at most every 5 s, none with the screen off; reconnect backoff 2/5/15/30/60 s, then 5 min of
+    at most every 10 s, none with the screen off; reconnect backoff 2/5/15/30/60 s, then 5 min of
     OpenF1 polling (20 s) before trying the socket again. Started by an exact alarm at the live
     window (when "Alarms & reminders" is allowed), by opening the app, or by a refresh job when
     Android allows it; otherwise job mode: each refresh job (about every minute while live) takes
@@ -379,10 +403,11 @@ A shared `glance-core` library used by both Origami and this app is possible lat
     `f1_follow_drivers`, `f1_follow_teams`, `f1_sessions`, `f1_countdown` (default `1d`, the old
     fixed 24 h lead), `f1_live_card`, `f1_results_hours`, `f1_live_fields`, `f1_alerts`, `f1_tap`
     (default `app`, the old tap)
-- [ ] **M6 Launcher mode**
+- [x] **M6 Launcher mode**
   - [x] Smartspacer target (ranked cards) + weather complication, settings section
   - [x] native launcher API v1 (bound service, AIDL, Bundle schema, listener) and docs/LAUNCHER_API.md
-  - [ ] Origami: an "Enhanced Glance" At a Glance mode that binds the native API
+  - [x] Origami: an "Enhanced Glance" At a Glance mode that binds the native API (Origami PR #31,
+    `1514705`, on `main`)
 
 ## Parity with Origami
 

@@ -57,6 +57,19 @@ class GlancePrefs private constructor(context: Context) {
         store.edit { it[pref.key] = value }
     }
 
+    /** import_settings: writes [values] (key name to a value of the key's type) in one edit. */
+    suspend fun writeImported(values: Map<String, Any>) {
+        if (values.isEmpty()) return
+        val byName = importable.associateBy { it.key.name }
+        store.edit { p ->
+            values.forEach { (name, value) ->
+                val pref = byName[name] ?: return@forEach
+                @Suppress("UNCHECKED_CAST")
+                p[pref.key as Preferences.Key<Any>] = value
+            }
+        }
+    }
+
     companion object {
         // Sources ("What to show"), Origami's keys and defaults
         val batteryStatus = Pref(booleanPreferencesKey("enable_smartspace_battery_status"), true)
@@ -151,6 +164,21 @@ class GlancePrefs private constructor(context: Context) {
 
         // Enhanced Glance only: the card the ranker last put in front (GlanceRanker hysteresis)
         val frontCardId = Pref(stringPreferencesKey("glance_front_card_id"), "")
+
+        /**
+         * The Origami keys import_settings may fill (docs/LAUNCHER_API.md, section 12): every key
+         * shared with Origami's PreferenceManager2 / PreferenceManager, none of Enhanced Glance's own.
+         */
+        val importable: List<Pref<*>> by lazy {
+            listOf(
+                batteryStatus, calendarEvents, nextAlarm, alarmApp, appCards, f1, football, footballTeamId,
+                footballLeague, footballTeams, rain, flights, singleLine, torch, nowPlaying, houseNowPlaying,
+                houseCast, houseHomeAssistant, houseIgnored, houseAllowed, phoneTimers, googleHomeTimers,
+                walletPasses, parcels, headphoneBattery, octopus, octopusCheapPence, octopusPeakPence, birthdays,
+                weatherWarnings, weatherWarningRegion, leaveBy, leaveByBufferMinutes, leaveByMode, onboarding,
+                hasOpenedSettings, showDate, showTime, timeFormat, calendar, boldPlate,
+            )
+        }
 
         @Volatile private var instance: GlancePrefs? = null
 

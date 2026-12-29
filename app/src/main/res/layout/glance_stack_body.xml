@@ -6,10 +6,15 @@
      setData -> refreshChildren) and left the front card undrawn until the next swipe (Origami,
      Samsung foldable, Android 17, 29 Dec 2026). A new StackView starts from setAdapter ->
      showOnly(0), the same path as a freshly added widget, which always drew. The geometry is
-     described in glance_widget_stack.xml. The StackView's adapter, tap template and empty view
-     are set by the root RemoteViews, never by this one: applied asynchronously (as Launcher3 and
-     Origami do), a nested RemoteViews' setRemoteAdapter is refused (its root parent is
-     stack_host, not the AppWidgetHostView) and the stack never gets its cards. -->
+     described in glance_widget_stack.xml and GlanceStackGeometry. The StackView's adapter, tap
+     template and empty view are set by the root RemoteViews, never by this one: applied
+     asynchronously (as Launcher3 and Origami do), a nested RemoteViews' setRemoteAdapter is
+     refused (its root parent is stack_host, not the AppWidgetHostView) and the stack never gets
+     its cards.
+
+     stack_empty is AdapterView's empty view: AdapterView.updateEmptyStatus shows it and hides the
+     StackView (GONE) only while the stack has no adapter or no items, and hides it the moment the
+     stack has cards, so it is never on screen together with the stack's cards. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/stack_body"
     android:layout_width="match_parent"
@@ -27,6 +32,9 @@
         android:layout_height="match_parent"
         android:clipChildren="true">
 
+        <!-- Height: the stack is 5 x (the widget's height + 8dp) tall (weightSum 0.2 =
+             1 / GlanceStackGeometry.HEIGHT_FACTOR), bottom aligned. Width: the stack is
+             (the widget's width + 8dp) / 0.9 wide (weightSum 0.9), start aligned. -->
         <LinearLayout
             android:id="@+id/stack_bleed"
             android:layout_width="match_parent"
@@ -34,14 +42,14 @@
             android:layout_margin="-4dp"
             android:gravity="bottom"
             android:orientation="vertical"
-            android:weightSum="0.9">
+            android:weightSum="0.2">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
                 android:orientation="horizontal"
-                android:weightSum="0.2">
+                android:weightSum="0.9">
 
                 <StackView
                     android:id="@+id/glance_stack"

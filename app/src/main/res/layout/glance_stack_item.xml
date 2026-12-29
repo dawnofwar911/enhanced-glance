@@ -2,16 +2,15 @@
 <!-- Enhanced Glance: one card of the Stack swipe widget, with no plate of its own (the widget's
      plate setting draws behind the whole stack, as in Taps mode).
 
-     StackView measures its items "at most" 90% of its size. The width is set at render time to
-     the widget's width (GlanceRenderer.stack, setViewLayoutWidth), narrower than the stack, which
-     spreads the cards behind a widget or more to the right, out of view (glance_widget_stack.xml).
-     The huge minHeight makes the item take the full height it is offered, which is exactly the
-     widget's height. -->
+     GlanceRenderer.stack sets this item's width and height to the widget's own size
+     (setViewLayoutWidth / setViewLayoutHeight). StackView measures items "at most" 90% of its
+     size; an item much shorter than that makes StackView "spread the items out"
+     (StackView.measureChildren): the cards behind go far above the front card, out of view, so a
+     swipe shows one card at a time (glance_widget_stack.xml, GlanceStackGeometry). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/stack_item_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:minHeight="10000dp">
+    android:layout_height="match_parent">
 
     <FrameLayout
         android:id="@+id/stack_card"
