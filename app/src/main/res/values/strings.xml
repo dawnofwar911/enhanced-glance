@@ -75,7 +75,7 @@
     <string name="settings_widget_paging">Widget paging</string>
     <string name="settings_paging_taps">Taps (left / right third)</string>
     <string name="settings_paging_stack">Stack swipe (swipe up or down)</string>
-    <string name="settings_paging_stack_note">Stack swipe shows each card on its own solid plate in your wallpaper\'s colours, whatever the plate setting, slightly smaller than the widget (Android draws stacked cards at 90 percent of the widget, with the cards behind peeking out at the top and right). Applies to every Enhanced Glance widget.</string>
+    <string name="settings_paging_stack_note">Stack swipe looks like one normal card (with your plate setting) and moves one card per swipe up or down. Applies to every Enhanced Glance widget.</string>
     <string name="settings_swipe_test">Swipe test widget</string>
     <string name="settings_swipe_test_add">Add the swipe test widget</string>
     <string name="settings_swipe_engine">Swipe engine: %1$s</string>

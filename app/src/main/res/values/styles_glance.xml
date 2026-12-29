@@ -61,4 +61,14 @@
         <item name="android:paddingBottom">4dp</item>
         <item name="android:shadowRadius">0</item>
     </style>
+
+    <!-- Stack swipe: StackView reads its drag highlight and tap outline colours (resOutColor,
+         clickColor; private attributes) from ?android:stackViewStyle, which in Material themes
+         paints them ?colorPrimary. Pointing it at a style that sets neither leaves both at 0
+         (transparent), so there is no glow. Applied with android:theme on the StackView. -->
+    <style name="GlanceStackViewStyle" parent="" />
+
+    <style name="GlanceStackTheme" parent="">
+        <item name="android:stackViewStyle">@style/GlanceStackViewStyle</item>
+    </style>
 </resources>

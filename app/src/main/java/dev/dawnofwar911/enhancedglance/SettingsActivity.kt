@@ -342,7 +342,7 @@ private fun LookSection(prefs: Preferences) {
         stringResource(R.string.glance_bold_plate_description),
         checked = prefs[GlancePrefs.boldPlate],
     ) { setPref(context, GlancePrefs.boldPlate, it) }
-    // Stack swipe always draws a fully opaque plate under each card, so the opacity only matters for the plate setting.
+    // The plate (2-row) is the same in every paging mode, Stack swipe included.
     if (prefs[GlancePrefs.boldPlate]) {
         SliderRow(
             stringResource(R.string.settings_plate_opacity),

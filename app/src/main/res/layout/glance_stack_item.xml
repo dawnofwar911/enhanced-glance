@@ -1,54 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Enhanced Glance: one card of the Stack swipe widget: a fully opaque plate (recoloured at
-     runtime with the wallpaper's own neutral colour) with the normal card on top.
+<!-- Enhanced Glance: one card of the Stack swipe widget, with no plate of its own (the widget's
+     plate setting draws behind the whole stack, as in Taps mode).
 
-     StackView (AOSP, PERSPECTIVE_SHIFT_FACTOR_X/Y = 0.1, transformViewAtIndex) sizes every item at
-     90% of the widget, puts the front card at the bottom left and draws the cards behind it shifted
-     up and to the right by up to 10% of the widget, so a strip of up to 10% of the widget (11% of
-     an item) along the top and the right of each card behind shows. The card's text therefore
-     stays out of the item's top eighth and right eighth (weights 1:7 below): what shows of the
-     cards behind is their plate only, blank, and the opaque front plate hides the rest. -->
+     StackView measures its items "at most" 90% of its size. The width is set at render time to
+     the widget's width (GlanceRenderer.stack, setViewLayoutWidth), narrower than the stack, which
+     spreads the cards behind a widget or more to the right, out of view (glance_widget_stack.xml).
+     The huge minHeight makes the item take the full height it is offered, which is exactly the
+     widget's height. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/stack_item_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:minHeight="10000dp">
 
-    <ImageView
-        android:id="@+id/stack_plate"
+    <FrameLayout
+        android:id="@+id/stack_card"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:importantForAccessibility="no"
-        android:scaleType="fitXY"
-        android:src="@drawable/glance_plate" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical">
-
-        <!-- The top strip the cards behind peek through: plate only. -->
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="7"
-            android:orientation="horizontal">
-
-            <FrameLayout
-                android:id="@+id/stack_card"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="7" />
-
-            <!-- The right strip the cards behind peek through: plate only. -->
-            <FrameLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1" />
-        </LinearLayout>
-    </LinearLayout>
+        android:layout_height="match_parent" />
 </FrameLayout>

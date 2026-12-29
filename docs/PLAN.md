@@ -58,42 +58,62 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
     cards and can stop between two (seen on the Samsung foldable, One UI). `GridView` is the same.
     RemoteViews can't set a list's friction, fling velocity or snapping, and the app is never told
     where a list stopped, so it can't snap it back.
-  - **Why not StackView** (AOSP `StackView.java`, checked 2026-12-29): it measures every item at 90%
-    of the widget (`PERSPECTIVE_SHIFT_FACTOR_X/Y = 0.1`, in `onMeasure`) and keeps up to 4 more
-    items drawn behind the front one, offset by up to 10% (`NUM_ACTIVE_VIEWS = 5`,
-    `transformViewAtIndex`), plus a highlight outline while dragging. All of it is private
-    constants and code; RemoteViews can only call its `@RemotableViewMethod`s (`showNext`,
-    `showPrevious`, `setDisplayedChild`, the adapter), and `android:loopViews` only decides wrap
-    around. Hiding the items behind doesn't work either: StackView sets alpha and visibility on its
-    items itself during every transition (`transformViewForTransition`), overriding anything in
-    the item layout, and it never tells the app which item is in front, so the app can't hide
-    "everything but the front" after a swipe. With At a Glance's transparent cards the text of the
-    cards behind shows through the front one. Opaque cards would hide that but lose the look.
+  - **StackView**: AOSP's stack draws its cards at 90% with the next ones peeking out behind,
+    see-through with transparent cards; the Stack swipe experiment below oversizes and clips it so
+    it looks like one card. It stays opt-in until it is checked on more launchers.
 - **Paging experiments** (2026-12-29, for testing on the Samsung foldable; tap zones stay the default
   and are unchanged):
   - **Stack swipe** (Settings → Look → Widget paging → *Stack swipe*; global for every Enhanced
     Glance widget, because a per-widget choice needs a configuration activity per widget): a
     `StackView` (`glance_widget_stack.xml`) of full cards, one card per vertical swipe, filled with
     `RemoteCollectionItems` (no `RemoteViewsService`). Same card renderer and per-card dots
-    (display only: a collection item can't jump the stack). **Scale**: StackView measures every
-    item at **90%** of the widget (`PERSPECTIVE_SHIFT_FACTOR_X/Y = 0.1`, private) and draws up to 4
-    more cards behind the front one, offset by up to 10%; that can't be changed from RemoteViews,
-    so the card is about 10% smaller than in Taps mode. **Plates**: each card sits on its own
-    **fully opaque** plate (`glance_stack_item.xml`, `GlanceRenderer.STACK_PLATE_ALPHA = 255`),
-    whatever the plate setting, coloured from the wallpaper's Material You neutral palette
-    (`system_neutral1_900` under light text, `system_neutral1_50` under dark text;
-    `GlanceRenderer.stackPlateColor`). The first version used the plate opacity with an 85% floor;
-    on the Samsung foldable (2026-12-29 recording) the 15% let the text of the cards behind bleed
-    through, and the cards behind also stick out of the stack: StackView puts the front card at
-    the bottom left and the ones behind up and to the right by up to 10% of the widget
-    (`transformViewAtIndex`, scale factor 0), so their top and right strips show. So the card's
-    content sits in the item's lower-left 7/8 (LinearLayout weights 1:7 top, 7:1 right; a strip
-    is at most 11% of an item): the strips of the cards behind are blank plate, and the opaque
-    front plate hides the rest. Taps: a collection item can only send a fill-in intent, so
-    the stack's template is `GlanceButtonActivity` (mutable, explicit, unexported); the card's
-    fill-in opens what the card opens in Taps mode (its action, the calendar for the date), a
-    button's fill-in presses that button. Caveat: a refresh resets the adapter, which can put the
-    stack back on the front card.
+    (display only: a collection item can't jump the stack). Since 2026-12-29 (evening) it looks
+    like **one normal card** at rest: text on the wallpaper, or on the plate setting's plate (the
+    widget's own plate, behind the whole stack, as in Taps mode); only the swipe shows it's a stack.
+    How, against AOSP `StackView.java` (android17-release):
+    - `measureChildren` measures items *at most* 90% of the stack, and when the widest item is
+      narrower than that it sets the perspective shift to the stack's width **less the item's
+      width** ("spread the items out"); the front card (relative index 1) sits at shift x 0 and
+      y `+shiftY`, the three behind it at 1/3, 2/3 and 1 of the shift to the right and up
+      (`transformViewAtIndex`); each item sits in a `StackFrame` padded 4dp (`FRAME_PADDING`).
+      The card that slides in on a swipe up (relative index 0) is hidden at rest
+      (`transformViewForTransition`, `toIndex == 0`).
+    - So the stack is oversized and clipped: `stack_bleed` reaches 4dp past each edge (the frame
+      padding); the stack is that height / 0.9 tall, bottom aligned (weightSum 0.9), so the front
+      card fills the height exactly; it's 5 x that width wide (weightSum 0.2) and every item is
+      given the widget's width (`setViewLayoutWidth`, dp, from OPTION_APPWIDGET_SIZES; one sized
+      layout per reported size, up to 4, the launcher picks the closest), so the shift is about 4
+      widths and the cards behind start a widget or more to the right. `stack_clip` (the widget's
+      bounds) clips them whatever the host does. Items take the full height offered (huge
+      `minHeight`). With no sizes known: the screen width less 32dp.
+    - Swipe down: the front card follows the finger down and fades (StackSlider, 1:1), the next
+      card drops in from above-right in 100 ms (`STACK_RELAYOUT_DURATION`). Swipe up: the
+      previous card slides up from below. The threshold is StackView's own (20% of 70% of the
+      stack's height, about 16% of the widget's height).
+    - No glow: StackView's drag highlight and tap outline take `resOutColor` / `clickColor`
+      (private attrs, `?colorPrimary` in `Widget.Material.StackView`) from `?android:stackViewStyle`
+      (public). The StackView's `android:theme` (`GlanceStackTheme`) points that at an empty style,
+      so both are 0 (transparent).
+    - **Empty view** (`stack_empty`, `setEmptyView`): the front card drawn directly (normal
+      PendingIntents). `AdapterView` shows it whenever the stack has no adapter or no items.
+      `RemoteViews.SetRemoteCollectionItemListAdapterAction` sets **no adapter** when the views are
+      applied outside an `AppWidgetHostView` ("setRemoteAdapter can only be used for AppWidgets"),
+      which is the likely cause of the blank widget in the 2026-12-29 16:24 screenshot (a Stack
+      widget, long-pressed in One UI Home, an empty frame; inferred: that One UI redraws a
+      long-pressed widget outside its host view, which can't be checked from here). A refresh
+      reuses the adapter (`setData`) with at least 2 cards, so it never empties the stack.
+    - The first version (opaque wallpaper-coloured plates, content in the lower-left 7/8) looked
+      wrong on the Samsung foldable (recording 2026-12-29 16:22): items are measured *at most*, so
+      each plate shrank to a pill around its text, and the spread rule then pushed the cards
+      behind sideways by the leftover width, so two or three pills showed side by side.
+    - Taps: a collection item can only send a fill-in intent, so the stack's template is
+      `GlanceButtonActivity` (mutable, explicit, unexported); the card's fill-in opens what the
+      card opens in Taps mode (its action, the calendar for the date), a button's fill-in presses
+      that button. Caveat: a refresh that changes the number of cards can move the stack to another
+      card (`checkForAndHandleDataChanged`).
+    - Left as is: the card is sized from the size the launcher reports; if that is off, the card's
+      right edge is off by the same amount. During a swipe the outgoing and incoming cards overlap
+      for about 0.1 s.
   - **Swipe test widget** ("Enhanced Glance (swipe test)", `GlanceSwipeWidgetProvider`): see
     "Swipe test: Remote Compose" below.
 - **Pips**: each card carries the row of dots with its own dot lit, so the dots always match the card
@@ -198,6 +218,10 @@ public API and published libraries**, so it ships as a second widget for testing
     one changes page past a quarter of a page at half a page per second, and a flick from a few
     pixels. The drag follows the finger 1:1 from the first move (no slop on TouchExpression), on the
     whole widget (the strip fills it).
+  - One UI Home (Samsung foldable, recording 2026-12-29 16:22, up-down build ee107a4): the swipe test
+    widget never changed card; two downward drags on it opened the notification shade instead
+    (0:01.8 and 0:07.6), so One UI's home screen, unlike Launcher3, takes downward drags that start
+    on a DrawInstructions widget. Stack swipe paged in the same recording.
   - Left as is: a very slow drag that stays inside the widget for the launcher's long-press time
     (0.75 x the system long-press timeout) can still pick the widget up, as the player doesn't tell
     the workspace a scrollable child took the touch.

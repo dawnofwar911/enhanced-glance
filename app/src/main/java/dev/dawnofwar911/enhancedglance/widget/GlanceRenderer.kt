@@ -32,6 +32,7 @@ import android.os.SystemClock
 import android.provider.CalendarContract
 import android.text.format.DateFormat
 import android.util.SizeF
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.datastore.preferences.core.Preferences
@@ -59,10 +60,10 @@ import java.util.Locale
  *   see-through stack (docs/PLAN.md, Rendering), so paging is by tap.
  * - auto-rotate (a setting): a ViewFlipper taking turns every few seconds.
  * - stack swipe (Settings > Look > Widget paging): a StackView of full cards, one card per vertical
- *   swipe. StackView draws each card at 90% of the widget with the next ones peeking out behind it,
- *   so every card sits on a fully opaque plate of its own ([stackPlateColor]) and keeps its text out
- *   of the strips where the cards behind peek out (glance_stack_item.xml). Taps go through
- *   the collection's fill-in template to [GlanceButtonActivity]; the dots only show where you are.
+ *   swipe, oversized and clipped so its front card is exactly the widget and the cards behind sit
+ *   out of view (glance_widget_stack.xml), so at rest it looks like one normal card with the plate
+ *   setting. Taps go through the collection's fill-in template to [GlanceButtonActivity]; the dots
+ *   only show where you are. Its empty view is the front card, drawn directly.
  */
 object GlanceRenderer {
 
@@ -73,6 +74,9 @@ object GlanceRenderer {
     const val BOLD_MIN_HEIGHT_DP = 100f
     private const val MIN_WIDTH_DP = 180f
     private const val ONE_ROW_MIN_HEIGHT_DP = 40f
+
+    /** Stack swipe: at most this many widget sizes (each one repeats every card). */
+    private const val MAX_STACK_SIZES = 4
 
     /** A tap that moves one widget's cards: to [page], or by [delta]. */
     class Scroll(val widgetId: Int, val page: Int? = null, val delta: Int = 0)
@@ -89,13 +93,6 @@ object GlanceRenderer {
     const val PAGING_TAPS = "taps"
     const val PAGING_STACK = "stack"
 
-    /**
-     * Stack swipe: every card's plate is fully opaque, whatever the plate setting, so nothing of the
-     * cards behind shows through the front card (at 85% their text still bled through, seen on the
-     * Samsung foldable, One UI, 2026-12-29).
-     */
-    const val STACK_PLATE_ALPHA = 255
-
     /** The id the date card goes by when there is no weather card (page ids, fill-in intents). */
     const val DATE_ID = "date"
 
@@ -106,7 +103,6 @@ object GlanceRenderer {
      * tap) moves this widget to another card, with the fade; any other render redraws the card
      * already in view ([GlancePager]).
      */
-    @Suppress("UNUSED_PARAMETER")
     fun build(
         context: Context,
         targets: List<SmartspaceTarget>,
@@ -119,7 +115,9 @@ object GlanceRenderer {
         val pages: List<SmartspaceTarget?> = targets.take(MAX_PAGES).ifEmpty { listOf(null) } // nothing: the date
         val colors = colors(context, prefs[GlancePrefs.textColor])
         if (pages.size == 1) return responsive { bold -> single(context, pages[0], bold, colors, prefs) }
-        if (prefs[GlancePrefs.widgetPaging] == PAGING_STACK) return responsive { bold -> stack(context, pages, bold, colors, prefs) }
+        if (prefs[GlancePrefs.widgetPaging] == PAGING_STACK) {
+            return RemoteViews(stackSizes(context, sizes).associateWith { size -> stack(context, pages, size, colors, prefs) })
+        }
         if (prefs[GlancePrefs.autoRotate]) {
             val seconds = prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30)
             return responsive { bold -> flipper(context, pages, bold, seconds, colors, prefs) }
@@ -206,32 +204,55 @@ object GlanceRenderer {
     }
 
     /**
+     * Stack swipe: the sizes to draw the stack at. Each card is given the widget's width
+     * (glance_stack_item.xml), so the stack needs the widget's real sizes: the ones the launcher
+     * shows it at (OPTION_APPWIDGET_SIZES, one per screen / orientation; the launcher then picks
+     * the closest), or, when none are known, the screen's width less the usual home-screen margins
+     * at the 1-row and 2-row heights.
+     */
+    private fun stackSizes(context: Context, sizes: List<SizeF>): List<SizeF> {
+        val known = sizes
+            .filter { it.width >= 1f && it.height >= 1f }
+            .distinctBy { Math.round(it.width) to Math.round(it.height) }
+            .take(MAX_STACK_SIZES)
+        if (known.isNotEmpty()) return known
+        val metrics = context.resources.displayMetrics
+        val width = (metrics.widthPixels / metrics.density - 32f).coerceAtLeast(MIN_WIDTH_DP)
+        return listOf(SizeF(width, ONE_ROW_MIN_HEIGHT_DP), SizeF(width, BOLD_MIN_HEIGHT_DP))
+    }
+
+    /**
      * Stack swipe: the cards as items of a StackView (RemoteCollectionItems, no RemoteViewsService),
-     * each on its own fully opaque plate ([STACK_PLATE_ALPHA], [stackPlateColor]) regardless of the
-     * plate setting, with the card's text kept out of the top and right strips where StackView lets
-     * the cards behind peek out (glance_stack_item.xml), so those strips are blank plate.
-     * The widget-wide plate is off (the cards carry theirs). A card's tap and its buttons are
-     * fill-in intents on the stack's template ([GlanceButtonActivity.template]), the only way a
-     * collection item can take taps.
+     * at the widget's [size]. The stack is oversized and clipped (glance_widget_stack.xml) so its
+     * front card is exactly the widget and the cards behind are out of view, which lets the cards
+     * keep the normal look: no plates of their own, the plate setting's plate behind the whole
+     * widget, as in Taps mode. Each item gets the widget's width (that is what pushes the cards
+     * behind out of view); its height is the stack's to give, which is the widget's.
+     * The stack's empty view is the front card drawn directly ([Taps.DIRECT]), so the widget is
+     * never blank when the stack has nothing to show (no adapter when a launcher draws the widget
+     * outside an AppWidgetHostView, such as a long-press preview).
+     * A card's tap and its buttons are fill-in intents on the stack's template
+     * ([GlanceButtonActivity.template]), the only way a collection item can take taps.
      */
     @Suppress("DEPRECATION") // setRemoteAdapter(RemoteCollectionItems): still the way on API 31-34
     private fun stack(
         context: Context,
         pages: List<SmartspaceTarget?>,
-        bold: Boolean,
+        size: SizeF,
         colors: Colors,
         prefs: Preferences,
     ): RemoteViews {
+        val bold = size.height >= BOLD_MIN_HEIGHT_DP
         val root = RemoteViews(context.packageName, R.layout.glance_widget_stack)
-        root.setViewVisibility(R.id.glance_plate, View.GONE)
-        val plateColor = stackPlateColor(context, colors)
+        plate(root, bold, colors, prefs)
+        root.removeAllViews(R.id.stack_empty)
+        root.addView(R.id.stack_empty, card(context, pages[0], 0, pages.size, bold, colors, Taps.DIRECT))
         val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
         val used = HashSet<Long>()
         pages.forEachIndexed { index, target ->
             val id = target?.id ?: DATE_ID
             val item = RemoteViews(context.packageName, R.layout.glance_stack_item)
-            item.setInt(R.id.stack_plate, "setColorFilter", plateColor)
-            item.setInt(R.id.stack_plate, "setImageAlpha", STACK_PLATE_ALPHA)
+            item.setViewLayoutWidth(R.id.stack_item_root, size.width, TypedValue.COMPLEX_UNIT_DIP)
             item.removeAllViews(R.id.stack_card)
             item.addView(R.id.stack_card, card(context, target, index, pages.size, bold, colors, Taps.STACK))
             item.setOnClickFillInIntent(R.id.stack_item_root, GlanceButtonActivity.openFillIn(id))
@@ -241,18 +262,8 @@ object GlanceRenderer {
         }
         root.setRemoteAdapter(R.id.glance_stack, items.build())
         root.setPendingIntentTemplate(R.id.glance_stack, GlanceButtonActivity.template(context))
+        root.setEmptyView(R.id.glance_stack, R.id.stack_empty)
         return root
-    }
-
-    /**
-     * The Stack swipe plate: an opaque colour from the wallpaper's own (Material You) neutral
-     * palette, dark under light text and light under dark text, so it follows the theme and the
-     * text stays readable. Falls back to the plain plate colour if the system palette is missing.
-     */
-    internal fun stackPlateColor(context: Context, colors: Colors): Int {
-        val res = if (colors.darkText) android.R.color.system_neutral1_50 else android.R.color.system_neutral1_900
-        val color = runCatching { context.getColor(res) }.getOrDefault(colors.plate)
-        return color or 0xFF000000.toInt()
     }
 
     // Origami's plate is a 2-row Glance option
