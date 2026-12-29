@@ -3,9 +3,12 @@ package dev.dawnofwar911.enhancedglance.launcher
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButton
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCast
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceHomeAssistant
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTimers
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GlanceBundlesTest {
@@ -35,5 +38,42 @@ class GlanceBundlesTest {
         assertEquals(play, GlanceBundles.findButton(target, "button.media.play"))
         assertNull(GlanceBundles.findButton(target, "button.media.pause"))
         assertNull(GlanceBundles.findButton(target, "button:0"))
+    }
+
+    // ---- Header countdown (titleFormat + countdownEndsAt, LAUNCHER_API section 4) ----
+
+    @Test fun headerCountdownWhileRunning() {
+        val format = GlanceTimers.chronometerFormat { "Timer · $it left" }
+        assertEquals("Timer · %s left", format)
+        assertEquals(format to 5_000L, GlanceBundles.headerCountdown(format, 5_000L, null, now = 1_000L))
+        // The bold end is the fallback when the header has none (paused timers send -1)
+        assertEquals(format to 9_000L, GlanceBundles.headerCountdown(format, -1L, 9_000L, now = 1_000L))
+    }
+
+    @Test fun headerCountdownAbsentWhenNotRunning() {
+        val format = "Timer · %s left"
+        assertNull(GlanceBundles.headerCountdown(null, 5_000L, 5_000L, now = 1_000L))
+        assertNull(GlanceBundles.headerCountdown(format, -1L, null, now = 1_000L))
+        assertNull(GlanceBundles.headerCountdown(format, 1_000L, null, now = 1_000L))
+        assertNull(GlanceBundles.headerCountdown(format, 500L, null, now = 1_000L))
+    }
+
+    @Test fun countdownFormatIsSafeForStringFormat() {
+        val format = GlanceTimers.chronometerFormat { "100% sure · $it" }
+        assertEquals("100%% sure · %s", format)
+        assertTrue(GlanceBundles.isCountdownFormat(format))
+        assertEquals("100% sure · 4:32", GlanceBundles.countdownTitle(format, 272_000L))
+        assertFalse(GlanceBundles.isCountdownFormat("no placeholder"))
+        assertFalse(GlanceBundles.isCountdownFormat("%s and %s"))
+        assertFalse(GlanceBundles.isCountdownFormat("%d left"))
+        assertFalse(GlanceBundles.isCountdownFormat("50% %s"))
+        assertNull(GlanceBundles.headerCountdown("%s and %s", 5_000L, null, now = 1_000L))
+    }
+
+    @Test fun countdownTitleTicks() {
+        val format = "Timer · %s left"
+        assertEquals("Timer · 4:32 left", GlanceBundles.countdownTitle(format, 271_200L))
+        assertEquals("Timer · 1:00:00 left", GlanceBundles.countdownTitle(format, 3_600_000L))
+        assertEquals("Timer · 0:00 left", GlanceBundles.countdownTitle(format, -5L))
     }
 }

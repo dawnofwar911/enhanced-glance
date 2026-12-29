@@ -192,6 +192,18 @@
             </intent-filter>
         </receiver>
 
+        <!-- Settings > Share debug logs: the report goes to the share sheet as a file, since a few
+             hundred KB of log text in the intent can exceed the Binder transaction limit. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.debugreport"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/debug_report_paths" />
+        </provider>
+
         <service
             android:name=".widget.GlanceRefreshJob"
             android:exported="false"
