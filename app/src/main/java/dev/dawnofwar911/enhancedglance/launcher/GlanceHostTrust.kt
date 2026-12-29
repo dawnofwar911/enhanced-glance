@@ -90,6 +90,18 @@ class GlanceHostTrust private constructor(private val context: Context) {
         }
     }
 
+    /**
+     * import_settings (docs/LAUNCHER_API.md, section 12): the package of [uid] that is on the
+     * trusted list ([HostKeyPolicy.TRUSTED], checked with hasSigningCertificate, the same check
+     * as set_host_key's), or null. Unlike set_host_key there is no "ask the user" path: an import
+     * carries credentials, so only an allowlisted launcher may send one.
+     */
+    fun trustedPackage(uid: Int): String? {
+        val pm = context.packageManager
+        val packages = pm.getPackagesForUid(uid)?.toList().orEmpty()
+        return packages.firstOrNull { isAllowlisted(pm, it) }
+    }
+
     /** The user's answer to [pending]: allow stores its key and remembers the app; deny remembers the no. */
     @Synchronized
     fun answer(allow: Boolean) {
@@ -101,6 +113,31 @@ class GlanceHostTrust private constructor(private val context: Context) {
         prefs.edit().putStringSet(setKey, set).putStringSet(otherKey, other).apply()
         if (allow) store(request.packageName, request.key, request.name)
         setPending(null)
+    }
+
+    /** An app the user allowed to share its key (by package and signing certificate). */
+    data class Approved(val identity: String, val packageName: String, val label: String)
+
+    /** The apps the user allowed, for the trusted apps screen. */
+    fun approvedApps(): List<Approved> {
+        val pm = context.packageManager
+        return prefs.getStringSet(KEY_APPROVED, emptySet()).orEmpty().sorted().map { identity ->
+            val pkg = identity.substringBefore('|')
+            Approved(identity, pkg, labelOf(pm, pkg))
+        }
+    }
+
+    /**
+     * Takes back the user's "Allow" for [identity]: its next set_host_key asks again. When its key
+     * is the one stored, the key is cleared too, so posts carrying it stop working.
+     */
+    @Synchronized
+    fun revoke(identity: String) {
+        val approved = prefs.getStringSet(KEY_APPROVED, emptySet()).orEmpty() - identity
+        prefs.edit().putStringSet(KEY_APPROVED, approved).apply()
+        val pkg = identity.substringBefore('|')
+        if (prefs.getString(KEY_HOST_PACKAGE, null) == pkg) store(pkg, "", "")
+        Log.i(TAG, "approval revoked for $pkg")
     }
 
     private fun store(packageName: String, key: String, name: String) {

@@ -22,6 +22,7 @@ import android.graphics.drawable.Icon
 import android.os.Bundle
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButton
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTimers
 import java.util.Locale
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
@@ -56,6 +57,12 @@ object GlanceBundles {
     const val KEY_SUBTITLE = "subtitle"
     const val KEY_CONTENT_DESCRIPTION = "contentDescription"
     const val KEY_PENDING_INTENT = "pendingIntent"
+    /**
+     * Header action (additive, 2026-12-29): the title with the time left as "%s" (a
+     * java.util.Formatter / Chronometer format, literal "%" doubled), sent with
+     * [KEY_COUNTDOWN_ENDS_AT] while a timer runs, so a 1-row card can tick the title itself.
+     */
+    const val KEY_TITLE_FORMAT = "titleFormat"
 
     // Bold
     const val KEY_EYEBROW = "eyebrow"
@@ -163,7 +170,55 @@ object GlanceBundles {
         a.subtitle?.let { putCharSequence(KEY_SUBTITLE, it) }
         a.contentDescription?.let { putCharSequence(KEY_CONTENT_DESCRIPTION, it) }
         LauncherIntents.pendingFor(context, t, a)?.let { putParcelable(KEY_PENDING_INTENT, it) }
+        // A running timer: the title's countdown format and when it ends, so a 1-row card ticks
+        if (a === t.headerAction) {
+            headerCountdown(
+                format = a.extras?.getString(GlanceTimers.EXTRA_TITLE_FORMAT),
+                extrasEndsAt = a.extras?.getLong(GlanceTimers.EXTRA_ENDS_AT, -1L) ?: -1L,
+                boldEndsAt = t.bold?.countdownEndsAt,
+                now = System.currentTimeMillis(),
+            )?.let { (format, endsAt) ->
+                putString(KEY_TITLE_FORMAT, format)
+                putLong(KEY_COUNTDOWN_ENDS_AT, endsAt)
+            }
+        }
     }
+
+    /**
+     * The header's [KEY_TITLE_FORMAT] and [KEY_COUNTDOWN_ENDS_AT], or null when the card has no
+     * running countdown. [format] is the header's GlanceTimers.EXTRA_TITLE_FORMAT; the end comes
+     * from its GlanceTimers.EXTRA_ENDS_AT ([extrasEndsAt], -1 when absent or paused), else the
+     * bold countdown. Nothing is sent once the end has passed or when the format has no single "%s".
+     */
+    fun headerCountdown(format: String?, extrasEndsAt: Long, boldEndsAt: Long?, now: Long): Pair<String, Long>? {
+        if (format.isNullOrEmpty() || !isCountdownFormat(format)) return null
+        val endsAt = extrasEndsAt.takeIf { it > 0 } ?: boldEndsAt?.takeIf { it > 0 } ?: return null
+        if (endsAt <= now) return null
+        return format to endsAt
+    }
+
+    /** Exactly one "%s" and every other "%" doubled, so String.format(format, time) is safe. */
+    fun isCountdownFormat(format: String): Boolean {
+        var placeholders = 0
+        var i = 0
+        while (i < format.length) {
+            if (format[i] == '%') {
+                when (format.getOrNull(i + 1)) {
+                    '%' -> Unit
+                    's' -> placeholders++
+                    else -> return false
+                }
+                i += 2
+            } else {
+                i++
+            }
+        }
+        return placeholders == 1
+    }
+
+    /** What a 1-row card shows for [format] with [remainingMs] left: "Timer · 4:32 left". */
+    fun countdownTitle(format: String, remainingMs: Long): String =
+        String.format(java.util.Locale.ROOT, format, GlanceTimers.formatRemaining(remainingMs.coerceAtLeast(0L)))
 
     private fun bold(b: GlanceBold.Info): Bundle = Bundle().apply {
         b.eyebrow?.let { putCharSequence(KEY_EYEBROW, it) }
