@@ -59,8 +59,9 @@ import java.util.Locale
  *   see-through stack (docs/PLAN.md, Rendering), so paging is by tap.
  * - auto-rotate (a setting): a ViewFlipper taking turns every few seconds.
  * - stack swipe (Settings > Look > Widget paging): a StackView of full cards, one card per vertical
- *   swipe. StackView draws each card at 90% of the widget with the next ones showing behind it, so
- *   every card gets an opaque plate of its own (at least [STACK_MIN_PLATE_OPACITY]). Taps go through
+ *   swipe. StackView draws each card at 90% of the widget with the next ones peeking out behind it,
+ *   so every card sits on a fully opaque plate of its own ([stackPlateColor]) and keeps its text out
+ *   of the strips where the cards behind peek out (glance_stack_item.xml). Taps go through
  *   the collection's fill-in template to [GlanceButtonActivity]; the dots only show where you are.
  */
 object GlanceRenderer {
@@ -88,8 +89,12 @@ object GlanceRenderer {
     const val PAGING_TAPS = "taps"
     const val PAGING_STACK = "stack"
 
-    /** Stack swipe: the cards' plate is never fainter than this (percent), so cards behind don't show through. */
-    const val STACK_MIN_PLATE_OPACITY = 85
+    /**
+     * Stack swipe: every card's plate is fully opaque, whatever the plate setting, so nothing of the
+     * cards behind shows through the front card (at 85% their text still bled through, seen on the
+     * Samsung foldable, One UI, 2026-12-29).
+     */
+    const val STACK_PLATE_ALPHA = 255
 
     /** The id the date card goes by when there is no weather card (page ids, fill-in intents). */
     const val DATE_ID = "date"
@@ -202,7 +207,9 @@ object GlanceRenderer {
 
     /**
      * Stack swipe: the cards as items of a StackView (RemoteCollectionItems, no RemoteViewsService),
-     * each on its own plate: the user's plate opacity, but never under [STACK_MIN_PLATE_OPACITY].
+     * each on its own fully opaque plate ([STACK_PLATE_ALPHA], [stackPlateColor]) regardless of the
+     * plate setting, with the card's text kept out of the top and right strips where StackView lets
+     * the cards behind peek out (glance_stack_item.xml), so those strips are blank plate.
      * The widget-wide plate is off (the cards carry theirs). A card's tap and its buttons are
      * fill-in intents on the stack's template ([GlanceButtonActivity.template]), the only way a
      * collection item can take taps.
@@ -217,14 +224,14 @@ object GlanceRenderer {
     ): RemoteViews {
         val root = RemoteViews(context.packageName, R.layout.glance_widget_stack)
         root.setViewVisibility(R.id.glance_plate, View.GONE)
-        val alpha = prefs[GlancePrefs.plateOpacity].coerceIn(STACK_MIN_PLATE_OPACITY, 100) * 255 / 100
+        val plateColor = stackPlateColor(context, colors)
         val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
         val used = HashSet<Long>()
         pages.forEachIndexed { index, target ->
             val id = target?.id ?: DATE_ID
             val item = RemoteViews(context.packageName, R.layout.glance_stack_item)
-            item.setInt(R.id.stack_plate, "setColorFilter", colors.plate)
-            item.setInt(R.id.stack_plate, "setImageAlpha", alpha)
+            item.setInt(R.id.stack_plate, "setColorFilter", plateColor)
+            item.setInt(R.id.stack_plate, "setImageAlpha", STACK_PLATE_ALPHA)
             item.removeAllViews(R.id.stack_card)
             item.addView(R.id.stack_card, card(context, target, index, pages.size, bold, colors, Taps.STACK))
             item.setOnClickFillInIntent(R.id.stack_item_root, GlanceButtonActivity.openFillIn(id))
@@ -235,6 +242,17 @@ object GlanceRenderer {
         root.setRemoteAdapter(R.id.glance_stack, items.build())
         root.setPendingIntentTemplate(R.id.glance_stack, GlanceButtonActivity.template(context))
         return root
+    }
+
+    /**
+     * The Stack swipe plate: an opaque colour from the wallpaper's own (Material You) neutral
+     * palette, dark under light text and light under dark text, so it follows the theme and the
+     * text stays readable. Falls back to the plain plate colour if the system palette is missing.
+     */
+    internal fun stackPlateColor(context: Context, colors: Colors): Int {
+        val res = if (colors.darkText) android.R.color.system_neutral1_50 else android.R.color.system_neutral1_900
+        val color = runCatching { context.getColor(res) }.getOrDefault(colors.plate)
+        return color or 0xFF000000.toInt()
     }
 
     // Origami's plate is a 2-row Glance option

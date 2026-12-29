@@ -342,9 +342,8 @@ private fun LookSection(prefs: Preferences) {
         stringResource(R.string.glance_bold_plate_description),
         checked = prefs[GlancePrefs.boldPlate],
     ) { setPref(context, GlancePrefs.boldPlate, it) }
-    val stack = prefs[GlancePrefs.widgetPaging] == GlanceRenderer.PAGING_STACK
-    // Stack swipe always draws a plate under each card, at least STACK_MIN_PLATE_OPACITY.
-    if (prefs[GlancePrefs.boldPlate] || stack) {
+    // Stack swipe always draws a fully opaque plate under each card, so the opacity only matters for the plate setting.
+    if (prefs[GlancePrefs.boldPlate]) {
         SliderRow(
             stringResource(R.string.settings_plate_opacity),
             prefs[GlancePrefs.plateOpacity],

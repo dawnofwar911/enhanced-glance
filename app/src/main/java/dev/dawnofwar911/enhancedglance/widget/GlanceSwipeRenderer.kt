@@ -33,7 +33,13 @@ import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
 import androidx.compose.remote.core.operations.layout.managers.RowLayout
 import androidx.compose.remote.core.operations.layout.managers.TextLayout
 import androidx.compose.remote.core.operations.layout.modifiers.ScrollModifierOperation
-import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression
+import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression.ADD
+import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression.DIV
+import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression.MAX
+import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression.MIN
+import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression.MUL
+import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression.ROUND
+import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression.SUB
 import androidx.compose.remote.creation.RemoteComposeContext
 import androidx.compose.remote.creation.RemoteComposeContextAndroid
 import androidx.compose.remote.creation.RemoteComposeWriter
@@ -54,8 +60,9 @@ import java.util.Date
 /**
  * Enhanced Glance (swipe test): the ranked cards as a Remote Compose document
  * (RemoteViews(DrawInstructions), API 35+), drawn by the launcher's own copy of the system
- * Remote Compose player. The document is a horizontal row of full-width pages with a scroll
- * modifier that snaps to one page per swipe, entirely on the host side: no broadcast per swipe.
+ * Remote Compose player. The document is a horizontal row of full-width pages that the pager
+ * ([PagerScroll], [Pager]) drags with the finger and settles on exactly one whole page, at most
+ * one page from where the gesture started, entirely on the host side: no broadcast per swipe.
  *
  * What the platform offers (docs/PLAN.md, "Swipe test"): RemoteViews(DrawInstructions) and
  * DrawInstructions.Builder(List<byte[]>) are public since API 35. There is no
@@ -161,14 +168,18 @@ object GlanceSwipeRenderer {
         fun dp(v: Float) = v * density
         fun sp(v: Float) = v * density * fontScale
 
+        val widthPx = widthDp * density
         val doc = RemoteComposeContextAndroid(
-            (widthDp * density).toInt(),
+            widthPx.toInt(),
             (heightDp * density).toInt(),
             "Enhanced Glance",
             DOCUMENT_API_LEVEL,
             RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_WIDGETS,
             AndroidxRcPlatformServices(),
         ) {
+            // The pager's variables and expressions sit at the top of the document, ahead of the
+            // layout, so the player keeps them up to date every frame (Pager).
+            val pager = if (pages.size > 1) Pager.write(this, pages.size, widthPx) else null
             root {
                 val radius = dp(24f)
                 val outer = if (plateOn) {
@@ -177,10 +188,9 @@ object GlanceSwipeRenderer {
                     Modifier.fillMaxSize()
                 }
                 box(outer) {
-                    val pager = Modifier.fillMaxSize()
-                        .then(ClipModifier(RectShape(0f, 0f, 0f, 0f)))
-                        .then(PagerScroll(pages.size, singleStep = Build.VERSION.SDK_INT >= 37))
-                    row(pager, RowLayout.START, RowLayout.CENTER) {
+                    var rowModifier = Modifier.fillMaxSize().then(ClipModifier(RectShape(0f, 0f, 0f, 0f)))
+                    if (pager != null) rowModifier = rowModifier.then(PagerScroll(pager))
+                    row(rowModifier, RowLayout.START, RowLayout.CENTER) {
                         pages.forEachIndexed { index, target ->
                             glancePage(context, target, index, pages.size, bold, colors, dateText, ::dp, ::sp)
                         }
@@ -216,7 +226,11 @@ object GlanceSwipeRenderer {
         sp: (Float) -> Float,
     ) {
         val pad = dp(16f)
-        val modifier = Modifier.fillParentMaxWidth().fillMaxHeight()
+        // Every page is exactly the pager's width: fillParentMaxWidth resolves to the scrolling
+        // row's viewport width (LayoutManager, mViewportWidth), so page k starts at k x that
+        // width, which is where the pager stops. A lone page (no scroll) just fills the widget.
+        val width = if (count > 1) Modifier.fillParentMaxWidth() else Modifier.fillMaxWidth()
+        val modifier = width.fillMaxHeight()
             .padding(pad, 0f, pad, 0f)
             .onClick(HostAction(ACTION_OPEN + index))
         column(modifier, ColumnLayout.START, ColumnLayout.CENTER) {
@@ -293,31 +307,98 @@ object GlanceSwipeRenderer {
     }
 
     /**
-     * A horizontal scroll that snaps to whole pages. The same operations as
-     * RemoteComposeWriter.addModifierScroll(direction, position, notches) (a ScrollModifierOperation
-     * plus its TouchExpression, STOP_NOTCHES_EVEN over [pages] notches), except that from Android 17
-     * the stop mode is STOP_NOTCHES_SINGLE_EVEN (TouchExpression mode 7, in AOSP's
-     * android17-release player), which never moves more than one notch per gesture, like a pager.
+     * The pager's state, written at the top of the document (before the layout) so the player
+     * re-evaluates the expressions every frame:
+     *
+     * - [position]: the scroll position in pixels, written by the pager's own TouchExpression
+     *   ([PagerScroll]) and read by the row's scroll modifier.
+     * - [scrollMax]: loaded by the scroll modifier at every layout with how far the row scrolls,
+     *   min(last page's x, content - viewport) = (pages - 1) x page width, since every page is
+     *   exactly the viewport's width (ScrollModifierOperation.layout, android17-release).
+     * - [page]: one page's width, scrollMax / (pages - 1), so the stops below are exactly the
+     *   pages' x positions however wide the launcher makes the widget.
+     * - [lo], [hi]: the window the gesture may settle in: the page nearest the position, one
+     *   page either side, inside 0..scrollMax. Both are whole multiples of [page].
+     * - [notchMax]: lo + 2 pages, so STOP_NOTCHES_EVEN over 2 notches steps exactly one page.
+     *
+     * Why not the scroll modifier's own STOP_NOTCHES_SINGLE_EVEN touch (the first version): in the
+     * android17 player (TouchExpression, android17-release) that mode bounds each stop to the
+     * position at touch-down plus or minus one page, not to a page, so a swipe that starts while
+     * the previous one is still settling ends part-way and keeps that offset; its default easing
+     * (max velocity 7, acceleration 5, time = |distance| / 14 capped at 2 s) crawls for up to two
+     * seconds; and ScrollModifierOperation.onTouchCancel never ends its TouchExpression, so a
+     * gesture the launcher takes over (ACTION_CANCEL) leaves the row wherever the finger was.
+     * Here every stop is lo + k x page (a whole page), the window keeps a fling to one page, the
+     * easing is fast, and the touch sits on the row itself, where Component.onTouchCancel ends it
+     * with touchUp, so a cancelled gesture settles on a page too.
      */
-    private class PagerScroll(private val pages: Int, private val singleStep: Boolean) : RecordingModifier.Element {
+    private class Pager(
+        val position: Float,
+        val scrollMax: Float,
+        val lo: Float,
+        val hi: Float,
+        val notchMax: Float,
+        val easing: FloatArray,
+    ) {
+        companion object {
+            fun write(doc: RemoteComposeContext, pages: Int, widthPx: Float): Pager {
+                val position = doc.reserveFloatVariable()
+                val scrollMax = doc.reserveFloatVariable()
+                val page = doc.floatExpression(scrollMax, (pages - 1).toFloat(), DIV, 1f, MAX)
+                val nearest = doc.floatExpression(position, page, DIV, ROUND)
+                val lo = doc.floatExpression(nearest, 1f, SUB, page, MUL, 0f, MAX)
+                val hi = doc.floatExpression(nearest, 1f, ADD, page, MUL, scrollMax, MIN)
+                val notchMax = doc.floatExpression(lo, page, 2f, MUL, ADD)
+                // TouchExpression easing spec {0, max time, max acceleration, max velocity}, in
+                // pixels: a whole page settles in about 0.3 s (time = maxTime x distance / (2 x maxV)).
+                val w = widthPx.coerceAtLeast(100f)
+                val easing = floatArrayOf(0f, 2.4f, 40f * w, 4f * w)
+                return Pager(position, scrollMax, lo, hi, notchMax, easing)
+            }
+        }
+    }
+
+    /**
+     * The row's horizontal scroll and the pager's touch.
+     *
+     * The scroll modifier (what RemoteComposeWriter.addModifierScroll writes) only draws the row
+     * at [Pager.position]: its own TouchExpression is a placeholder on a scratch variable, there
+     * because the modifier only applies its position when it has one. The pager's real
+     * TouchExpression follows it, on the row itself: it drags [Pager.position] with the finger and,
+     * on release or cancel, settles it with STOP_NOTCHES_EVEN on exactly one whole page inside
+     * [Pager.lo]..[Pager.hi].
+     */
+    private class PagerScroll(private val pager: Pager) : RecordingModifier.Element {
         override fun write(writer: RemoteComposeWriter) {
-            val position: Float = writer.addFloatConstant(0f)
-            val max = writer.reserveFloatVariable()
-            val notchMax = writer.reserveFloatVariable()
-            ScrollModifierOperation.apply(writer.buffer.buffer, ScrollModifier.HORIZONTAL, position, max, notchMax)
+            val drag = floatArrayOf(RemoteContext.FLOAT_TOUCH_POS_X, -1f, MUL)
+            val scratch = writer.reserveFloatVariable()
+            val unusedNotchMax = writer.reserveFloatVariable()
+            ScrollModifierOperation.apply(writer.buffer.buffer, ScrollModifier.HORIZONTAL, pager.position, pager.scrollMax, unusedNotchMax)
             writer.buffer.addTouchExpression(
-                Utils.idFromNan(position),
+                Utils.idFromNan(scratch),
                 0f,
                 0f,
-                max,
+                1f,
                 0f,
-                3,
-                floatArrayOf(RemoteContext.FLOAT_TOUCH_POS_X, -1f, AnimatedFloatExpression.MUL),
-                if (singleStep) TouchExpression.STOP_NOTCHES_SINGLE_EVEN else TouchExpression.STOP_NOTCHES_EVEN,
-                floatArrayOf(pages.toFloat(), notchMax),
+                0,
+                drag,
+                TouchExpression.STOP_GENTLY,
+                null,
                 null,
             )
             writer.buffer.addContainerEnd()
+            writer.buffer.addTouchExpression(
+                Utils.idFromNan(pager.position),
+                0f,
+                pager.lo,
+                pager.hi,
+                0f,
+                3,
+                drag,
+                TouchExpression.STOP_NOTCHES_EVEN,
+                floatArrayOf(2f, pager.notchMax),
+                pager.easing,
+            )
         }
     }
 
