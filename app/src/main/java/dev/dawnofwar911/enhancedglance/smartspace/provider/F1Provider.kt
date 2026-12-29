@@ -19,6 +19,7 @@ package dev.dawnofwar911.enhancedglance.smartspace.provider
 
 import android.content.Context
 import android.graphics.drawable.Icon
+import android.os.Bundle
 import android.text.format.DateFormat
 import android.util.Log
 import dev.dawnofwar911.enhancedglance.R
@@ -41,6 +42,7 @@ import dev.dawnofwar911.enhancedglance.f1.core.F1Session
 import dev.dawnofwar911.enhancedglance.f1.core.F1Settings
 import dev.dawnofwar911.enhancedglance.f1.core.F1Weekend
 import dev.dawnofwar911.enhancedglance.f1.core.SessionPhase
+import dev.dawnofwar911.enhancedglance.launcher.GlanceBundles
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
@@ -171,8 +173,10 @@ class F1Provider(context: Context) :
         val name = F1Text.sessionName(context, session.kind)
         val kindKey = "${weekend.id}-${session.kind}"
         val title: String
-        val subtitle: String
+        val subtitle: CharSequence
         val bold: GlanceBold.Info
+        // The followed drivers' codes the card shows in bold (launcher API: headerAction "emphasis").
+        var emphasis: List<String> = emptyList()
         when (card) {
             is F1Card.Countdown -> {
                 title = context.getString(R.string.smartspace_f1_session, name, weekend.shortName)
@@ -189,15 +193,24 @@ class F1Provider(context: Context) :
             }
             is F1Card.Live -> {
                 title = context.getString(R.string.smartspace_f1_live, name, weekend.shortName)
+                // 1-row: flags, lap, the top 3 as codes ("VER NOR PIA"), then the other fields.
                 val line = live?.let { F1Text.liveLine(context, it, settings.liveFields) }?.takeIf { it.isNotBlank() }
                 subtitle = line ?: context.getString(R.string.smartspace_f1_lap_data_soon)
                 val flag = live?.takeIf { F1LiveField.FLAGS in settings.liveFields }?.let { F1Text.flag(context, it) }
                 val lap = live?.lap
                 val total = live?.totalLaps
+                // 2-row: with Top 3 on, the top 3 and their gaps get the supporting line to
+                // themselves ("VER · NOR +1.2 · PIA +3.4") and the other fields sit by the eyebrow.
+                val two = live?.let { F1Text.twoRow(context, it, settings.liveFields) }
+                emphasis = live?.let { F1Text.emphasis(it, settings.liveFields) }.orEmpty()
                 bold = GlanceBold.Info(
-                    eyebrow = weekend.shortName,
+                    eyebrow = if (two != null) {
+                        listOf(weekend.shortName, two.extras ?: context.getString(R.string.glance_bold_live)).joinToString(GlanceBold.SEPARATOR)
+                    } else {
+                        weekend.shortName
+                    },
                     headline = flag?.let { context.getString(R.string.f1_card_headline_flag, name, it) } ?: name,
-                    support = listOf(context.getString(R.string.glance_bold_live), subtitle).joinToString(GlanceBold.SEPARATOR),
+                    support = two?.top3 ?: F1Text.join(listOf(context.getString(R.string.glance_bold_live), subtitle), GlanceBold.SEPARATOR),
                     progress = if (lap != null && total != null && total > 0) lap.toFloat() / total else null,
                     visuals = listOf(icon),
                     visualStyle = GlanceBold.VisualStyle.TONAL,
@@ -205,7 +218,9 @@ class F1Provider(context: Context) :
             }
             is F1Card.Results -> {
                 title = context.getString(R.string.f1_card_result, name, weekend.shortName)
+                // The podium always ("1 VER 2 NOR 3 PIA"), your drivers in bold.
                 subtitle = resultText(live, results, settings)
+                emphasis = F1Text.boldParts(subtitle)
                 bold = GlanceBold.Info(
                     eyebrow = weekend.shortName,
                     headline = context.getString(R.string.f1_card_result_headline, name),
@@ -228,6 +243,9 @@ class F1Provider(context: Context) :
                 title = title,
                 subtitle = subtitle,
                 intent = F1Intents.intent(context, settings.tap),
+                extras = emphasis.takeIf { it.isNotEmpty() }?.let { codes ->
+                    Bundle().apply { putStringArrayList(GlanceBundles.EXTRA_EMPHASIS, ArrayList(codes)) }
+                },
             ),
             score = F1Plan.score(card, now),
             featureType = SmartspaceTarget.FeatureType.FEATURE_SPORTS,
@@ -236,7 +254,7 @@ class F1Provider(context: Context) :
     }
 
     /** The podium and your drivers: from live timing when it followed the session, else Jolpica's results. */
-    private fun resultText(live: F1Live?, results: F1Results?, settings: F1Settings): String {
+    private fun resultText(live: F1Live?, results: F1Results?, settings: F1Settings): CharSequence {
         if (live != null && (live.phase.isOver || live.phase == SessionPhase.STOPPED) && live.order.isNotEmpty()) {
             return F1Text.resultLine(context, live)
         }

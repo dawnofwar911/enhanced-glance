@@ -148,9 +148,12 @@ object GlanceBold {
             titleRest = if (cut > 0) title.substring(cut + SEPARATOR.length).takeIf { it.isNotBlank() } else null
         }
         val eyebrow = info.eyebrow ?: defaultEyebrow(context, target)
-        val support = (info.support?.toString() ?: listOfNotNull(titleRest, subtitle).joinToString(SEPARATOR))
-            .let { dropRepeat(it, eyebrow?.toString()) }
-            .takeIf { it.isNotBlank() }
+        // A source's styled support (the F1 top 3 with your drivers in bold) is kept as it is.
+        val styled = info.support as? Spanned
+        val support: CharSequence? = styled?.takeIf { it.isNotBlank() }
+            ?: (info.support?.toString() ?: listOfNotNull(titleRest, subtitle).joinToString(SEPARATOR))
+                .let { dropRepeat(it, eyebrow?.toString()) }
+                .takeIf { it.isNotBlank() }
         val numeric = info.numeric || target.featureType == SmartspaceTarget.FeatureType.FEATURE_SPORTS
         return Content(
             eyebrow = eyebrow,

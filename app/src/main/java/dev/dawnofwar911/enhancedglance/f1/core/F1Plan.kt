@@ -20,6 +20,8 @@ import kotlin.math.ceil
 
 /** The live card's optional lines. */
 enum class F1LiveField(val key: String) {
+    /** The first three in order with their gaps ("VER · NOR +1.2 · PIA +3.4"); includes the leader. */
+    TOP3("top3"),
     LEADER("leader"),
     FOLLOWED("followed"),
     LAP("lap"),
@@ -31,6 +33,16 @@ enum class F1LiveField(val key: String) {
 
     companion object {
         fun of(key: String): F1LiveField? = entries.firstOrNull { it.key == key }
+
+        /** The default live fields' keys, for new installs. */
+        val DEFAULT_KEYS: Set<String> = setOf(TOP3.key, "followed", "lap", "flags")
+
+        /**
+         * The one-time move to Top 3 (2026-12-29): a stored field set with the leader on gets Top 3
+         * in its place (Top 3 already shows the leader); anything else is kept as it is.
+         */
+        fun migrateToTop3(keys: Set<String>): Set<String> =
+            if (LEADER.key in keys) (keys - LEADER.key) + TOP3.key else keys
     }
 }
 
@@ -63,7 +75,7 @@ data class F1Settings(
 
     companion object {
         const val DAY = 24 * HOUR
-        val DEFAULT_FIELDS = setOf(F1LiveField.LEADER, F1LiveField.FOLLOWED, F1LiveField.LAP, F1LiveField.FLAGS)
+        val DEFAULT_FIELDS = setOf(F1LiveField.TOP3, F1LiveField.FOLLOWED, F1LiveField.LAP, F1LiveField.FLAGS)
 
         /** "off" / "1h" / "1d" / "1w" → lead. */
         fun countdownLead(key: String?): Long = when (key) {
