@@ -65,6 +65,10 @@ class GlanceWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        GlancePager.forget(context, appWidgetIds)
+    }
+
     private fun redraw(context: Context, network: Boolean, scroll: GlanceRenderer.Scroll? = null) {
         val pending = goAsync()
         scope.launch {
@@ -79,7 +83,7 @@ class GlanceWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_REDRAW = "dev.dawnofwar911.enhancedglance.action.REDRAW"
 
-        /** Move one widget's cards: to [EXTRA_PAGE] (a pip), or by [EXTRA_DELTA] (an edge tap). */
+        /** Move one widget's cards: to [EXTRA_PAGE] (a dot), or by [EXTRA_DELTA] (the left / right third). */
         const val ACTION_SCROLL = "dev.dawnofwar911.enhancedglance.action.SCROLL"
         const val EXTRA_PAGE = "page"
         const val EXTRA_DELTA = "delta"

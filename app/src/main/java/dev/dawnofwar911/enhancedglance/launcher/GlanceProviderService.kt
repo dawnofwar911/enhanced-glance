@@ -23,6 +23,7 @@ import android.os.Handler
 import android.os.Looper
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButton
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButtons
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCardStore
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
 import dev.dawnofwar911.enhancedglance.widget.GlanceButtonActivity
@@ -155,6 +156,9 @@ class GlanceProviderService : Service() {
     private fun perform(targetId: String?, actionId: String?, activityOptions: Bundle?): Boolean {
         enforce()
         if (targetId == null || actionId == null) return false
+        if (targetId == HOST_TARGET) {
+            return actionId == ACTION_SET_HOST_KEY && withOurIdentity { setHostKey(activityOptions) }
+        }
         return withOurIdentity {
             when (val resolved = resolve(targetId, actionId)) {
                 // A button: the launcher has asked for any confirmation the card wants already.
@@ -168,6 +172,19 @@ class GlanceProviderService : Service() {
                 null -> false
             }
         }
+    }
+
+    /**
+     * set_host_key (docs/LAUNCHER_API.md): the launcher hands over its own GLANCE_POST key, so the
+     * same key posts to both. An empty key clears it. Returns true when stored.
+     */
+    private fun setHostKey(options: Bundle?): Boolean {
+        options ?: return false
+        val key = runCatching { options.getString(EXTRA_HOST_KEY) }.getOrNull()?.trim() ?: return false
+        if (key.length > MAX_HOST_KEY_LENGTH) return false
+        val name = runCatching { options.getString(EXTRA_HOST_NAME) }.getOrNull()?.trim().orEmpty().take(MAX_HOST_NAME_LENGTH)
+        GlanceCardStore.get(this).setHostKey(key, name)
+        return true
     }
 
     /** The manifest already guards binding; this also covers a binder handed on to another app. */
@@ -200,6 +217,14 @@ class GlanceProviderService : Service() {
          */
         fun readPermission(context: Context): String = context.packageName + ".permission.READ_GLANCE"
         const val ACTION_HEADER = "header"
+
+        /** performActionWithOptions(HOST_TARGET, ACTION_SET_HOST_KEY, options): the launcher's key. */
+        const val HOST_TARGET = "__host__"
+        const val ACTION_SET_HOST_KEY = "set_host_key"
+        const val EXTRA_HOST_KEY = "dev.dawnofwar911.glance.host_key"
+        const val EXTRA_HOST_NAME = "dev.dawnofwar911.glance.host_name"
+        private const val MAX_HOST_KEY_LENGTH = 256
+        private const val MAX_HOST_NAME_LENGTH = 40
         const val ACTION_BASE = "base"
     }
 }

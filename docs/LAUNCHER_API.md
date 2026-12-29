@@ -133,6 +133,9 @@ oneway interface IGlanceListener {
 | `performActionWithOptions(targetId, actionId, options)` | `performAction` with the launcher's own `ActivityOptions.toBundle()` (launch animation, display). Enhanced Glance adds its background-activity-start opt-in on top. `null` options = `performAction`. |
 | `getActionIntent(targetId, actionId)` | The PendingIntent behind a tap, action or button, for the launcher to send itself: `{"pendingIntent": PendingIntent, "kind": "activity" \| "button"}`, or `null` if the card or action is gone or has nothing to send. |
 
+One `(targetId, actionId)` pair is not a card: `performActionWithOptions("__host__", "set_host_key",
+options)` hands Enhanced Glance the launcher's own GLANCE_POST key (section 11).
+
 `targetId` is the target's `id`; `actionId` is any of:
 
 - `"header"` or `"base"`: the card's header / base tap;
@@ -468,7 +471,58 @@ same `sdk-core` 1.1.2 as `sdk-client` 1.3):
 
 That path shows title, subtitle and icon only: no bold 2-row layout, progress or live countdowns.
 
+## 11. One GLANCE_POST key for both (set_host_key)
+
+Tasker and Home Assistant post cards with a broadcast that carries the user's key
+(`GLANCE_POST` / `GLANCE_REMOVE`, Origami's action names `dev.dawnofwar911.foldlauncher.action.*`
+or Enhanced Glance's `dev.dawnofwar911.enhancedglance.action.*`, extra `key`). Origami and
+Enhanced Glance each have their own key. So that one automation needs only one key, the launcher
+hands its key to Enhanced Glance over the native API. No AIDL change: it is a
+`performActionWithOptions` call with a reserved target.
+
+```kotlin
+// After binding (and registerListener), and again whenever the launcher's key changes:
+provider.performActionWithOptions("__host__", "set_host_key", Bundle().apply {
+    putString("dev.dawnofwar911.glance.host_key", key)   // "" clears it
+    putString("dev.dawnofwar911.glance.host_name", "Origami")
+})
+```
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `dev.dawnofwar911.glance.host_key` | String | The launcher's GLANCE_POST key. Empty clears the stored one. Trimmed; longer than 256 characters is refused. |
+| `dev.dawnofwar911.glance.host_name` | String | The launcher's name for Enhanced Glance's settings ("Using Origami's key"). Up to 40 characters. |
+
+- **Returns** `true` when stored (or cleared); `false` when the options or the key extra are
+  missing, the key is too long, or `actionId` under `"__host__"` is anything else. A provider
+  older than this change also returns `false` (`"__host__"` is no card), so a launcher needn't check
+  versions first.
+- **Who may call it**: only callers that pass the same `READ_GLANCE` check as every other method.
+- **Storage**: in Enhanced Glance's private app storage, kept the same way as its own key (which is
+  stored unencrypted in private preferences); never logged.
+- **Which keys work** (the open receiver, both action names, post and remove):
+  - Enhanced Glance's **own key always works**, so existing automations keep working.
+  - The **launcher's key also works** while one is stored and the setting **"Use Origami's key"**
+    is on (on by default). Turned off, only Enhanced Glance's own key works.
+  - The permission receiver (`POST_GLANCE`) needs no key, as before, and "Allow apps to post to
+    At a Glance" must still be on for the open receiver.
+- **Settings** (Cards from other apps): with a launcher key stored, "Using Origami's key" shows the
+  key (tap to copy, as in Origami), with a switch to use Enhanced Glance's own key instead; Enhanced
+  Glance's own key stays listed below it ("This app's own key").
+- The stored key stays after the launcher unbinds; the launcher clears it by sending `""`.
+
 ## Changelog
+
+### v1 final + set_host_key (2026-12-29)
+
+Additive, no AIDL change; v1 clients are unaffected.
+
+- **`set_host_key`**: `performActionWithOptions("__host__", "set_host_key", options)` with
+  `dev.dawnofwar911.glance.host_key` (String, empty = clear) and `dev.dawnofwar911.glance.host_name`
+  (String) stores the launcher's GLANCE_POST key. Returns `true` when stored; `READ_GLANCE`
+  callers only. While stored and "Use the launcher's key" is on (default), GLANCE_POST /
+  GLANCE_REMOVE broadcasts (both action names) are accepted with the launcher's key as well as
+  Enhanced Glance's own key. Section 11.
 
 ### v1 final (2026-12-29)
 

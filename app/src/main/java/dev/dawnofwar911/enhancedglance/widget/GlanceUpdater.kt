@@ -36,9 +36,8 @@ object GlanceUpdater {
 
     /**
      * Draws every widget, and hands the same ranked cards to launcher mode (Smartspacer and the
-     * native API), which keeps rendering even with no widget placed. A [scroll] (a pip or edge
-     * tap) redraws only the widget it is for, with the jump added, since a widget's list can only
-     * be moved by an update.
+     * native API), which keeps rendering even with no widget placed. A [scroll] (a page tap: a
+     * dot, or the left / right third) redraws only the widget it is for, moved one card.
      */
     suspend fun update(context: Context, network: Boolean, scroll: GlanceRenderer.Scroll? = null) = mutex.withLock {
         val app = context.applicationContext

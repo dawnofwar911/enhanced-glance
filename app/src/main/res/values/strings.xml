@@ -6,6 +6,7 @@
     <string name="widget_description">Date and what matters right now, ranked like At a Glance</string>
     <string name="glance_previous_card">Previous card</string>
     <string name="glance_next_card">Next card</string>
+    <string name="glance_open_card">Open card</string>
 
     <!-- Sources only Enhanced Glance has -->
     <string name="smartspace_weather">Weather</string>
