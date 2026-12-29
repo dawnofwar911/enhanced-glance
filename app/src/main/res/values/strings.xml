@@ -40,4 +40,22 @@
     <string name="settings_text_dark">Dark</string>
     <string name="settings_search">Search</string>
     <string name="settings_api_actions">Send GLANCE_POST / GLANCE_REMOVE to this app (dev.dawnofwar911.enhancedglance). Both Origami\'s action names and dev.dawnofwar911.enhancedglance.action.GLANCE_POST / GLANCE_REMOVE work, with the same extras.</string>
+
+    <!-- Launcher mode -->
+    <string name="launcher_heading">Use in Lawnchair-style launchers</string>
+    <string name="launcher_intro">Launchers that take a third-party At a Glance can show these cards in their own At a Glance, with sideways swiping, through Smartspacer. You don\'t need the widget for this.</string>
+    <string name="launcher_step_install">1. Install Smartspacer</string>
+    <string name="launcher_step_install_description">Not installed. Opens Smartspacer\'s releases page.</string>
+    <string name="launcher_step_open">1. Open Smartspacer</string>
+    <string name="launcher_step_open_description">Installed. Finish its setup if you haven\'t.</string>
+    <string name="launcher_step_target">2. Add the Enhanced Glance target</string>
+    <string name="launcher_step_target_description">In Smartspacer: Targets, then +, then Enhanced Glance. Put it at the top. Optionally add the Enhanced Glance weather complication beside the date.</string>
+    <string name="launcher_step_launcher">3. Pick Smartspacer as At a Glance in your launcher</string>
+    <string name="launcher_step_launcher_description">In the launcher\'s settings: At a Glance (Smartspace), then provider: Smartspacer.</string>
+    <string name="launcher_native_note">Launchers that support Enhanced Glance directly find it by themselves and need no Smartspacer: allow \"Read your Enhanced Glance cards\" when the launcher asks.</string>
+    <string name="launcher_smartspacer_target_description">Your Enhanced Glance cards, ranked as in the widget: events, alarms, rain, F1, football, battery and posted cards.</string>
+    <string name="launcher_smartspacer_weather_label">Enhanced Glance weather</string>
+    <string name="launcher_smartspacer_weather_description">The current weather beside the date, from Enhanced Glance.</string>
+    <string name="launcher_api_permission_label">Read your Enhanced Glance cards</string>
+    <string name="launcher_api_permission_description">Lets the app show your Enhanced Glance cards (events, alarms, weather, scores) in its own At a Glance.</string>
 </resources>
