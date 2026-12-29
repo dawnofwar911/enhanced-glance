@@ -183,6 +183,7 @@ Action Bundle (`SmartspaceAction`):
 | `pendingIntent` | PendingIntent? | immutable, owned by Enhanced Glance; send it on tap (section 5). Absent when the card has no tap |
 | `titleFormat` | String? | **Header action only** (2026-12-29). While a timer runs (phone or Google Home speaker): the title with the time left as `%s`, e.g. `"Timer · %s left"`. A `java.util.Formatter` format with exactly one `%s` and every literal `%` doubled (the same string Enhanced Glance's own 1-row widget gives its Chronometer). Sent only together with `countdownEndsAt` |
 | `countdownEndsAt` | long? | **Header action only** (2026-12-29). Epoch ms the countdown in `titleFormat` reaches zero. Absent when paused, ringing or not a timer |
+| `emphasis` | ArrayList<String>? | **Header action only** (2026-12-29). Substrings of the title, subtitle or bold support to emphasise (bold or accent), e.g. the F1 card's followed drivers in its top 3 or podium (`["NOR"]`). The CharSequences carry the same as bold `StyleSpan`s. Absent when there is nothing to emphasise |
 
 **Ticking a 1-row title** (Origami's default height): when the header has both keys, draw
 `String.format(titleFormat, GlanceTimers.formatRemaining(countdownEndsAt - now))` once a second
@@ -542,12 +543,22 @@ provider.performActionWithOptions("__host__", "set_host_key", Bundle().apply {
     else can clear another app's key.
 - **Storage**: in Enhanced Glance's private app storage, kept the same way as its own key (which is
   stored unencrypted in private preferences); never logged.
-- **Which keys work** (the open receiver, both action names, post and remove):
-  - Enhanced Glance's **own key always works**, so existing automations keep working.
-  - The **launcher's key also works** while one is stored and the setting **"Use Origami's key"**
-    is on (on by default). Turned off, only Enhanced Glance's own key works.
-  - The permission receiver (`POST_GLANCE`) needs no key, as before, and "Allow apps to post to
-    At a Glance" must still be on for the open receiver.
+- **Which keys work** (the open receiver, both action names, post and remove; `GlancePostPolicy`):
+  - The **launcher's key** works while one is stored and the setting **"Use Origami's key"** is on
+    (on by default), **even while "Allow apps to post to At a Glance" is off** (its default,
+    2026-12-29). This is Origami's relay: Origami's own Cards API receiver (Tasker / Home
+    Assistant broadcasts sent to `dev.dawnofwar911.foldlauncher`) forwards each allowed
+    `GLANCE_POST` / `GLANCE_REMOVE` unchanged to Enhanced Glance (`setPackage`, same action, same
+    extras) with its key in `key`. The key only gets here through `set_host_key` from a trusted
+    or user-approved launcher, so holding it is the launcher's trust. Keys are compared in
+    constant time. A card posted this way is marked with the source `launcher`.
+  - Enhanced Glance's **own key** works while "Allow apps to post" is on (source `key`).
+  - On Android 14+, a package on the trusted list that shared its identity works while "Allow
+    apps to post" is on (source: that package). Per-package trust is unchanged for direct posts.
+  - The permission receiver (`POST_GLANCE`) needs no key, as before (source `permission`).
+  - Origami's relay adds no sender-package extra (checked against Origami PR #38,
+    `fold/remove-builtins` at `df23c67`): the forwarded extras are exactly the original
+    broadcast's plus `key`.
 - **Settings** (Cards from other apps): with a launcher key stored, "Using Origami's key" shows the
   key (tap to copy, as in Origami), with a switch to use Enhanced Glance's own key instead; Enhanced
   Glance's own key stays listed below it ("This app's own key").
@@ -667,6 +678,14 @@ signed with `origami-release` (v3 lineage), or the retired `fold-ci` certificate
 code `0`).
 
 ## Changelog
+
+### Launcher-key relay without "Allow apps to post", header emphasis (2026-12-29)
+
+- The open receiver takes a broadcast carrying the launcher's `set_host_key` key even while "Allow
+  apps to post" is off (section 11), so Origami's relayed Cards API works with the defaults.
+- Header action `emphasis` (additive): ArrayList<String> of substrings to emphasise; the F1 card
+  sends its followed drivers in the top 3 or podium. Title, subtitle and bold support may also carry
+  bold `StyleSpan`s (they are CharSequences, sent with `putCharSequence`).
 
 ### Header countdown keys, import_settings (2026-12-29)
 
