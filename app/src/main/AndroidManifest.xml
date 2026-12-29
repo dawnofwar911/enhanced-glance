@@ -128,9 +128,17 @@
             <intent-filter>
                 <action android:name="dev.dawnofwar911.enhancedglance.action.GLANCE_PROVIDER" />
             </intent-filter>
+            <!-- Launcher API metadata (v1 final): launchers read these instead of hard-coding the
+                 package or the permission, so debug/test applicationIds work too. -->
             <meta-data
                 android:name="dev.dawnofwar911.enhancedglance.API_VERSION"
                 android:value="1" />
+            <meta-data
+                android:name="dev.dawnofwar911.enhancedglance.PERMISSION"
+                android:value="${applicationId}.permission.READ_GLANCE" />
+            <meta-data
+                android:name="dev.dawnofwar911.enhancedglance.PACKAGE"
+                android:value="${applicationId}" />
         </service>
 
         <!-- Launcher mode through Smartspacer: the Enhanced Glance target and the weather complication.

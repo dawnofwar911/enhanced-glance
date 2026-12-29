@@ -1,4 +1,4 @@
-# Enhanced Glance launcher API (version 1)
+# Enhanced Glance launcher API (version 1, final)
 
 Enhanced Glance publishes its ranked At a Glance cards to launchers, so a launcher can draw them in
 its own At a Glance (a sideways pager, live countdowns) instead of hosting the widget. There are
@@ -12,19 +12,40 @@ two ways in:
 
 This document is the contract for the native API. Origami implements against it.
 
+**Status: v1 final** (2026-12-29). The wire format is frozen: from here on it only grows by
+additions (section 7). The changelog is at the end.
+
 ## 1. Discovery
 
-Enhanced Glance exports a bound service with this intent action:
+Enhanced Glance exports a bound service with this intent action, which is the same in every build:
 
 ```
 dev.dawnofwar911.enhancedglance.action.GLANCE_PROVIDER
 ```
 
-The service also carries meta-data `dev.dawnofwar911.enhancedglance.API_VERSION` (integer, `1`),
-so a launcher can read the version without binding.
+**Don't hard-code the package or the permission.** The release build's package is
+`dev.dawnofwar911.enhancedglance`, but a debug or test build may use another applicationId, and
+its permission name follows it. Find every package exposing the action and read the service's
+meta-data:
 
-A launcher finds providers with `PackageManager.queryIntentServices(Intent(ACTION), GET_META_DATA)`.
-On Android 11+ it must declare the query in its manifest:
+| Meta-data | Type | Value |
+| --- | --- | --- |
+| `dev.dawnofwar911.enhancedglance.API_VERSION` | int | `1` |
+| `dev.dawnofwar911.enhancedglance.PERMISSION` | string | the permission to request and hold, `<applicationId>.permission.READ_GLANCE` |
+| `dev.dawnofwar911.enhancedglance.PACKAGE` | string | the package to bind (and to load the cards' resource icons from): the provider's `applicationId` |
+
+```kotlin
+val services = pm.queryIntentServices(Intent(ACTION), PackageManager.GET_META_DATA)
+// each ResolveInfo.serviceInfo: packageName, name, metaData (the keys above)
+```
+
+Bind with an explicit component (`Intent(ACTION).setComponent(ComponentName(info.packageName,
+info.name))`). If `PACKAGE` or `PERMISSION` is missing (a build from before v1 final), fall back to
+`serviceInfo.packageName` and `serviceInfo.permission`; `serviceInfo.permission` (the service's
+`android:permission`) is always the same string as `PERMISSION`. When several providers are
+installed (release + debug), let the user pick, or prefer `dev.dawnofwar911.enhancedglance`.
+
+On Android 11+ the launcher must declare the query in its manifest:
 
 ```xml
 <queries>
@@ -34,34 +55,36 @@ On Android 11+ it must declare the query in its manifest:
 </queries>
 ```
 
-The same `<queries>` entry also makes Enhanced Glance's package visible, which the launcher needs
-to load the cards' resource icons (`Icon.createWithResource(dev.dawnofwar911.enhancedglance, …)`).
-
-Package: `dev.dawnofwar911.enhancedglance`. Service class (for reference; bind by action + package):
-`dev.dawnofwar911.enhancedglance.launcher.GlanceProviderService`.
+That entry makes every provider package visible, whatever its applicationId, which the launcher
+also needs to load the cards' resource icons (`Icon.createWithResource(<PACKAGE>, …)`).
 
 ## 2. Permission
 
 ```
-dev.dawnofwar911.enhancedglance.permission.READ_GLANCE   (protectionLevel dangerous)
+<applicationId>.permission.READ_GLANCE   (protectionLevel dangerous)
+release: dev.dawnofwar911.enhancedglance.permission.READ_GLANCE
 ```
 
-The cards hold personal data (event titles, alarm times), so binding is guarded by a runtime
-permission the user grants the launcher once, labelled "Read your Enhanced Glance cards". The
-service enforces it at bind time (`android:permission`) and again on every call
-(`enforceCallingOrSelfPermission`), so a binder passed on to another app is useless to it.
+The manifest declares it as `${applicationId}.permission.READ_GLANCE`, so a debug/test build
+installs beside the release one without a duplicate-permission clash, with no
+`applicationIdSuffix` needed. The cards hold personal data (event titles, alarm times), so binding
+is guarded by a runtime permission the user grants the launcher once, labelled "Read your Enhanced
+Glance cards". The service enforces it at bind time (`android:permission`) and again on every call
+(`enforceCallingOrSelfPermission` with its own package's permission), so a binder passed on to
+another app is useless to it.
 
-Launcher side:
+Launcher side: Android only grants a permission the launcher lists in its own manifest, so list the
+release one (and, in a debug launcher's manifest, any test applicationIds you use):
 
 ```xml
 <uses-permission android:name="dev.dawnofwar911.enhancedglance.permission.READ_GLANCE" />
 ```
 
-then `requestPermissions(arrayOf(PERMISSION), …)` when the user picks Enhanced Glance as the At a
-Glance provider. The permission only exists while Enhanced Glance is installed, so request it after
-discovery finds the service (if Enhanced Glance is installed after the launcher, the request still
-works at runtime). Without it, `bindService` throws `SecurityException`; treat that as "ask for the
-permission".
+then `requestPermissions(arrayOf(<PERMISSION from meta-data>), …)` when the user picks Enhanced
+Glance as the At a Glance provider. The permission only exists while Enhanced Glance is installed,
+so request it after discovery finds the service (if Enhanced Glance is installed after the
+launcher, the request still works at runtime). Without it, `bindService` throws
+`SecurityException`; treat that as "ask for the permission".
 
 ## 3. AIDL
 
@@ -84,6 +107,8 @@ interface IGlanceProvider {
     void unregisterListener(IGlanceListener listener) = 4;
     boolean performAction(String targetId, String actionId) = 5;
     void requestUpdate() = 6;
+    boolean performActionWithOptions(String targetId, String actionId, in Bundle activityOptions) = 7;
+    Bundle getActionIntent(String targetId, String actionId) = 8;
 }
 ```
 
@@ -100,14 +125,25 @@ oneway interface IGlanceListener {
 | Method | What it does |
 | --- | --- |
 | `getVersion()` | The API version the app speaks (`1`). |
-| `getTargets()` | The ranked cards as a Bundle (schema below). Front card first. If Enhanced Glance's process was just started it renders from its caches first (at most ~4 s), so call it off the main thread. |
+| `getTargets()` | The cards as a Bundle (schema below), in the app's order, front card first. If Enhanced Glance's process was just started it renders from its caches first (at most ~4 s), so call it off the main thread. |
 | `registerListener(l)` | `l.onTargetsChanged(generation)` is called whenever the cards change (anything a launcher would draw). The listener carries no cards: call `getTargets()` then. Listeners die with the binding (RemoteCallbackList). |
 | `unregisterListener(l)` | Stop notifications. |
-| `performAction(targetId, actionId)` | Runs a card's action inside Enhanced Glance. `actionId` is `"header"`, `"base"`, the action's own `id`, or `"button:<n>"` for a card's button (see the Button Bundle in section 4). Returns `false` if the card or action is gone. Fallback only: prefer sending the action's `pendingIntent` yourself (you are in front; Android may block a launch from a bound app). |
+| `performAction(targetId, actionId)` | Runs a card's tap, action or button inside Enhanced Glance (section 5). Returns `false` if the card or action is gone. |
 | `requestUpdate()` | Asks for a fresh render from caches now (the launcher came into view, the screen turned on). Replaces Origami's `LauncherVisibility` hook. Changes arrive through the listener. |
+| `performActionWithOptions(targetId, actionId, options)` | `performAction` with the launcher's own `ActivityOptions.toBundle()` (launch animation, display). Enhanced Glance adds its background-activity-start opt-in on top. `null` options = `performAction`. |
+| `getActionIntent(targetId, actionId)` | The PendingIntent behind a tap, action or button, for the launcher to send itself: `{"pendingIntent": PendingIntent, "kind": "activity" \| "button"}`, or `null` if the card or action is gone or has nothing to send. |
+
+`targetId` is the target's `id`; `actionId` is any of:
+
+- `"header"` or `"base"`: the card's header / base tap;
+- an action's own `id` (the `id` in `headerAction` / `baseAction`);
+- a button's own `id` (section 4), e.g. `"button.action1"`;
+- legacy `"button:<n>"` (the button's index), still accepted for clients written before v1 final.
 
 All calls are synchronous binder calls except `onTargetsChanged` (oneway). Call them off the main
-thread.
+thread. Methods 7 and 8 are new in v1 final: on a pre-final build they return `false` / `null`
+(the old binder doesn't know their codes), so fall back to `performAction` and the Bundles'
+`pendingIntent`.
 
 ## 4. Schema
 
@@ -117,14 +153,15 @@ thread.
 | --- | --- | --- |
 | `version` | int | API version of this Bundle (`1`) |
 | `generation` | long | Bumped on every change; matches `onTargetsChanged` |
-| `targets` | `ArrayList<Bundle>` | The cards, **front card first, then by score**, exactly as the widget pages them |
+| `targets` | `ArrayList<Bundle>` | The cards **in the app's order, front card first**. Authoritative: see section 6 |
 
 Each target Bundle mirrors Origami's `SmartspaceTarget` (`app.lawnchair.smartspace.model`):
 
 | Key | Type | Origami field |
 | --- | --- | --- |
 | `id` | String | `id` |
-| `score` | float | `score` (the front card is already lifted above the rest, as `GlanceRanker` does) |
+| `rank` | int | the card's place in the app's order, `0` = front (v1 final). Equal to its index in `targets` |
+| `score` | float | `score`. Non-increasing down the list (the front card is already lifted, as `GlanceRanker` does), so a pager that stable-sorts by score keeps the app's order. Informational: never re-rank by it |
 | `featureType` | String | `featureType.name`, e.g. `FEATURE_CALENDAR`; `FeatureType.valueOf()`, fall back to `FEATURE_UNDEFINED` for names you don't know |
 | `headerAction` | Bundle? | `headerAction` (action, below) |
 | `baseAction` | Bundle? | `baseAction` |
@@ -135,12 +172,12 @@ Action Bundle (`SmartspaceAction`):
 
 | Key | Type | |
 | --- | --- | --- |
-| `id` | String | |
+| `id` | String | pass to `performAction` / `getActionIntent` (or use `"header"` / `"base"`) |
 | `title` | CharSequence | may be empty (the date card) |
 | `subtitle` | CharSequence? | e.g. the temperature on the date card |
 | `contentDescription` | CharSequence? | |
-| `icon` | `android.graphics.drawable.Icon`? | resource icons (in Enhanced Glance's package, single-colour glyphs: tint them; the weather icons are in colour) or bitmaps |
-| `pendingIntent` | PendingIntent? | immutable, owned by Enhanced Glance; send it on tap. Absent when the card has no tap |
+| `icon` | `android.graphics.drawable.Icon`? | resource icons (in the provider's package, single-colour glyphs: tint them; the weather icons are in colour) or bitmaps |
+| `pendingIntent` | PendingIntent? | immutable, owned by Enhanced Glance; send it on tap (section 5). Absent when the card has no tap |
 
 The card's tap is always a PendingIntent: Intents and `onClick` runnables never cross the process.
 
@@ -164,41 +201,102 @@ Button Bundle (`GlanceButton`, up to two per card, drawn as Origami's tonal pill
 
 | Key | Type | |
 | --- | --- | --- |
+| `id` | String | **v1 final.** Stable id, unique within its card, the same on every render while the card shows that button. Always starts `button.`: `button.action1` / `button.action2` (a posted card's buttons), `button.cast.play` / `.pause` / `.next`, `button.ha.media_play_pause` / `button.ha.media_next_track`. Treat it as opaque |
 | `label` | String | the button's text |
 | `url` | String? | https url a posted card's button POSTs to; null on a house player's button |
 | `confirm` | boolean | the sender asked for "Are you sure?" before pressing |
 | `house` | boolean | a house Now Playing button (Cast / Home Assistant play, pause, next): no url, Enhanced Glance sends it |
-| `pendingIntent` | PendingIntent | opens Enhanced Glance's own confirm dialog when `confirm` is set, then presses; send it while you are in front |
-
-Pressing a button, either way:
-
-- **Send its `pendingIntent`** (simplest): Enhanced Glance asks first when `confirm` is set
-  (`"<label>?"` with the label and Cancel) and presses it.
-- **Draw your own confirm** (Origami's dialog) when `confirm` is set, then call
-  `performAction(targetId, "button:<n>")` with the button's index (`"button:0"`, `"button:1"`).
-  This presses without asking, so never call it for a `confirm` button the user hasn't confirmed.
-  Returns `false` if the card or button is gone. The result shows as a toast from Enhanced Glance
-  ("Done" / "Couldn't reach …").
+| `pendingIntent` | PendingIntent | opens Enhanced Glance's own confirm dialog when `confirm` is set, then presses; send it while you are in front. Kept for compatibility |
 
 The date card is a normal target with `featureType = FEATURE_WEATHER`, an empty title and the
 temperature as subtitle; draw it as Origami draws its date card.
 
-## 5. Versioning
+## 5. Taps, actions and buttons
 
-- `getVersion()` and the `version` key say what the app speaks. This document is version 1.
+Every tap, card action and button is addressed by `(targetId, actionId)` and can be run through
+`performAction`. How an activity gets started matters on Android 14+, which blocks activity starts
+from an app in the background (Enhanced Glance is, while the launcher is in front).
+
+**Card taps (they open an activity). Recommended: the launcher sends the PendingIntent.** You are
+in front, so the start is yours to allow. Take `pendingIntent` from the action Bundle (or ask
+`getActionIntent(targetId, actionId)` for a fresh one) and send it with your own options and the
+background-activity-start opt-in:
+
+```kotlin
+val options = ActivityOptions.makeScaleUpAnimation(view, 0, 0, view.width, view.height).apply {
+    if (Build.VERSION.SDK_INT >= 36) {
+        setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS)
+    } else if (Build.VERSION.SDK_INT >= 34) {
+        @Suppress("DEPRECATION")
+        setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+    }
+}
+pendingIntent.send(context, 0, null, null, null, null, options.toBundle())
+```
+
+**Alternative: let Enhanced Glance start it** with `performAction` or, to keep your launch
+animation, `performActionWithOptions(targetId, actionId, options.toBundle())`. This only works on
+Android 14+ while the launcher is visible **and** bound the service with
+`Context.BIND_ALLOW_ACTIVITY_STARTS` (that flag lends the launcher's right to start activities to
+the bound app). Without it Android drops the start silently and the call still returns `true`.
+Use it as the fallback when your own `send` throws (`PendingIntent.CanceledException`: the card
+changed), not as the first choice.
+
+**Buttons (they don't open anything; they POST or drive a speaker).** Route them by id:
+
+- No `confirm`: `performAction(targetId, button.id)`. Enhanced Glance presses it and shows the
+  result as a toast ("Done" / "Couldn't reach …").
+- `confirm` set, **launcher draws its own confirm** (Origami's dialog: title `"<label>?"`, the
+  label as the positive button, Cancel): call `performAction(targetId, button.id)` only after the
+  user confirms. `performAction` presses without asking, so never call it for an unconfirmed
+  `confirm` button.
+- `confirm` set, **let Enhanced Glance ask**: send the button's `pendingIntent` (or the one
+  `getActionIntent(targetId, button.id)` returns, `kind = "button"`) as above. It opens Enhanced
+  Glance's own small confirm dialog, then presses. It's an activity, so send it while you are in
+  front, with the opt-in.
+
+A launcher should not POST a button's `url` itself: house buttons have none, and Enhanced Glance
+debounces, de-duplicates in-flight requests and reports the result.
+
+`performAction` returns `false` when the card or action is gone (the cards changed since your last
+`getTargets()`); reload and redraw then.
+
+## 6. Card order
+
+**The app's card order is authoritative.** `targets` is already ranked: which card is in front
+(with the ranker's hysteresis, so the front doesn't flicker), what follows, and which sources are on
+at all. A launcher:
+
+- must draw the cards in list order (`rank` 0, 1, 2, …) and must not re-rank, re-sort, pin or
+  promote cards by its own rules;
+- may show fewer than all (a prefix of the list, e.g. "one card at a time" shows `rank` 0), and may
+  page or rotate through them in order;
+- should hide or disable its own ranking settings (card priorities, front-card rules, per-source
+  toggles that decide order) while Enhanced Glance is the provider. Those settings live in
+  Enhanced Glance's own settings screen; link to it (its launch intent) instead.
+
+If a pager insists on sorting by `score`, a stable descending sort keeps the order, because scores
+never rise down the list.
+
+## 7. Versioning
+
+- `getVersion()`, the `version` key and the `API_VERSION` meta-data say what the app speaks. This
+  document is version 1, final.
 - New methods are only added at the end of the AIDL with new transaction codes; existing codes
   never change meaning. A launcher built against v1 keeps working with later versions.
-- New Bundle keys may appear at any time; ignore keys you don't know. Keys are never repurposed.
-  A breaking change would get a new action name (`…GLANCE_PROVIDER_V2`), not a silent change.
+- New Bundle keys and meta-data may appear at any time; ignore keys you don't know. Keys are never
+  repurposed or removed. A breaking change would get a new action name (`…GLANCE_PROVIDER_V2`),
+  not a silent change.
 - Don't call a method newer than the provider's `getVersion()`: an older binder doesn't know its
-  transaction code and the result is undefined.
+  transaction code (the call returns `false` / `null`).
 
-## 6. Lifecycle and battery
+## 8. Lifecycle and battery
 
 - Bind while the At a Glance is in view (`onStart`/`onResume`), unbind in `onStop`. The service is
   a plain bound service, no foreground service: Enhanced Glance's process lives while you're bound
-  and its normal alarms and jobs keep the cards fresh. Binding with `BIND_AUTO_CREATE or
-  BIND_NOT_FOREGROUND` is enough.
+  and its normal alarms and jobs keep the cards fresh. Bind with `BIND_AUTO_CREATE or
+  BIND_NOT_FOREGROUND`, plus `BIND_ALLOW_ACTIVITY_STARTS` on Android 14+ if you use
+  `performAction` for taps (section 5).
 - On connect: `registerListener`, then `getTargets()` once, then `requestUpdate()`.
 - While at least one launcher is bound, Enhanced Glance treats the At a Glance as on screen (its
   "poll window", Origami's `LauncherVisibility`): Google Home speaker timers and the house Now
@@ -207,17 +305,25 @@ temperature as subtitle; draw it as Origami draws its date card.
 - After any launcher asks for cards, Enhanced Glance keeps rendering for about two days even with no
   widget placed; then it goes quiet until a launcher asks again.
 
-## 7. Kotlin client snippet
+## 9. Kotlin client snippet
+
+Discovery by action and meta-data, button routing by id, taps sent by the launcher with the
+`performAction` fallback.
 
 ```kotlin
 class GlanceClient(private val context: Context, private val onCards: (List<Bundle>) -> Unit) {
     companion object {
         const val ACTION = "dev.dawnofwar911.enhancedglance.action.GLANCE_PROVIDER"
-        const val PACKAGE = "dev.dawnofwar911.enhancedglance"
-        const val PERMISSION = "dev.dawnofwar911.enhancedglance.permission.READ_GLANCE"
+        const val META_VERSION = "dev.dawnofwar911.enhancedglance.API_VERSION"
+        const val META_PERMISSION = "dev.dawnofwar911.enhancedglance.PERMISSION"
+        const val META_PACKAGE = "dev.dawnofwar911.enhancedglance.PACKAGE"
+        const val RELEASE_PACKAGE = "dev.dawnofwar911.enhancedglance"
     }
 
-    private var provider: IGlanceProvider? = null
+    /** One installed provider, from its service meta-data. */
+    data class Provider(val component: ComponentName, val permission: String, val version: Int)
+
+    @Volatile private var provider: IGlanceProvider? = null
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
@@ -239,16 +345,32 @@ class GlanceClient(private val context: Context, private val onCards: (List<Bund
         override fun onServiceDisconnected(name: ComponentName) { provider = null }
     }
 
-    fun isAvailable() = context.packageManager
-        .queryIntentServices(Intent(ACTION).setPackage(PACKAGE), 0).isNotEmpty()
+    /** Every package exposing the action (release, debug, test ids); release first. */
+    fun discover(): List<Provider> = context.packageManager
+        .queryIntentServices(Intent(ACTION), PackageManager.GET_META_DATA)
+        .mapNotNull { it.serviceInfo }
+        .map { si ->
+            val meta = si.metaData
+            val pkg = meta?.getString(META_PACKAGE) ?: si.packageName
+            Provider(
+                component = ComponentName(pkg, si.name),
+                permission = meta?.getString(META_PERMISSION) ?: si.permission ?: "$pkg.permission.READ_GLANCE",
+                version = meta?.getInt(META_VERSION, 1) ?: 1,
+            )
+        }
+        .sortedByDescending { it.component.packageName == RELEASE_PACKAGE }
 
-    fun start(): Boolean {
-        if (context.checkSelfPermission(PERMISSION) != PackageManager.PERMISSION_GRANTED) return false
-        return context.bindService(
-            Intent(ACTION).setPackage(PACKAGE),
-            connection,
-            Context.BIND_AUTO_CREATE or Context.BIND_NOT_FOREGROUND,
-        )
+    fun hasPermission(p: Provider) = context.checkSelfPermission(p.permission) == PackageManager.PERMISSION_GRANTED
+
+    fun start(p: Provider): Boolean {
+        if (!hasPermission(p)) return false // requestPermissions(arrayOf(p.permission), …)
+        var flags = Context.BIND_AUTO_CREATE or Context.BIND_NOT_FOREGROUND
+        if (Build.VERSION.SDK_INT >= 34) flags = flags or Context.BIND_ALLOW_ACTIVITY_STARTS
+        return try {
+            context.bindService(Intent(ACTION).setComponent(p.component), connection, flags)
+        } catch (e: SecurityException) {
+            false // permission revoked: ask again
+        }
     }
 
     fun stop() {
@@ -260,8 +382,34 @@ class GlanceClient(private val context: Context, private val onCards: (List<Bund
     private fun load() {
         val feed = runCatching { provider?.getTargets() }.getOrNull() ?: return
         feed.classLoader = context.classLoader
+        // Already in the app's order: never re-sort (section 6).
         val targets = BundleCompat.getParcelableArrayList(feed, "targets", Bundle::class.java).orEmpty()
         main.post { onCards(targets) }
+    }
+
+    /** A card tap: send the PendingIntent ourselves (we're in front), else ask the app. */
+    fun tap(targetId: String, action: Bundle, options: ActivityOptions = ActivityOptions.makeBasic()) {
+        if (Build.VERSION.SDK_INT >= 36) {
+            options.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS)
+        } else if (Build.VERSION.SDK_INT >= 34) {
+            @Suppress("DEPRECATION")
+            options.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+        }
+        val pi = BundleCompat.getParcelable(action, "pendingIntent", PendingIntent::class.java)
+        val sent = pi != null && runCatching { pi.send(context, 0, null, null, null, null, options.toBundle()) }.isSuccess
+        if (!sent) {
+            val actionId = action.getString("id") ?: return
+            io.execute { runCatching { provider?.performActionWithOptions(targetId, actionId, options.toBundle()) } }
+        }
+    }
+
+    /**
+     * A button: route it by its stable id. For a confirm button, call this only after the
+     * launcher's own "<label>?" dialog was accepted (or send its pendingIntent to let the app ask).
+     */
+    fun press(targetId: String, button: Bundle) {
+        val id = button.getString("id") ?: return
+        io.execute { runCatching { provider?.performAction(targetId, id) } }
     }
 }
 
@@ -275,6 +423,7 @@ fun Bundle.toTarget(): SmartspaceTarget = SmartspaceTarget(
         .getOrDefault(SmartspaceTarget.FeatureType.FEATURE_UNDEFINED),
     bold = getBundle("bold")?.toBold(),
     glanceButtons = BundleCompat.getParcelableArrayList(this, "glanceButtons", Bundle::class.java).orEmpty()
+        // Keep the id with the button (or alongside it) so the press can be routed by id.
         .map { GlanceButton(it.getString("label")!!, it.getString("url"), it.getBoolean("confirm")) },
 )
 
@@ -302,10 +451,10 @@ fun Bundle.toBold() = GlanceBold.Info(
 )
 ```
 
-Origami then feeds the list to its existing `BcSmartspaceView` pager (it sorts by `score`; the
-front card already has the highest), as it does with its own `SmartspaceProvider.targets`.
+Origami then feeds the list to its existing `BcSmartspaceView` pager in the order given, as it does
+with its own `SmartspaceProvider.targets`.
 
-## 8. Smartspacer path (for reference)
+## 10. Smartspacer path (for reference)
 
 Enhanced Glance is also a Smartspacer plugin (`com.kieronquinn.smartspacer:sdk-plugin:1.1.2`, the
 same `sdk-core` 1.1.2 as `sdk-client` 1.3):
@@ -318,3 +467,29 @@ same `sdk-core` 1.1.2 as `sdk-client` 1.3):
 - Smartspacer is told (`notifyChange`) whenever a render changes the cards.
 
 That path shows title, subtitle and icon only: no bold 2-row layout, progress or live countdowns.
+
+## Changelog
+
+### v1 final (2026-12-29)
+
+All changes are additive; a client written against the v1 draft keeps working unchanged.
+
+- **Button ids.** Every button Bundle carries `id`, stable and unique within its card
+  (`button.action1`, `button.cast.pause`, `button.ha.media_play_pause`, …). `performAction`
+  routes taps (`"header"`/`"base"`), card actions (their `id`) and buttons (their `id`), including
+  the confirm flow (launcher confirms, then `performAction`). `"button:<n>"` still works.
+- **Activity starts on Android 14+.** New `performActionWithOptions` (code 7) takes the launcher's
+  `ActivityOptions`; new `getActionIntent` (code 8) returns the PendingIntent for the launcher to
+  send. `performAction` starts activities only with the launcher's `BIND_ALLOW_ACTIVITY_STARTS`
+  grant. Recommended pattern documented (section 5). The `pendingIntent` fields stay.
+- **Discovery by meta-data.** The service declares `PERMISSION` and `PACKAGE` meta-data beside
+  `API_VERSION`; launchers discover any package exposing `GLANCE_PROVIDER` instead of hard-coding
+  `dev.dawnofwar911.enhancedglance`. The permission is `${applicationId}.permission.READ_GLANCE`
+  (the service now enforces its own package's name), so debug/test applicationIds work.
+- **Card order is authoritative** (section 6). New target key `rank`; `score` is now guaranteed
+  non-increasing down the list.
+
+### v1 draft (2026-12, PR #3)
+
+First version: `IGlanceProvider` codes 1–6, `IGlanceListener`, the target/action/bold/button
+schema, `READ_GLANCE`, Smartspacer target and weather complication.
