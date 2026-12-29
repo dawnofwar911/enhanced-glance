@@ -251,8 +251,9 @@ render. A launcher re-apply on returning home still shows the first card.
 - `GLANCE_POST` / `GLANCE_REMOVE` broadcast API kept, under the app's own action names
   (`dev.dawnofwar911.enhancedglance.action.GLANCE_POST`) and Origami's
   (`dev.dawnofwar911.foldlauncher.action.GLANCE_POST`), same extras. The open receiver takes this
-  app's own key and, while set and in use, the launcher's key handed over with `set_host_key`
-  (docs/LAUNCHER_API.md, section 11), so one key in a Home Assistant automation posts to both.
+  app's own key (or a trusted package); the permission receiver takes `POST_GLANCE`. No launcher
+  key: `set_host_key` and Origami's relay are removed (docs/LAUNCHER_API.md, section 11), and Home
+  Assistant posts here directly with this app's own key.
 
 ## Two modes: widget and launcher
 
@@ -432,9 +433,9 @@ What is still shared (wire values and the launcher contract, not logic) is in [C
 - [x] **Shared constants from origami-core**: `core/` is the origami-core submodule pinned to
   `v0.1.0` (`dc3b866`), built as `:core-protocol`. EG's own `IGlanceProvider` / `IGlanceListener` AIDL
   is deleted (byte-identical to core's, same package). `GlanceProviderService`'s ACTION / PERMISSION /
-  HOST_* alias `LauncherApi` / `HostKey`, `HostKeyPolicy.ORIGAMI_PACKAGE` aliases `Packages.ORIGAMI`,
-  `GlanceApi.ACTION_POST` / `ACTION_REMOVE` alias `GlancePost` (values checked byte-identical). The
-  Origami cert pins stay local (colon-less hex for `TRUSTED`; the written-out colon form stays as is).
+  alias `LauncherApi`, `GlanceApi.ACTION_POST` / `ACTION_REMOVE` alias `GlancePost` (values checked
+  byte-identical). `HostKey` and `Packages` were used for `set_host_key` and are no longer referenced
+  since its removal (they stay in core, unchanged).
   Bump the pin in a normal PR: `git -C core fetch --tags && git -C core checkout vX.Y.Z && git add core`,
   together with Origami's and Enhanced Feed's bumps. CI checks out with `submodules: true`.
 - [x] **Built-in Glance hand-over: done** (December 2026). Origami removed its built-in At a Glance
@@ -442,7 +443,7 @@ What is still shared (wire values and the launcher contract, not logic) is in [C
   parity fixtures and PARITY.md in favour of its `docs/ENHANCED_APPS.md`). The hand-over ran and
   was verified on the test phone. What Enhanced Glance added for it stays (1-row timer countdown keys,
   trusted apps screen, copy-example rows, the football picker, Troubleshooting > Share debug logs,
-  the launcher-key relay). Tidied up afterwards (`eg-tidy`):
+  the launcher-key relay, since removed). Tidied up afterwards (`eg-tidy`):
   - `import_settings` removed (`SettingsImporter`, `SettingsImportPlan` and their test, the
     `GlancePrefs.importable` list, the debug report's last-import section); LAUNCHER_API.md
     section 12 is a short "removed" note.
@@ -452,6 +453,15 @@ What is still shared (wire values and the launcher contract, not logic) is in [C
     Enhanced Glance's own regression cases (`app/src/test/resources/cases/`, `RegressionCasesTest`).
   - Weather stays Open-Meteo (decided 2026-12-29). Followed football teams are Enhanced Glance's
     own list (`glance_prefs`), separate from Enhanced Feed's.
+- [x] **Launcher host key removed** (2026-12-29, `eg-hostkey-removal`; Origami PR #40, `d2d370f`,
+  removed its GLANCE_POST relay and the `set_host_key` handover). Home Assistant's Glance card script
+  posts to Enhanced Glance directly with its own key ("Allow apps to post" on), confirmed working.
+  Gone: the `__host__` `set_host_key` handler, `HostKeyPolicy`, `GlanceHostTrust` (request dialog,
+  approvals, "Launchers allowed to share their key"), the "Use Origami's key" setting, the
+  `launcher` source in `GlancePostPolicy`, and the debug report's host-key lines.
+  `GlanceHostKeyMigration` clears any stored launcher key, its name and switch, and the trust file
+  once (cards store `prefs_version` 2). Posting: own key, trusted packages, `POST_GLANCE`; both
+  action names stay. Binding (`READ_GLANCE`) is unchanged.
 
 ## Ported from Origami (history)
 

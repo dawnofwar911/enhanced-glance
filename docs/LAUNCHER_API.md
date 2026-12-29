@@ -136,8 +136,8 @@ oneway interface IGlanceListener {
 | `performActionWithOptions(targetId, actionId, options)` | `performAction` with the launcher's own `ActivityOptions.toBundle()` (launch animation, display). Enhanced Glance adds its background-activity-start opt-in on top. `null` options = `performAction`. |
 | `getActionIntent(targetId, actionId)` | The PendingIntent behind a tap, action or button, for the launcher to send itself: `{"pendingIntent": PendingIntent, "kind": "activity" \| "button"}`, or `null` if the card or action is gone or has nothing to send. |
 
-One `(targetId, actionId)` pair is not a card: `performActionWithOptions("__host__", "set_host_key",
-options)` hands Enhanced Glance the launcher's own GLANCE_POST key (section 11).
+`"__host__"` is no card: every `"__host__"` action (the removed `set_host_key` and
+`import_settings`, sections 11 and 12) returns `false`.
 
 `targetId` is the target's `id`; `actionId` is any of:
 
@@ -487,83 +487,32 @@ That path shows title, subtitle and icon only: no bold 2-row layout, progress or
 The header `titleFormat` / `countdownEndsAt` keys (section 4) are native-API only: Smartspacer's
 `Text` has no countdown, so its timer cards show the end time as before.
 
-## 11. One GLANCE_POST key for both (set_host_key)
+## 11. Launcher host key (removed)
 
-Tasker and Home Assistant post cards with a broadcast that carries the user's key
-(`GLANCE_POST` / `GLANCE_REMOVE`, Origami's action names `dev.dawnofwar911.foldlauncher.action.*`
-or Enhanced Glance's `dev.dawnofwar911.enhancedglance.action.*`, extra `key`). Origami and
-Enhanced Glance each have their own key. So that one automation needs only one key, the launcher
-hands its key to Enhanced Glance over the native API. No AIDL change: it is a
-`performActionWithOptions` call with a reserved target.
+**Removed: Enhanced Glance accepts no launcher key.** `set_host_key` let a launcher hand Enhanced
+Glance its own GLANCE_POST key (Origami did, after each bind, trusted by its `origami-release`
+signing certificate through `hasSigningCertificate`; other launchers were asked about in settings),
+and Origami relayed the Cards API broadcasts sent to it to Enhanced Glance with that key. Home
+Assistant and Tasker now post to Enhanced Glance directly with its own key, so both halves are gone:
+Origami PR #40 (`d2d370f`) deletes its relay and no longer sends a key, and Enhanced Glance has no
+handler for it.
 
-```kotlin
-// After binding (and registerListener), and again whenever the launcher's key changes:
-provider.performActionWithOptions("__host__", "set_host_key", Bundle().apply {
-    putString("dev.dawnofwar911.glance.host_key", key)   // "" clears it
-    putString("dev.dawnofwar911.glance.host_name", "Origami")
-})
-```
-
-| Key | Type | Meaning |
-| --- | --- | --- |
-| `dev.dawnofwar911.glance.host_key` | String | The launcher's GLANCE_POST key. Empty clears the stored one. Trimmed; longer than 256 characters is refused. |
-| `dev.dawnofwar911.glance.host_name` | String | The launcher's name for Enhanced Glance's settings ("Using Origami's key"). Up to 40 characters. |
-
-- **Returns** `true` when stored (or cleared); `false` when the options or the key extra are
-  missing, the key is too long, `actionId` under `"__host__"` is anything else, the caller is
-  not trusted (below), or the key is waiting for the user's answer. A provider older than this
-  change also returns `false` (`"__host__"` is no card), so a launcher needn't check versions
-  first. A launcher simply sends it again after each bind, as Origami does.
-- **Who may call it**: `READ_GLANCE` is needed, as for every method, but is not enough, since a
-  stored key lets broadcasts carrying it post cards. The caller is checked with
-  `Binder.getCallingUid()`:
-  - **Trusted without asking**: Origami, package `dev.dawnofwar911.foldlauncher` (the package
-    of the calling UID is checked), signed with its release certificate `origami-release`
-    (alias `origami`, CN=Origami, O=dawnofwar911), SHA-256
-    `71:16:A6:5A:30:DD:2C:CF:3C:D3:69:6C:65:73:F3:73:C7:A5:B5:FF:46:4D:81:6F:58:47:68:92:A6:DE:0F:FF`.
-    Origami signs with it through APK Signature Scheme v3 key rotation (Origami PR #34,
-    `fold/signing/README.md` there): v1/v2 stay on the retired `fold-ci` key, v3 is signed by
-    `origami-release` with a lineage from `fold-ci`. The check is
-    `PackageManager.hasSigningCertificate(package, sha256, CERT_INPUT_SHA256)`, which follows that
-    lineage; raw signatures, `apkContentsSigners` and the v2 certificate are never compared.
-    The list is `HostKeyPolicy.TRUSTED`.
-  - **Not trusted**: the retired, public `fold-ci` certificate (`fold/signing/fold-ci.p12`,
-    alias `fold`, CN=Fold Launcher CI), SHA-256
-    `C7:77:03:D6:AC:E6:DE:1F:3A:4D:9F:18:7D:47:64:98:70:20:54:F7:AC:03:49:F4:EB:3D:E2:6B:D9:EA:DB:2E`.
-    Its keystore and password are public, so a build signed with it alone is treated as any other
-    caller (below). It was accepted for a while during Origami's key rotation; that ended once
-    Origami shipped v3-rotated `origami-release` builds (`HostKeyPolicy.ORIGAMI_RETIRED_CI_SHA256`
-    is kept by name for the test that checks it is refused).
-  - **Any other caller** (another launcher, an Origami build with a different key or package
-    such as `.debug`): the key is held, the call returns `false`, and the next time Enhanced
-    Glance's settings open they ask once: "*App* wants to share its Glance key. Allow?". Allow
-    stores the key and remembers the app by package and signing certificate, so its later calls
-    store straight away; Don't allow remembers the no, and its later calls return `false` without
-    asking. A newer request from an unanswered app replaces the held one.
-  - **Clearing** (`""`): a trusted or allowed caller, or the app whose key is stored now. Nobody
-    else can clear another app's key.
-- **Storage**: in Enhanced Glance's private app storage, kept the same way as its own key (which is
-  stored unencrypted in private preferences); never logged.
-- **Which keys work** (the open receiver, both action names, post and remove; `GlancePostPolicy`):
-  - The **launcher's key** works while one is stored and the setting **"Use Origami's key"** is on
-    (on by default), **even while "Allow apps to post to At a Glance" is off** (its default,
-    2026-12-29). This is Origami's relay: Origami's own Cards API receiver (Tasker / Home
-    Assistant broadcasts sent to `dev.dawnofwar911.foldlauncher`) forwards each allowed
-    `GLANCE_POST` / `GLANCE_REMOVE` unchanged to Enhanced Glance (`setPackage`, same action, same
-    extras) with its key in `key`. The key only gets here through `set_host_key` from a trusted
-    or user-approved launcher, so holding it is the launcher's trust. Keys are compared in
-    constant time. A card posted this way is marked with the source `launcher`.
-  - Enhanced Glance's **own key** works while "Allow apps to post" is on (source `key`).
-  - On Android 14+, a package on the trusted list that shared its identity works while "Allow
-    apps to post" is on (source: that package). Per-package trust is unchanged for direct posts.
-  - The permission receiver (`POST_GLANCE`) needs no key, as before (source `permission`).
-  - Origami's relay adds no sender-package extra (checked against Origami PR #38,
-    `fold/remove-builtins` at `df23c67`): the forwarded extras are exactly the original
-    broadcast's plus `key`.
-- **Settings** (Cards from other apps): with a launcher key stored, "Using Origami's key" shows the
-  key (tap to copy, as in Origami), with a switch to use Enhanced Glance's own key instead; Enhanced
-  Glance's own key stays listed below it ("This app's own key").
-- The stored key stays after the launcher unbinds; the launcher clears it by sending `""`.
+- `performActionWithOptions("__host__", "set_host_key", …)` now returns `false`, as any unknown
+  `"__host__"` action does, and nothing is stored. A launcher needn't check versions first.
+- The only ways to post are those in [GLANCE_API.md](GLANCE_API.md): Enhanced Glance's own key
+  (with "Allow apps to post" on), a trusted package (Android 14+, identity shared), or the
+  `POST_GLANCE` permission. Both action names (`dev.dawnofwar911.enhancedglance.action.*` and
+  Origami's legacy `dev.dawnofwar911.foldlauncher.action.*`) still work, sent to Enhanced Glance.
+- The "Use Origami's key" setting, the key request dialog and the "Launchers allowed to share their
+  key" list are gone. On the first start after the upgrade Enhanced Glance clears any stored
+  launcher key, its name and switch, and the launcher trust answers, once (a prefs version in the
+  cards store marks it done).
+- Binding is unaffected: a launcher holding `READ_GLANCE` binds `GlanceProviderService` for cards,
+  actions and visibility exactly as in sections 1-10. Origami's own check that the provider it
+  binds is Enhanced Glance (its pin of Enhanced Glance's signing certificate) is separate and
+  unchanged.
+- Cards already posted through the relay keep their source `launcher` until they expire or are
+  removed.
 
 ## 12. Settings import (removed)
 
@@ -579,6 +528,14 @@ unknown `"__host__"` action does, and nothing is read or written. A caller that 
 receiving process can't unparcel.)
 
 ## Changelog
+
+### set_host_key removed (2026-12-29)
+
+- **`set_host_key` removed** (section 11): Enhanced Glance no longer accepts any launcher key, and
+  Origami (PR #40, `d2d370f`) no longer relays its Cards API or sends a key. The `"__host__"` action
+  returns `false` like any unknown one. A stored launcher key and its settings are cleared once on
+  upgrade. Posting takes Enhanced Glance's own key, a trusted package or `POST_GLANCE` only. No AIDL
+  or binding change.
 
 ### import_settings removed, retired fold-ci certificate refused (2026-12-29)
 

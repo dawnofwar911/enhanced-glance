@@ -73,7 +73,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.dawnofwar911.enhancedglance.debug.GlanceDebugReport
-import dev.dawnofwar911.enhancedglance.launcher.GlanceHostTrust
 import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.Preferences
 import dev.dawnofwar911.enhancedglance.launcher.GlanceSmartspacer
@@ -117,7 +116,6 @@ class SettingsActivity : ComponentActivity() {
                     val tick by resumed.collectAsState()
                     var page by remember { mutableStateOf(Page.MAIN) }
                     BackHandler(enabled = page != Page.MAIN) { page = Page.MAIN }
-                    HostKeyRequestDialog()
                     when (page) {
                         Page.MAIN -> MainScreen(
                             tick,
@@ -504,9 +502,6 @@ private fun ApiSection(onTrustedApps: () -> Unit) {
     val store = remember { GlanceCardStore.get(context) }
     val allow by store.allowOpen.collectAsState()
     val key by store.key.collectAsState()
-    val hostKey by store.hostKey.collectAsState()
-    val hostNameSaved by store.hostName.collectAsState()
-    val useHostKey by store.useHostKey.collectAsState()
     val cards by store.cards.collectAsState()
     val trusted by store.trustedPackages.collectAsState()
     var confirmNewKey by remember { mutableStateOf(false) }
@@ -523,23 +518,10 @@ private fun ApiSection(onTrustedApps: () -> Unit) {
     SwitchRow(stringResource(R.string.glance_api_allow), stringResource(R.string.glance_api_allow_description), allow) {
         store.setAllowOpen(it)
     }
-    // The launcher's key (set_host_key): while in use, that key works too, so one key posts to both.
-    if (hostKey.isNotEmpty()) {
-        val hostName = hostNameSaved.ifEmpty { stringResource(R.string.glance_api_host_fallback_name) }
-        if (useHostKey) {
-            val title = stringResource(R.string.glance_api_host_using, hostName)
-            ClickRow(title, stringResource(R.string.glance_api_host_using_description, hostKey)) { copy(title, hostKey) }
-        }
-        SwitchRow(
-            stringResource(R.string.glance_api_host_use, hostName),
-            stringResource(R.string.glance_api_host_use_description, hostName),
-            useHostKey,
-        ) { store.setUseHostKey(it) }
-    }
-    val ownTitle = stringResource(if (hostKey.isNotEmpty() && useHostKey) R.string.glance_api_own_key else R.string.glance_api_key)
-    ClickRow(ownTitle, stringResource(R.string.glance_api_key_description, key)) { copy(ownTitle, key) }
-    // Origami's copy-example rows, aimed at this app; they carry the key that works here now.
-    val exampleKey = if (hostKey.isNotEmpty() && useHostKey) hostKey else key
+    val keyTitle = stringResource(R.string.glance_api_key)
+    ClickRow(keyTitle, stringResource(R.string.glance_api_key_description, key)) { copy(keyTitle, key) }
+    // Origami's copy-example rows, aimed at this app with this app's own key.
+    val exampleKey = key
     val haLabel = stringResource(R.string.glance_api_copy_ha)
     ClickRow(haLabel, stringResource(R.string.glance_api_copy_ha_description)) {
         copyGlanceApiExample(context, haLabel, GlanceApiExamples.homeAssistant(context.packageName, exampleKey))
@@ -551,7 +533,7 @@ private fun ApiSection(onTrustedApps: () -> Unit) {
     ClickRow(stringResource(R.string.glance_api_new_key), stringResource(R.string.glance_api_new_key_description)) {
         confirmNewKey = true
     }
-    val trustedCount = store.trustedSet(trusted).size + remember(trusted) { GlanceHostTrust.get(context).approvedApps().size }
+    val trustedCount = store.trustedSet(trusted).size
     ClickRow(
         stringResource(R.string.glance_api_trusted_screen),
         context.resources.getQuantityString(R.plurals.glance_api_trusted_count, trustedCount, trustedCount),
@@ -618,26 +600,6 @@ private fun TroubleshootingSection() {
         stringResource(if (developer) R.string.developer_options_hide else R.string.developer_options_show),
     ) { developer = !developer }
     if (developer) F1DeveloperRows()
-}
-
-/**
- * set_host_key from a launcher that isn't on the trusted list (docs/LAUNCHER_API.md, section 11):
- * asked once, on the next settings open. Allow stores its key and remembers the app (by package
- * and signing certificate); Don't allow remembers the no.
- */
-@Composable
-private fun HostKeyRequestDialog() {
-    val context = LocalContext.current
-    val trust = remember { GlanceHostTrust.get(context) }
-    val request by trust.pending.collectAsState()
-    val r = request ?: return
-    AlertDialog(
-        onDismissRequest = {},
-        title = { Text(stringResource(R.string.glance_api_host_request_title, r.label)) },
-        text = { Text(stringResource(R.string.glance_api_host_request_text, r.label, r.packageName)) },
-        confirmButton = { TextButton(onClick = { trust.answer(allow = true) }) { Text(stringResource(R.string.glance_api_host_request_allow)) } },
-        dismissButton = { TextButton(onClick = { trust.answer(allow = false) }) { Text(stringResource(R.string.glance_api_host_request_deny)) } },
-    )
 }
 
 @Composable
