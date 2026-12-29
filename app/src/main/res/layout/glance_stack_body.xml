@@ -6,7 +6,10 @@
      setData -> refreshChildren) and left the front card undrawn until the next swipe (Origami,
      Samsung foldable, Android 17, 29 Dec 2026). A new StackView starts from setAdapter ->
      showOnly(0), the same path as a freshly added widget, which always drew. The geometry is
-     described in glance_widget_stack.xml. -->
+     described in glance_widget_stack.xml. The StackView's adapter, tap template and empty view
+     are set by the root RemoteViews, never by this one: applied asynchronously (as Launcher3 and
+     Origami do), a nested RemoteViews' setRemoteAdapter is refused (its root parent is
+     stack_host, not the AppWidgetHostView) and the stack never gets its cards. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/stack_body"
     android:layout_width="match_parent"

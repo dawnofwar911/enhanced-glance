@@ -260,6 +260,32 @@ Telling the widgets apart: the picker names them "Enhanced Glance" and "Enhanced
 test)", and Settings > Look > "Widgets on your home screen" lists each widget id with its mode
 (Taps / rotate / Stack swipe; swipe test sideways or up-down, or its fallback) and 1-row / 2-row.
 
+### Stack swipe: no swipe at all after 84f6d10 (29 Dec 2026, 18:31)
+
+After 84f6d10 the Stack widget came back fine on returning home but never swiped, at any size.
+Cause: the StackView's setRemoteAdapter was an action of the nested body RemoteViews. Launcher3
+(and so Origami) gives every widget host view an executor (BaseLauncherAppWidgetHostView:
+setExecutor(THREAD_POOL_EXECUTOR)), so views are applied asynchronously, and in the async path
+a nested RemoteViews' actions run with the view it is added into (stack_host) as root parent
+(RemoteViews.ViewGroupActionAdd.insertNewView -> AsyncApplyTask.onPostExecute). The collection
+action refuses any root parent that isn't an AppWidgetHostView ("setRemoteAdapter can only be
+used for AppWidgets"), so the StackView had no adapter and its empty view (the front card, drawn
+directly) was all there was: it looked right, tapped right, and could not swipe.
+
+Fix: setRemoteAdapter, setPendingIntentTemplate and setEmptyView go on the root RemoteViews,
+after the addView of the new body. They then run with the host as root parent, once the new
+body is in place; on a reapply the new body is inserted before the old one (removed at the end
+of the apply), so findViewById reaches the new StackView. The body is still never recycled, so
+the blank-on-return fix stands.
+
+Each Stack render builds a new StackView, which ends a swipe in progress and goes back to the
+first card, and the widget is redrawn on many triggers that change nothing on it (notifications,
+media events, scheduled redraws). So GlanceUpdater now sends a Stack render only when
+GlanceRenderer.stackKey changes (the cards as LauncherFeed.signature sees them, a running
+progress bar to the nearest 5%, the settings, sizes, text colours, date formats, configuration);
+any system broadcast (update, resize, boot, locale, time) forgets the last key and sends a fresh
+render. A launcher re-apply on returning home still shows the first card.
+
 ### Update strategy (no foreground service)
 - `TextClock` and `Chronometer` handle second-by-second changes on their own.
 - `updatePeriodMillis` (30 min) as a floor.
