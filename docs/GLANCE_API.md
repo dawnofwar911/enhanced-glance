@@ -23,8 +23,10 @@ them to this app:
 - **Action**: Origami's action names (`dev.dawnofwar911.foldlauncher.action.GLANCE_POST` /
   `GLANCE_REMOVE`) are still accepted when sent to this app; the examples below use this app's own
   names (`dev.dawnofwar911.enhancedglance.action.GLANCE_POST` / `GLANCE_REMOVE`).
-- **Key**: your Origami key keeps working here, because Origami shares it with this app
-  (`set_host_key`; **Using Origami's key** in Cards from other apps), so the `key` extra needn't change.
+- **Key**: use Enhanced Glance's **own** key (copy it from Cards from other apps) and turn on
+  **Allow apps to post** there. Your Origami key does **not** work here: Origami no longer has a
+  Cards API, relays nothing and hands no key over (`set_host_key` was removed on both sides, Origami
+  #40), and Enhanced Glance clears any Origami key it stored before.
 - **Permission**: an app that held `dev.dawnofwar911.foldlauncher.permission.POST_GLANCE` needs
   `dev.dawnofwar911.enhancedglance.permission.POST_GLANCE` instead (or the key).
 
@@ -120,14 +122,14 @@ Android doesn't tell the receiver who sent a broadcast unless the sender opts in
 calls a plain `context.sendBroadcast(intent)`). The key is what actually works for them: it is
 off by default, only you can turn it on, and only someone with the key can post.
 
-**One key for Origami and Enhanced Glance.** While Origami is installed and connected, it hands
-Enhanced Glance its own key (`set_host_key`, [LAUNCHER_API.md](LAUNCHER_API.md) section 11), so a
-task or automation carrying your Origami key is accepted here too (**Using Origami's key**, with a
-switch to use only this app's own key). Origami's key works here even while **Allow apps to
-post** is off, because Origami relays the broadcasts sent to it (its own Cards API) to Enhanced
-Glance with that key; this app's own key needs **Allow apps to post**. A launcher other than
-Origami that wants to share its key is asked about once in settings, and can be revoked under
-**Trusted apps**.
+**No launcher key.** The cards API lives only in Enhanced Glance, and these three are the only
+ways to post: this app's own key (with **Allow apps to post** on), a trusted package (Android 14+,
+identity shared, also with **Allow apps to post** on), or the `POST_GLANCE` permission. Enhanced
+Glance used to accept a key handed over by Origami (`set_host_key`) and Origami relayed its own
+Cards API broadcasts with it; both are gone, and the stored launcher key, its switch and the
+launcher trust answers are cleared once on upgrade. Both action names (`dev.dawnofwar911.enhancedglance.action.GLANCE_POST`
+/ `GLANCE_REMOVE` and Origami's legacy `dev.dawnofwar911.foldlauncher.action.GLANCE_POST` /
+`GLANCE_REMOVE`) still work, sent to this app's package.
 
 ## Tasker
 

@@ -41,10 +41,9 @@ import dev.dawnofwar911.core.protocol.GlancePost
  *   an app on the trusted list that shared its identity). This is the one Tasker and Home
  *   Assistant can use, since neither can hold another app's custom permission.
  *
- * The key: this app's own key always works. A launcher using the native API (Origami) can also
- * hand over its own GLANCE_POST key (docs/LAUNCHER_API.md, "set_host_key"); while one is set and
- * "Use the launcher's key" is on (the default), that key works too, so one key in a Home
- * Assistant automation reaches both apps.
+ * The key: only this app's own key works. The cards API lives here alone; a launcher no longer
+ * hands over a key of its own (set_host_key was removed, and [GlanceHostKeyMigration] clears any
+ * launcher key stored before).
  */
 object GlanceApi {
     // Origami's action names, accepted as they are so existing Tasker / Home Assistant setups only
@@ -95,8 +94,9 @@ object GlanceApi {
         /** Up to two buttons (action1_* / action2_*) that POST to an https url. */
         val buttons: List<GlanceButton> = emptyList(),
         /**
-         * Who posted it ([GlancePostPolicy]): "launcher" (Origami's relay, with its key), "key",
-         * "permission", or the trusted package that sent it. Null for cards stored before this.
+         * Who posted it ([GlancePostPolicy]): "key", "permission", or the trusted package that
+         * sent it ("launcher" on a card Origami relayed before set_host_key was removed). Null for
+         * cards stored before this.
          */
         val source: String? = null,
     )
@@ -152,6 +152,13 @@ object GlanceApi {
 class GlanceCardStore private constructor(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
+    init {
+        // Once, on upgrade: forget any launcher key (set_host_key) and its trust answers.
+        GlanceHostKeyMigration.migrate(prefs) {
+            context.deleteSharedPreferences(GlanceHostKeyMigration.TRUST_FILE)
+        }
+    }
+
     private val _cards = MutableStateFlow(load())
     val cards: StateFlow<List<GlanceApi.Card>> = _cards.asStateFlow()
 
@@ -163,37 +170,6 @@ class GlanceCardStore private constructor(context: Context) {
 
     private val _key = MutableStateFlow(prefs.getString(KEY_KEY, null) ?: newKey().also { saveKey(it) })
     val key: StateFlow<String> = _key.asStateFlow()
-
-    // The launcher's key (set_host_key); empty when none. Kept like this app's own key: in this
-    // app's private preferences, never logged.
-    private val _hostKey = MutableStateFlow(prefs.getString(KEY_HOST_KEY, "").orEmpty())
-    val hostKey: StateFlow<String> = _hostKey.asStateFlow()
-
-    private val _hostName = MutableStateFlow(prefs.getString(KEY_HOST_NAME, "").orEmpty())
-    val hostName: StateFlow<String> = _hostName.asStateFlow()
-
-    private val _useHostKey = MutableStateFlow(prefs.getBoolean(KEY_USE_HOST_KEY, true))
-    val useHostKey: StateFlow<Boolean> = _useHostKey.asStateFlow()
-
-    /** The keys a broadcast may carry now: this app's own, and the launcher's while it is in use. */
-    fun acceptedKeys(): List<String> {
-        val host = _hostKey.value
-        return if (host.isNotEmpty() && _useHostKey.value) listOf(_key.value, host) else listOf(_key.value)
-    }
-
-    /** A launcher's key and its name (set_host_key); an empty [key] clears it. */
-    @Synchronized
-    fun setHostKey(key: String, name: String) {
-        val cleanName = if (key.isEmpty()) "" else name
-        prefs.edit().putString(KEY_HOST_KEY, key).putString(KEY_HOST_NAME, cleanName).apply()
-        _hostKey.value = key
-        _hostName.value = cleanName
-    }
-
-    fun setUseHostKey(use: Boolean) {
-        prefs.edit().putBoolean(KEY_USE_HOST_KEY, use).apply()
-        _useHostKey.value = use
-    }
 
     @Synchronized
     fun post(card: GlanceApi.Card) {
@@ -288,14 +264,11 @@ class GlanceCardStore private constructor(context: Context) {
     }
 
     companion object {
-        private const val FILE = "glance_api"
+        internal const val FILE = "glance_api"
         private const val KEY_CARDS = "cards"
         private const val KEY_ALLOW_OPEN = "allow_open"
         private const val KEY_TRUSTED = "trusted_packages"
         private const val KEY_KEY = "key"
-        private const val KEY_HOST_KEY = "host_key"
-        private const val KEY_HOST_NAME = "host_name"
-        private const val KEY_USE_HOST_KEY = "use_host_key"
         private val PACKAGE_NAME = Regex("""[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+""")
 
         @Volatile private var instance: GlanceCardStore? = null

@@ -10,7 +10,6 @@
     <string name="glance_api_revoke">Revoke</string>
     <string name="glance_api_trusted_add">Add</string>
     <string name="glance_api_trusted_add_hint">Package name (com.example.app)</string>
-    <string name="glance_api_host_approved">Launchers allowed to share their key</string>
 
     <string name="debug_heading">Troubleshooting</string>
     <string name="debug_report_share">Share debug logs</string>
