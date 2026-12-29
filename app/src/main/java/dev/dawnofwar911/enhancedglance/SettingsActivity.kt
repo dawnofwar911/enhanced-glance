@@ -26,7 +26,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -72,9 +74,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.dawnofwar911.enhancedglance.launcher.GlanceHostTrust
 import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.Preferences
 import dev.dawnofwar911.enhancedglance.launcher.GlanceSmartspacer
+import dev.dawnofwar911.enhancedglance.notify.GlanceNotifications
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceApi
@@ -82,9 +86,13 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCardStore
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceFootballTeams
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceLocation
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceNet
+import dev.dawnofwar911.enhancedglance.smartspace.glance.LauncherVisibility
 import dev.dawnofwar911.enhancedglance.smartspace.glance.PermissionRequestActivity
 import dev.dawnofwar911.enhancedglance.smartspace.provider.NextAlarmProvider
+import dev.dawnofwar911.enhancedglance.smartspace.provider.NowPlayingProvider
 import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
+import dev.dawnofwar911.enhancedglance.widget.GlanceRenderer
+import dev.dawnofwar911.enhancedglance.widget.GlanceUpdater
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -102,6 +110,8 @@ class SettingsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Origami's onboarding card goes once the settings have been opened.
+        runBlocking { GlancePrefs.get(this@SettingsActivity).set(GlancePrefs.hasOpenedSettings, true) }
         setContent {
             val ctx = LocalContext.current
             val scheme = if (isSystemInDarkTheme()) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
@@ -110,6 +120,7 @@ class SettingsActivity : ComponentActivity() {
                     val tick by resumed.collectAsState()
                     var page by remember { mutableStateOf(Page.MAIN) }
                     BackHandler(enabled = page != Page.MAIN) { page = Page.MAIN }
+                    HostKeyRequestDialog()
                     when (page) {
                         Page.MAIN -> MainScreen(tick, onPinWidget = ::pinWidget, onFootballTeams = { page = Page.FOOTBALL })
                         Page.FOOTBALL -> FootballTeamsScreen()
@@ -122,9 +133,17 @@ class SettingsActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumed.value++
+        // Origami's house sources work while the home screen shows; here while the app is open too.
+        LauncherVisibility.open(LauncherVisibility.Reason.APP)
+        SmartspaceProvider.get(this).startLive()
         // In front, Android always gives the location: keep it for rain and weather in the background.
         runBlocking { runCatching { GlanceLocation.remember(this@SettingsActivity) } }
         GlanceWidgetProvider.requestRefresh(this)
+    }
+
+    override fun onPause() {
+        LauncherVisibility.close(LauncherVisibility.Reason.APP)
+        super.onPause()
     }
 
     private fun pinWidget() {
@@ -142,13 +161,13 @@ class SettingsActivity : ComponentActivity() {
 }
 
 @Composable
-private fun prefsState(): Preferences? {
+internal fun prefsState(): Preferences? {
     val context = LocalContext.current
     val flow = remember { GlancePrefs.get(context).data }
     return flow.collectAsState(initial = null).value
 }
 
-private fun <T> setPref(context: Context, pref: GlancePrefs.Pref<T>, value: T) {
+internal fun <T> setPref(context: Context, pref: GlancePrefs.Pref<T>, value: T) {
     runBlocking { GlancePrefs.get(context).set(pref, value) }
     GlanceWidgetProvider.requestRefresh(context)
 }
@@ -157,7 +176,7 @@ private fun <T> setPref(context: Context, pref: GlancePrefs.Pref<T>, value: T) {
 private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -> Unit) {
     val context = LocalContext.current
     val prefs = prefsState() ?: return
-    val sources = remember { SmartspaceProvider(context).dataSources }
+    val sources = remember { SmartspaceProvider.get(context).dataSources }
     Column(
         Modifier
             .safeDrawingPadding()
@@ -170,7 +189,7 @@ private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -
             Button(onClick = onPinWidget) { Text(stringResource(R.string.settings_add_widget)) }
         }
 
-        PermissionsSection(tick)
+        PermissionsSection(tick, headphones = prefs[GlancePrefs.headphoneBattery], birthdays = prefs[GlancePrefs.birthdays])
 
         Heading(stringResource(R.string.what_to_show))
         sources.filter { it.isAvailable }.forEach { source ->
@@ -178,6 +197,7 @@ private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -
                 setPref(context, source.enabledPref, it)
             }
             if (source is NextAlarmProvider && prefs[GlancePrefs.nextAlarm]) AlarmAppRow(prefs)
+            if (source is NowPlayingProvider && prefs[GlancePrefs.nowPlaying]) HouseNowPlayingSection(prefs, tick)
             if (source.enabledPref === GlancePrefs.football && prefs[GlancePrefs.football]) {
                 val teams = GlanceFootballTeams.decode(
                     prefs[GlancePrefs.footballTeams],
@@ -197,7 +217,13 @@ private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -
             checked = prefs[GlancePrefs.singleLine],
         ) { setPref(context, GlancePrefs.singleLine, it) }
 
-        LookSection(prefs)
+        GoogleHomeSection()
+        HomeAssistantSection() // Fold: Home Assistant URL + token (house Now Playing)
+        PreviewSection(prefs) // Fold: sample of every source for two minutes
+        Sources2Section(prefs) // Fold: Octopus Energy key, Met Office region
+        LeaveBySection(prefs) // Fold: leave-by buffer and travel mode
+        DateAndTimeSection(prefs)
+        LookSection(prefs, tick)
         LauncherSection(tick)
         ApiSection()
         Spacer(Modifier.height(24.dp))
@@ -205,14 +231,35 @@ private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -
 }
 
 @Composable
-private fun PermissionsSection(@Suppress("UNUSED_PARAMETER") tick: Int) {
+private fun PermissionsSection(@Suppress("UNUSED_PARAMETER") tick: Int, headphones: Boolean, birthdays: Boolean) {
     val context = LocalContext.current
     fun granted(permission: String) =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
     val calendar = granted(Manifest.permission.READ_CALENDAR)
     val location = granted(Manifest.permission.ACCESS_COARSE_LOCATION)
     val background = granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+    val notifications = GlanceNotifications.isAccessGranted(context)
     Heading(stringResource(R.string.settings_permissions))
+    // Origami reads the launcher's notification listener; here the app has its own.
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.title_missing_notification_access)) },
+        supportingContent = {
+            Text(
+                if (notifications) {
+                    stringResource(R.string.settings_permission_granted)
+                } else {
+                    stringResource(R.string.settings_permission_notifications)
+                },
+            )
+        },
+        trailingContent = {
+            if (!notifications) {
+                FilledTonalButton(onClick = { runCatching { context.startActivity(GlanceNotifications.accessIntent(context)) } }) {
+                    Text(stringResource(R.string.settings_permission_allow))
+                }
+            }
+        },
+    )
     PermissionRow(
         stringResource(R.string.smartspace_calendar_permission_title),
         stringResource(R.string.settings_permission_calendar),
@@ -225,6 +272,22 @@ private fun PermissionsSection(@Suppress("UNUSED_PARAMETER") tick: Int) {
         location,
         Manifest.permission.ACCESS_COARSE_LOCATION,
     )
+    if (birthdays) {
+        PermissionRow(
+            stringResource(R.string.settings_permission_contacts_title),
+            stringResource(R.string.settings_permission_contacts),
+            granted(Manifest.permission.READ_CONTACTS),
+            Manifest.permission.READ_CONTACTS,
+        )
+    }
+    if (headphones) {
+        PermissionRow(
+            stringResource(R.string.settings_permission_nearby_title),
+            stringResource(R.string.settings_permission_nearby),
+            granted(Manifest.permission.BLUETOOTH_CONNECT),
+            Manifest.permission.BLUETOOTH_CONNECT,
+        )
+    }
     if (location) {
         PermissionRow(
             stringResource(R.string.settings_permission_background_title),
@@ -272,7 +335,7 @@ private fun AlarmAppRow(prefs: Preferences) {
 }
 
 @Composable
-private fun LookSection(prefs: Preferences) {
+private fun LookSection(prefs: Preferences, tick: Int) {
     val context = LocalContext.current
     Heading(stringResource(R.string.settings_look))
     SwitchRow(
@@ -280,6 +343,7 @@ private fun LookSection(prefs: Preferences) {
         stringResource(R.string.glance_bold_plate_description),
         checked = prefs[GlancePrefs.boldPlate],
     ) { setPref(context, GlancePrefs.boldPlate, it) }
+    // The plate (2-row) is the same in every paging mode, Stack swipe included.
     if (prefs[GlancePrefs.boldPlate]) {
         SliderRow(
             stringResource(R.string.settings_plate_opacity),
@@ -301,6 +365,8 @@ private fun LookSection(prefs: Preferences) {
             { context.getString(R.string.settings_rotate_seconds, it) },
         ) { setPref(context, GlancePrefs.rotateSeconds, it) }
     }
+    WidgetPagingRows(prefs)
+    HomeWidgetsRow(prefs, tick)
     var colourOpen by remember { mutableStateOf(false) }
     val colours = listOf(
         "auto" to stringResource(R.string.settings_text_auto),
@@ -321,6 +387,70 @@ private fun LookSection(prefs: Preferences) {
 
 /** Origami's GlanceApiPreferences, without the setup guide and copied examples. */
 /** Launcher mode: Smartspacer setup, and a note on launchers that read the native API. */
+/** Widget paging: Taps, the default, or Stack swipe (docs/PLAN.md, Rendering). */
+@Composable
+private fun WidgetPagingRows(prefs: Preferences) {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    val options = listOf(
+        GlanceRenderer.PAGING_TAPS to stringResource(R.string.settings_paging_taps),
+        GlanceRenderer.PAGING_STACK to stringResource(R.string.settings_paging_stack),
+    )
+    val paging = prefs[GlancePrefs.widgetPaging]
+    ClickRow(
+        stringResource(R.string.settings_widget_paging),
+        options.firstOrNull { it.first == paging }?.second ?: options[0].second,
+    ) { open = true }
+    if (open) {
+        ChoiceDialog(stringResource(R.string.settings_widget_paging), options, paging, { open = false }) {
+            setPref(context, GlancePrefs.widgetPaging, it)
+            open = false
+        }
+    }
+    if (paging == GlanceRenderer.PAGING_STACK) {
+        Text(
+            stringResource(R.string.settings_paging_stack_note),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+    }
+}
+
+/**
+ * "Widgets on your home screen": every Enhanced Glance widget the launcher has, by id, with the
+ * mode it is drawn in. Read again on every resume ([tick]) and when a setting changes.
+ */
+@Composable
+private fun HomeWidgetsRow(prefs: Preferences, tick: Int) {
+    val context = LocalContext.current
+    val lines = remember(tick, prefs) { homeWidgetLines(context, prefs) }
+    ClickRow(
+        stringResource(R.string.settings_home_widgets),
+        if (lines.isEmpty()) stringResource(R.string.settings_home_widgets_none) else lines.joinToString("\n"),
+    ) {}
+}
+
+private fun homeWidgetLines(context: Context, prefs: Preferences): List<String> {
+    val manager = context.getSystemService(AppWidgetManager::class.java) ?: return emptyList()
+    fun ids(provider: Class<*>): IntArray = runCatching {
+        manager.getAppWidgetIds(ComponentName(context, provider))
+    }.getOrNull() ?: IntArray(0)
+    fun rows(id: Int): String {
+        val height = runCatching { GlanceUpdater.sizesOf(manager, id) }.getOrNull()?.maxOfOrNull { it.height } ?: 0f
+        return context.getString(
+            if (height >= GlanceRenderer.BOLD_MIN_HEIGHT_DP) R.string.settings_home_widgets_two_row else R.string.settings_home_widgets_one_row,
+        )
+    }
+    val mainMode = when {
+        prefs[GlancePrefs.widgetPaging] == GlanceRenderer.PAGING_STACK -> context.getString(R.string.settings_paging_stack)
+        prefs[GlancePrefs.autoRotate] -> context.getString(R.string.settings_home_widgets_rotate, prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30))
+        else -> context.getString(R.string.settings_paging_taps)
+    }
+    return ids(GlanceWidgetProvider::class.java).sorted().map { id ->
+        context.getString(R.string.settings_home_widgets_line, id, context.getString(R.string.widget_name), mainMode, rows(id))
+    }
+}
+
 @Composable
 private fun LauncherSection(tick: Int) {
     val context = LocalContext.current
@@ -364,15 +494,36 @@ private fun ApiSection() {
     val store = remember { GlanceCardStore.get(context) }
     val allow by store.allowOpen.collectAsState()
     val key by store.key.collectAsState()
+    val hostKey by store.hostKey.collectAsState()
+    val hostNameSaved by store.hostName.collectAsState()
+    val useHostKey by store.useHostKey.collectAsState()
     val cards by store.cards.collectAsState()
     var confirmNewKey by remember { mutableStateOf(false) }
+    val copied = stringResource(R.string.glance_api_key_copied)
+    // As Origami: tap a key to copy it; Android 13+ shows its own clipboard confirmation.
+    val copy = { label: String, value: String ->
+        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, value))
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+    }
     Heading(stringResource(R.string.glance_api_heading))
     SwitchRow(stringResource(R.string.glance_api_allow), stringResource(R.string.glance_api_allow_description), allow) {
         store.setAllowOpen(it)
     }
-    ClickRow(stringResource(R.string.glance_api_key), stringResource(R.string.glance_api_key_description, key)) {
-        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("key", key))
+    // The launcher's key (set_host_key): while in use, that key works too, so one key posts to both.
+    if (hostKey.isNotEmpty()) {
+        val hostName = hostNameSaved.ifEmpty { stringResource(R.string.glance_api_host_fallback_name) }
+        if (useHostKey) {
+            val title = stringResource(R.string.glance_api_host_using, hostName)
+            ClickRow(title, stringResource(R.string.glance_api_host_using_description, hostKey)) { copy(title, hostKey) }
+        }
+        SwitchRow(
+            stringResource(R.string.glance_api_host_use, hostName),
+            stringResource(R.string.glance_api_host_use_description, hostName),
+            useHostKey,
+        ) { store.setUseHostKey(it) }
     }
+    val ownTitle = stringResource(if (hostKey.isNotEmpty() && useHostKey) R.string.glance_api_own_key else R.string.glance_api_key)
+    ClickRow(ownTitle, stringResource(R.string.glance_api_key_description, key)) { copy(ownTitle, key) }
     ClickRow(stringResource(R.string.glance_api_new_key), stringResource(R.string.glance_api_new_key_description)) {
         confirmNewKey = true
     }
@@ -417,6 +568,26 @@ private fun ApiSection() {
             dismissButton = { TextButton(onClick = { confirmNewKey = false }) { Text(stringResource(android.R.string.cancel)) } },
         )
     }
+}
+
+/**
+ * set_host_key from a launcher that isn't on the trusted list (docs/LAUNCHER_API.md, section 11):
+ * asked once, on the next settings open. Allow stores its key and remembers the app (by package
+ * and signing certificate); Don't allow remembers the no.
+ */
+@Composable
+private fun HostKeyRequestDialog() {
+    val context = LocalContext.current
+    val trust = remember { GlanceHostTrust.get(context) }
+    val request by trust.pending.collectAsState()
+    val r = request ?: return
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text(stringResource(R.string.glance_api_host_request_title, r.label)) },
+        text = { Text(stringResource(R.string.glance_api_host_request_text, r.label, r.packageName)) },
+        confirmButton = { TextButton(onClick = { trust.answer(allow = true) }) { Text(stringResource(R.string.glance_api_host_request_allow)) } },
+        dismissButton = { TextButton(onClick = { trust.answer(allow = false) }) { Text(stringResource(R.string.glance_api_host_request_deny)) } },
+    )
 }
 
 /** Origami's football teams picker, simplified: your teams in order, and ESPN search to add more. */
@@ -537,7 +708,7 @@ private suspend fun searchTeams(context: Context, query: String): List<GlanceFoo
 }
 
 @Composable
-private fun Heading(text: String) {
+internal fun Heading(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,
@@ -547,7 +718,7 @@ private fun Heading(text: String) {
 }
 
 @Composable
-private fun SwitchRow(title: String, description: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, description: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = if (description != null) { { Text(description) } } else null,
@@ -557,7 +728,7 @@ private fun SwitchRow(title: String, description: String? = null, checked: Boole
 }
 
 @Composable
-private fun ClickRow(title: String, description: String? = null, indent: Boolean = false, onClick: () -> Unit) {
+internal fun ClickRow(title: String, description: String? = null, indent: Boolean = false, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = if (description != null) { { Text(description) } } else null,
@@ -568,7 +739,7 @@ private fun ClickRow(title: String, description: String? = null, indent: Boolean
 }
 
 @Composable
-private fun SliderRow(title: String, value: Int, range: IntRange, label: (Int) -> String, onChange: (Int) -> Unit) {
+internal fun SliderRow(title: String, value: Int, range: IntRange, label: (Int) -> String, onChange: (Int) -> Unit) {
     var current by remember(value) { mutableStateOf(value.toFloat()) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
@@ -584,7 +755,7 @@ private fun SliderRow(title: String, value: Int, range: IntRange, label: (Int) -
 }
 
 @Composable
-private fun ChoiceDialog(
+internal fun ChoiceDialog(
     title: String,
     options: List<Pair<String, String>>,
     selected: String,

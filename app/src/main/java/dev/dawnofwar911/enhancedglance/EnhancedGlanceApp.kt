@@ -21,10 +21,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 
 /**
- * While the process happens to be alive (a job, a redraw, the settings screen), redraw on the
+ * While the process is alive (a job, a redraw, the settings screen), redraw on the
  * changes a manifest receiver can't get: plugging in or out and the battery running low.
  */
 class EnhancedGlanceApp : Application() {
@@ -43,5 +44,8 @@ class EnhancedGlanceApp : Application() {
             filter,
             Context.RECEIVER_NOT_EXPORTED,
         )
+        // Torch, media sessions and earbuds redraw the widget as they change while the process
+        // lives (the notification listener keeps it alive when notification access is on).
+        runCatching { SmartspaceProvider.get(this).startLive() }
     }
 }

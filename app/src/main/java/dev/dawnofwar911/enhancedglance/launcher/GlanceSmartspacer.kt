@@ -22,13 +22,17 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.util.Log
+import com.kieronquinn.app.smartspacer.sdk.model.uitemplatedata.SubCardTemplateData
 import com.kieronquinn.app.smartspacer.sdk.model.uitemplatedata.TapAction
 import com.kieronquinn.app.smartspacer.sdk.model.uitemplatedata.Text
 import com.kieronquinn.app.smartspacer.sdk.provider.SmartspacerComplicationProvider
 import com.kieronquinn.app.smartspacer.sdk.provider.SmartspacerTargetProvider
 import com.kieronquinn.app.smartspacer.sdk.utils.ComplicationTemplate
 import com.kieronquinn.app.smartspacer.sdk.utils.TargetTemplate
+import dev.dawnofwar911.enhancedglance.R
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCast
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
+import dev.dawnofwar911.enhancedglance.widget.GlanceActionReceiver
 import com.kieronquinn.app.smartspacer.sdk.model.SmartspaceAction as SsAction
 import com.kieronquinn.app.smartspacer.sdk.model.SmartspaceTarget as SsTarget
 import com.kieronquinn.app.smartspacer.sdk.model.uitemplatedata.Icon as SsIcon
@@ -39,6 +43,13 @@ import com.kieronquinn.app.smartspacer.sdk.model.uitemplatedata.Icon as SsIcon
  *
  * The date card isn't a target: Smartspacer draws its own date, and the weather goes beside it as
  * a complication ([GlanceSmartspacerWeather]).
+ *
+ * How the cards map: a live or finished match with crests is Smartspacer's head-to-head card;
+ * everything else is its Basic card (title, subtitle, icon), Pixel's feature type kept where
+ * Smartspacer knows it. A running timer shows "Timer" and when it ends, since Smartspacer can't
+ * count down. What Basic has no room for is left out: the 2-row Glance's progress track, album
+ * art and crests on other cards, and card buttons other than a Now Playing card's first one (its
+ * Play/Pause goes on Smartspacer's Button card).
  */
 object GlanceSmartspacer {
     private const val TAG = "GlanceSmartspacer"
@@ -98,11 +109,21 @@ object GlanceSmartspacer {
             subtitle = null
         }
         if (title.isBlank()) return null
+        // A running countdown (timers): Smartspacer can't tick a title by itself, so it shows what
+        // doesn't go stale: "Timer" and "Pasta · until 14:32" (the 2-row Glance's eyebrow and support).
+        val bold = card.bold
+        val countdown = bold?.countdownEndsAt?.takeIf { it > System.currentTimeMillis() }
+        if (bold != null && countdown != null && !bold.eyebrow.isNullOrBlank() && !bold.support.isNullOrBlank()) {
+            title = bold.eyebrow.toString()
+            subtitle = bold.support
+        }
         val component = ComponentName(context, GlanceSmartspacerTarget::class.java)
         // Our glyphs are single-colour vectors (tinted like the rest of At a Glance); bitmaps keep their colours.
         val icon = header.icon?.let { SsIcon(it, header.contentDescription, shouldTint = it.type == Icon.TYPE_RESOURCE) }
         val tap = LauncherIntents.pendingFor(context, card, header)?.let { TapAction(id = header.id, pendingIntent = it) }
-        val template = headToHead(context, card, component, title, subtitle, icon, tap) ?: TargetTemplate.Basic(
+        headToHead(context, card, component, title, subtitle, icon, tap)?.let { return it.create().also { t -> t.score = card.score } }
+        nowPlayingButton(context, card, component, title, subtitle, icon, tap)?.let { return it.also { t -> t.score = card.score } }
+        val template = TargetTemplate.Basic(
             id = card.id,
             componentName = component,
             featureType = if (card.featureType in PASS_THROUGH) card.featureType.ordinal else SsTarget.FEATURE_UNDEFINED,
@@ -112,6 +133,53 @@ object GlanceSmartspacer {
             onClick = tap,
         )
         return template.create().also { it.score = card.score }
+    }
+
+    /**
+     * A Now Playing card's Play/Pause (or its first button): Smartspacer's Button card, the track as
+     * the title and the button beside it. The card's own tap stays on the title; the button's tap
+     * (templateData.subCardAction, drawn by Smartspacer on Android 13+) presses the button in the
+     * app (GlanceActionReceiver). Android 12 has no template data, so there the button opens the card.
+     */
+    private fun nowPlayingButton(
+        context: Context,
+        card: SmartspaceTarget,
+        component: ComponentName,
+        title: String,
+        subtitle: CharSequence?,
+        icon: SsIcon?,
+        tap: TapAction?,
+    ): SsTarget? {
+        if (card.featureType != SmartspaceTarget.FeatureType.FEATURE_MEDIA) return null
+        val button = card.glanceButtons.firstOrNull() ?: return null
+        val glyph = when (button.media?.command ?: button.cast?.command) {
+            GlanceCast.Command.PAUSE -> android.R.drawable.ic_media_pause
+            GlanceCast.Command.PLAY -> android.R.drawable.ic_media_play
+            GlanceCast.Command.NEXT -> android.R.drawable.ic_media_next
+            null -> when (button.homeAssistant?.service) {
+                "media_next_track" -> android.R.drawable.ic_media_next
+                else -> if (button.label == context.getString(R.string.glance_house_play)) android.R.drawable.ic_media_play else android.R.drawable.ic_media_pause
+            }
+        }
+        val press = TapAction(
+            id = "${card.id}_button",
+            pendingIntent = GlanceActionReceiver.buttonPending(context, card, 0),
+        )
+        val target = TargetTemplate.Button(
+            context = context,
+            id = card.id,
+            componentName = component,
+            title = Text(title),
+            subtitle = subtitle?.let { Text(it) },
+            icon = icon,
+            onClick = tap,
+            buttonIcon = SsIcon(Icon.createWithResource(context, glyph), button.label, shouldTint = true),
+            buttonText = Text(button.label),
+        ).create()
+        (target.templateData as? SubCardTemplateData)?.let { data ->
+            target.templateData = data.copy(subCardAction = press)
+        }
+        return target
     }
 
     /** A live or finished match with both crests: Smartspacer's head-to-head card (crests and scores). */

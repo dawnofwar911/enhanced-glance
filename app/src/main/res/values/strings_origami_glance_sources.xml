@@ -77,6 +77,17 @@
     <string name="glance_api_key">Your key</string>
     <string name="glance_api_key_description">%1$s · tap to copy</string>
     <string name="glance_api_key_copied">Key copied</string>
+    <!-- Enhanced Glance: the launcher's key (set_host_key); %1$s is the launcher's name, e.g. Origami -->
+    <string name="glance_api_host_using">Using %1$s\'s key</string>
+    <string name="glance_api_host_using_description">%1$s · tap to copy. One key for both: posts with it reach this app and the launcher.</string>
+    <string name="glance_api_host_use">Use %1$s\'s key</string>
+    <string name="glance_api_host_use_description">On: %1$s\'s key works here as well as this app\'s own. Off: only this app\'s own key works.</string>
+    <string name="glance_api_host_fallback_name">your launcher</string>
+    <string name="glance_api_host_request_title">%1$s wants to share its Glance key</string>
+    <string name="glance_api_host_request_text">%1$s (%2$s) wants Enhanced Glance to accept its Glance key, so posts carrying that key appear on At a Glance. Allow?</string>
+    <string name="glance_api_host_request_allow">Allow</string>
+    <string name="glance_api_host_request_deny">Don\'t allow</string>
+    <string name="glance_api_own_key">This app\'s own key</string>
     <string name="glance_api_new_key">Make a new key</string>
     <string name="glance_api_new_key_description">Apps using the old key stop being able to post</string>
     <string name="glance_api_new_key_confirm">Make a new key? Update Tasker and Home Assistant with it afterwards.</string>

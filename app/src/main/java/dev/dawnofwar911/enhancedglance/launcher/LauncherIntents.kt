@@ -21,6 +21,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Bundle
 import android.util.Log
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
@@ -44,12 +45,30 @@ object LauncherIntents {
         )
     }
 
-    /** Runs [action] from this app (the native API's performAction). */
-    fun run(context: Context, target: SmartspaceTarget, action: SmartspaceAction): Boolean = try {
-        val pending = pendingFor(context, target, action)
+    /**
+     * Runs [action] from this app (the native API's performAction). [launcherOptions] is the
+     * launcher's own ActivityOptions bundle (animation, display), merged under our
+     * background-activity-start opt-in. Starting an activity from here is allowed on Android 14+
+     * only while the launcher that bound us is visible and bound with BIND_ALLOW_ACTIVITY_STARTS;
+     * otherwise Android drops the start silently, which is why sending the PendingIntent from the
+     * launcher is the recommended path (docs/LAUNCHER_API.md, section 5).
+     */
+    fun run(
+        context: Context,
+        target: SmartspaceTarget,
+        action: SmartspaceAction,
+        launcherOptions: Bundle? = null,
+    ): Boolean = try {
+        val options = launchOptions(launcherOptions)
+        val pending = action.pendingIntent
+        val intent = action.intent
         when {
             pending != null -> {
-                pending.send(context, 0, null, null, null, null, launchOptions())
+                pending.send(context, 0, null, null, null, null, options)
+                true
+            }
+            intent != null -> {
+                context.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options)
                 true
             }
             action.onClick != null -> {
@@ -63,7 +82,14 @@ object LauncherIntents {
         false
     }
 
-    private fun launchOptions() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+    /** The launcher's options (if any) with our background-activity-start opt-in on top. */
+    private fun launchOptions(launcherOptions: Bundle?): Bundle? {
+        val ours = balOptions()
+        if (launcherOptions == null) return ours
+        return Bundle(launcherOptions).apply { ours?.let { putAll(it) } }
+    }
+
+    private fun balOptions(): Bundle? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         @Suppress("DEPRECATION") // still honoured; ALLOW_ALWAYS only exists from API 36
         val mode = ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
         ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode).toBundle()

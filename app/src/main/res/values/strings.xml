@@ -6,6 +6,7 @@
     <string name="widget_description">Date and what matters right now, ranked like At a Glance</string>
     <string name="glance_previous_card">Previous card</string>
     <string name="glance_next_card">Next card</string>
+    <string name="glance_open_card">Open card</string>
 
     <!-- Sources only Enhanced Glance has -->
     <string name="smartspace_weather">Weather</string>
@@ -26,12 +27,17 @@
     <string name="settings_permission_location">Approximate location, for rain soon and the weather</string>
     <string name="settings_permission_background_title">Location all the time (optional)</string>
     <string name="settings_permission_background">Lets rain and weather follow you while the app is closed. Without it they use where you last opened the app.</string>
+    <string name="settings_permission_notifications">Timers, now playing, Wallet passes and parcels come from notifications. Turn on Enhanced Glance in the list.</string>
+    <string name="settings_permission_contacts_title">Contacts</string>
+    <string name="settings_permission_contacts">Birthdays from your contacts</string>
+    <string name="settings_permission_nearby_title">Nearby devices</string>
+    <string name="settings_permission_nearby">Shows your earbuds\' battery when they connect</string>
     <string name="settings_permission_granted">Allowed</string>
     <string name="settings_permission_allow">Allow</string>
     <string name="settings_look">Look</string>
     <string name="settings_plate_opacity">Plate opacity</string>
     <string name="settings_rotate">Rotate cards automatically</string>
-    <string name="settings_rotate_description">Off: the front card shows and you swipe up or down for the rest, as in Origami. On: the cards take turns and swiping is off.</string>
+    <string name="settings_rotate_description">Off: the front card shows and you page through the rest (see Widget paging), as in Origami. On: the cards take turns by themselves (Taps paging only).</string>
     <string name="settings_rotate_interval">Next card every</string>
     <string name="settings_rotate_seconds">%1$d s</string>
     <string name="settings_text_colour">Text colour</string>
@@ -42,7 +48,7 @@
     <string name="settings_api_actions">Send GLANCE_POST / GLANCE_REMOVE to this app (dev.dawnofwar911.enhancedglance). Both Origami\'s action names and dev.dawnofwar911.enhancedglance.action.GLANCE_POST / GLANCE_REMOVE work, with the same extras.</string>
 
     <!-- Launcher mode -->
-    <string name="launcher_heading">Use in Lawnchair-style launchers</string>
+    <string name="launcher_heading">Use in other launchers</string>
     <string name="launcher_intro">Launchers that take a third-party At a Glance can show these cards in their own At a Glance, with sideways swiping, through Smartspacer. You don\'t need the widget for this.</string>
     <string name="launcher_step_install">1. Install Smartspacer</string>
     <string name="launcher_step_install_description">Not installed. Opens Smartspacer\'s releases page.</string>
@@ -58,4 +64,20 @@
     <string name="launcher_smartspacer_weather_description">The current weather beside the date, from Enhanced Glance.</string>
     <string name="launcher_api_permission_label">Read your Enhanced Glance cards</string>
     <string name="launcher_api_permission_description">Lets the app show your Enhanced Glance cards (events, alarms, weather, scores) in its own At a Glance.</string>
+
+    <!-- Origami's onboarding card, reworded for a widget -->
+    <string name="onboarding_welcome">Welcome to Enhanced Glance</string>
+    <string name="onboarding_open_settings_subtitle">Tap to choose what it shows</string>
+
+    <!-- Widget paging (docs/PLAN.md, Rendering) -->
+    <string name="settings_widget_paging">Widget paging</string>
+    <string name="settings_paging_taps">Taps (left / right third)</string>
+    <string name="settings_paging_stack">Stack swipe (swipe up or down)</string>
+    <string name="settings_paging_stack_note">Stack swipe looks like one normal card (with your plate setting) and moves one card per swipe up or down. Applies to every Enhanced Glance widget.</string>
+    <string name="settings_home_widgets">Widgets on your home screen</string>
+    <string name="settings_home_widgets_none">None yet. Add Enhanced Glance from your launcher\'s widget list.</string>
+    <string name="settings_home_widgets_line">#%1$d %2$s: %3$s, %4$s</string>
+    <string name="settings_home_widgets_one_row">1-row</string>
+    <string name="settings_home_widgets_two_row">2-row</string>
+    <string name="settings_home_widgets_rotate">rotates every %1$d s</string>
 </resources>

@@ -35,35 +35,172 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
   launcher's "Glance height" setting. Works in One UI and Pixel Launcher.
 - **Date**: `TextClock`, so it ticks without any updates from the app.
 - **Countdowns** (timers, leave-by, boarding): `Chronometer` in countdown mode, so the system ticks it.
-- **Swiping between cards**: widgets can't page sideways (RemoteViews has no horizontal pager), so
-  the cards swipe **vertically**, inside the widget. All ranked cards (up to 8; Origami's pager has no
-  limit) are items of a `ListView` fed by `setRemoteAdapter(RemoteCollectionItems)` (API 31, no
-  RemoteViewsService), front card first, then by score, as in Origami's pager. Each item is exactly
-  as tall as the widget (`setViewLayoutHeight` with the heights from `OPTION_APPWIDGET_SIZES`, one
-  responsive entry per size the launcher reports, e.g. a Fold's cover and inner screens), so one
-  card fills the widget and a swipe up/down brings the next. Items are transparent; no scrollbar,
-  divider or selector.
-  - **Why not StackView**: StackView snaps card by card, but it draws each card at 90% of the widget
-    and keeps up to 3 more cards peeking behind it, offset by up to 10% (`PERSPECTIVE_SHIFT_FACTOR_X/Y`,
-    `NUM_ACTIVE_VIEWS = 5` in AOSP StackView), plus a glow outline while dragging. None of that can be
-    turned off through RemoteViews, and with transparent At a Glance cards the text of the cards
-    behind shows through the front one. The ListView keeps the flat look.
-  - **Limit**: a ListView doesn't snap. A slow drag or a long fling can stop between two cards; a
-    pip or edge tap lines it up again. Taps also jump exactly.
+- **Paging between cards (one card per tap)**: all ranked cards (up to 8; Origami's pager has no
+  limit), front card first, then by score, as in Origami's pager. One card is in view at a time;
+  **tap the left third** of the widget for the previous card, **the right third** for the next
+  (both wrap around), **a dot** for that card; **the middle third** opens the card (the date card:
+  the calendar; a card with nothing to open goes to the next). Each tap moves exactly one card and
+  the dots always match, because each card carries its own row of dots.
+  - **How**: `glance_widget_pager.xml` is a `ViewFlipper` (never flips by itself) with 8 fixed slots,
+    one card per slot, over three tap zones. Cards take no taps themselves (only their dots and
+    buttons), so a tap falls through to the zone beneath. The app keeps which card each widget
+    shows (`GlancePager`, by card id, so a re-rank doesn't move you; a hand-picked card holds for
+    5 minutes, then the next render goes back to the front card). A normal render sets the slots'
+    visibility, so refreshes never animate or blink; a page tap is a full update of that widget
+    only with `setDisplayedChild`, which fades the old card out (110 ms) and only then the new one in
+    (170 ms), so two cards' text never overlap. Fixed slots matter: re-adding cards under the
+    flipper itself would reset it to the first card on every refresh. Partial updates
+    (`partiallyUpdateAppWidget` + `showNext`) are not used: with responsive (sized) RemoteViews the
+    system merges them into the outer RemoteViews, which the launcher never applies.
+  - **Why not swipe**: RemoteViews has no pager. Of the collection views it offers, only
+    `StackView` snaps one item per gesture, and it can't be made clean (below). A `ListView` of
+    widget-tall items (what this used before) scrolls freely: one swipe flings through several
+    cards and can stop between two (seen on the Samsung foldable, One UI). `GridView` is the same.
+    RemoteViews can't set a list's friction, fling velocity or snapping, and the app is never told
+    where a list stopped, so it can't snap it back.
+  - **StackView**: AOSP's stack draws its cards at 90% with the next ones peeking out behind,
+    see-through with transparent cards; the Stack swipe experiment below oversizes and clips it so
+    it looks like one card. It stays opt-in until it is checked on more launchers.
+- **Paging experiments** (2026-12-29, for testing on the Samsung foldable; tap zones stay the default
+  and are unchanged):
+  - **Stack swipe** (Settings → Look → Widget paging → *Stack swipe*; global for every Enhanced
+    Glance widget, because a per-widget choice needs a configuration activity per widget): a
+    `StackView` (`glance_widget_stack.xml`) of full cards, one card per vertical swipe, filled with
+    `RemoteCollectionItems` (no `RemoteViewsService`). Same card renderer and per-card dots
+    (display only: a collection item can't jump the stack). Since 2026-12-29 (evening) it looks
+    like **one normal card** at rest: text on the wallpaper, or on the plate setting's plate (the
+    widget's own plate, behind the whole stack, as in Taps mode); only the swipe shows it's a stack.
+    How, against AOSP `StackView.java` (android17-release):
+    - `measureChildren` measures items *at most* 90% of the stack, and when the widest item is
+      narrower than that it sets the perspective shift to the stack's width **less the item's
+      width** ("spread the items out"); the front card (relative index 1) sits at shift x 0 and
+      y `+shiftY`, the three behind it at 1/3, 2/3 and 1 of the shift to the right and up
+      (`transformViewAtIndex`); each item sits in a `StackFrame` padded 4dp (`FRAME_PADDING`).
+      The card that slides in on a swipe up (relative index 0) is hidden at rest
+      (`transformViewForTransition`, `toIndex == 0`).
+    - So the stack is oversized and clipped: `stack_bleed` reaches 4dp past each edge (the frame
+      padding); the stack is that height / 0.9 tall, bottom aligned (weightSum 0.9), so the front
+      card fills the height exactly; it's 5 x that width wide (weightSum 0.2) and every item is
+      given the widget's width (`setViewLayoutWidth`, dp, from OPTION_APPWIDGET_SIZES; one sized
+      layout per reported size, up to 4, the launcher picks the closest), so the shift is about 4
+      widths and the cards behind start a widget or more to the right. `stack_clip` (the widget's
+      bounds) clips them whatever the host does. Items take the full height offered (huge
+      `minHeight`). With no sizes known: the screen width less 32dp.
+    - Swipe down: the front card follows the finger down and fades (StackSlider, 1:1), the next
+      card drops in from above-right in 100 ms (`STACK_RELAYOUT_DURATION`). Swipe up: the
+      previous card slides up from below. The threshold is StackView's own (20% of 70% of the
+      stack's height, about 16% of the widget's height).
+    - No glow: StackView's drag highlight and tap outline take `resOutColor` / `clickColor`
+      (private attrs, `?colorPrimary` in `Widget.Material.StackView`) from `?android:stackViewStyle`
+      (public). The StackView's `android:theme` (`GlanceStackTheme`) points that at an empty style,
+      so both are 0 (transparent).
+    - **Empty view** (`stack_empty`, `setEmptyView`): the front card drawn directly (normal
+      PendingIntents). `AdapterView` shows it whenever the stack has no adapter or no items.
+      `RemoteViews.SetRemoteCollectionItemListAdapterAction` sets **no adapter** when the views are
+      applied outside an `AppWidgetHostView` ("setRemoteAdapter can only be used for AppWidgets"),
+      which is the likely cause of the blank widget in the 2026-12-29 16:24 screenshot (a Stack
+      widget, long-pressed in One UI Home, an empty frame; inferred: that One UI redraws a
+      long-pressed widget outside its host view, which can't be checked from here). A refresh
+      reuses the adapter (`setData`) with at least 2 cards, so it never empties the stack.
+    - The first version (opaque wallpaper-coloured plates, content in the lower-left 7/8) looked
+      wrong on the Samsung foldable (recording 2026-12-29 16:22): items are measured *at most*, so
+      each plate shrank to a pill around its text, and the spread rule then pushed the cards
+      behind sideways by the leftover width, so two or three pills showed side by side.
+    - Taps: a collection item can only send a fill-in intent, so the stack's template is
+      `GlanceButtonActivity` (mutable, explicit, unexported); the card's fill-in opens what the
+      card opens in Taps mode (its action, the calendar for the date), a button's fill-in presses
+      that button. Caveat: a refresh that changes the number of cards can move the stack to another
+      card (`checkForAndHandleDataChanged`).
+    - Left as is: the card is sized from the size the launcher reports; if that is off, the card's
+      right edge is off by the same amount. During a swipe the outgoing and incoming cards overlap
+      for about 0.1 s.
+  - **Swipe test widget**: removed 29 Dec 2026 once the main widget's Stack swipe worked; see
+    "Swipe test: Remote Compose (removed)" below.
 - **Pips**: each card carries the row of dots with its own dot lit, so the dots always match the card
-  in view (they scroll with it). Tapping a dot jumps to that card; tapping the left or right edge
-  strip (20 dp) goes to the previous / next card. A jump is a widget update for that widget only with
-  `setScrollPosition` / `setRelativeScrollPosition` (a list can only be moved by an update).
-- **Taps**: list items can't hold their own PendingIntents, only fill-ins for one template per
-  widget, so card, date and dot taps go to `GlanceClickActivity` (no UI), which runs the card's
-  action, opens the calendar, or asks the widget to jump. An activity rather than a broadcast, so
-  the card's action may still open an app (background activity start rules).
-- **Auto-rotate** (setting, **off** by default, as in Origami where the front card shows and you swipe):
+  in view. Tapping a dot jumps to that card.
+- **Taps**: everything in the paged widget is a direct PendingIntent (no collection, so no fill-in
+  template or trampoline activity): the zones and dots are broadcasts to `GlanceWidgetProvider`
+  (`ACTION_SCROLL`), the middle zone is the card's own action, buttons go to `GlanceButtonActivity`.
+- **Auto-rotate** (setting, **off** by default, as in Origami where the front card shows and you page):
   when on, a `ViewFlipper` (`autoStart`, `flipInterval`, 3 to 30 s, 8 s by default) takes the cards
-  in turn instead, with dots but no swiping.
+  in turn instead, with dots and the same fade out, then in; a tap opens the card in view.
 - **Progress** (timers, parcels, battery): `ProgressBar`.
 - **Background plate**: optional rounded plate drawable with adjustable alpha; text colour follows the
   wallpaper's light/dark hint by default.
+
+### Swipe test: Remote Compose (removed)
+
+A second widget, "Enhanced Glance (swipe test)" (`GlanceSwipeWidgetProvider`, `GlanceSwipeRenderer`,
+`db71ec5` / `ee107a4`), drew the cards as a Remote Compose document
+(`RemoteViews(RemoteViews.DrawInstructions)`, API 35+, `androidx.compose.remote:remote-creation-android`
+alpha) with host-side swipe paging, up-down or sideways (Settings → Look → Swipe direction).
+**Removed on 29 Dec 2026** at the owner's request once the main widget's Stack swipe worked: the
+provider, renderer, appwidget-provider XML, manifest receiver, strings, the Swipe direction and
+"Add the swipe test widget" rows, its lines in "Widgets on your home screen", the
+`glance_swipe_direction` pref and the Remote Compose dependency and keep rules are all gone. The
+main widget's Taps / Stack modes are unchanged. What it taught, for any later try:
+
+- Sideways drags on a widget are taken by the home screen: Launcher3's
+  `Workspace.determineScrollingStart` (Origami's too) cancels any drag within 60 degrees of
+  horizontal, and the system player never calls `requestDisallowInterceptTouchEvent`.
+- One UI Home (Samsung foldable, recording 2026-12-29 16:22) also takes downward drags that start on
+  a DrawInstructions widget (they opened the notification shade), so up-down paging never changed
+  card there either. Stack swipe paged in the same recording.
+- The android17 player's scroll-modifier TouchExpression doesn't settle on whole pages or on
+  cancel; a TouchExpression on the component itself with `STOP_NOTCHES_EVEN` did.
+- The full write-up is in git history (docs/PLAN.md before the removal commit).
+
+### Stack swipe: blank after returning home (29 Dec 2026 recording)
+
+Seen on the Samsung foldable (Android 17) in Origami (dev.dawnofwar911.foldlauncher, the host
+in the log; not One UI Home): widget 118 (Enhanced Glance, Stack swipe) went blank every time the owner
+came back to the home screen (from Enhanced Glance settings at 16:56:45, recents at 16:57:05,
+the pin dialog at 16:57:14) and stayed blank until he swiped on it; the swipe test widget (119,
+Remote Compose, since removed) and the launcher's own Glance never did. The app process stayed alive (pid 28020
+throughout), nothing failed to inflate and nothing was too large. Each time, Origami's
+AppWidgetHost.startListening (LAUNCHER_ONRESUME) re-applied the stored render, sometimes followed
+by the app's own update. RemoteViews recycles the old layout (same layout id), so the
+RemoteCollectionItems action becomes RemoteCollectionItemsAdapter.setData -> notifyDataSetChanged
+-> AdapterViewAnimator.refreshChildren, which swaps every card's view inside StackView's existing
+frames; the front card then stayed undrawn until a swipe ran a new transition. Re-applies while the
+home screen was in view (resizing) didn't do it. There is no RemoteViewsService to fix: the stack
+uses RemoteCollectionItems, and from Android 15 an intent adapter is converted to the same items
+action anyway.
+
+Fix: the stack is a nested RemoteViews (glance_stack_body.xml) removed and added into stack_host
+on every render. A nested view added without a stable id is never recycled, so every apply,
+the launcher's re-apply included, builds a new StackView from setAdapter -> showOnly(0), the path
+a newly added widget takes, which always drew. The empty view (the front card drawn directly)
+stays as the fallback. A re-apply now shows the first card again rather than the one swiped to.
+
+Settings > Look > "Widgets on your home screen" lists each widget id with its mode (Taps / rotate /
+Stack swipe) and 1-row / 2-row. (It also told the swipe test widget apart until that was removed.)
+
+### Stack swipe: no swipe at all after 84f6d10 (29 Dec 2026, 18:31)
+
+After 84f6d10 the Stack widget came back fine on returning home but never swiped, at any size.
+Cause: the StackView's setRemoteAdapter was an action of the nested body RemoteViews. Launcher3
+(and so Origami) gives every widget host view an executor (BaseLauncherAppWidgetHostView:
+setExecutor(THREAD_POOL_EXECUTOR)), so views are applied asynchronously, and in the async path
+a nested RemoteViews' actions run with the view it is added into (stack_host) as root parent
+(RemoteViews.ViewGroupActionAdd.insertNewView -> AsyncApplyTask.onPostExecute). The collection
+action refuses any root parent that isn't an AppWidgetHostView ("setRemoteAdapter can only be
+used for AppWidgets"), so the StackView had no adapter and its empty view (the front card, drawn
+directly) was all there was: it looked right, tapped right, and could not swipe.
+
+Fix: setRemoteAdapter, setPendingIntentTemplate and setEmptyView go on the root RemoteViews,
+after the addView of the new body. They then run with the host as root parent, once the new
+body is in place; on a reapply the new body is inserted before the old one (removed at the end
+of the apply), so findViewById reaches the new StackView. The body is still never recycled, so
+the blank-on-return fix stands.
+
+Each Stack render builds a new StackView, which ends a swipe in progress and goes back to the
+first card, and the widget is redrawn on many triggers that change nothing on it (notifications,
+media events, scheduled redraws). So GlanceUpdater now sends a Stack render only when
+GlanceRenderer.stackKey changes (the cards as LauncherFeed.signature sees them, a running
+progress bar to the nearest 5%, the settings, sizes, text colours, date formats, configuration);
+any system broadcast (update, resize, boot, locale, time) forgets the last key and sends a fresh
+render. A launcher re-apply on returning home still shows the first card.
 
 ### Update strategy (no foreground service)
 - `TextClock` and `Chronometer` handle second-by-second changes on their own.
@@ -81,7 +218,9 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
   Android, now playing via MediaSession, parcels, boarding passes. Each change re-renders the widget.
 - `GLANCE_POST` / `GLANCE_REMOVE` broadcast API kept, under the app's own action names
   (`dev.dawnofwar911.enhancedglance.action.GLANCE_POST`) and Origami's
-  (`dev.dawnofwar911.foldlauncher.action.GLANCE_POST`), same extras.
+  (`dev.dawnofwar911.foldlauncher.action.GLANCE_POST`), same extras. The open receiver takes this
+  app's own key and, while set and in use, the launcher's key handed over with `set_host_key`
+  (docs/LAUNCHER_API.md, section 11), so one key in a Home Assistant automation posts to both.
 
 ## Two modes: widget and launcher
 
@@ -91,7 +230,7 @@ The engine (sources, cache, ranker) is the same in both; only what draws the car
 | --- | --- | --- |
 | Where | any launcher, One UI and Pixel included | launchers that take a third-party At a Glance |
 | Drawn by | RemoteViews (`widget/`) | the launcher's own At a Glance view |
-| Paging | vertical list (no horizontal pager in RemoteViews) | sideways pager, as in Origami |
+| Paging | one card per tap (default); Stack swipe | sideways pager, as in Origami |
 | Live bits | TextClock, Chronometer | the launcher's view (countdowns, progress) |
 
 Both can run at once. Every render (`GlanceUpdater`) draws the widgets and publishes the same
@@ -103,10 +242,10 @@ Launcher mode has two ways in:
 - **Smartspacer** (`launcher/GlanceSmartspacer*`, plugin SDK `com.kieronquinn.smartspacer:sdk-plugin:1.1.2`,
   same `sdk-core` 1.1.2 as Origami's `sdk-client` 1.3): a Smartspacer target with the ranked cards
   (front card first, date card left to Smartspacer's own date; Basic template, Head-to-Head for a
-  live/finished match with crests) and a weather complication beside the date. Works in Origami's
+  live/finished match with crests, Button for a Now Playing card with Play/Pause/Next) and a weather complication beside the date. Works in Origami's
   and Lawnchair's "Smartspacer" At a Glance mode and any other launcher with Smartspacer support.
   Shows title, subtitle, icon: no bold 2-row layout. Needs the Smartspacer app.
-  Setup: Settings → "Use in Lawnchair-style launchers".
+  Setup: Settings → "Use in other launchers".
 - **Native API** (`launcher/GlanceProviderService`, AIDL in `app/src/main/aidl/.../api/`): a bound
   service found by the action `dev.dawnofwar911.enhancedglance.action.GLANCE_PROVIDER`, guarded by
   the runtime permission `dev.dawnofwar911.enhancedglance.permission.READ_GLANCE`. It hands out the
@@ -147,21 +286,130 @@ A shared `glance-core` library used by both Origami and this app is possible lat
   wallpaper-aware colours, tap actions.
   - [x] 1-row and bold 2-row RemoteViews (eyebrow, headline, progress track, support line, crests/flag)
   - [x] ViewFlipper rotation of the top 4 cards with pips; tap actions; date opens the calendar
-  - [x] swipe between cards (vertical ListView, all cards up to 8), tap a dot or an edge to page,
-    auto-rotate now an opt-in setting
+  - [x] page between cards, all up to 8: one card per tap (left / right third, or a dot). The
+    swipeable ListView was replaced: it flung past several cards per swipe. Auto-rotate is opt-in
   - [x] background plate (2-row, with opacity) and text colour from the wallpaper's dark-text hint
-  - [ ] posted cards' buttons (stored, not drawn yet)
-  - [ ] "Preview cards" and date/time format settings
-- [ ] **M3 Listener**: NotificationListenerService for timers (Google Clock, Samsung Clock), now playing,
-  parcels, boarding passes/flights; Chronometer countdowns; earbuds battery.
-- [ ] **M4 House**: Google Home/Nest speaker timers (googlehome/) and house-wide now playing over Cast;
-  optional Home Assistant now playing and cards. Polled via WorkManager, since a widget has no
-  always-on process.
-- [ ] **M5 Extras**: leave-by, Octopus, weather warnings.
+  - [x] posted cards' buttons and Now Playing play/pause/next (phone, Cast, Home Assistant; tonal
+    pills; broadcast, or the confirm dialog activity when a button asks first)
+  - [x] "Preview cards" and date/time format settings
+- [x] **M3 Listener**: own NotificationListenerService for timers (Google Clock, Samsung Clock), now playing,
+  parcels, Wallet passes; flights from the calendar; Chronometer countdowns; earbuds battery; torch.
+- [x] **M4 House**: Google Home/Nest speaker timers (googlehome/) and house-wide now playing over Cast;
+  optional Home Assistant now playing. Polled inside the poll window (below), not WorkManager.
+  One card per playback (Origami PR #31 at 248fe1a, the PR head on 2026-12-29; ported word for
+  word in `NowPlayingProvider.targets` / `phoneMatch`, replacing the wrong rule of 121ce20, which
+  folded any same-app or remote match into the phone's card and dropped the house card's buttons):
+  - **Match**: a house player (Cast receiver, or a Home Assistant player not already covered by a
+    Cast one) is the phone's playback when it shows the **same track** (title equal ignoring case and
+    punctuation, artists equal or one containing the other), or, only when the phone's session is
+    remote (`PLAYBACK_TYPE_REMOTE`, e.g. Google Play services' "Shared controls" after asking the
+    Assistant to play on a speaker: title = Cast app "Relaxing Sounds", artist = "Kids' Speaker"):
+    the session's names (title, artist, notification/app labels, album, display title/subtitle/
+    description, album artist) include the **Cast app** or contain the **device name**; or the
+    session's package contains the Cast app; or the player is the **only house device playing**.
+    A local (non-remote) session never matches on app or package alone, so a speaker playing
+    something else keeps its own card.
+  - **Card**: of the matched players, the first with Play/Pause stands for them. When it has
+    Play/Pause the **house card** stays, its subtitle **leads with "on <device>"** ("on Jo's
+    Speaker · Artist"), it takes the phone card's place (score) and its tap is the **session's
+    notification tap**; the phone's card goes. When none has Play/Pause the **phone's card** stays
+    with "· on <device>" added (just "on <device>" when its subtitle was the device name) and the
+    house card goes. Other matched players (a group and its speaker) are dropped either way.
+  - Merges and every comparison are logged under `FoldGlance` (`nowplaying: compare …`,
+    `nowplaying: merged …`), as in Origami, so the rule can be tuned from a debug log.
+  Done in `NowPlayingProvider`, so the widget, the native API and Smartspacer all get the same cards.
+- [x] **Now Playing buttons** (2026-12-29): the phone's own card now has **Pause** (or Play) and
+  **Next** pills too, on the session's transport controls (`button.media.pause|play|next`), like the
+  Cast (`button.cast.*`) and Home Assistant (`button.ha.*`) cards. Since Origami PR #33 (2858ab5 +
+  ce9b20e on `fold/review-fixes`) these follow Origami's rule exactly (`PhoneMediaRules`):
+  Play/Pause, labelled by the state, when the session declares play/pause or declares no actions;
+  Next only while playing and when it can skip. A session the user pauses keeps its card with
+  **Play** for 60 s (`PAUSED_KEEP_MS`), then the card clears (the widget schedules a redraw for the
+  expiry through `Snapshot.redrawAt`, so it clears even if the process is gone). Where they work:
+  - widget (tap zones): a broadcast to `GlanceActionReceiver` (`CODE_BUTTON`, by card
+    id and the button's stable id), so no activity opens; a button that asks to confirm still goes
+    through `GlanceButtonActivity`'s dialog, and the Stack swipe mode still uses its fill-in template.
+  - native API: the button Bundles carry the ids above with `house = true`; `performAction(target,
+    id)` presses them (Origami's app mode does exactly that).
+  - Smartspacer: a Now Playing card with a button is Smartspacer's **Button** card (track as title,
+    Play/Pause/Next glyph and label); the button's tap (`subCardAction`) presses it, the rest of the
+    card opens what the card opens. Android 12 has no template data, so there the button opens the
+    card. One button only (Smartspacer's template has one).
+- [x] **M5 Extras**: leave-by, Octopus, weather warnings, birthdays, onboarding.
 - [ ] **M6 Launcher mode**
   - [x] Smartspacer target (ranked cards) + weather complication, settings section
   - [x] native launcher API v1 (bound service, AIDL, Bundle schema, listener) and docs/LAUNCHER_API.md
   - [ ] Origami: an "Enhanced Glance" At a Glance mode that binds the native API
+
+## Parity with Origami
+
+Ported from fold-launcher `16-dev` a8d8a44 (Wallet classifier from `fold/glance-wallet-promo`
+3044c1b), keeping Origami's behaviour, wording, setting keys and defaults. Branch `glance-parity`.
+
+### Ported (same as Origami)
+- [x] Every source, in Origami's order and with its scores: date + weather, battery, torch, now playing
+  (phone + house), calendar, phone timers, Google Home speaker timers, flights, Wallet passes, parcels,
+  next alarm, earbuds, cards from other apps, F1, football, Octopus Energy, birthdays, Met Office
+  warnings, rain soon, leave-by, onboarding
+- [x] Ranking (GlanceRanker, front card hysteresis), cold-start card cache, timer de-duplication
+  (phone vs speaker), calendar leaving flight and leave-by events to their own cards
+- [x] Wallet: only real passes; offers/promos skipped (category, channel, wording); header names the
+  Wallet the pass came from; never a bare "Pass"
+- [x] The 2-row bold layout (eyebrow, headline, support, progress track, crests/album art/tonal icon,
+  pills), 1-row layout, pips, plate
+- [x] Card buttons (posted cards' action1/action2, house players' play/pause/next) with the confirm
+  dialog when asked; also in the launcher API (`docs/LAUNCHER_API.md`)
+- [x] Now Playing one card per playback: Origami PR #31 (248fe1a) matching, card choice, "on
+  <device>" wording (device first on a kept house card, "· on <device>" after the artist on a kept
+  phone card), and the session's tap on a kept house card. See M4 above.
+- [x] Phone Now Playing card (Origami PR #33, 2858ab5 + ce9b20e on `fold/review-fixes`, the PR head
+  on 2026-12-29): `MediaListener` (first playing session wins; a paused session keeps its card for
+  `PAUSED_KEEP_MS` = 60 s, then clears; `playPause()` through the transport controls, falling back to
+  the play/pause key), `NowPlayingProvider` (tap opens notification contentIntent → session activity
+  → launch intent, else play/pause; Play/Pause + Next buttons as `phoneButtons`), `PhoneMedia`
+  (transport-control presses: Enhanced Glance's `NowPlayingProvider.press`). Pure rules in
+  `PhoneMediaRules` (tested in `PhoneMediaRulesTest`). Cast/HA merge rule unchanged (`NowPlayingMatch`).
+  Intentional differences: the buttons carry the session's package, not its `MediaSession.Token`
+  (a widget broadcast routes them; the tracked session of that package is pressed), and a failed
+  transport-control press falls back to the media key; the no-intent tap is a broadcast to
+  `GlanceActionReceiver` (a widget can't run Origami's `onClick`); controllers are kept between
+  notification changes (Origami rebuilds them every update), so track info is reloaded each update;
+  the paused expiry is also scheduled as a widget redraw (Origami only posts a Handler callback).
+
+### Differs from Origami (Enhanced Glance's side is ahead; Origami to follow)
+- [x] ~~Phone Now Playing card buttons~~ and ~~phone card tap with no notification intent~~:
+  both resolved by Origami PR #33 and ported back (see Ported above).
+- [x] Settings: every Origami At a Glance setting that applies to a widget (sources, alarm app,
+  football teams, house now playing + ignored devices, Google Home sign-in, Home Assistant, Preview
+  cards, Octopus, Met Office region, leave-by buffer/mode, date and time, one card at a time, plate,
+  open cards API)
+
+### Adapted (a widget can't do it Origami's way)
+- [x] Notification sources read the app's own NotificationListenerService (Origami: the launcher's,
+  behind notification dots). It also keeps the process alive for the torch, media session and
+  Bluetooth listeners. No foreground service.
+- [x] Countdowns tick as `Chronometer`s (1-row title and 2-row headline) instead of redrawing each
+  second; progress tracks are redrawn every minute instead of animating.
+- [x] "Home screen in front" (`LauncherVisibility`) is a poll window: a minute every 15 min on
+  Wi-Fi (job), while the app is open, and while a launcher has the Glance API bound. Speaker timers,
+  Cast and Home Assistant only poll inside it; their last answer stays on the widget in between.
+- [x] Code taps (torch off, play/pause with no notification to open) and buttons that need no
+  confirmation (Now Playing Play/Pause/Next, plain posted buttons) go through a broadcast receiver;
+  buttons that ask first go through a dialog activity (Origami runs them in its own view).
+- [x] Onboarding is one card ("Welcome to Enhanced Glance · Tap to choose what it shows").
+- [x] Preview cards change card every 4 s by redrawing the widget (alarms may batch a little).
+- [x] Persian and Lunar dates are formatted by the app and redrawn at each change (TextClock only
+  knows the Gregorian calendar).
+- [x] Paging is by tap (left / right third, dots), one card per tap; no swipe. See Rendering above.
+  Smartspacer shows a timer's end time
+  ("Timer", "Pasta · until 14:32") since it can't count down, and has no room for tracks; of the
+  buttons only a Now Playing card's first one (Button card) shows there.
+
+### Not possible in a widget
+- [ ] Placement (top of first page, every page), overlay and built-in widget mode: launcher features.
+- [ ] Wavy progress track: RemoteViews has only the plain `ProgressBar`.
+- [ ] Rolling digits: a `Chronometer` changes its text, it can't animate it.
+- [ ] Crest contrast (darkening a crest against the wallpaper): needs the launcher's view and wallpaper colours per pixel.
 
 ## Install / sideload
 1. On the phone, open the repo's **Releases → glance-nightly** and download the APK (or point
@@ -169,5 +417,5 @@ A shared `glance-core` library used by both Origami and this app is possible lat
 2. Install it (allow installs from the browser/Obtainium once).
 3. Long-press the home screen → Widgets → Enhanced Glance, or open the app and tap "Add to home screen".
 
-Every build is signed with the committed CI key (`signing/`), so updates install over each other.
+Every build is signed by CI (`signing/`: v2 with the retired CI key, v3 with the private `glance-release` key through APK Signature Scheme v3 rotation, certificate SHA-256 `08:48:D5:3C:24:2E:5F:F2:39:A2:8B:88:1A:CD:24:51:C3:90:67:E4:CA:69:4B:B8:7C:FA:41:A2:82:C0:16:D7`), so updates install over each other.
 Each PR also attaches its APK to the workflow run.

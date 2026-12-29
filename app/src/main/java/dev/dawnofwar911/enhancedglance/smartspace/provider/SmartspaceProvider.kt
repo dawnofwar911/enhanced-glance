@@ -25,7 +25,10 @@ import dev.dawnofwar911.enhancedglance.SettingsActivity
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCardCache
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlancePreview
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceRanker
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTimers
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceNotices
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
 import kotlinx.coroutines.CancellationException
@@ -44,19 +47,44 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Origami's cold-start rule is kept: a source that doesn't answer in time (or fails) is stood in
  * for by its last cards from GlanceCardCache, while they last.
  */
-class SmartspaceProvider(private val context: Context) {
+class SmartspaceProvider private constructor(private val context: Context) {
 
-    // Origami's order (fold-launcher 16-dev), keeping only the sources ported so far.
+    // Origami's order (fold-launcher 16-dev a8d8a44): every source.
     val dataSources: List<SmartspaceDataSource> = listOf(
         WeatherProvider(context), // stands in for SmartspaceWidgetReader (date + weather)
         BatteryStatusProvider(context),
+        TorchProvider(context),
+        NowPlayingProvider(context),
         CalendarEventProvider(context),
+        TimerProvider(context),
+        GoogleHomeTimerProvider(context),
+        // Fold: flights, Wallet passes, parcels, next alarm, earbuds, cards from other apps
+        FlightProvider(context),
+        WalletPassProvider(context),
+        ParcelProvider(context),
         NextAlarmProvider(context),
+        HeadphoneBatteryProvider(context),
         GlanceApiProvider(context),
+        // Fold: F1, football, Octopus Energy, birthdays, Met Office warnings
         F1Provider(context),
         FootballProvider(context),
+        OctopusEnergyProvider(context),
+        BirthdayProvider(context),
+        WeatherWarningProvider(context),
         RainProvider(context), // Fold: rain soon
+        LeaveByProvider(context), // Fold: leave by
+        OnboardingProvider(context),
     )
+
+    /** The source of type [T], for taps and receivers that act on one. */
+    inline fun <reified T : SmartspaceDataSource> source(): T? = dataSources.firstOrNull { it is T } as T?
+
+    /** Enhanced Glance: lets every enabled source start listening (see SmartspaceDataSource.startLive). */
+    fun startLive() {
+        dataSources.forEach { source ->
+            runCatching { source.startLive() }.onFailure { Log.d(TAG, "${source.javaClass.simpleName} couldn't start", it) }
+        }
+    }
 
     private val sourceKeys = dataSources.map { it.javaClass.simpleName }
 
@@ -71,35 +99,50 @@ class SmartspaceProvider(private val context: Context) {
     suspend fun collect(network: Boolean): Result = withContext(Dispatchers.Default) {
         val prefs = GlancePrefs.get(context).snapshot()
         val now = System.currentTimeMillis()
+        // Fold: "Preview cards" swaps every source's sample() in for the real cards.
+        GlancePreview.endsAt(prefs, now)?.let { endsAt ->
+            val samples = dataSources.flatMap { source ->
+                runCatching { source.sample(now) }
+                    .onFailure { Log.d(TAG, "sample() failed", it) }
+                    .getOrDefault(emptyList())
+            }
+            return@withContext Result(
+                targets = GlancePreview.frame(samples, context.getString(R.string.smartspace_sample), endsAt, now),
+                redrawAt = GlancePreview.nextFrameAt(endsAt, now),
+                fetchAt = null,
+                requiresSetup = emptyList(),
+            )
+        }
         val cached = withContext(Dispatchers.IO) { GlanceCardCache.load(context, now) }
         val env = SmartspaceDataSource.Env(now, network, prefs)
         val timeout = if (network) NETWORK_TIMEOUT_MS else REDRAW_TIMEOUT_MS
 
-        val answers: List<Pair<SmartspaceDataSource.State, SmartspaceDataSource.Snapshot>?> = coroutineScope {
-            dataSources.map { source ->
-                async {
-                    when {
-                        !source.isAvailable || !prefs[source.enabledPref] ->
-                            SmartspaceDataSource.State(targets = source.disabledTargets) to SmartspaceDataSource.Snapshot(emptyList())
-                        source.requiresSetup() ->
-                            SmartspaceDataSource.State(targets = source.disabledTargets, requiresSetup = listOf(source)) to
-                                SmartspaceDataSource.Snapshot(emptyList())
-                        else -> try {
-                            withTimeoutOrNull(timeout) { source.snapshot(env) }
-                                ?.let { SmartspaceDataSource.State(targets = it.targets) to it }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            // Origami turns a failing source off; a widget would lose it for good on
-                            // one bad render, so its cached cards stand in instead.
-                            Log.d(TAG, "${source.javaClass.simpleName} failed", e)
-                            null
-                        }
-                    }
-                }
-            }.awaitAll()
+        suspend fun ask(source: SmartspaceDataSource): Pair<SmartspaceDataSource.State, SmartspaceDataSource.Snapshot>? = when {
+            !source.isAvailable || !prefs[source.enabledPref] ->
+                SmartspaceDataSource.State(targets = source.disabledTargets) to SmartspaceDataSource.Snapshot(emptyList())
+            source.requiresSetup(prefs) ->
+                SmartspaceDataSource.State(targets = source.disabledTargets, requiresSetup = listOf(source)) to
+                    SmartspaceDataSource.Snapshot(emptyList())
+            else -> try {
+                withTimeoutOrNull(timeout) { source.snapshot(env) }
+                    ?.let { SmartspaceDataSource.State(targets = it.targets) to it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Origami turns a failing source off; a widget would lose it for good on
+                // one bad render, so its cached cards stand in instead.
+                Log.d(TAG, "${source.javaClass.simpleName} failed", e)
+                null
+            }
         }
 
+        // Sources that others read (leave-by) answer first; the rest in parallel.
+        val first = dataSources.withIndex().filter { it.value.runsFirst }.associate { (i, source) -> i to ask(source) }
+        val answers: List<Pair<SmartspaceDataSource.State, SmartspaceDataSource.Snapshot>?> = coroutineScope {
+            dataSources.mapIndexed { index, source ->
+                async { if (index in first) first[index] else ask(source) }
+            }.awaitAll()
+        }
         var total = SmartspaceDataSource.State()
         val toSave = ArrayList<GlanceCardCache.Entry>()
         val redraws = ArrayList<Long>()
@@ -126,7 +169,16 @@ class SmartspaceProvider(private val context: Context) {
         }
         withContext(Dispatchers.IO) { GlanceCardCache.save(context, toSave.sortedByDescending { it.target.score }) }
 
-        val all = total.targets
+        // Fold: a timer seen on both the phone and a speaker shows once (the speaker's, with the room)
+        val all = GlanceTimers.dedupe(
+            total.targets,
+            endsAtOf = { target ->
+                target.headerAction?.extras?.getLong(GlanceTimers.EXTRA_ENDS_AT, -1L)?.takeIf { it > 0 }
+            },
+            fromSpeaker = { target ->
+                target.headerAction?.extras?.getBoolean(GlanceTimers.EXTRA_FROM_SPEAKER, false) == true
+            },
+        )
         val shown = if (prefs[GlancePrefs.singleLine]) {
             val ranker = GlanceRanker(currentId = prefs[GlancePrefs.frontCardId].ifEmpty { null })
             val picked = ranker.pick(all)
@@ -159,10 +211,22 @@ class SmartspaceProvider(private val context: Context) {
         featureType = SmartspaceTarget.FeatureType.FEATURE_TIPS,
     )
 
-    private companion object {
-        const val TAG = "SmartspaceProvider"
+    companion object {
+        private const val TAG = "SmartspaceProvider"
+
+        @Volatile private var instance: SmartspaceProvider? = null
+
+        /** One per process, as in Origami (its sources keep state between renders). */
+        fun get(context: Context): SmartspaceProvider = instance ?: synchronized(this) {
+            instance ?: SmartspaceProvider(context.applicationContext).also { instance = it }
+        }
+
+        /** Apps whose notifications a source reads; a change to one redraws the widget. */
+        val NOTIFICATION_PACKAGES: Set<String> =
+            TimerProvider.CLOCK_PACKAGES + GlanceNotices.WALLET_APPS.keys + GlanceNotices.PARCEL_APPS.keys
+
         /** A redraw must finish inside a broadcast; sources only read caches then. */
-        const val REDRAW_TIMEOUT_MS = 3_000L
-        const val NETWORK_TIMEOUT_MS = 25_000L
+        private const val REDRAW_TIMEOUT_MS = 3_000L
+        private const val NETWORK_TIMEOUT_MS = 25_000L
     }
 }

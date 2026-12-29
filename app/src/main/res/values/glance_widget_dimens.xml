@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Enhanced Glance: the tap strips at the widget's left and right edges (the cards' side padding) -->
-    <dimen name="glance_edge_tap">20dp</dimen>
-</resources>

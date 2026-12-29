@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: the Stack swipe widget's stack, added into glance_widget_stack.xml's
+     stack_host by GlanceRenderer.stack. A new copy is inflated on every render, including when
+     the launcher re-applies the last render on returning home: re-applying onto the old StackView
+     swapped every card's view under StackView's existing frames (RemoteCollectionItemsAdapter
+     setData -> refreshChildren) and left the front card undrawn until the next swipe (Origami,
+     Samsung foldable, Android 17, 29 Dec 2026). A new StackView starts from setAdapter ->
+     showOnly(0), the same path as a freshly added widget, which always drew. The geometry is
+     described in glance_widget_stack.xml. The StackView's adapter, tap template and empty view
+     are set by the root RemoteViews, never by this one: applied asynchronously (as Launcher3 and
+     Origami do), a nested RemoteViews' setRemoteAdapter is refused (its root parent is
+     stack_host, not the AppWidgetHostView) and the stack never gets its cards. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/stack_body"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <FrameLayout
+        android:id="@+id/stack_empty"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <FrameLayout
+        android:id="@+id/stack_clip"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="true">
+
+        <LinearLayout
+            android:id="@+id/stack_bleed"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_margin="-4dp"
+            android:gravity="bottom"
+            android:orientation="vertical"
+            android:weightSum="0.9">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="horizontal"
+                android:weightSum="0.2">
+
+                <StackView
+                    android:id="@+id/glance_stack"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:loopViews="true"
+                    android:theme="@style/GlanceStackTheme" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+</FrameLayout>
