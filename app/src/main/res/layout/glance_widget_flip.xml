@@ -21,6 +21,6 @@
         android:layout_height="match_parent"
         android:autoStart="true"
         android:flipInterval="8000"
-        android:inAnimation="@android:anim/fade_in"
-        android:outAnimation="@android:anim/fade_out" />
+        android:inAnimation="@anim/glance_page_in"
+        android:outAnimation="@anim/glance_page_out" />
 </FrameLayout>

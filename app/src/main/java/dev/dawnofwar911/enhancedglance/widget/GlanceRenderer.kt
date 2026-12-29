@@ -32,9 +32,7 @@ import android.os.SystemClock
 import android.provider.CalendarContract
 import android.text.format.DateFormat
 import android.util.SizeF
-import android.util.TypedValue
 import android.view.View
-import android.widget.RemoteViews.RemoteCollectionItems
 import android.widget.RemoteViews
 import androidx.datastore.preferences.core.Preferences
 import dev.dawnofwar911.enhancedglance.R
@@ -45,7 +43,6 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTimers
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
 import java.util.Locale
-import kotlin.math.roundToInt
 
 /**
  * Enhanced Glance: draws the ranked cards as RemoteViews, in place of Origami's live views
@@ -56,9 +53,11 @@ import kotlin.math.roundToInt
  * Responsive layouts let the launcher pick 1-row or bold 2-row as the widget is resized. When more
  * than one card is worth showing, the cards are pages, front card first, in Origami's pager order
  * (the ranker's front card, then by score), and each card carries the page dots with its own lit:
- * - swipe (default): a ListView whose items are each exactly as tall as the widget, so a vertical
- *   swipe moves between cards and the dots scroll with them. Pips and the edges tap to a page.
- * - auto-rotate (a setting): a ViewFlipper taking turns every few seconds, no swiping.
+ * - paged (default): one card at a time, exactly. Tap the left third for the previous card, the
+ *   right third for the next, a dot for that card; the middle opens the card. RemoteViews can't
+ *   page by a swipe without either flinging past cards (ListView) or StackView's shrunken,
+ *   see-through stack (docs/PLAN.md, Rendering), so paging is by tap.
+ * - auto-rotate (a setting): a ViewFlipper taking turns every few seconds.
  */
 object GlanceRenderer {
 
@@ -70,26 +69,25 @@ object GlanceRenderer {
     private const val MIN_WIDTH_DP = 180f
     private const val ONE_ROW_MIN_HEIGHT_DP = 40f
 
-    // When the launcher reports no sizes at all: a usual 1-row and 2-row cell height
-    private const val FALLBACK_ONE_ROW_DP = 64f
-    private const val FALLBACK_TWO_ROW_DP = 140f
-
-    /** Sizes drawn per widget at most (each repeats every card, and a widget update must stay small). */
-    private const val MAX_SIZES = 6
-    private const val VIEW_TYPES = 4
-
     /** A tap that moves one widget's cards: to [page], or by [delta]. */
     class Scroll(val widgetId: Int, val page: Int? = null, val delta: Int = 0)
 
     private class Colors(val primary: Int, val secondary: Int, val accent: Int, val plate: Int, val darkText: Boolean)
 
-    /** How a card's taps are wired: its own PendingIntents, or fill-ins for the list's template. */
-    private enum class Taps { DIRECT, FILL_IN }
+    /**
+     * How a card's taps are wired: the card takes its own taps (one card, auto-rotate), or, paged,
+     * only its dots and buttons do and the rest falls through to the tap zones under the cards.
+     */
+    private enum class Taps { DIRECT, PAGED }
 
     /**
      * The main widget. [sizes] are the sizes the launcher shows this widget at
-     * (OPTION_APPWIDGET_SIZES), so each list item can be exactly one card tall.
+     * (OPTION_APPWIDGET_SIZES); the paged and rotating layouts fill whatever size they get, so
+     * only the 1-row / 2-row choice depends on size and the launcher makes it. A [scroll] (a page
+     * tap) moves this widget to another card, with the fade; any other render redraws the card
+     * already in view ([GlancePager]).
      */
+    @Suppress("UNUSED_PARAMETER")
     fun build(
         context: Context,
         targets: List<SmartspaceTarget>,
@@ -106,12 +104,14 @@ object GlanceRenderer {
             val seconds = prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30)
             return responsive { bold -> flipper(context, pages, bold, seconds, colors, prefs) }
         }
-        val drawn = listSizes(sizes)
-        return RemoteViews(
-            drawn.associateWith { size ->
-                list(context, pages, size.height >= BOLD_MIN_HEIGHT_DP, size.height, widgetId, scroll, colors, prefs)
-            },
-        )
+        val ids = pages.map { it?.id ?: "date" }
+        val now = System.currentTimeMillis()
+        val current = GlancePager.current(context, widgetId, ids, now)
+        val moved = scroll?.let { s ->
+            val page = s.page ?: Math.floorMod(current + s.delta, pages.size)
+            page.coerceIn(0, pages.size - 1).also { GlancePager.set(context, widgetId, ids[it], now) }
+        }
+        return responsive { bold -> paged(context, pages, bold, widgetId, moved ?: current, moved != null, colors, prefs) }
     }
 
     /** The classic two buckets: the launcher picks 1-row or bold 2-row as the widget is resized. */
@@ -121,16 +121,6 @@ object GlanceRenderer {
             SizeF(MIN_WIDTH_DP, BOLD_MIN_HEIGHT_DP) to make(true),
         ),
     )
-
-    private fun listSizes(sizes: List<SizeF>): List<SizeF> {
-        val known = sizes
-            .filter { it.width > 0f && it.height > 0f }
-            .distinctBy { "${it.width.roundToInt()}x${it.height.roundToInt()}" }
-            .take(MAX_SIZES)
-        return known.ifEmpty {
-            listOf(SizeF(MIN_WIDTH_DP, FALLBACK_ONE_ROW_DP), SizeF(MIN_WIDTH_DP, FALLBACK_TWO_ROW_DP))
-        }
-    }
 
     private fun single(context: Context, target: SmartspaceTarget?, bold: Boolean, colors: Colors, prefs: Preferences): RemoteViews {
         val root = RemoteViews(context.packageName, R.layout.glance_widget_static)
@@ -158,40 +148,39 @@ object GlanceRenderer {
         return root
     }
 
-    /** The swipeable widget: one list item per card, each [heightDp] tall (the widget's height). */
-    private fun list(
+    /**
+     * The paged widget: every card in its own slot of a ViewFlipper that never flips by itself,
+     * only [page] visible. A plain render sets the slots' visibility (no animation, so a refresh
+     * never blinks); a page tap ([animate]) calls setDisplayedChild, which fades the old card out
+     * and then the new one in (glance_page_out / glance_page_in), one card per tap.
+     */
+    private fun paged(
         context: Context,
         pages: List<SmartspaceTarget?>,
         bold: Boolean,
-        heightDp: Float,
         widgetId: Int,
-        scroll: Scroll?,
+        page: Int,
+        animate: Boolean,
         colors: Colors,
         prefs: Preferences,
     ): RemoteViews {
-        val root = RemoteViews(context.packageName, R.layout.glance_widget_list)
-        val ids = pages.map { (it?.id ?: "date").hashCode().toLong() }
-        val stableIds = ids.distinct().size == ids.size
-        val items = RemoteCollectionItems.Builder()
-            .setHasStableIds(stableIds)
-            .setViewTypeCount(VIEW_TYPES)
-        pages.forEachIndexed { index, target ->
-            val item = card(context, target, index, pages.size, bold, colors, Taps.FILL_IN)
-            item.setViewLayoutHeight(R.id.card_root, heightDp, TypedValue.COMPLEX_UNIT_DIP)
-            items.addItem(if (stableIds) ids[index] else index.toLong(), item)
-        }
-        root.setRemoteAdapter(R.id.glance_pages, items.build())
-        root.setPendingIntentTemplate(R.id.glance_pages, GlanceClickActivity.template(context, widgetId))
-        root.setOnClickPendingIntent(R.id.edge_prev, scrollIntent(context, widgetId, -1))
-        root.setOnClickPendingIntent(R.id.edge_next, scrollIntent(context, widgetId, 1))
-        if (scroll != null) {
-            val page = scroll.page
-            if (page != null) {
-                root.setScrollPosition(R.id.glance_pages, page.coerceIn(0, pages.size - 1))
-            } else if (scroll.delta != 0) {
-                root.setRelativeScrollPosition(R.id.glance_pages, scroll.delta)
+        val root = RemoteViews(context.packageName, R.layout.glance_widget_pager)
+        SLOTS.forEachIndexed { i, slot ->
+            root.removeAllViews(slot)
+            val target = pages.getOrNull(i)
+            if (i < pages.size) {
+                root.addView(slot, card(context, target, i, pages.size, bold, colors, Taps.PAGED, widgetId))
             }
+            if (!animate) root.setViewVisibility(slot, if (i == page) View.VISIBLE else View.GONE)
         }
+        if (animate) root.setDisplayedChild(R.id.glance_pages, page)
+        root.setOnClickPendingIntent(R.id.zone_prev, scrollIntent(context, widgetId, delta = -1))
+        root.setOnClickPendingIntent(R.id.zone_next, scrollIntent(context, widgetId, delta = 1))
+        // The middle opens the card in view (the date: the calendar); a card with nothing to open pages on.
+        val shown = pages[page]
+        val open = tapIntent(context, shown)
+            ?: if (isDateCard(shown)) calendarIntent(context) else scrollIntent(context, widgetId, delta = 1)
+        root.setOnClickPendingIntent(R.id.zone_open, open)
         plate(root, bold, colors, prefs)
         return root
     }
@@ -206,16 +195,25 @@ object GlanceRenderer {
         }
     }
 
-    private fun scrollIntent(context: Context, widgetId: Int, delta: Int): PendingIntent = PendingIntent.getBroadcast(
-        context,
-        widgetId,
-        Intent(context, GlanceWidgetProvider::class.java)
+    /** A page tap: by [delta] (a zone), or to [page] (a dot). */
+    private fun scrollIntent(context: Context, widgetId: Int, delta: Int = 0, page: Int? = null): PendingIntent {
+        val intent = Intent(context, GlanceWidgetProvider::class.java)
             .setAction(GlanceWidgetProvider.ACTION_SCROLL)
-            .setData(Uri.parse("enhancedglance://scroll/$widgetId/$delta"))
+            .setData(Uri.parse(if (page != null) "enhancedglance://scroll/$widgetId/page/$page" else "enhancedglance://scroll/$widgetId/$delta"))
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
-            .putExtra(GlanceWidgetProvider.EXTRA_DELTA, delta),
+        if (page != null) intent.putExtra(GlanceWidgetProvider.EXTRA_PAGE, page) else intent.putExtra(GlanceWidgetProvider.EXTRA_DELTA, delta)
+        return PendingIntent.getBroadcast(context, widgetId, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    private fun calendarIntent(context: Context): PendingIntent = PendingIntent.getActivity(
+        context,
+        REQUEST_CALENDAR,
+        openCalendarIntent(),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
+
+    private fun isDateCard(target: SmartspaceTarget?) =
+        target == null || target.featureType == SmartspaceTarget.FeatureType.FEATURE_WEATHER
 
     private fun card(
         context: Context,
@@ -225,8 +223,9 @@ object GlanceRenderer {
         bold: Boolean,
         colors: Colors,
         taps: Taps,
+        widgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID,
     ): RemoteViews {
-        val isDate = target == null || target.featureType == SmartspaceTarget.FeatureType.FEATURE_WEATHER
+        val isDate = isDateCard(target)
         val layout = when {
             bold && isDate -> R.layout.glance_bold_date
             bold -> R.layout.glance_bold_card
@@ -241,35 +240,21 @@ object GlanceRenderer {
             else -> bindCard(views, target!!, colors)
         }
         bindPips(views, index, count, colors)
-        if (!isDate) bindButtons(context, views, target!!, colors, taps)
+        if (!isDate) bindButtons(context, views, target!!, colors)
         // The card opens its action; the date opens the calendar, like Origami's.
-        val action = tapIntent(context, target)
         when (taps) {
             Taps.DIRECT -> {
-                action?.let { views.setOnClickPendingIntent(R.id.card_root, it) }
+                tapIntent(context, target)?.let { views.setOnClickPendingIntent(R.id.card_root, it) }
                 if (isDate) {
-                    val calendar = PendingIntent.getActivity(
-                        context,
-                        REQUEST_CALENDAR,
-                        openCalendarIntent(),
-                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                    )
+                    val calendar = calendarIntent(context)
                     views.setOnClickPendingIntent(R.id.date, calendar)
                     if (target == null) views.setOnClickPendingIntent(R.id.card_root, calendar)
                 }
             }
-            Taps.FILL_IN -> {
-                val calendar = Intent().putExtra(GlanceClickActivity.EXTRA_INTENT, openCalendarIntent())
-                when {
-                    action != null -> views.setOnClickFillInIntent(R.id.card_root, Intent().putExtra(GlanceClickActivity.EXTRA_PENDING, action))
-                    target == null -> views.setOnClickFillInIntent(R.id.card_root, calendar)
-                }
-                if (isDate) views.setOnClickFillInIntent(R.id.date, calendar)
-                // A pip jumps to its card
-                if (count > 1) {
-                    PIPS.take(count).forEachIndexed { i, id ->
-                        if (i != index) views.setOnClickFillInIntent(id, Intent().putExtra(GlanceWidgetProvider.EXTRA_PAGE, i))
-                    }
+            // Paged: the zone under the card opens it; a dot jumps to its card.
+            Taps.PAGED -> if (count > 1) {
+                PIPS.take(count).forEachIndexed { i, id ->
+                    if (i != index) views.setOnClickPendingIntent(id, scrollIntent(context, widgetId, page = i))
                 }
             }
         }
@@ -388,7 +373,7 @@ object GlanceRenderer {
     }
 
     /** Origami's tonal pill buttons (posted cards, house players); a tap goes to GlanceButtonActivity. */
-    private fun bindButtons(context: Context, views: RemoteViews, target: SmartspaceTarget, colors: Colors, taps: Taps) {
+    private fun bindButtons(context: Context, views: RemoteViews, target: SmartspaceTarget, colors: Colors) {
         val buttons = target.glanceButtons.take(2)
         views.setViewVisibility(R.id.buttons, if (buttons.isNotEmpty()) View.VISIBLE else View.GONE)
         BUTTONS.forEachIndexed { i, id ->
@@ -398,15 +383,7 @@ object GlanceRenderer {
             views.setTextViewText(id, button.label)
             views.setTextColor(id, colors.primary)
             views.setInt(id, "setBackgroundResource", if (colors.darkText) R.drawable.glance_button_pill_dark else R.drawable.glance_button_pill)
-            when (taps) {
-                Taps.DIRECT -> views.setOnClickPendingIntent(id, GlanceButtonActivity.pending(context, target.id, i))
-                Taps.FILL_IN -> views.setOnClickFillInIntent(
-                    id,
-                    Intent()
-                        .putExtra(GlanceButtonActivity.EXTRA_TARGET, target.id)
-                        .putExtra(GlanceButtonActivity.EXTRA_INDEX, i),
-                )
-            }
+            views.setOnClickPendingIntent(id, GlanceButtonActivity.pending(context, target.id, i))
         }
     }
 
@@ -562,6 +539,9 @@ object GlanceRenderer {
     private fun withAlpha(color: Int, alpha: Int) = (color and 0x00FFFFFF) or (alpha shl 24)
 
     private val BUTTONS = intArrayOf(R.id.button_1, R.id.button_2)
+    private val SLOTS = intArrayOf(
+        R.id.page_0, R.id.page_1, R.id.page_2, R.id.page_3, R.id.page_4, R.id.page_5, R.id.page_6, R.id.page_7,
+    )
     private val PIPS = intArrayOf(R.id.pip_0, R.id.pip_1, R.id.pip_2, R.id.pip_3, R.id.pip_4, R.id.pip_5, R.id.pip_6, R.id.pip_7)
     private const val REQUEST_CALENDAR = 1
 }

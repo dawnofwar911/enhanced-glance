@@ -35,32 +35,48 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
   launcher's "Glance height" setting. Works in One UI and Pixel Launcher.
 - **Date**: `TextClock`, so it ticks without any updates from the app.
 - **Countdowns** (timers, leave-by, boarding): `Chronometer` in countdown mode, so the system ticks it.
-- **Swiping between cards**: widgets can't page sideways (RemoteViews has no horizontal pager), so
-  the cards swipe **vertically**, inside the widget. All ranked cards (up to 8; Origami's pager has no
-  limit) are items of a `ListView` fed by `setRemoteAdapter(RemoteCollectionItems)` (API 31, no
-  RemoteViewsService), front card first, then by score, as in Origami's pager. Each item is exactly
-  as tall as the widget (`setViewLayoutHeight` with the heights from `OPTION_APPWIDGET_SIZES`, one
-  responsive entry per size the launcher reports, e.g. a Fold's cover and inner screens), so one
-  card fills the widget and a swipe up/down brings the next. Items are transparent; no scrollbar,
-  divider or selector.
-  - **Why not StackView**: StackView snaps card by card, but it draws each card at 90% of the widget
-    and keeps up to 3 more cards peeking behind it, offset by up to 10% (`PERSPECTIVE_SHIFT_FACTOR_X/Y`,
-    `NUM_ACTIVE_VIEWS = 5` in AOSP StackView), plus a glow outline while dragging. None of that can be
-    turned off through RemoteViews, and with transparent At a Glance cards the text of the cards
-    behind shows through the front one. The ListView keeps the flat look.
-  - **Limit**: a ListView doesn't snap. A slow drag or a long fling can stop between two cards; a
-    pip or edge tap lines it up again. Taps also jump exactly.
+- **Paging between cards (one card per tap)**: all ranked cards (up to 8; Origami's pager has no
+  limit), front card first, then by score, as in Origami's pager. One card is in view at a time;
+  **tap the left third** of the widget for the previous card, **the right third** for the next
+  (both wrap around), **a dot** for that card; **the middle third** opens the card (the date card:
+  the calendar; a card with nothing to open goes to the next). Each tap moves exactly one card and
+  the dots always match, because each card carries its own row of dots.
+  - **How**: `glance_widget_pager.xml` is a `ViewFlipper` (never flips by itself) with 8 fixed slots,
+    one card per slot, over three tap zones. Cards take no taps themselves (only their dots and
+    buttons), so a tap falls through to the zone beneath. The app keeps which card each widget
+    shows (`GlancePager`, by card id, so a re-rank doesn't move you; a hand-picked card holds for
+    5 minutes, then the next render goes back to the front card). A normal render sets the slots'
+    visibility, so refreshes never animate or blink; a page tap is a full update of that widget
+    only with `setDisplayedChild`, which fades the old card out (110 ms) and only then the new one in
+    (170 ms), so two cards' text never overlap. Fixed slots matter: re-adding cards under the
+    flipper itself would reset it to the first card on every refresh. Partial updates
+    (`partiallyUpdateAppWidget` + `showNext`) are not used: with responsive (sized) RemoteViews the
+    system merges them into the outer RemoteViews, which the launcher never applies.
+  - **Why not swipe**: RemoteViews has no pager. Of the collection views it offers, only
+    `StackView` snaps one item per gesture, and it can't be made clean (below). A `ListView` of
+    widget-tall items (what this used before) scrolls freely: one swipe flings through several
+    cards and can stop between two (seen on the Samsung foldable, One UI). `GridView` is the same.
+    RemoteViews can't set a list's friction, fling velocity or snapping, and the app is never told
+    where a list stopped, so it can't snap it back.
+  - **Why not StackView** (AOSP `StackView.java`, checked 2026-12-29): it measures every item at 90%
+    of the widget (`PERSPECTIVE_SHIFT_FACTOR_X/Y = 0.1`, in `onMeasure`) and keeps up to 4 more
+    items drawn behind the front one, offset by up to 10% (`NUM_ACTIVE_VIEWS = 5`,
+    `transformViewAtIndex`), plus a highlight outline while dragging. All of it is private
+    constants and code; RemoteViews can only call its `@RemotableViewMethod`s (`showNext`,
+    `showPrevious`, `setDisplayedChild`, the adapter), and `android:loopViews` only decides wrap
+    around. Hiding the items behind doesn't work either: StackView sets alpha and visibility on its
+    items itself during every transition (`transformViewForTransition`), overriding anything in
+    the item layout, and it never tells the app which item is in front, so the app can't hide
+    "everything but the front" after a swipe. With At a Glance's transparent cards the text of the
+    cards behind shows through the front one. Opaque cards would hide that but lose the look.
 - **Pips**: each card carries the row of dots with its own dot lit, so the dots always match the card
-  in view (they scroll with it). Tapping a dot jumps to that card; tapping the left or right edge
-  strip (20 dp) goes to the previous / next card. A jump is a widget update for that widget only with
-  `setScrollPosition` / `setRelativeScrollPosition` (a list can only be moved by an update).
-- **Taps**: list items can't hold their own PendingIntents, only fill-ins for one template per
-  widget, so card, date and dot taps go to `GlanceClickActivity` (no UI), which runs the card's
-  action, opens the calendar, or asks the widget to jump. An activity rather than a broadcast, so
-  the card's action may still open an app (background activity start rules).
-- **Auto-rotate** (setting, **off** by default, as in Origami where the front card shows and you swipe):
+  in view. Tapping a dot jumps to that card.
+- **Taps**: everything in the paged widget is a direct PendingIntent (no collection, so no fill-in
+  template or trampoline activity): the zones and dots are broadcasts to `GlanceWidgetProvider`
+  (`ACTION_SCROLL`), the middle zone is the card's own action, buttons go to `GlanceButtonActivity`.
+- **Auto-rotate** (setting, **off** by default, as in Origami where the front card shows and you page):
   when on, a `ViewFlipper` (`autoStart`, `flipInterval`, 3 to 30 s, 8 s by default) takes the cards
-  in turn instead, with dots but no swiping.
+  in turn instead, with dots and the same fade out, then in; a tap opens the card in view.
 - **Progress** (timers, parcels, battery): `ProgressBar`.
 - **Background plate**: optional rounded plate drawable with adjustable alpha; text colour follows the
   wallpaper's light/dark hint by default.
@@ -81,7 +97,9 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
   Android, now playing via MediaSession, parcels, boarding passes. Each change re-renders the widget.
 - `GLANCE_POST` / `GLANCE_REMOVE` broadcast API kept, under the app's own action names
   (`dev.dawnofwar911.enhancedglance.action.GLANCE_POST`) and Origami's
-  (`dev.dawnofwar911.foldlauncher.action.GLANCE_POST`), same extras.
+  (`dev.dawnofwar911.foldlauncher.action.GLANCE_POST`), same extras. The open receiver takes this
+  app's own key and, while set and in use, the launcher's key handed over with `set_host_key`
+  (docs/LAUNCHER_API.md, section 11), so one key in a Home Assistant automation posts to both.
 
 ## Two modes: widget and launcher
 
@@ -147,8 +165,8 @@ A shared `glance-core` library used by both Origami and this app is possible lat
   wallpaper-aware colours, tap actions.
   - [x] 1-row and bold 2-row RemoteViews (eyebrow, headline, progress track, support line, crests/flag)
   - [x] ViewFlipper rotation of the top 4 cards with pips; tap actions; date opens the calendar
-  - [x] swipe between cards (vertical ListView, all cards up to 8), tap a dot or an edge to page,
-    auto-rotate now an opt-in setting
+  - [x] page between cards, all up to 8: one card per tap (left / right third, or a dot). The
+    swipeable ListView was replaced: it flung past several cards per swipe. Auto-rotate is opt-in
   - [x] background plate (2-row, with opacity) and text colour from the wallpaper's dark-text hint
   - [x] posted cards' buttons and house players' play/pause/next (tonal pills; confirm dialog activity)
   - [x] "Preview cards" and date/time format settings
@@ -200,7 +218,8 @@ Ported from fold-launcher `16-dev` a8d8a44 (Wallet classifier from `fold/glance-
 - [x] Preview cards change card every 4 s by redrawing the widget (alarms may batch a little).
 - [x] Persian and Lunar dates are formatted by the app and redrawn at each change (TextClock only
   knows the Gregorian calendar).
-- [x] Swiping is vertical (ListView); see Rendering above. Smartspacer shows a timer's end time
+- [x] Paging is by tap (left / right third, dots), one card per tap; no swipe. See Rendering above.
+  Smartspacer shows a timer's end time
   ("Timer", "Pasta · until 14:32") since it can't count down, and has no room for buttons or tracks.
 
 ### Not possible in a widget

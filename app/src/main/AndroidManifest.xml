@@ -69,15 +69,6 @@
             android:label="@string/google_home_speakers"
             android:theme="@android:style/Theme.DeviceDefault.DayNight" />
 
-        <!-- Taps inside the swipeable widget's list (one template for every card), passed on -->
-        <activity
-            android:name=".widget.GlanceClickActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.NoDisplay" />
-
         <receiver
             android:name=".widget.GlanceWidgetProvider"
             android:exported="true"

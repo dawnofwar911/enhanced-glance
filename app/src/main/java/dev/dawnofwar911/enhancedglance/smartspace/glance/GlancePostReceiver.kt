@@ -54,8 +54,9 @@ open class GlancePostReceiver : BroadcastReceiver() {
 /**
  * Fold Launcher: the open door, for apps that can't hold another app's permission (Tasker,
  * Home Assistant). Off unless the user turns on "Allow apps to post to At a Glance"; then a
- * broadcast must carry the user's key, or on Android 14+ come from a trusted app that shared
- * its identity with BroadcastOptions.setShareIdentityEnabled(true).
+ * broadcast must carry the user's key (this app's own, or the launcher's handed over with
+ * set_host_key), or on Android 14+ come from a trusted app that shared its identity with
+ * BroadcastOptions.setShareIdentityEnabled(true).
  */
 class GlanceOpenPostReceiver : GlancePostReceiver() {
 
@@ -66,7 +67,8 @@ class GlanceOpenPostReceiver : GlancePostReceiver() {
             return false
         }
         val key = intent.getStringExtra(GlanceApi.EXTRA_KEY)?.trim()
-        if (key != null && sameKey(key, store.key.value)) return true
+        // This app's key, or the launcher's (set_host_key) while "Use the launcher's key" is on.
+        if (key != null && store.acceptedKeys().any { sameKey(key, it) }) return true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val sender = sentFromPackage
             if (sender != null && sender in store.trustedSet()) return true

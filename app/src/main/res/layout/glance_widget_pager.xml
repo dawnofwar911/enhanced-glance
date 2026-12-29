@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: the paged widget, one card at a time (docs/PLAN.md, Rendering).
+     Under the cards, three tap zones fill the widget: the left third goes to the previous card,
+     the right third to the next, the middle opens the card. The cards themselves don't take taps
+     (only their dots and buttons), so a tap anywhere else falls through to the zone beneath.
+     The ViewFlipper never flips by itself: the app shows one card by setting which slot is
+     visible, and a page tap is an update with setDisplayedChild (fade out, then fade in). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/glance_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/glance_plate"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/glance_plate"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:id="@+id/zone_prev"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:contentDescription="@string/glance_previous_card" />
+
+        <FrameLayout
+            android:id="@+id/zone_open"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:contentDescription="@string/glance_open_card" />
+
+        <FrameLayout
+            android:id="@+id/zone_next"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:contentDescription="@string/glance_next_card" />
+    </LinearLayout>
+
+    <ViewFlipper
+        android:id="@+id/glance_pages"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:animateFirstView="true"
+        android:autoStart="false"
+        android:inAnimation="@anim/glance_page_in"
+        android:outAnimation="@anim/glance_page_out">
+
+        <FrameLayout
+            android:id="@+id/page_0"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+        <FrameLayout
+            android:id="@+id/page_1"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+        <FrameLayout
+            android:id="@+id/page_2"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+        <FrameLayout
+            android:id="@+id/page_3"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+        <FrameLayout
+            android:id="@+id/page_4"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+        <FrameLayout
+            android:id="@+id/page_5"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+        <FrameLayout
+            android:id="@+id/page_6"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+        <FrameLayout
+            android:id="@+id/page_7"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+    </ViewFlipper>
+</FrameLayout>

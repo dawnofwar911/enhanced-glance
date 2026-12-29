@@ -26,7 +26,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -421,15 +423,36 @@ private fun ApiSection() {
     val store = remember { GlanceCardStore.get(context) }
     val allow by store.allowOpen.collectAsState()
     val key by store.key.collectAsState()
+    val hostKey by store.hostKey.collectAsState()
+    val hostNameSaved by store.hostName.collectAsState()
+    val useHostKey by store.useHostKey.collectAsState()
     val cards by store.cards.collectAsState()
     var confirmNewKey by remember { mutableStateOf(false) }
+    val copied = stringResource(R.string.glance_api_key_copied)
+    // As Origami: tap a key to copy it; Android 13+ shows its own clipboard confirmation.
+    val copy = { label: String, value: String ->
+        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, value))
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+    }
     Heading(stringResource(R.string.glance_api_heading))
     SwitchRow(stringResource(R.string.glance_api_allow), stringResource(R.string.glance_api_allow_description), allow) {
         store.setAllowOpen(it)
     }
-    ClickRow(stringResource(R.string.glance_api_key), stringResource(R.string.glance_api_key_description, key)) {
-        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("key", key))
+    // The launcher's key (set_host_key): while in use, that key works too, so one key posts to both.
+    if (hostKey.isNotEmpty()) {
+        val hostName = hostNameSaved.ifEmpty { stringResource(R.string.glance_api_host_fallback_name) }
+        if (useHostKey) {
+            val title = stringResource(R.string.glance_api_host_using, hostName)
+            ClickRow(title, stringResource(R.string.glance_api_host_using_description, hostKey)) { copy(title, hostKey) }
+        }
+        SwitchRow(
+            stringResource(R.string.glance_api_host_use, hostName),
+            stringResource(R.string.glance_api_host_use_description, hostName),
+            useHostKey,
+        ) { store.setUseHostKey(it) }
     }
+    val ownTitle = stringResource(if (hostKey.isNotEmpty() && useHostKey) R.string.glance_api_own_key else R.string.glance_api_key)
+    ClickRow(ownTitle, stringResource(R.string.glance_api_key_description, key)) { copy(ownTitle, key) }
     ClickRow(stringResource(R.string.glance_api_new_key), stringResource(R.string.glance_api_new_key_description)) {
         confirmNewKey = true
     }
