@@ -37,7 +37,7 @@
     <string name="settings_look">Look</string>
     <string name="settings_plate_opacity">Plate opacity</string>
     <string name="settings_rotate">Rotate cards automatically</string>
-    <string name="settings_rotate_description">Off: the front card shows and you swipe up or down for the rest, as in Origami. On: the cards take turns and swiping is off.</string>
+    <string name="settings_rotate_description">Off: the front card shows and you page through the rest (see Widget paging), as in Origami. On: the cards take turns by themselves (Taps paging only).</string>
     <string name="settings_rotate_interval">Next card every</string>
     <string name="settings_rotate_seconds">%1$d s</string>
     <string name="settings_text_colour">Text colour</string>

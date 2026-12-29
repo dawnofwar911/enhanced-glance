@@ -69,6 +69,25 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
     the item layout, and it never tells the app which item is in front, so the app can't hide
     "everything but the front" after a swipe. With At a Glance's transparent cards the text of the
     cards behind shows through the front one. Opaque cards would hide that but lose the look.
+- **Paging experiments** (2026-12-29, for testing on the Samsung foldable; tap zones stay the default
+  and are unchanged):
+  - **Stack swipe** (Settings → Look → Widget paging → *Stack swipe*; global for every Enhanced
+    Glance widget, because a per-widget choice needs a configuration activity per widget): a
+    `StackView` (`glance_widget_stack.xml`) of full cards, one card per vertical swipe, filled with
+    `RemoteCollectionItems` (no `RemoteViewsService`). Same card renderer and per-card dots
+    (display only: a collection item can't jump the stack). **Scale**: StackView measures every
+    item at **90%** of the widget (`PERSPECTIVE_SHIFT_FACTOR_X/Y = 0.1`, private) and draws up to 4
+    more cards behind the front one, offset by up to 10%; that can't be changed from RemoteViews,
+    so the card is about 10% smaller than in Taps mode. To stop the cards behind showing through,
+    each card sits on its own plate (`glance_stack_item.xml`) at the user's plate opacity but never
+    below **85%** (`GlanceRenderer.STACK_MIN_PLATE_OPACITY`), coloured like the plate (black with
+    light text, white with dark text). Taps: a collection item can only send a fill-in intent, so
+    the stack's template is `GlanceButtonActivity` (mutable, explicit, unexported); the card's
+    fill-in opens what the card opens in Taps mode (its action, the calendar for the date), a
+    button's fill-in presses that button. Caveat: a refresh resets the adapter, which can put the
+    stack back on the front card.
+  - **Swipe test widget** ("Enhanced Glance (swipe test)", `GlanceSwipeWidgetProvider`): see
+    "Swipe test: Remote Compose" below.
 - **Pips**: each card carries the row of dots with its own dot lit, so the dots always match the card
   in view. Tapping a dot jumps to that card.
 - **Taps**: everything in the paged widget is a direct PendingIntent (no collection, so no fill-in
@@ -80,6 +99,59 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
 - **Progress** (timers, parcels, battery): `ProgressBar`.
 - **Background plate**: optional rounded plate drawable with adjustable alpha; text colour follows the
   wallpaper's light/dark hint by default.
+
+### Swipe test: Remote Compose (RemoteViews.DrawInstructions)
+
+Checked 2026-12-29 against the platform docs, AOSP source and maven.google.com. **Feasible with
+public API and published libraries**, so it ships as a second widget for testing.
+
+- **Platform API (public, API 35)**: `RemoteViews(RemoteViews.DrawInstructions)`,
+  `DrawInstructions.Builder(List<byte[]>).build()`, `DrawInstructions.getSupportedVersion()`
+  ([RemoteViews](https://developer.android.com/reference/android/widget/RemoteViews),
+  [DrawInstructions](https://developer.android.com/reference/android/widget/RemoteViews.DrawInstructions),
+  [Builder](https://developer.android.com/reference/android/widget/RemoteViews.DrawInstructions.Builder)).
+  There is **no `RemoteViews(DrawInstructions, fallback)`** constructor, and a sized/landscape
+  RemoteViews must not mix XML and DrawInstructions (IllegalArgumentException), so the fallback is
+  chosen by the app at runtime.
+- **Host side**: no launcher opt-in. `RemoteViews.apply` in the **launcher's own process**
+  inflates the framework's `com.android.internal.widget.remotecompose.player.RemoteComposePlayer`
+  when the RemoteViews has draw instructions, and maps document host actions to
+  `setOnClickPendingIntent(id, …)` via `addIdActionListener`
+  ([RemoteViews.java](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/widget/RemoteViews.java)).
+  It is gated by the read-only aconfig flag `android.appwidget.flags.draw_data_parcel`
+  ([flags.aconfig](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/appwidget/flags/flags.aconfig)),
+  ENABLED in the AOSP release configs ap3a and bp1a
+  ([build/release](https://android.googlesource.com/platform/build/release/+/refs/heads/main/aconfig/bp1a/android.appwidget.flags/draw_data_parcel_flag_values.textproto)).
+  With it off, the instructions are silently dropped when parcelled. Any launcher that hosts
+  widgets through `AppWidgetHostView` (One UI Home included, presumably) gets it from the
+  framework; a launcher that inflates RemoteViews some other way would not.
+- **System player versions** (`CoreDocument.DOCUMENT_API_LEVEL` / protocol): android16-release
+  6 / 1.0, android16-qpr2-release 8 / 1.2, android17-release 9 / 1.3
+  ([android17 CoreDocument](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/core/java/com/android/internal/widget/remotecompose/core/CoreDocument.java)).
+  The player refuses a document with a newer protocol (`RemoteComposePlayer.setDocument` →
+  `canBeDisplayed`).
+- **Libraries** (maven.google.com, group `androidx.compose.remote`, latest **1.0.0-alpha26**:
+  remote-core, remote-creation(-core/-android/-compose), remote-player-core/-view/-compose,
+  remote-tooling-preview; [group index](https://dl.google.com/android/maven2/androidx/compose/remote/group-index.xml)).
+  This app uses only `remote-creation-android:1.0.0-alpha26` (writes documents; the player is the
+  system's). The creation API is `@RestrictTo(LIBRARY_GROUP)` in alpha (lint warning only).
+  AOSP's own widget demos (`compose/remote/integration-tests/player-view-demos`, `RcTicker`,
+  `TickerWidgetProvider`) do the same: write at document API level 7 with the widgets profile,
+  then `RemoteViews(DrawInstructions)`.
+- **Paging**: a `row` of `fillParentMaxWidth()` pages under a scroll modifier whose
+  TouchExpression stops on even notches, one notch per page (what
+  `RemoteComposeWriter.addModifierScroll(direction, position, notches)` writes). On Android 17
+  the stop mode is `STOP_NOTCHES_SINGLE_EVEN` (TouchExpression mode 7, new in the android17
+  player), which never moves more than one page per gesture; on 16 QPR2 it's `STOP_NOTCHES_EVEN`,
+  which snaps but a hard fling can pass a page. Snapping and dragging run in the launcher; the app
+  hears nothing until a tap.
+- **Fallback** (`GlanceSwipeRenderer.support()`): API < 35, `getSupportedVersion() < 7`, or the
+  flag off (checked by parcelling a RemoteViews(DrawInstructions) and seeing whether the payload
+  survives), or a render that throws → the normal widget (tap-zone pager) for that widget.
+  Settings → Look shows "Swipe engine: remote compose / fallback" with the reason.
+- **Limits of the test document**: text only (no icons or album art yet), the date is static text
+  redrawn at midnight (each minute with the time shown), countdowns don't tick, and the plate
+  follows the 2-row plate setting.
 
 ### Update strategy (no foreground service)
 - `TextClock` and `Chronometer` handle second-by-second changes on their own.
@@ -109,7 +181,7 @@ The engine (sources, cache, ranker) is the same in both; only what draws the car
 | --- | --- | --- |
 | Where | any launcher, One UI and Pixel included | launchers that take a third-party At a Glance |
 | Drawn by | RemoteViews (`widget/`) | the launcher's own At a Glance view |
-| Paging | vertical list (no horizontal pager in RemoteViews) | sideways pager, as in Origami |
+| Paging | one card per tap (default); Stack swipe; swipe test widget (Remote Compose) | sideways pager, as in Origami |
 | Live bits | TextClock, Chronometer | the launcher's view (countdowns, progress) |
 
 Both can run at once. Every render (`GlanceUpdater`) draws the widgets and publishes the same
@@ -174,6 +246,13 @@ A shared `glance-core` library used by both Origami and this app is possible lat
   parcels, Wallet passes; flights from the calendar; Chronometer countdowns; earbuds battery; torch.
 - [x] **M4 House**: Google Home/Nest speaker timers (googlehome/) and house-wide now playing over Cast;
   optional Home Assistant now playing. Polled inside the poll window (below), not WorkManager.
+  One card per playback (Origami PR #31 rule, 2026-12-29): a Cast or Home Assistant player that
+  matches the phone's own media session (same package or app name, the same title ignoring case
+  and spaces, or a session with `PLAYBACK_TYPE_REMOTE`) gets no card of its own; the phone's card
+  keeps its buttons and says where it plays ("White noise", "Relaxing Sounds · on Jo's
+  Speaker"). A remote session with no other clue matches only when one house player is playing,
+  so an unrelated speaker isn't hidden. Done in `NowPlayingProvider`, so the widget, the native
+  API and Smartspacer all get the same cards.
 - [x] **M5 Extras**: leave-by, Octopus, weather warnings, birthdays, onboarding.
 - [ ] **M6 Launcher mode**
   - [x] Smartspacer target (ranked cards) + weather complication, settings section
