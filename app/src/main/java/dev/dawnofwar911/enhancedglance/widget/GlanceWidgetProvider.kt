@@ -16,65 +16,84 @@
 
 package dev.dawnofwar911.enhancedglance.widget
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
-import android.util.SizeF
-import android.widget.RemoteViews
-import dev.dawnofwar911.enhancedglance.R
-import dev.dawnofwar911.enhancedglance.SettingsActivity
-import dev.dawnofwar911.enhancedglance.engine.GlanceEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The home-screen widget. Renders with responsive RemoteViews (Android 12+), so the launcher picks
- * the 1-row or the bold 2-row layout itself as the widget is resized; no options round-trip needed.
+ * The home-screen widget. Every update (system update, resize, alarm, time/locale change, a
+ * posted card) redraws from caches inside the broadcast; network refreshes run as jobs.
  */
 class GlanceWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        if (intent.action == "android.app.action.NEXT_ALARM_CLOCK_CHANGED") updateAll(context)
+        when (intent.action) {
+            AppWidgetManager.ACTION_APPWIDGET_UPDATE,
+            AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED,
+            ACTION_REDRAW,
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_LOCALE_CHANGED,
+            "android.app.action.NEXT_ALARM_CLOCK_CHANGED",
+            -> redraw(context, network = false)
+            AppWidgetManager.ACTION_APPWIDGET_ENABLED -> {
+                GlanceScheduler.fetchNow(context)
+                redraw(context, network = false)
+            }
+            AppWidgetManager.ACTION_APPWIDGET_DISABLED -> GlanceScheduler.cancelAll(context)
+            ACTION_SCROLL -> {
+                val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+                if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return
+                val scroll = if (intent.hasExtra(EXTRA_PAGE)) {
+                    GlanceRenderer.Scroll(id, page = intent.getIntExtra(EXTRA_PAGE, 0))
+                } else {
+                    GlanceRenderer.Scroll(id, delta = intent.getIntExtra(EXTRA_DELTA, 0))
+                }
+                redraw(context, network = false, scroll)
+            }
+            else -> super.onReceive(context, intent)
+        }
     }
 
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        ids.forEach { manager.updateAppWidget(it, build(context)) }
-    }
-
-    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
-        manager.updateAppWidget(id, build(context))
+    private fun redraw(context: Context, network: Boolean, scroll: GlanceRenderer.Scroll? = null) {
+        val pending = goAsync()
+        scope.launch {
+            try {
+                withTimeoutOrNull(BROADCAST_BUDGET_MS) { GlanceUpdater.update(context, network, scroll) }
+            } finally {
+                pending.finish()
+            }
+        }
     }
 
     companion object {
-        /** Height (dp) from which the 2-row layout is used; matches the launcher's "Glance height". */
-        private const val TWO_ROW_MIN_HEIGHT_DP = 90f
+        const val ACTION_REDRAW = "dev.dawnofwar911.enhancedglance.action.REDRAW"
 
-        fun updateAll(context: Context) {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(ComponentName(context, GlanceWidgetProvider::class.java))
-            if (ids.isNotEmpty()) ids.forEach { manager.updateAppWidget(it, build(context)) }
+        /** Move one widget's cards: to [EXTRA_PAGE] (a pip), or by [EXTRA_DELTA] (an edge tap). */
+        const val ACTION_SCROLL = "dev.dawnofwar911.enhancedglance.action.SCROLL"
+        const val EXTRA_PAGE = "page"
+        const val EXTRA_DELTA = "delta"
+        private const val BROADCAST_BUDGET_MS = 8_000L
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+        /** Redraw every widget from what is cached now. */
+        fun requestUpdate(context: Context) {
+            context.sendBroadcast(Intent(context, GlanceWidgetProvider::class.java).setAction(ACTION_REDRAW))
         }
 
-        private fun build(context: Context): RemoteViews {
-            val top = GlanceEngine(context).ranked().firstOrNull()
-            val openSettings = PendingIntent.getActivity(
-                context, 0, Intent(context, SettingsActivity::class.java),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-            fun layout(res: Int) = RemoteViews(context.packageName, res).apply {
-                setTextViewText(R.id.glance_card, top?.title ?: "")
-                setOnClickPendingIntent(R.id.glance_root, openSettings)
-                top?.tapAction?.let { setOnClickPendingIntent(R.id.glance_card, it) }
-            }
-            return RemoteViews(
-                mapOf(
-                    SizeF(180f, 40f) to layout(R.layout.glance_one_row),
-                    SizeF(180f, TWO_ROW_MIN_HEIGHT_DP) to layout(R.layout.glance_two_row),
-                ),
-            )
+        /** Redraw now and refresh network sources as soon as there is a network. */
+        fun requestRefresh(context: Context) {
+            requestUpdate(context)
+            GlanceScheduler.fetchNow(context)
         }
     }
 }
+

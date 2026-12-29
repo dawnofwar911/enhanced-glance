@@ -6,18 +6,26 @@ responsive widget layouts), target 37.
 
 ## Architecture
 
+The engine keeps Origami's folders and names, so the two can be diffed file by file.
+
 ```
 app/
-  engine/            card model, sources, ranker            (ported from Origami smartspace/)
-    GlanceCard       one candidate card (title, subtitle, icon, priority, expiry, tap action)
-    GlanceSource     a provider: calendar, alarm, rain, timers, now playing, F1, football...
-    GlanceEngine     collects every enabled source and ranks (Origami's GlanceRanker)
-    sources/         one file per provider
-  widget/            RemoteViews rendering + update scheduling
-    GlanceWidgetProvider   AppWidgetProvider, responsive 1-row / bold 2-row layouts
-  listener/          NotificationListenerService (timers, now playing, parcels, boarding passes)
-  settings/          Compose settings, ported from Origami's Glance settings
+  smartspace/model/      SmartspaceTarget, SmartspaceAction, SmartspaceScores        (copied)
+  smartspace/glance/     pure logic: GlanceRanker, GlanceTiming, GlanceAlarm, GlanceRain, GlanceF1,
+                         GlanceFootball(+Teams), GlanceBold, GlanceNet/GlanceBackoff, GlanceCardCache,
+                         GlanceImages, GlanceApi/GlanceCardStore, GlancePostReceiver   (copied)
+                         GlanceWeather, GlanceLocation                                 (new)
+  smartspace/provider/   SmartspaceDataSource + one provider per source; SmartspaceProvider merges,
+                         caches and ranks (Origami's providers, Flow loop -> one snapshot per render)
+  prefs/GlancePrefs      DataStore with Origami's PreferenceManager2 keys and defaults
+  widget/                GlanceRenderer (RemoteViews), GlanceUpdater, GlanceScheduler (alarms + jobs),
+                         GlanceRefreshJob (JobService), GlanceWidgetProvider
+  SettingsActivity       Compose settings, mirroring Origami's At a Glance settings
 ```
+
+Each render asks every enabled source for a snapshot: its cards, when they next change by
+themselves (`redrawAt`) and when it next wants the network (`fetchAt`). A redraw (broadcast,
+alarm) only reads caches; network fetches run in jobs and land in GlanceNet's disk cache.
 
 ### Rendering (RemoteViews)
 Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
@@ -27,8 +35,32 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
   launcher's "Glance height" setting. Works in One UI and Pixel Launcher.
 - **Date**: `TextClock`, so it ticks without any updates from the app.
 - **Countdowns** (timers, leave-by, boarding): `Chronometer` in countdown mode, so the system ticks it.
-- **Rotation and pips**: `ViewFlipper` (`autoStart`, `flipInterval`) holding the top 2 to 4 ranked cards,
-  plus a row of pip dots. If a launcher misbehaves with flippers, fall back to rotating via updates.
+- **Swiping between cards**: widgets can't page sideways (RemoteViews has no horizontal pager), so
+  the cards swipe **vertically**, inside the widget. All ranked cards (up to 8; Origami's pager has no
+  limit) are items of a `ListView` fed by `setRemoteAdapter(RemoteCollectionItems)` (API 31, no
+  RemoteViewsService), front card first, then by score, as in Origami's pager. Each item is exactly
+  as tall as the widget (`setViewLayoutHeight` with the heights from `OPTION_APPWIDGET_SIZES`, one
+  responsive entry per size the launcher reports, e.g. a Fold's cover and inner screens), so one
+  card fills the widget and a swipe up/down brings the next. Items are transparent; no scrollbar,
+  divider or selector.
+  - **Why not StackView**: StackView snaps card by card, but it draws each card at 90% of the widget
+    and keeps up to 3 more cards peeking behind it, offset by up to 10% (`PERSPECTIVE_SHIFT_FACTOR_X/Y`,
+    `NUM_ACTIVE_VIEWS = 5` in AOSP StackView), plus a glow outline while dragging. None of that can be
+    turned off through RemoteViews, and with transparent At a Glance cards the text of the cards
+    behind shows through the front one. The ListView keeps the flat look.
+  - **Limit**: a ListView doesn't snap. A slow drag or a long fling can stop between two cards; a
+    pip or edge tap lines it up again. Taps also jump exactly.
+- **Pips**: each card carries the row of dots with its own dot lit, so the dots always match the card
+  in view (they scroll with it). Tapping a dot jumps to that card; tapping the left or right edge
+  strip (20 dp) goes to the previous / next card. A jump is a widget update for that widget only with
+  `setScrollPosition` / `setRelativeScrollPosition` (a list can only be moved by an update).
+- **Taps**: list items can't hold their own PendingIntents, only fill-ins for one template per
+  widget, so card, date and dot taps go to `GlanceClickActivity` (no UI), which runs the card's
+  action, opens the calendar, or asks the widget to jump. An activity rather than a broadcast, so
+  the card's action may still open an app (background activity start rules).
+- **Auto-rotate** (setting, **off** by default, as in Origami where the front card shows and you swipe):
+  when on, a `ViewFlipper` (`autoStart`, `flipInterval`, 3 to 30 s, 8 s by default) takes the cards
+  in turn instead, with dots but no swiping.
 - **Progress** (timers, parcels, battery): `ProgressBar`.
 - **Background plate**: optional rounded plate drawable with adjustable alpha; text colour follows the
   wallpaper's light/dark hint by default.
@@ -38,13 +70,18 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
 - `updatePeriodMillis` (30 min) as a floor.
 - Exact boundaries (an event starts, a card expires, leave-by time) use `AlarmManager.setWindow`
   (inexact, no SCHEDULE_EXACT_ALARM permission) to re-render at the moment the ranking changes.
-- Network sources (weather, rain nowcast, F1, football, Home Assistant) refresh through WorkManager with
-  backoff (Origami's GlanceBackoff), 15 min at the fastest, and cache to disk (GlanceCardCache).
-- Broadcasts: next-alarm changed (manifest), battery/headset/locale (registered while the process lives).
+- Network sources (weather, rain nowcast, F1, football) refresh in a periodic JobScheduler job (15 min,
+  network constraint) and cache to disk (GlanceNet). A one-off job runs sooner when a source asks
+  (rain within the hour: 5 min; a live match: 60 s, as Origami polls). JobScheduler is used directly
+  because WorkManager isn't in Origami's version catalogue; it's the same platform scheduler underneath.
+- Calendar changes: a JobScheduler content-trigger job on the calendar provider.
+- Broadcasts: next-alarm changed, time/zone/locale, boot (manifest); plug/unplug and battery low
+  (registered while the process lives, plus a requires-charging job for plugging in).
 - NotificationListenerService (system-bound, no FGS): Google Clock / Samsung Clock timers, Sleep as
   Android, now playing via MediaSession, parcels, boarding passes. Each change re-renders the widget.
 - `GLANCE_POST` / `GLANCE_REMOVE` broadcast API kept, under the app's own action names
-  (`dev.dawnofwar911.enhancedglance.action.GLANCE_POST`), same extras as Origami.
+  (`dev.dawnofwar911.enhancedglance.action.GLANCE_POST`) and Origami's
+  (`dev.dawnofwar911.foldlauncher.action.GLANCE_POST`), same extras.
 
 ## What is shared with Origami
 For now, code is **copied** from fold-launcher `16-dev` (f70b574), keeping each file's Apache 2.0
@@ -64,11 +101,25 @@ A shared `glance-core` library used by both Origami and this app is possible lat
 ## Milestones
 - [x] **M0 Scaffold**: widget with date + next alarm, responsive 1-row/2-row, settings activity with
   "Add to home screen", signed CI build, rolling `glance-nightly` release.
-- [ ] **M1 Engine**: port model/, GlanceRanker, GlanceCardCache, GlancePrefs; sources that need no
+- [x] **M1 Engine**: port model/, GlanceRanker, GlanceCardCache, GlancePrefs; sources that need no
   listener: alarm (incl. Sleep as Android), calendar countdown, weather + rain nowcast (Open-Meteo),
   battery, F1, football teams (Spurs), GLANCE_POST.
-- [ ] **M2 Look**: GlanceBold 2-row style with icons, ViewFlipper rotation + pips, background plate,
+  - [x] model/, GlanceRanker (hysteresis kept across renders), GlanceCardCache, GlanceNet + GlanceBackoff, GlancePrefs
+  - [x] next alarm with "Alarm app" (Sleep as Android, Google Clock, Samsung Clock)
+  - [x] calendar countdown (permission screen in settings)
+  - [x] weather on the date card (Open-Meteo) and rain nowcast (location permission)
+  - [x] battery, F1 (Jolpica schedule; live lap data still "Lap data soon", as in Origami)
+  - [x] football teams (ESPN, Spurs by default, team picker with search)
+  - [x] GLANCE_POST / GLANCE_REMOVE (both action names, permission receiver + open receiver with key)
+- [ ] **M2 Look**: GlanceBold 2-row style with icons, swipeable cards + pips, background plate,
   wallpaper-aware colours, tap actions.
+  - [x] 1-row and bold 2-row RemoteViews (eyebrow, headline, progress track, support line, crests/flag)
+  - [x] ViewFlipper rotation of the top 4 cards with pips; tap actions; date opens the calendar
+  - [x] swipe between cards (vertical ListView, all cards up to 8), tap a dot or an edge to page,
+    auto-rotate now an opt-in setting
+  - [x] background plate (2-row, with opacity) and text colour from the wallpaper's dark-text hint
+  - [ ] posted cards' buttons (stored, not drawn yet)
+  - [ ] "Preview cards" and date/time format settings
 - [ ] **M3 Listener**: NotificationListenerService for timers (Google Clock, Samsung Clock), now playing,
   parcels, boarding passes/flights; Chronometer countdowns; earbuds battery.
 - [ ] **M4 House**: Google Home/Nest speaker timers (googlehome/) and house-wide now playing over Cast;

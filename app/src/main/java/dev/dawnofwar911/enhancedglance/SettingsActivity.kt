@@ -1,5 +1,6 @@
 /*
- * Copyright (C) 2026 dawnofwar911
+ * Copyright (c) 2024, Lawnchair
+ * Copyright (c) 2026 dawnofwar911 (Origami / Enhanced Glance changes)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,29 +17,86 @@
 
 package dev.dawnofwar911.enhancedglance
 
+import android.Manifest
 import android.appwidget.AppWidgetManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.datastore.preferences.core.Preferences
+import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
+import dev.dawnofwar911.enhancedglance.prefs.get
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceApi
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCardStore
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceFootballTeams
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceLocation
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceNet
+import dev.dawnofwar911.enhancedglance.smartspace.glance.PermissionRequestActivity
+import dev.dawnofwar911.enhancedglance.smartspace.provider.NextAlarmProvider
+import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
-/** Settings home. Scaffold: explains the widget and offers to pin it (works in One UI too). */
+/**
+ * At a Glance settings, mirroring Origami's (SmartspacePreferences / LawnchairSmartspaceSettings)
+ * for the sources ported so far, plus what a widget needs: permissions, rotation, text colour.
+ */
 class SettingsActivity : ComponentActivity() {
+
+    /** Bumped on resume so permission rows re-read their state. */
+    private val resumed = MutableStateFlow(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -46,10 +104,12 @@ class SettingsActivity : ComponentActivity() {
             val scheme = if (isSystemInDarkTheme()) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
             MaterialTheme(colorScheme = scheme) {
                 Surface(Modifier.fillMaxSize()) {
-                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Text("Enhanced Glance", style = MaterialTheme.typography.headlineMedium)
-                        Text("Add the widget from your launcher's widget list, or tap below. Make it taller for the bold two-row style.")
-                        Button(onClick = { pinWidget() }) { Text("Add to home screen") }
+                    val tick by resumed.collectAsState()
+                    var page by remember { mutableStateOf(Page.MAIN) }
+                    BackHandler(enabled = page != Page.MAIN) { page = Page.MAIN }
+                    when (page) {
+                        Page.MAIN -> MainScreen(tick, onPinWidget = ::pinWidget, onFootballTeams = { page = Page.FOOTBALL })
+                        Page.FOOTBALL -> FootballTeamsScreen()
                     }
                 }
             }
@@ -58,7 +118,10 @@ class SettingsActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        GlanceWidgetProvider.updateAll(this)
+        resumed.value++
+        // In front, Android always gives the location: keep it for rain and weather in the background.
+        runBlocking { runCatching { GlanceLocation.remember(this@SettingsActivity) } }
+        GlanceWidgetProvider.requestRefresh(this)
     }
 
     private fun pinWidget() {
@@ -67,4 +130,444 @@ class SettingsActivity : ComponentActivity() {
             manager.requestPinAppWidget(ComponentName(this, GlanceWidgetProvider::class.java), null, null)
         }
     }
+
+    private enum class Page { MAIN, FOOTBALL }
+
+    companion object {
+        const val EXTRA_PERMISSIONS = "permissions"
+    }
+}
+
+@Composable
+private fun prefsState(): Preferences? {
+    val context = LocalContext.current
+    val flow = remember { GlancePrefs.get(context).data }
+    return flow.collectAsState(initial = null).value
+}
+
+private fun <T> setPref(context: Context, pref: GlancePrefs.Pref<T>, value: T) {
+    runBlocking { GlancePrefs.get(context).set(pref, value) }
+    GlanceWidgetProvider.requestRefresh(context)
+}
+
+@Composable
+private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = prefsState() ?: return
+    val sources = remember { SmartspaceProvider(context).dataSources }
+    Column(
+        Modifier
+            .safeDrawingPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 16.dp),
+    ) {
+        Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.settings_intro))
+            Button(onClick = onPinWidget) { Text(stringResource(R.string.settings_add_widget)) }
+        }
+
+        PermissionsSection(tick)
+
+        Heading(stringResource(R.string.what_to_show))
+        sources.filter { it.isAvailable }.forEach { source ->
+            SwitchRow(stringResource(source.providerName), checked = prefs[source.enabledPref]) {
+                setPref(context, source.enabledPref, it)
+            }
+            if (source is NextAlarmProvider && prefs[GlancePrefs.nextAlarm]) AlarmAppRow(prefs)
+            if (source.enabledPref === GlancePrefs.football && prefs[GlancePrefs.football]) {
+                val teams = GlanceFootballTeams.decode(
+                    prefs[GlancePrefs.footballTeams],
+                    prefs[GlancePrefs.footballTeamId],
+                    prefs[GlancePrefs.footballLeague],
+                )
+                ClickRow(
+                    stringResource(R.string.glance_football_teams),
+                    teams.joinToString(", ") { it.label }.ifEmpty { stringResource(R.string.glance_football_teams_none) },
+                    onClick = onFootballTeams,
+                )
+            }
+        }
+        SwitchRow(
+            stringResource(R.string.smartspace_single_line),
+            stringResource(R.string.smartspace_single_line_description),
+            checked = prefs[GlancePrefs.singleLine],
+        ) { setPref(context, GlancePrefs.singleLine, it) }
+
+        LookSection(prefs)
+        ApiSection()
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun PermissionsSection(@Suppress("UNUSED_PARAMETER") tick: Int) {
+    val context = LocalContext.current
+    fun granted(permission: String) =
+        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    val calendar = granted(Manifest.permission.READ_CALENDAR)
+    val location = granted(Manifest.permission.ACCESS_COARSE_LOCATION)
+    val background = granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+    Heading(stringResource(R.string.settings_permissions))
+    PermissionRow(
+        stringResource(R.string.smartspace_calendar_permission_title),
+        stringResource(R.string.settings_permission_calendar),
+        calendar,
+        Manifest.permission.READ_CALENDAR,
+    )
+    PermissionRow(
+        stringResource(R.string.settings_permission_location_title),
+        stringResource(R.string.settings_permission_location),
+        location,
+        Manifest.permission.ACCESS_COARSE_LOCATION,
+    )
+    if (location) {
+        PermissionRow(
+            stringResource(R.string.settings_permission_background_title),
+            stringResource(R.string.settings_permission_background),
+            background,
+            Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+        )
+    }
+}
+
+@Composable
+private fun PermissionRow(title: String, description: String, granted: Boolean, permission: String) {
+    val context = LocalContext.current
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = { Text(if (granted) stringResource(R.string.settings_permission_granted) else description) },
+        trailingContent = {
+            if (!granted) {
+                FilledTonalButton(onClick = { context.startActivity(PermissionRequestActivity.intent(context, permission)) }) {
+                    Text(stringResource(R.string.settings_permission_allow))
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun AlarmAppRow(prefs: Preferences) {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    val current = prefs[GlancePrefs.alarmApp]
+    val label = NextAlarmProvider.APPS.firstOrNull { it.first == current }?.second ?: R.string.glance_alarm_app_any
+    ClickRow(stringResource(R.string.glance_alarm_app), stringResource(label), indent = true) { open = true }
+    if (open) {
+        ChoiceDialog(
+            title = stringResource(R.string.glance_alarm_app),
+            options = NextAlarmProvider.APPS.map { it.first to stringResource(it.second) },
+            selected = current,
+            onDismiss = { open = false },
+        ) {
+            setPref(context, GlancePrefs.alarmApp, it)
+            open = false
+        }
+    }
+}
+
+@Composable
+private fun LookSection(prefs: Preferences) {
+    val context = LocalContext.current
+    Heading(stringResource(R.string.settings_look))
+    SwitchRow(
+        stringResource(R.string.glance_bold_plate),
+        stringResource(R.string.glance_bold_plate_description),
+        checked = prefs[GlancePrefs.boldPlate],
+    ) { setPref(context, GlancePrefs.boldPlate, it) }
+    if (prefs[GlancePrefs.boldPlate]) {
+        SliderRow(
+            stringResource(R.string.settings_plate_opacity),
+            prefs[GlancePrefs.plateOpacity],
+            10..90,
+            { "$it%" },
+        ) { setPref(context, GlancePrefs.plateOpacity, it) }
+    }
+    SwitchRow(
+        stringResource(R.string.settings_rotate),
+        stringResource(R.string.settings_rotate_description),
+        checked = prefs[GlancePrefs.autoRotate],
+    ) { setPref(context, GlancePrefs.autoRotate, it) }
+    if (prefs[GlancePrefs.autoRotate]) {
+        SliderRow(
+            stringResource(R.string.settings_rotate_interval),
+            prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30),
+            3..30,
+            { context.getString(R.string.settings_rotate_seconds, it) },
+        ) { setPref(context, GlancePrefs.rotateSeconds, it) }
+    }
+    var colourOpen by remember { mutableStateOf(false) }
+    val colours = listOf(
+        "auto" to stringResource(R.string.settings_text_auto),
+        "light" to stringResource(R.string.settings_text_light),
+        "dark" to stringResource(R.string.settings_text_dark),
+    )
+    val colour = prefs[GlancePrefs.textColor]
+    ClickRow(stringResource(R.string.settings_text_colour), colours.firstOrNull { it.first == colour }?.second ?: colours[0].second) {
+        colourOpen = true
+    }
+    if (colourOpen) {
+        ChoiceDialog(stringResource(R.string.settings_text_colour), colours, colour, { colourOpen = false }) {
+            setPref(context, GlancePrefs.textColor, it)
+            colourOpen = false
+        }
+    }
+}
+
+/** Origami's GlanceApiPreferences, without the setup guide and copied examples. */
+@Composable
+private fun ApiSection() {
+    val context = LocalContext.current
+    val store = remember { GlanceCardStore.get(context) }
+    val allow by store.allowOpen.collectAsState()
+    val key by store.key.collectAsState()
+    val cards by store.cards.collectAsState()
+    var confirmNewKey by remember { mutableStateOf(false) }
+    Heading(stringResource(R.string.glance_api_heading))
+    SwitchRow(stringResource(R.string.glance_api_allow), stringResource(R.string.glance_api_allow_description), allow) {
+        store.setAllowOpen(it)
+    }
+    ClickRow(stringResource(R.string.glance_api_key), stringResource(R.string.glance_api_key_description, key)) {
+        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("key", key))
+    }
+    ClickRow(stringResource(R.string.glance_api_new_key), stringResource(R.string.glance_api_new_key_description)) {
+        confirmNewKey = true
+    }
+    ClickRow(stringResource(R.string.glance_api_test), stringResource(R.string.glance_api_test_description)) {
+        val now = System.currentTimeMillis()
+        store.post(
+            GlanceApi.Card(
+                id = "test",
+                title = context.getString(R.string.glance_api_test_title),
+                subtitle = context.getString(R.string.glance_api_test_subtitle),
+                icon = "info",
+                score = GlanceApi.SCORE_HIGH,
+                expiresAt = now + 60_000L,
+                tapUri = null,
+                postedAt = now,
+            ),
+        )
+        GlanceWidgetProvider.requestUpdate(context)
+    }
+    ClickRow(
+        stringResource(R.string.glance_api_clear),
+        context.resources.getQuantityString(R.plurals.glance_api_clear_description, cards.size, cards.size),
+    ) {
+        store.clear()
+        GlanceWidgetProvider.requestUpdate(context)
+    }
+    Text(
+        stringResource(R.string.settings_api_actions),
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+    if (confirmNewKey) {
+        AlertDialog(
+            onDismissRequest = { confirmNewKey = false },
+            text = { Text(stringResource(R.string.glance_api_new_key_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.regenerateKey()
+                    confirmNewKey = false
+                }) { Text(stringResource(R.string.glance_api_new_key)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmNewKey = false }) { Text(stringResource(android.R.string.cancel)) } },
+        )
+    }
+}
+
+/** Origami's football teams picker, simplified: your teams in order, and ESPN search to add more. */
+@Composable
+private fun FootballTeamsScreen() {
+    val context = LocalContext.current
+    val prefs = prefsState() ?: return
+    val teams = GlanceFootballTeams.decode(
+        prefs[GlancePrefs.footballTeams],
+        prefs[GlancePrefs.footballTeamId],
+        prefs[GlancePrefs.footballLeague],
+    )
+    fun save(list: List<GlanceFootballTeams.Team>) = setPref(context, GlancePrefs.footballTeams, GlanceFootballTeams.encode(list))
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<GlanceFootballTeams.Team>>(emptyList()) }
+    var error by remember { mutableStateOf(false) }
+    var searched by remember { mutableIntStateOf(0) }
+    Column(
+        Modifier
+            .safeDrawingPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 16.dp),
+    ) {
+        Text(
+            stringResource(R.string.glance_football_teams),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
+        Heading(stringResource(R.string.glance_football_your_teams))
+        if (teams.isEmpty()) {
+            Text(stringResource(R.string.glance_football_no_teams), modifier = Modifier.padding(horizontal = 16.dp))
+        }
+        teams.forEachIndexed { index, team ->
+            ListItem(
+                headlineContent = { Text(team.label) },
+                supportingContent = {
+                    Text(
+                        stringResource(
+                            R.string.glance_football_card_name,
+                            team.name,
+                            stringResource(if (team.national) R.string.glance_football_national else R.string.glance_football_club),
+                        ),
+                    )
+                },
+                trailingContent = {
+                    Row {
+                        TextButton(enabled = index > 0, onClick = {
+                            save(teams.toMutableList().apply { add(index - 1, removeAt(index)) })
+                        }) { Text("↑") }
+                        TextButton(enabled = index < teams.size - 1, onClick = {
+                            save(teams.toMutableList().apply { add(index + 1, removeAt(index)) })
+                        }) { Text("↓") }
+                        TextButton(onClick = { save(teams.filterIndexed { i, _ -> i != index }) }) {
+                            Text(stringResource(R.string.glance_football_remove))
+                        }
+                    }
+                },
+            )
+        }
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = { Text(stringResource(R.string.glance_football_search)) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(enabled = query.isNotBlank(), onClick = {
+                val q = query
+                scope.launch {
+                    error = false
+                    results = try {
+                        searchTeams(context, q)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        error = true
+                        emptyList()
+                    }
+                    searched++
+                }
+            }) { Text(stringResource(R.string.settings_search)) }
+        }
+        if (error) Text(stringResource(R.string.glance_football_error), modifier = Modifier.padding(16.dp))
+        if (!error && searched > 0 && results.isEmpty()) {
+            Text(stringResource(R.string.glance_football_no_results), modifier = Modifier.padding(16.dp))
+        }
+        results.forEach { team ->
+            val following = teams.any { it.espnId == team.espnId }
+            ListItem(
+                headlineContent = { Text(team.name) },
+                supportingContent = {
+                    Text(team.subtitle ?: stringResource(if (team.national) R.string.glance_football_national else R.string.glance_football_club))
+                },
+                trailingContent = {
+                    TextButton(enabled = !following && teams.size < GlanceFootballTeams.MAX_TEAMS, onClick = {
+                        save(teams + team.copy(subtitle = null))
+                    }) {
+                        Text(stringResource(if (following) R.string.glance_football_added else R.string.glance_football_add))
+                    }
+                },
+            )
+        }
+    }
+}
+
+/** ESPN's v2 search, then v3 when v2 finds nothing or fails (as Origami's picker does). */
+private suspend fun searchTeams(context: Context, query: String): List<GlanceFootballTeams.Team> {
+    val v2 = runCatching {
+        GlanceFootballTeams.parseSearchV2(GlanceNet.get(context, GlanceFootballTeams.searchUrlV2(query), 10 * 60_000L, diskCache = false, staleOk = false))
+    }.getOrNull()
+    if (!v2.isNullOrEmpty()) return v2
+    return GlanceFootballTeams.parseSearchV3(
+        GlanceNet.get(context, GlanceFootballTeams.searchUrlV3(query), 10 * 60_000L, diskCache = false, staleOk = false),
+    )
+}
+
+@Composable
+private fun Heading(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
+    )
+}
+
+@Composable
+private fun SwitchRow(title: String, description: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = if (description != null) { { Text(description) } } else null,
+        trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
+        modifier = Modifier.clickable { onChange(!checked) },
+    )
+}
+
+@Composable
+private fun ClickRow(title: String, description: String? = null, indent: Boolean = false, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = if (description != null) { { Text(description) } } else null,
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .padding(start = if (indent) 16.dp else 0.dp),
+    )
+}
+
+@Composable
+private fun SliderRow(title: String, value: Int, range: IntRange, label: (Int) -> String, onChange: (Int) -> Unit) {
+    var current by remember(value) { mutableStateOf(value.toFloat()) }
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        Text(label(current.toInt()), style = MaterialTheme.typography.bodyMedium)
+        Slider(
+            value = current,
+            onValueChange = { current = it },
+            onValueChangeFinished = { onChange(current.toInt()) },
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            steps = (range.last - range.first - 1).coerceAtLeast(0),
+        )
+    }
+}
+
+@Composable
+private fun ChoiceDialog(
+    title: String,
+    options: List<Pair<String, String>>,
+    selected: String,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                options.forEach { (value, label) ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .selectable(selected = value == selected, onClick = { onSelect(value) })
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = value == selected, onClick = { onSelect(value) })
+                        Text(label)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+    )
 }

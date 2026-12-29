@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: the swipeable widget. The cards are items of a ListView, each exactly as tall
+     as the widget (set at runtime), so a vertical swipe moves card by card; widgets can't page
+     sideways. Narrow strips at the left and right edges page back / forward on a tap. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/glance_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/glance_plate"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/glance_plate"
+        android:visibility="gone" />
+
+    <ListView
+        android:id="@+id/glance_pages"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:cacheColorHint="@android:color/transparent"
+        android:divider="@null"
+        android:dividerHeight="0dp"
+        android:fadingEdge="none"
+        android:listSelector="@android:color/transparent"
+        android:scrollbars="none" />
+
+    <FrameLayout
+        android:id="@+id/edge_prev"
+        android:layout_width="@dimen/glance_edge_tap"
+        android:layout_height="match_parent"
+        android:layout_gravity="start"
+        android:contentDescription="@string/glance_previous_card" />
+
+    <FrameLayout
+        android:id="@+id/edge_next"
+        android:layout_width="@dimen/glance_edge_tap"
+        android:layout_height="match_parent"
+        android:layout_gravity="end"
+        android:contentDescription="@string/glance_next_card" />
+</FrameLayout>

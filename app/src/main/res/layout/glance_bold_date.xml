@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: one date card in the 2-row Glance's bold layout (Origami's glance_bold_block):
+     the big date, the weather icon and temperature under it. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/card_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="@dimen/glance_bold_plate_padding_horizontal">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextClock
+            android:id="@+id/date"
+            android:format12Hour="@string/date_format_fallback"
+            android:format24Hour="@string/date_format_fallback"
+            style="@style/GlanceBoldHeadline"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/glance_bold_headline_slot" />
+
+        <LinearLayout
+            android:id="@+id/support_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/support_icon"
+                android:layout_width="@dimen/glance_bold_support_icon"
+                android:layout_height="@dimen/glance_bold_support_icon"
+                android:layout_marginEnd="6dp"
+                android:importantForAccessibility="no"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/support"
+                style="@style/GlanceBoldSupport"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/pips"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:layout_marginStart="-4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+            <ImageView
+                android:id="@+id/pip_0"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:padding="4dp"
+                android:scaleType="fitCenter"
+                android:importantForAccessibility="no"
+                android:src="@drawable/glance_pip"
+                android:visibility="gone" />
+            <ImageView
+                android:id="@+id/pip_1"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:padding="4dp"
+                android:scaleType="fitCenter"
+                android:importantForAccessibility="no"
+                android:src="@drawable/glance_pip"
+                android:visibility="gone" />
+            <ImageView
+                android:id="@+id/pip_2"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:padding="4dp"
+                android:scaleType="fitCenter"
+                android:importantForAccessibility="no"
+                android:src="@drawable/glance_pip"
+                android:visibility="gone" />
+            <ImageView
+                android:id="@+id/pip_3"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:padding="4dp"
+                android:scaleType="fitCenter"
+                android:importantForAccessibility="no"
+                android:src="@drawable/glance_pip"
+                android:visibility="gone" />
+            <ImageView
+                android:id="@+id/pip_4"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:padding="4dp"
+                android:scaleType="fitCenter"
+                android:importantForAccessibility="no"
+                android:src="@drawable/glance_pip"
+                android:visibility="gone" />
+            <ImageView
+                android:id="@+id/pip_5"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:padding="4dp"
+                android:scaleType="fitCenter"
+                android:importantForAccessibility="no"
+                android:src="@drawable/glance_pip"
+                android:visibility="gone" />
+            <ImageView
+                android:id="@+id/pip_6"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:padding="4dp"
+                android:scaleType="fitCenter"
+                android:importantForAccessibility="no"
+                android:src="@drawable/glance_pip"
+                android:visibility="gone" />
+            <ImageView
+                android:id="@+id/pip_7"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:padding="4dp"
+                android:scaleType="fitCenter"
+                android:importantForAccessibility="no"
+                android:src="@drawable/glance_pip"
+                android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

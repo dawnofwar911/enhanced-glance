@@ -1,0 +1,108 @@
+/*
+ * Copyright (c) 2024, Lawnchair
+ * Copyright (c) 2026 dawnofwar911 (Origami / Enhanced Glance changes)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package dev.dawnofwar911.enhancedglance.prefs
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.glanceDataStore: DataStore<Preferences> by preferencesDataStore(name = "glance_prefs")
+
+/**
+ * Enhanced Glance: the At a Glance settings, in place of the launcher's PreferenceManager2 /
+ * PreferenceManager. Keys and defaults are Origami's (fold-launcher 16-dev), so a setting means
+ * the same thing in both apps. Settings that exist only here are marked.
+ */
+class GlancePrefs private constructor(context: Context) {
+
+    class Pref<T>(val key: Preferences.Key<T>, val default: T)
+
+    private val store = context.applicationContext.glanceDataStore
+
+    val data: Flow<Preferences> get() = store.data
+
+    suspend fun snapshot(): Preferences = store.data.first()
+
+    fun <T> flow(pref: Pref<T>): Flow<T> = store.data.map { it[pref] }
+
+    suspend fun <T> get(pref: Pref<T>): T = snapshot()[pref]
+
+    suspend fun <T> set(pref: Pref<T>, value: T) {
+        store.edit { it[pref.key] = value }
+    }
+
+    companion object {
+        // Sources ("What to show"), Origami's keys and defaults
+        val batteryStatus = Pref(booleanPreferencesKey("enable_smartspace_battery_status"), true)
+        val calendarEvents = Pref(booleanPreferencesKey("enable_smartspace_calendar_events"), true)
+        val nextAlarm = Pref(booleanPreferencesKey("enable_smartspace_next_alarm"), true)
+        val alarmApp = Pref(stringPreferencesKey("smartspace_alarm_app"), "")
+        val appCards = Pref(booleanPreferencesKey("enable_smartspace_app_cards"), true)
+        val f1 = Pref(booleanPreferencesKey("enable_smartspace_f1"), false)
+        val football = Pref(booleanPreferencesKey("enable_smartspace_football"), false)
+        val footballTeamId = Pref(stringPreferencesKey("smartspace_football_team_id"), "367")
+        val footballLeague = Pref(stringPreferencesKey("smartspace_football_league"), "all")
+        val footballTeams = Pref(stringPreferencesKey("smartspace_football_teams"), "")
+        val rain = Pref(booleanPreferencesKey("enable_smartspace_rain"), true)
+        val flights = Pref(booleanPreferencesKey("enable_smartspace_flights"), true)
+        val singleLine = Pref(booleanPreferencesKey("smartspace_single_line"), true)
+
+        // Origami's opt-in plate behind the 2-row Glance (PreferenceManager.glanceBoldPlate)
+        val boldPlate = Pref(booleanPreferencesKey("pref_foldGlanceBoldPlate"), false)
+
+        // Enhanced Glance only: weather from Open-Meteo (Origami reads Google's At a Glance widget)
+        val weather = Pref(booleanPreferencesKey("enable_smartspace_weather"), true)
+
+        // Enhanced Glance only: how opaque the plate is, in percent
+        val plateOpacity = Pref(intPreferencesKey("glance_plate_opacity"), 35)
+
+        // Enhanced Glance only: whether the cards take turns by themselves. Off by default, as in
+        // Origami: the front card shows and the user swipes for the rest. (A new key, so the old
+        // "rotate every 8 s" default doesn't carry over.)
+        val autoRotate = Pref(booleanPreferencesKey("glance_auto_rotate"), false)
+
+        // Enhanced Glance only: seconds between cards while [autoRotate] is on
+        val rotateSeconds = Pref(intPreferencesKey("glance_rotate_seconds"), 8)
+
+        // Enhanced Glance only: "auto" (from the wallpaper), "light" or "dark" text
+        val textColor = Pref(stringPreferencesKey("glance_text_color"), "auto")
+
+        // Enhanced Glance only: the last coarse location seen while the app was open, "lat,lon"
+        // (rounded to two decimals), for rain and weather when Android won't give one in the background
+        val lastLocation = Pref(stringPreferencesKey("glance_last_location"), "")
+
+        // Enhanced Glance only: the card the ranker last put in front (GlanceRanker hysteresis)
+        val frontCardId = Pref(stringPreferencesKey("glance_front_card_id"), "")
+
+        @Volatile private var instance: GlancePrefs? = null
+
+        fun get(context: Context): GlancePrefs = instance ?: synchronized(this) {
+            instance ?: GlancePrefs(context).also { instance = it }
+        }
+    }
+}
+
+operator fun <T> Preferences.get(pref: GlancePrefs.Pref<T>): T = this[pref.key] ?: pref.default
