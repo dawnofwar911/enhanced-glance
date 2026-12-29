@@ -33,7 +33,7 @@ import android.text.format.DateFormat
 import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
-import android.widget.RemoteCollectionItems
+import android.widget.RemoteViews.RemoteCollectionItems
 import android.widget.RemoteViews
 import androidx.datastore.preferences.core.Preferences
 import dev.dawnofwar911.enhancedglance.R
