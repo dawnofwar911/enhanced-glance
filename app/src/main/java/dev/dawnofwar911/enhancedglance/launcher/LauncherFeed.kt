@@ -17,9 +17,14 @@
 package dev.dawnofwar911.enhancedglance.launcher
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Icon
 import android.os.RemoteCallbackList
 import android.os.RemoteException
 import android.util.Log
+import androidx.annotation.VisibleForTesting
+import androidx.annotation.WorkerThread
 import dev.dawnofwar911.enhancedglance.api.IGlanceListener
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
 import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
@@ -27,7 +32,9 @@ import dev.dawnofwar911.enhancedglance.widget.GlanceScheduler
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.WeakHashMap
 
 /**
  * Launcher mode: the ranked cards of the last render, for launchers instead of (or as well as) the
@@ -58,9 +65,9 @@ object LauncherFeed {
     /** After a render: keep the cards and, when they changed, tell Smartspacer and the listeners. */
     fun publish(context: Context, targets: List<SmartspaceTarget>) {
         val app = context.applicationContext
+        val sig = signatureOf(targets) { iconKey(app, it) }
         val changed = synchronized(this) {
             latest = targets
-            val sig = signatureOf(targets)
             if (sig == signature) {
                 false
             } else {
@@ -74,22 +81,44 @@ object LauncherFeed {
         notifyListeners(generation)
     }
 
-    /** The cards for a launcher, rendering from caches first if this process has none yet. */
+    /**
+     * The cards for a launcher, rendering from caches first if this process has none yet. That
+     * cold render can block for up to [COLD_TIMEOUT_MS], so this is for binder and provider
+     * threads only (the native API, Smartspacer); the main thread uses [targetsAsync].
+     */
+    @WorkerThread
     fun targets(context: Context): List<SmartspaceTarget> {
         latest?.let { return it }
         val app = context.applicationContext
+        return runBlocking(Dispatchers.Default) { coldRender(app) }
+    }
+
+    /**
+     * [targets] without blocking the caller: the cold render (when this process has no cards yet)
+     * runs off the main thread. For taps that arrive on the main thread (GlanceActionReceiver,
+     * GlanceButtonActivity) on a cold start.
+     */
+    suspend fun targetsAsync(context: Context): List<SmartspaceTarget> {
+        latest?.let { return it }
+        val app = context.applicationContext
+        return withContext(Dispatchers.Default) { coldRender(app) }
+    }
+
+    private suspend fun coldRender(app: Context): List<SmartspaceTarget> {
+        latest?.let { return it }
         val cold = try {
-            runBlocking(Dispatchers.Default) {
-                withTimeoutOrNull(COLD_TIMEOUT_MS) { SmartspaceProvider.get(app).collect(network = false).targets }
-            }
+            withTimeoutOrNull(COLD_TIMEOUT_MS) { SmartspaceProvider.get(app).collect(network = false).targets }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Cold render failed", e)
             null
         }
+        val sig = cold?.let { c -> signatureOf(c) { iconKey(app, it) } }
         synchronized(this) {
             if (latest == null && cold != null) {
                 latest = cold
-                signature = signatureOf(cold)
+                signature = sig
                 generation++
             }
         }
@@ -136,22 +165,68 @@ object LauncherFeed {
         }
     }
 
-    /** What a launcher would draw: a change in anything here is worth a redraw there. */
-    private fun signatureOf(targets: List<SmartspaceTarget>): String = buildString {
+    /**
+     * What a launcher would draw: a change in anything here is worth a redraw there. Covers the
+     * text, every icon and bold visual by what it shows ([iconKey]: a new weather icon at the same
+     * temperature, album art replacing the placeholder), and each button's label, url, confirm and
+     * what it presses. Pure (icons are read through [iconOf]) so it can be unit tested.
+     */
+    @VisibleForTesting
+    internal fun signatureOf(targets: List<SmartspaceTarget>, iconOf: (Icon) -> String): String = buildString {
+        fun icon(i: Icon?) = append(i?.let(iconOf) ?: "-").append('|')
         targets.forEach { t ->
             append(t.id).append('|').append(t.featureType.ordinal).append('|')
             t.headerAction?.let { h ->
                 append(h.id).append('|').append(h.title).append('|').append(h.subtitle).append('|')
-                append(h.icon != null).append('|').append(h.contentDescription).append('|')
+                icon(h.icon)
+                append(h.contentDescription).append('|')
             }
-            t.baseAction?.let { b -> append(b.id).append('|').append(b.title).append('|').append(b.subtitle).append('|') }
+            t.baseAction?.let { b ->
+                append(b.id).append('|').append(b.title).append('|').append(b.subtitle).append('|')
+                icon(b.icon)
+                append(b.contentDescription).append('|')
+            }
             t.bold?.let { b ->
                 append(b.eyebrow).append('|').append(b.headline).append('|').append(b.support).append('|')
                 append(b.progress).append('|').append(b.visuals.size).append('|').append(b.countdownEndsAt).append('|')
                 append(b.progressStartAt).append('|').append(b.progressEndAt).append('|')
+                append(b.visualStyle.name).append('|').append(b.numeric).append('|')
+                b.visuals.forEach { icon(it) }
             }
-            t.glanceButtons.forEach { append(it.label).append('|') }
+            t.glanceButtons.forEach { b ->
+                append(b.label).append('|').append(b.url).append('|').append(b.confirm).append('|')
+                append(b.media).append('|').append(b.cast).append('|').append(b.homeAssistant).append('|')
+            }
             append('\n')
         }
+    }
+
+    // A bitmap icon's content hash, worked out once per Icon object (sources keep one Icon per picture).
+    private val bitmapKeys = WeakHashMap<Icon, String>()
+
+    /**
+     * What [icon] shows: its resource or uri, or for a bitmap (album art, card art, a cached PNG)
+     * a hash of its pixels, so a rebuilt card with the same picture doesn't count as a change.
+     */
+    private fun iconKey(context: Context, icon: Icon): String = when (icon.type) {
+        Icon.TYPE_RESOURCE -> "r:${icon.resPackage}:${icon.resId}"
+        Icon.TYPE_URI, Icon.TYPE_URI_ADAPTIVE_BITMAP -> "u:${icon.uri}"
+        else -> synchronized(bitmapKeys) { bitmapKeys[icon] } ?: bitmapKey(context, icon).also { key ->
+            synchronized(bitmapKeys) { bitmapKeys[icon] = key }
+        }
+    }
+
+    private fun bitmapKey(context: Context, icon: Icon): String = try {
+        val bitmap = (icon.loadDrawable(context) as? BitmapDrawable)?.bitmap
+        if (bitmap == null) {
+            "i:${System.identityHashCode(icon)}"
+        } else {
+            val readable = if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
+            val pixels = IntArray(readable.width * readable.height)
+            readable.getPixels(pixels, 0, readable.width, 0, 0, readable.width, readable.height)
+            "b:${readable.width}x${readable.height}:${pixels.contentHashCode()}"
+        }
+    } catch (e: Exception) {
+        "i:${System.identityHashCode(icon)}"
     }
 }

@@ -25,11 +25,18 @@ import android.net.Uri
 import android.util.Log
 import dev.dawnofwar911.enhancedglance.launcher.GlanceBundles
 import dev.dawnofwar911.enhancedglance.launcher.LauncherFeed
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButton
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButtons
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
 import dev.dawnofwar911.enhancedglance.smartspace.provider.NowPlayingProvider
 import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import dev.dawnofwar911.enhancedglance.smartspace.provider.TorchProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Enhanced Glance: taps that run code rather than open something. Origami gives such cards an
@@ -41,12 +48,31 @@ class GlanceActionReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext
+        if (intent.getStringExtra(EXTRA_CODE) == CODE_BUTTON) {
+            // Finding the button may need a cold render (up to 4 s) when the process was gone:
+            // never on the main thread. goAsync keeps the broadcast alive while it runs.
+            val pending = goAsync()
+            scope.launch {
+                try {
+                    withTimeoutOrNull(ASYNC_TIMEOUT_MS) {
+                        val button = findButton(app, intent) ?: return@withTimeoutOrNull
+                        // GlanceButtons.press runs on the main thread.
+                        withContext(Dispatchers.Main) { GlanceButtons.press(app, button) }
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Glance button failed", e)
+                } finally {
+                    GlanceWidgetProvider.requestUpdate(app)
+                    pending.finish()
+                }
+            }
+            return
+        }
         val provider = SmartspaceProvider.get(app)
         try {
             when (intent.getStringExtra(EXTRA_CODE)) {
                 CODE_TORCH_OFF -> provider.source<TorchProvider>()?.turnOff()
                 CODE_MEDIA_TOGGLE -> provider.source<NowPlayingProvider>()?.toggle()
-                CODE_BUTTON -> pressButton(app, intent)
             }
         } catch (e: Exception) {
             Log.w(TAG, "Glance action failed", e)
@@ -59,20 +85,20 @@ class GlanceActionReceiver : BroadcastReceiver() {
      * card, Cast or Home Assistant or the phone's own session; a posted card's button). It is
      * pressed here, so no activity opens over the home screen. Found by the card's id and the
      * button's stable id (GlanceBundles.buttonIds), so a re-rank can't press another card's button.
+     * A button that asks first never gets here (see [buttonPending]); never press one unasked.
      */
-    private fun pressButton(context: Context, intent: Intent) {
-        val targetId = intent.getStringExtra(EXTRA_TARGET) ?: return
-        val buttonId = intent.getStringExtra(EXTRA_BUTTON) ?: return
-        val target = LauncherFeed.targets(context).firstOrNull { it.id == targetId } ?: return
-        val index = GlanceBundles.buttonIds(target.glanceButtons).indexOf(buttonId)
-        val button = target.glanceButtons.getOrNull(index) ?: return
-        // A button that asks first never gets here (see [buttonPending]); never press one unasked.
-        if (button.confirm) return
-        GlanceButtons.press(context, button)
+    private suspend fun findButton(context: Context, intent: Intent): GlanceButton? {
+        val targetId = intent.getStringExtra(EXTRA_TARGET) ?: return null
+        val buttonId = intent.getStringExtra(EXTRA_BUTTON) ?: return null
+        val target = LauncherFeed.targetsAsync(context).firstOrNull { it.id == targetId } ?: return null
+        return GlanceBundles.findButton(target, buttonId)?.takeUnless { it.confirm }
     }
 
     companion object {
         private const val TAG = "GlanceAction"
+        /** Under the 10 s a foreground broadcast may take. */
+        private const val ASYNC_TIMEOUT_MS = 8_000L
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         private const val EXTRA_TARGET = "target"
         private const val EXTRA_BUTTON = "button"
         const val CODE_BUTTON = "button"
@@ -84,7 +110,7 @@ class GlanceActionReceiver : BroadcastReceiver() {
         fun buttonPending(context: Context, target: SmartspaceTarget, index: Int): PendingIntent {
             val button = target.glanceButtons.getOrNull(index)
             val buttonId = GlanceBundles.buttonIds(target.glanceButtons).getOrNull(index)
-            if (button == null || buttonId == null || button.confirm) return GlanceButtonActivity.pending(context, target.id, index)
+            if (button == null || buttonId == null || button.confirm) return GlanceButtonActivity.pending(context, target.id, buttonId.orEmpty())
             return PendingIntent.getBroadcast(
                 context,
                 ("${target.id}/$buttonId".hashCode()) and 0x7fffffff,

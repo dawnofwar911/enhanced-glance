@@ -105,6 +105,10 @@ object GlanceBundles {
      * Cast: "button.cast.play|pause|next"; Home Assistant: "button.ha.<service>"; the phone's own
      * media session: "button.media.play|pause|next".
      */
+    /** The button of [target] whose stable id ([buttonIds]) is [buttonId], or null when it is gone. */
+    fun findButton(target: SmartspaceTarget, buttonId: String): GlanceButton? =
+        target.glanceButtons.getOrNull(buttonIds(target.glanceButtons).indexOf(buttonId))
+
     fun buttonIds(buttons: List<GlanceButton>): List<String> {
         val seen = HashSet<String>()
         return buttons.mapIndexed { i, b ->
@@ -144,7 +148,7 @@ object GlanceBundles {
                             // Assistant): no url, pressed inside Enhanced Glance
                             putBoolean(KEY_HOUSE, b.media != null || b.cast != null || b.homeAssistant != null)
                             // Opens Enhanced Glance's own confirm (when asked for) and presses it
-                            putParcelable(KEY_PENDING_INTENT, GlanceButtonActivity.pending(context, t.id, i))
+                            putParcelable(KEY_PENDING_INTENT, GlanceButtonActivity.pending(context, t.id, ids[i]))
                         }
                     },
                 ),

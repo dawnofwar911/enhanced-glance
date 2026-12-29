@@ -37,6 +37,7 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.datastore.preferences.core.Preferences
 import dev.dawnofwar911.enhancedglance.R
+import dev.dawnofwar911.enhancedglance.launcher.GlanceBundles
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
@@ -461,6 +462,7 @@ object GlanceRenderer {
      */
     private fun bindButtons(context: Context, views: RemoteViews, target: SmartspaceTarget, colors: Colors, taps: Taps) {
         val buttons = target.glanceButtons.take(2)
+        val buttonIds = GlanceBundles.buttonIds(target.glanceButtons)
         views.setViewVisibility(R.id.buttons, if (buttons.isNotEmpty()) View.VISIBLE else View.GONE)
         BUTTONS.forEachIndexed { i, id ->
             val button = buttons.getOrNull(i)
@@ -470,7 +472,7 @@ object GlanceRenderer {
             views.setTextColor(id, colors.primary)
             views.setInt(id, "setBackgroundResource", if (colors.darkText) R.drawable.glance_button_pill_dark else R.drawable.glance_button_pill)
             if (taps == Taps.STACK) {
-                views.setOnClickFillInIntent(id, GlanceButtonActivity.buttonFillIn(target.id, i))
+                views.setOnClickFillInIntent(id, GlanceButtonActivity.buttonFillIn(target.id, buttonIds[i]))
             } else {
                 views.setOnClickPendingIntent(id, GlanceActionReceiver.buttonPending(context, target, i))
             }
