@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: the optional plate behind the 2-row Glance (Origami's glance bold plate);
+     recoloured and faded at runtime. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFFFFFFF" />
+    <corners android:radius="@dimen/glance_bold_plate_corner" />
+</shape>

@@ -1,5 +1,6 @@
 /*
- * Copyright (C) 2026 dawnofwar911
+ * Copyright (c) 2024, Lawnchair
+ * Copyright (c) 2026 dawnofwar911 (Origami / Enhanced Glance changes)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,24 +15,23 @@
  * limitations under the License.
  */
 
-package dev.dawnofwar911.enhancedglance.engine
+package dev.dawnofwar911.enhancedglance.smartspace.model
 
 import android.app.PendingIntent
+import android.content.Intent
+import android.graphics.drawable.Icon
+import android.os.Bundle
 
-/**
- * One thing At a Glance could show. The ranker picks the highest [priority] that is still live;
- * this mirrors the launcher's SmartspaceTarget closely enough that its providers port over 1:1.
- */
-data class GlanceCard(
+data class SmartspaceAction(
     val id: String,
+    val icon: Icon? = null,
     val title: CharSequence,
     val subtitle: CharSequence? = null,
-    val priority: Int = 0,
-    val expiresAtMillis: Long = Long.MAX_VALUE,
-    val tapAction: PendingIntent? = null,
+    val contentDescription: CharSequence? = null,
+    val pendingIntent: PendingIntent? = null,
+    val intent: Intent? = null,
+    val onClick: Runnable? = null,
+    val extras: Bundle? = null,
 )
 
-/** A source of cards. Providers from the launcher (alarm, calendar, rain, timers...) implement this. */
-fun interface GlanceSource {
-    fun cards(nowMillis: Long): List<GlanceCard>
-}
+val SmartspaceAction?.hasIntent get() = this != null && (intent != null || pendingIntent != null || onClick != null)
