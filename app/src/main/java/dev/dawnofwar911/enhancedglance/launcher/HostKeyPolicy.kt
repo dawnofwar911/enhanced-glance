@@ -17,6 +17,7 @@
 package dev.dawnofwar911.enhancedglance.launcher
 
 import java.util.Locale
+import dev.dawnofwar911.core.protocol.Packages
 
 /**
  * set_host_key (docs/LAUNCHER_API.md, section 11): who may hand Enhanced Glance a GLANCE_POST key.
@@ -28,7 +29,7 @@ import java.util.Locale
 object HostKeyPolicy {
 
     /** Origami's package (the "fold" flavour of dawnofwar911/origami). */
-    const val ORIGAMI_PACKAGE = "dev.dawnofwar911.foldlauncher"
+    const val ORIGAMI_PACKAGE = Packages.ORIGAMI
 
     /**
      * Origami's current signing certificate: `origami-release` (alias `origami`, CN=Origami,

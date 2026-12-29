@@ -90,7 +90,9 @@ launcher, the request still works at runtime). Without it, `bindService` throws
 
 Copy both files **unchanged, same package** into the launcher (`src/main/aidl/dev/dawnofwar911/enhancedglance/api/`)
 and enable `buildFeatures { aidl = true }`. The interface descriptor and the explicit transaction
-codes are the contract.
+codes are the contract. Both files are also published in
+[origami-core](https://github.com/dawnofwar911/origami-core) (`core-protocol`), which Enhanced Glance
+and Origami build against.
 
 `IGlanceProvider.aidl`:
 
