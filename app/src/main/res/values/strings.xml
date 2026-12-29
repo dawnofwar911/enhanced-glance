@@ -27,6 +27,8 @@
     <string name="settings_permission_background_title">Location all the time (optional)</string>
     <string name="settings_permission_background">Lets rain and weather follow you while the app is closed. Without it they use where you last opened the app.</string>
     <string name="settings_permission_notifications">Timers, now playing, Wallet passes and parcels come from notifications. Turn on Enhanced Glance in the list.</string>
+    <string name="settings_permission_contacts_title">Contacts</string>
+    <string name="settings_permission_contacts">Birthdays from your contacts</string>
     <string name="settings_permission_nearby_title">Nearby devices</string>
     <string name="settings_permission_nearby">Shows your earbuds\' battery when they connect</string>
     <string name="settings_permission_granted">Allowed</string>
@@ -61,4 +63,8 @@
     <string name="launcher_smartspacer_weather_description">The current weather beside the date, from Enhanced Glance.</string>
     <string name="launcher_api_permission_label">Read your Enhanced Glance cards</string>
     <string name="launcher_api_permission_description">Lets the app show your Enhanced Glance cards (events, alarms, weather, scores) in its own At a Glance.</string>
+
+    <!-- Origami's onboarding card, reworded for a widget -->
+    <string name="onboarding_welcome">Welcome to Enhanced Glance</string>
+    <string name="onboarding_open_settings_subtitle">Tap to choose what it shows</string>
 </resources>

@@ -95,6 +95,8 @@ class GlancePrefs private constructor(context: Context) {
         val leaveByBufferMinutes = Pref(intPreferencesKey("smartspace_leave_by_buffer_minutes"), 10)
         val leaveByMode = Pref(stringPreferencesKey("smartspace_leave_by_mode"), "driving")
         val onboarding = Pref(booleanPreferencesKey("enable_smartspace_onboarding"), true)
+        // OnboardingProvider.PREF_HAS_OPENED_SETTINGS
+        val hasOpenedSettings = Pref(booleanPreferencesKey("pref_hasOpenedSettings"), false)
         val showDate = Pref(booleanPreferencesKey("smartspace_show_date"), true)
         val showTime = Pref(booleanPreferencesKey("smartspace_show_time"), false)
         val timeFormat = Pref(stringPreferencesKey("smartspace_time_format"), "system")

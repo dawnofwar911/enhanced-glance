@@ -8,6 +8,11 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Earbuds battery (Origami's HeadphoneBatteryProvider): off until turned on, then asked for -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Birthdays (Origami's BirthdayProvider): off until turned on -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Google Home speaker timers and Cast now playing on the home Wi-Fi -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <!-- The open cards API (GLANCE_POST), as in Origami: apps holding this permission post through
          GlancePostReceiver; Tasker / Home Assistant use the open receiver with the user's key. -->
@@ -57,6 +62,12 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
+            android:name=".smartspace.glance.googlehome.GoogleHomeSignInActivity"
+            android:exported="false"
+            android:label="@string/google_home_speakers"
+            android:theme="@android:style/Theme.Material.DayNight" />
 
         <!-- Taps inside the swipeable widget's list (one template for every card), passed on -->
         <activity
