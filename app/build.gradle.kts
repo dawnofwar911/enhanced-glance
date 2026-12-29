@@ -52,6 +52,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        aidl = true // launcher mode: IGlanceProvider (docs/LAUNCHER_API.md)
     }
 
     compileOptions {
@@ -73,4 +74,5 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.smartspacer.sdk.plugin)
 }
