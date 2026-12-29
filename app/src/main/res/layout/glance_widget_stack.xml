@@ -1,8 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Enhanced Glance: the "Stack swipe" widget (Settings > Look > Widget paging). A StackView of
-     full cards, one card per vertical swipe. StackView draws every card at 90% of the widget and
-     keeps the next ones visible behind the front card (AOSP StackView, PERSPECTIVE_SHIFT_FACTOR 0.1,
-     docs/PLAN.md), so each card carries its own opaque plate (glance_stack_item.xml). -->
+     full cards, one card per vertical swipe, laid out so it looks like one normal card (text on
+     the wallpaper, or on the plate setting's plate) and only the swipe shows it is a stack.
+
+     AOSP StackView (android17-release; docs/PLAN.md, "Stack swipe") draws its front card at 90% of
+     its own size, at its bottom left (PERSPECTIVE_SHIFT_FACTOR 0.1, transformViewAtIndex), inside a
+     frame padded by 4dp (FRAME_PADDING), and the next three cards behind it up and to the right by
+     a "perspective shift". When the cards are narrower than 90% of the stack, that shift becomes
+     the stack's width less the card's width ("spread the items out", measureChildren). So here:
+     - stack_bleed reaches 4dp past every edge of the widget (the frame padding), so the card
+       inside the front frame lines up with the widget's edges;
+     - the stack is (that height) / 0.9 tall, bottom aligned: the front card fills the height;
+     - the stack is 5 x (that width) wide, and each card is as wide as the widget
+       (GlanceRenderer.stack sets it from the widget's size), so the shift is about 4 widths and
+       the cards behind sit a whole widget or more to the right;
+     - stack_clip is the widget's own bounds and clips all of that, whatever the launcher does:
+       at rest only the front card shows.
+     stack_empty is the stack's empty view: the front card drawn directly, shown whenever the
+     stack has no cards to show (a launcher that draws the widget outside an AppWidgetHostView,
+     e.g. a long-press preview, gets no collection adapter at all). The theme turns StackView's
+     drag highlight and tap outline (resOutColor / clickColor, ?colorPrimary in Material) off. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/glance_root"
     android:layout_width="match_parent"
@@ -17,9 +34,42 @@
         android:src="@drawable/glance_plate"
         android:visibility="gone" />
 
-    <StackView
-        android:id="@+id/glance_stack"
+    <FrameLayout
+        android:id="@+id/stack_empty"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:loopViews="true" />
+        android:visibility="gone" />
+
+    <FrameLayout
+        android:id="@+id/stack_clip"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="true">
+
+        <LinearLayout
+            android:id="@+id/stack_bleed"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_margin="-4dp"
+            android:gravity="bottom"
+            android:orientation="vertical"
+            android:weightSum="0.9">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="horizontal"
+                android:weightSum="0.2">
+
+                <StackView
+                    android:id="@+id/glance_stack"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:loopViews="true"
+                    android:theme="@style/GlanceStackTheme" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
 </FrameLayout>
