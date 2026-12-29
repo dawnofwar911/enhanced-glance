@@ -19,7 +19,6 @@ package dev.dawnofwar911.enhancedglance
 import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,17 +26,23 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -57,10 +62,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -162,108 +166,118 @@ internal fun FootballTeamsScreen() {
         }
     }
 
-    Column(
-        Modifier
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 16.dp),
-    ) {
-        Text(
-            stringResource(R.string.glance_football_teams),
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.padding(horizontal = 24.dp),
-        )
-        if (teams.isEmpty()) {
-            Text(stringResource(R.string.glance_football_no_teams), modifier = Modifier.padding(16.dp))
-        } else {
-            Heading(stringResource(R.string.glance_football_your_teams))
-            teams.forEachIndexed { index, team ->
-                TrackedTeamRow(
-                    team = team,
-                    canMoveUp = index > 0,
-                    canMoveDown = index < teams.lastIndex,
-                    onMove = { delta ->
-                        val list = teams.toMutableList()
-                        val to = (index + delta).coerceIn(0, list.lastIndex)
-                        list.add(to, list.removeAt(index))
-                        save(list)
-                    },
-                    onEdit = { editing = team },
-                    onRemove = { save(teams.filterNot { it.espnId == team.espnId }) },
-                )
-            }
-        }
-
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it.take(60) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            singleLine = true,
-            label = { Text(stringResource(R.string.glance_football_search)) },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    TextButton(onClick = { query = "" }) { Text(stringResource(R.string.glance_football_clear)) }
-                }
-            },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { retry++ }),
-        )
-
-        if (query.trim().length < 2) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Text(
-                    stringResource(R.string.glance_football_browse),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlanceFootballTeams.BROWSE_LEAGUES.forEach { (slug, label) ->
-                        FilterChip(
-                            selected = league == slug,
-                            onClick = { league = if (league == slug) null else slug },
-                            label = { Text(label) },
+    SettingsPage(label = stringResource(R.string.settings_football)) {
+        MainSwitchPreference(
+            label = stringResource(R.string.settings_football_switch),
+            checked = prefs[GlancePrefs.football],
+            onCheckedChange = { setPref(context, GlancePrefs.football, it) },
+        ) {
+            if (teams.isEmpty()) {
+                PreferenceGroupDescription(stringResource(R.string.glance_football_no_teams))
+            } else {
+                PreferenceGroup(heading = stringResource(R.string.glance_football_your_teams)) {
+                    teams.forEachIndexed { index, team ->
+                        TrackedTeamRow(
+                            team = team,
+                            canMoveUp = index > 0,
+                            canMoveDown = index < teams.lastIndex,
+                            onMove = { delta ->
+                                val list = teams.toMutableList()
+                                val to = (index + delta).coerceIn(0, list.lastIndex)
+                                list.add(to, list.removeAt(index))
+                                save(list)
+                            },
+                            onEdit = { editing = team },
+                            onRemove = { save(teams.filterNot { it.espnId == team.espnId }) },
                         )
                     }
                 }
             }
-        }
 
-        when (val r = result) {
-            PickerResult.Idle -> Unit
-            PickerResult.Loading -> Box(
-                Modifier
+            PreferenceGroupHeading(stringResource(R.string.glance_football_add_heading))
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it.take(60) },
+                modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center,
-            ) { CircularProgressIndicator() }
-            PickerResult.Failed -> ListItem(
-                headlineContent = { Text(stringResource(R.string.glance_football_error)) },
-                trailingContent = { TextButton(onClick = { retry++ }) { Text(stringResource(R.string.glance_football_retry)) } },
+                    .padding(horizontal = 16.dp),
+                singleLine = true,
+                shape = MaterialTheme.shapes.large,
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                label = { Text(stringResource(R.string.glance_football_search)) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.glance_football_clear))
+                        }
+                    }
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { retry++ }),
             )
-            is PickerResult.Done -> if (r.teams.isEmpty()) {
-                Text(stringResource(R.string.glance_football_no_results), modifier = Modifier.padding(16.dp))
-            } else {
-                r.teams.forEach { team ->
-                    val tracked = teams.any { it.espnId == team.espnId }
-                    val full = teams.size >= GlanceFootballTeams.MAX_TEAMS
-                    val enabled = tracked || !full
-                    ListItem(
-                        headlineContent = { Text(team.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = subtitleOf(team)?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-                        leadingContent = { Crest(team.logoUrl) },
-                        trailingContent = {
-                            Text(stringResource(if (tracked) R.string.glance_football_added else R.string.glance_football_add))
-                        },
-                        modifier = Modifier.clickable(enabled = enabled) {
-                            if (!tracked && !full) {
-                                save(current() + team.copy(subtitle = null))
-                                if (team.shortName.isBlank()) backfill(team.espnId)
-                            }
-                        },
+
+            if (query.trim().length < 2) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Text(
+                        stringResource(R.string.glance_football_browse),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, bottom = 4.dp),
                     )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GlanceFootballTeams.BROWSE_LEAGUES.forEach { (slug, label) ->
+                            FilterChip(
+                                selected = league == slug,
+                                onClick = { league = if (league == slug) null else slug },
+                                label = { Text(label) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            when (val r = result) {
+                PickerResult.Idle -> Unit
+                PickerResult.Loading -> Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) { CircularProgressIndicator() }
+                PickerResult.Failed -> PreferenceGroup {
+                    PreferenceTemplate(
+                        title = { Text(stringResource(R.string.glance_football_error)) },
+                        endWidget = { TextButton(onClick = { retry++ }) { Text(stringResource(R.string.glance_football_retry)) } },
+                    )
+                }
+                is PickerResult.Done -> if (r.teams.isEmpty()) {
+                    PreferenceGroupDescription(stringResource(R.string.glance_football_no_results))
+                } else {
+                    PreferenceGroup {
+                        r.teams.forEach { team ->
+                            val tracked = teams.any { it.espnId == team.espnId }
+                            val full = teams.size >= GlanceFootballTeams.MAX_TEAMS
+                            PreferenceTemplate(
+                                title = { Text(team.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                description = subtitleOf(team)?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                                startWidget = { Crest(team.logoUrl) },
+                                endWidget = {
+                                    if (tracked) {
+                                        Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.glance_football_added))
+                                    } else {
+                                        Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.glance_football_add))
+                                    }
+                                },
+                                enabled = tracked || !full,
+                                onClick = {
+                                    if (!tracked && !full) {
+                                        save(current() + team.copy(subtitle = null))
+                                        if (team.shortName.isBlank()) backfill(team.espnId)
+                                    }
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -329,34 +343,33 @@ private fun TrackedTeamRow(
     onRemove: () -> Unit,
 ) {
     val type = stringResource(if (team.national) R.string.glance_football_national else R.string.glance_football_club)
-    ListItem(
-        headlineContent = { Text(team.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = {
+    PreferenceTemplate(
+        title = { Text(team.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        description = {
             Text(
                 stringResource(R.string.glance_football_card_name, team.shortName.ifBlank { team.name }, type),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        leadingContent = { Crest(team.logoUrl) },
-        trailingContent = {
+        startWidget = { Crest(team.logoUrl) },
+        endWidget = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GlyphButton("↑", stringResource(R.string.glance_football_move_up), canMoveUp) { onMove(-1) }
-                GlyphButton("↓", stringResource(R.string.glance_football_move_down), canMoveDown) { onMove(1) }
-                GlyphButton("✎", stringResource(R.string.glance_football_edit_short_name), true, onEdit)
-                GlyphButton("✕", stringResource(R.string.glance_football_remove), true, onRemove)
+                TeamButton(Icons.Rounded.ArrowUpward, stringResource(R.string.glance_football_move_up), canMoveUp) { onMove(-1) }
+                TeamButton(Icons.Rounded.ArrowDownward, stringResource(R.string.glance_football_move_down), canMoveDown) { onMove(1) }
+                TeamButton(Icons.Rounded.Edit, stringResource(R.string.glance_football_edit_short_name), true, onEdit)
+                TeamButton(Icons.Rounded.Close, stringResource(R.string.glance_football_remove), true, onRemove)
             }
         },
+        onClick = onEdit,
     )
 }
 
 @Composable
-private fun GlyphButton(glyph: String, description: String, enabled: Boolean, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.semantics { contentDescription = description },
-    ) { Text(glyph) }
+private fun TeamButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(36.dp)) {
+        Icon(icon, contentDescription = description, modifier = Modifier.size(20.dp))
+    }
 }
 
 /** The team's crest from ESPN (cached by GlanceImages, as the football card's are), or a plain disc. */

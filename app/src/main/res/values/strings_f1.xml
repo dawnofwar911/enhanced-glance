@@ -68,7 +68,6 @@
     <string name="f1_source_openf1">via OpenF1</string>
 
     <!-- Settings -->
-    <string name="f1_settings">F1 settings</string>
     <string name="f1_settings_description">Drivers and teams, sessions, cards, alerts</string>
     <string name="f1_follow_heading">Follow</string>
     <string name="f1_follow_drivers">Drivers</string>
@@ -126,7 +125,6 @@
     <string name="f1_preview_stop">Stop the preview</string>
     <!-- "Previewing Abu Dhabi GP on your Glance" -->
     <string name="f1_preview_running">Previewing %1$s on your Glance</string>
-    <string name="f1_preview_needs_f1">Turn on Formula 1 in What to show to preview a race</string>
     <string name="f1_preview_failed">The preview couldn\'t start</string>
 
     <!-- Developer options (Troubleshooting) -->

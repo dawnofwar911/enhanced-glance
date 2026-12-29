@@ -23,15 +23,20 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.rounded.ClearAll
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +53,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceApi
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCardStore
+import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 
 /** The GLANCE_POST guide (docs/GLANCE_API.md, retargeted from Origami's to this app). */
 internal const val GLANCE_API_GUIDE_URL = "https://github.com/dawnofwar911/enhanced-glance/blob/main/docs/GLANCE_API.md"
@@ -91,6 +97,120 @@ data:
 }
 
 /**
+ * The cards API page (Origami's GlanceApiPreferences, aimed at this app with its own key): the
+ * guide, whether open posting is allowed, the key (tap to copy), ready-to-paste examples, a new
+ * key, trusted apps, a test card and clearing posted cards.
+ */
+@Composable
+internal fun ApiPage(onTrustedApps: () -> Unit) {
+    val context = LocalContext.current
+    val store = remember { GlanceCardStore.get(context) }
+    val allow by store.allowOpen.collectAsState()
+    val key by store.key.collectAsState()
+    val cards by store.cards.collectAsState()
+    val trusted by store.trustedPackages.collectAsState()
+    var confirmNewKey by remember { mutableStateOf(false) }
+    val copied = stringResource(R.string.glance_api_key_copied)
+    // Tap a key to copy it; Android 13+ shows its own clipboard confirmation.
+    val copy = { label: String, value: String ->
+        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, value))
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+    }
+    SettingsPage(label = stringResource(R.string.settings_cards_api)) {
+        PreferenceGroup {
+            ClickablePreference(
+                label = stringResource(R.string.glance_api_guide),
+                icon = Icons.AutoMirrored.Rounded.MenuBook,
+                subtitle = stringResource(R.string.glance_api_guide_description),
+            ) { openGlanceApiGuide(context) }
+        }
+        PreferenceGroup(heading = stringResource(R.string.glance_api_heading)) {
+            SwitchPreference(
+                label = stringResource(R.string.glance_api_allow),
+                checked = allow,
+                onCheckedChange = { store.setAllowOpen(it) },
+                icon = Icons.Rounded.LockOpen,
+                description = stringResource(R.string.glance_api_allow_description),
+            )
+            val keyTitle = stringResource(R.string.glance_api_key)
+            ClickablePreference(
+                label = keyTitle,
+                icon = Icons.Rounded.Key,
+                subtitle = stringResource(R.string.glance_api_key_description, key),
+            ) { copy(keyTitle, key) }
+            ClickablePreference(
+                label = stringResource(R.string.glance_api_new_key),
+                icon = Icons.Rounded.Refresh,
+                subtitle = stringResource(R.string.glance_api_new_key_description),
+            ) { confirmNewKey = true }
+            val trustedCount = store.trustedSet(trusted).size
+            ClickablePreference(
+                label = stringResource(R.string.glance_api_trusted_screen),
+                icon = Icons.Rounded.VerifiedUser,
+                subtitle = context.resources.getQuantityString(R.plurals.glance_api_trusted_count, trustedCount, trustedCount),
+                onClick = onTrustedApps,
+            )
+        }
+        PreferenceGroup(heading = stringResource(R.string.settings_group_examples), description = stringResource(R.string.settings_api_actions)) {
+            // Origami's copy-example rows, aimed at this app with this app's own key.
+            val haLabel = stringResource(R.string.glance_api_copy_ha)
+            ClickablePreference(
+                label = haLabel,
+                icon = Icons.Rounded.ContentCopy,
+                subtitle = stringResource(R.string.glance_api_copy_ha_description),
+            ) { copyGlanceApiExample(context, haLabel, GlanceApiExamples.homeAssistant(context.packageName, key)) }
+            val taskerLabel = stringResource(R.string.glance_api_copy_tasker)
+            ClickablePreference(
+                label = taskerLabel,
+                icon = Icons.Rounded.ContentCopy,
+                subtitle = stringResource(R.string.glance_api_copy_tasker_description),
+            ) { copyGlanceApiExample(context, taskerLabel, GlanceApiExamples.tasker(context.packageName, key)) }
+            ClickablePreference(
+                label = stringResource(R.string.glance_api_test),
+                icon = Icons.AutoMirrored.Rounded.Send,
+                subtitle = stringResource(R.string.glance_api_test_description),
+            ) {
+                val now = System.currentTimeMillis()
+                store.post(
+                    GlanceApi.Card(
+                        id = "test",
+                        title = context.getString(R.string.glance_api_test_title),
+                        subtitle = context.getString(R.string.glance_api_test_subtitle),
+                        icon = "info",
+                        score = GlanceApi.SCORE_HIGH,
+                        expiresAt = now + 60_000L,
+                        tapUri = null,
+                        postedAt = now,
+                    ),
+                )
+                GlanceWidgetProvider.requestUpdate(context)
+            }
+            ClickablePreference(
+                label = stringResource(R.string.glance_api_clear),
+                icon = Icons.Rounded.ClearAll,
+                subtitle = context.resources.getQuantityString(R.plurals.glance_api_clear_description, cards.size, cards.size),
+            ) {
+                store.clear()
+                GlanceWidgetProvider.requestUpdate(context)
+            }
+        }
+    }
+    if (confirmNewKey) {
+        AlertDialog(
+            onDismissRequest = { confirmNewKey = false },
+            text = { Text(stringResource(R.string.glance_api_new_key_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.regenerateKey()
+                    confirmNewKey = false
+                }) { Text(stringResource(R.string.glance_api_new_key)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmNewKey = false }) { Text(stringResource(android.R.string.cancel)) } },
+        )
+    }
+}
+
+/**
  * Trusted apps (gap #9): the packages whose GLANCE_POST broadcasts are accepted without the key
  * (Android 14+, sender identity shared), with Revoke and Add.
  */
@@ -102,36 +222,27 @@ internal fun TrustedAppsScreen() {
     var adding by remember { mutableStateOf("") }
     val packages = store.trustedSet(trusted).sorted()
 
-    Column(
-        Modifier
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 16.dp),
-    ) {
-        Text(
-            stringResource(R.string.glance_api_trusted_screen),
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.padding(horizontal = 24.dp),
-        )
-        Heading(stringResource(R.string.glance_api_trusted))
-        Text(
-            stringResource(R.string.glance_api_trusted_screen_description),
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        )
-        if (packages.isEmpty()) {
-            Text(stringResource(R.string.glance_api_trusted_none), modifier = Modifier.padding(16.dp))
-        }
-        packages.forEach { pkg ->
-            ListItem(
-                headlineContent = { Text(labelOf(context, pkg)) },
-                supportingContent = { Text(pkg) },
-                trailingContent = {
-                    TextButton(onClick = { store.setTrustedPackages((packages - pkg).joinToString(", ")) }) {
-                        Text(stringResource(R.string.glance_api_revoke))
-                    }
-                },
-            )
+    SettingsPage(label = stringResource(R.string.glance_api_trusted_screen)) {
+        PreferenceGroup(
+            heading = stringResource(R.string.glance_api_trusted),
+            description = stringResource(R.string.glance_api_trusted_screen_description),
+        ) {
+            if (packages.isEmpty()) {
+                ClickablePreference(label = stringResource(R.string.glance_api_trusted_none), icon = Icons.Rounded.VerifiedUser, onClick = null)
+            }
+            packages.forEach { pkg ->
+                ClickablePreference(
+                    label = labelOf(context, pkg),
+                    icon = Icons.Rounded.Android,
+                    subtitle = pkg,
+                    endWidget = {
+                        TextButton(onClick = { store.setTrustedPackages((packages - pkg).joinToString(", ")) }) {
+                            Text(stringResource(R.string.glance_api_revoke))
+                        }
+                    },
+                    onClick = null,
+                )
+            }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(

@@ -19,25 +19,19 @@
     <string name="weather_storm">Thunderstorm</string>
 
     <!-- Settings -->
-    <string name="settings_intro">Add the widget from your launcher\'s widget list, or tap below. Make it taller for the bold two-row style.</string>
-    <string name="settings_add_widget">Add to home screen</string>
-    <string name="settings_permissions">Permissions</string>
     <string name="settings_permission_calendar">Counts down to your next event</string>
     <string name="settings_permission_location_title">Location</string>
     <string name="settings_permission_location">Approximate location, for rain soon and the weather</string>
     <string name="settings_permission_background_title">Location all the time (optional)</string>
     <string name="settings_permission_background">Lets rain and weather follow you while the app is closed. Without it they use where you last opened the app.</string>
-    <string name="settings_permission_notifications">Timers, now playing, Wallet passes and parcels come from notifications. Turn on Enhanced Glance in the list.</string>
     <string name="settings_permission_contacts_title">Contacts</string>
     <string name="settings_permission_contacts">Birthdays from your contacts</string>
     <string name="settings_permission_nearby_title">Nearby devices</string>
     <string name="settings_permission_nearby">Shows your earbuds\' battery when they connect</string>
-    <string name="settings_permission_granted">Allowed</string>
     <string name="settings_permission_allow">Allow</string>
-    <string name="settings_look">Look</string>
     <string name="settings_plate_opacity">Plate opacity</string>
     <string name="settings_rotate">Rotate cards automatically</string>
-    <string name="settings_rotate_description">Off: the front card shows and you page through the rest (see Widget paging), as in Origami. On: the cards take turns by themselves (Taps paging only).</string>
+    <string name="settings_rotate_description">Off: the front card shows and you page through the rest, as in Origami. On: the cards take turns by themselves.</string>
     <string name="settings_rotate_interval">Next card every</string>
     <string name="settings_rotate_seconds">%1$d s</string>
     <string name="settings_text_colour">Text colour</string>
@@ -74,10 +68,4 @@
     <string name="settings_paging_taps">Taps (left / right third)</string>
     <string name="settings_paging_stack">Stack swipe (swipe up or down)</string>
     <string name="settings_paging_stack_note">Stack swipe looks like one normal card (with your plate setting) and moves one card per swipe up or down. Applies to every Enhanced Glance widget.</string>
-    <string name="settings_home_widgets">Widgets on your home screen</string>
-    <string name="settings_home_widgets_none">None yet. Add Enhanced Glance from your launcher\'s widget list.</string>
-    <string name="settings_home_widgets_line">#%1$d %2$s: %3$s, %4$s</string>
-    <string name="settings_home_widgets_one_row">1-row</string>
-    <string name="settings_home_widgets_two_row">2-row</string>
-    <string name="settings_home_widgets_rotate">rotates every %1$d s</string>
 </resources>

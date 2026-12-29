@@ -36,7 +36,7 @@ import kotlinx.coroutines.flow.map
 
 private val Context.glanceDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "glance_prefs",
-    produceMigrations = { listOf(F1Top3Migration) },
+    produceMigrations = { listOf(F1Top3Migration, SettingsCleanupMigration) },
 )
 
 /**
@@ -76,7 +76,6 @@ class GlancePrefs private constructor(context: Context) {
         val footballTeams = Pref(stringPreferencesKey("smartspace_football_teams"), "")
         val rain = Pref(booleanPreferencesKey("enable_smartspace_rain"), true)
         val flights = Pref(booleanPreferencesKey("enable_smartspace_flights"), true)
-        val singleLine = Pref(booleanPreferencesKey("smartspace_single_line"), true)
 
         // Origami's remaining sources (PreferenceManager2, fold-launcher 16-dev a8d8a44)
         val torch = Pref(booleanPreferencesKey("enable_smartspace_torch"), true)
@@ -99,7 +98,6 @@ class GlancePrefs private constructor(context: Context) {
         val weatherWarningRegion = Pref(stringPreferencesKey("smartspace_weather_warning_region"), "auto")
         val leaveBy = Pref(booleanPreferencesKey("enable_smartspace_leave_by"), true)
         val leaveByBufferMinutes = Pref(intPreferencesKey("smartspace_leave_by_buffer_minutes"), 10)
-        val leaveByMode = Pref(stringPreferencesKey("smartspace_leave_by_mode"), "driving")
         val onboarding = Pref(booleanPreferencesKey("enable_smartspace_onboarding"), true)
         // Enhanced Glance: when "Preview cards" ends (Origami keeps this in memory), epoch millis
         val previewUntil = Pref(longPreferencesKey("glance_preview_until"), 0L)
@@ -182,6 +180,28 @@ private object F1Top3Migration : DataMigration<Preferences> {
         val fields = GlancePrefs.f1LiveFields.key
         prefs[fields]?.let { prefs[fields] = F1LiveField.migrateToTop3(it) }
         prefs[GlancePrefs.f1Top3Migrated] = true
+        return prefs.toPreferences()
+    }
+
+    override suspend fun cleanUp() = Unit
+}
+
+/**
+ * Once: drops the values of settings removed in the settings redesign (docs/SETTINGS.md), so the
+ * defaults the app now always uses apply: "Most important first" (smartspace_single_line; the
+ * ranker now always picks the front card, which was the default) and the leave-by travel mode
+ * (smartspace_leave_by_mode; driving was its only option and nothing read it). Runs while either
+ * key is still stored, so it needs no marker.
+ */
+internal object SettingsCleanupMigration : DataMigration<Preferences> {
+    val REMOVED_KEYS = listOf("smartspace_single_line", "smartspace_leave_by_mode")
+
+    override suspend fun shouldMigrate(currentData: Preferences): Boolean =
+        currentData.asMap().keys.any { it.name in REMOVED_KEYS }
+
+    override suspend fun migrate(currentData: Preferences): Preferences {
+        val prefs = currentData.toMutablePreferences()
+        currentData.asMap().keys.filter { it.name in REMOVED_KEYS }.forEach { prefs -= it }
         return prefs.toPreferences()
     }
 

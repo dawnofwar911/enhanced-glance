@@ -28,7 +28,8 @@ app/
   prefs/GlancePrefs      DataStore with Origami's PreferenceManager2 keys and defaults
   widget/                GlanceRenderer (RemoteViews), GlanceUpdater, GlanceScheduler (alarms + jobs),
                          GlanceRefreshJob (JobService), GlanceWidgetProvider
-  SettingsActivity       Compose settings (Troubleshooting holds the debug report and Developer options)
+  SettingsActivity       Compose settings in Origami's design language: home with a status card and
+                         categories, one page each (docs/SETTINGS.md)
 ```
 
 Each render asks every enabled source for a snapshot: its cards, when they next change by
@@ -71,7 +72,7 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
     it looks like one card. It stays opt-in until it is checked on more launchers.
 - **Paging experiments** (2026-12-29, for testing on the Samsung foldable; tap zones stay the default
   and are unchanged):
-  - **Stack swipe** (Settings → Look → Widget paging → *Stack swipe*; global for every Enhanced
+  - **Stack swipe** (Settings → Appearance → Widget paging → *Stack swipe*; global for every Enhanced
     Glance widget, because a per-widget choice needs a configuration activity per widget): a
     `StackView` (`glance_widget_stack.xml`) of full cards, one card per vertical swipe, filled with
     `RemoteCollectionItems` (no `RemoteViewsService`). Same card renderer and per-card dots
@@ -205,8 +206,9 @@ the launcher's re-apply included, builds a new StackView from setAdapter -> show
 a newly added widget takes, which always drew. The empty view (the front card drawn directly)
 stays as the fallback. A re-apply now shows the first card again rather than the one swiped to.
 
-Settings > Look > "Widgets on your home screen" lists each widget id with its mode (Taps / rotate /
-Stack swipe) and 1-row / 2-row. (It also told the swipe test widget apart until that was removed.)
+The settings home's status card says how many widgets are placed and whether they are drawn one
+row or bold two-row (Appearance > Height says the same). It used to list each widget id with its
+mode, which also told the swipe test widget apart until that was removed.
 
 ### Stack swipe: no swipe at all after 84f6d10 (29 Dec 2026, 18:31)
 
@@ -278,7 +280,7 @@ Launcher mode has two ways in:
   live/finished match with crests, Button for a Now Playing card with Play/Pause/Next) and a weather complication beside the date. Works in Origami's
   and Lawnchair's "Smartspacer" At a Glance mode and any other launcher with Smartspacer support.
   Shows title, subtitle, icon: no bold 2-row layout. Needs the Smartspacer app.
-  Setup: Settings → "Use in other launchers".
+  Setup: Settings → Launcher mode.
 - **Native API** (`launcher/GlanceProviderService`, AIDL from origami-core's `:core-protocol`,
   `core/core-protocol/src/main/aidl/.../api/`): a bound
   service found by the action `dev.dawnofwar911.enhancedglance.action.GLANCE_PROVIDER`, guarded by
@@ -418,7 +420,7 @@ What is still shared (wire values and the launcher contract, not logic) is in [C
       GP"); the ongoing notification reads "Previewing Abu Dhabi GP" with a Replay label and Stop,
       and alerts it fires carry the Replay label too. It ends by itself 45 s after the results
       card appears; Stop on the row or the notification ends it at once.
-    - **Developer options** (Settings > Troubleshooting, collapsed until tapped): the replay at
+    - **Developer options** (Settings > About & troubleshooting, collapsed until tapped): the replay at
       10x / 30x / 60x, Stop, why it failed, and the live tracker's raw status. Nothing
       debug-looking is left on the F1 settings page.
   - [x] Settings keys: Origami's `enable_smartspace_f1` kept (the old provider's only key); new
@@ -442,7 +444,7 @@ What is still shared (wire values and the launcher contract, not logic) is in [C
   and feed (Origami #38, merged `5da017d`; #39, `12c2fbe`, which also deleted Origami's Glance logic,
   parity fixtures and PARITY.md in favour of its `docs/ENHANCED_APPS.md`). The hand-over ran and
   was verified on the test phone. What Enhanced Glance added for it stays (1-row timer countdown keys,
-  trusted apps screen, copy-example rows, the football picker, Troubleshooting > Share debug logs,
+  trusted apps screen, copy-example rows, the football picker, Share debug logs (now in About & troubleshooting),
   the launcher-key relay, since removed). Tidied up afterwards (`eg-tidy`):
   - `import_settings` removed (`SettingsImporter`, `SettingsImportPlan` and their test, the
     `GlancePrefs.importable` list, the debug report's last-import section); LAUNCHER_API.md
@@ -503,8 +505,17 @@ Glance behaviour on its own.
 ### Settings
 - [x] Settings: every Origami At a Glance setting that applies to a widget (sources, alarm app,
   football teams, house now playing + ignored devices, Google Home sign-in, Home Assistant, Preview
-  cards, Octopus, Met Office region, leave-by buffer/mode, date and time, one card at a time, plate,
-  open cards API)
+  cards, Octopus, Met Office region, leave-by buffer, date and time, plate, open cards API)
+- [x] **Settings redesign** (29 Dec 2026, `eg-settings`; docs/SETTINGS.md): Origami's design
+  language (Material 3 Expressive, segmented rows in rounded groups, large collapsing titles, Google
+  Sans Flex, icons and current values on every row, bottom-sheet choices, main switches), a home
+  with a status card (missing permissions with Allow, Add the widget / how the widgets are drawn)
+  and categories (Cards & sources, Appearance, Formula 1, Football, Connections, Cards API,
+  Launcher mode, About & troubleshooting), predictive back between pages, edge-to-edge, two panes
+  on the unfolded Fold. Removed: the onboarding switch (moot once settings open), "Most important
+  first" (always on now), the leave-by travel mode (driving only, unread) and the per-widget id
+  list; `SettingsCleanupMigration` drops the two removed keys once. Accounts (Home Assistant, Google
+  Home, Octopus) moved to Connections.
 
 ### Adapted (a widget can't do it a launcher's way)
 - [x] Notification sources read the app's own NotificationListenerService (Origami: the launcher's,

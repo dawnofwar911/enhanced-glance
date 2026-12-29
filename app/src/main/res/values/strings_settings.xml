@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The settings home and its pages (docs/SETTINGS.md) -->
+<resources>
+    <string name="settings_back">Back</string>
+
+    <!-- Status card -->
+    <string name="settings_status_all_set">All set</string>
+    <plurals name="settings_status_widgets">
+        <item quantity="one">%1$d widget on your home screen · %2$s</item>
+        <item quantity="other">%1$d widgets on your home screen · %2$s</item>
+    </plurals>
+    <string name="settings_status_no_widget">Add the widget</string>
+    <string name="settings_status_no_widget_description">Not on your home screen yet. Make it two rows tall for the bold style, or show the cards in your launcher instead (Launcher mode).</string>
+    <string name="settings_status_add">Add</string>
+    <string name="settings_status_two_row">bold two-row</string>
+    <string name="settings_status_one_row">one row</string>
+    <string name="settings_status_mixed">one and two rows</string>
+    <string name="settings_status_needs">Needs your attention</string>
+    <string name="settings_status_notifications_description">Timers, now playing, Wallet passes and parcels come from notifications</string>
+
+    <!-- Categories -->
+    <string name="settings_cards">Cards &amp; sources</string>
+    <string name="settings_cards_summary">%1$d of %2$d on</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_f1">Formula 1</string>
+    <string name="settings_football">Football</string>
+    <string name="settings_connections">Connections</string>
+    <string name="settings_cards_api">Cards API</string>
+    <string name="settings_launcher">Launcher mode</string>
+    <string name="settings_about">About &amp; troubleshooting</string>
+    <string name="settings_off">Off</string>
+    <string name="settings_appearance_summary_plate">plate</string>
+    <string name="settings_appearance_summary_no_plate">no plate</string>
+    <string name="settings_appearance_summary_rotate">rotates every %1$d s</string>
+    <string name="settings_connections_ha">Home Assistant</string>
+    <string name="settings_connections_google_home">Google Home</string>
+    <string name="settings_connections_octopus">Octopus Energy</string>
+    <string name="settings_connections_none">Home Assistant, Google Home, Octopus Energy</string>
+    <string name="settings_connections_connected">%1$s connected</string>
+    <string name="settings_cards_api_summary">Your key, trusted apps, the guide</string>
+    <string name="settings_launcher_summary">Show the cards in other launchers</string>
+    <string name="settings_launcher_installed">Smartspacer installed</string>
+
+    <!-- Cards & sources groups -->
+    <string name="settings_group_calendar_travel">Calendar &amp; travel</string>
+    <string name="settings_group_timers">Timers &amp; alarms</string>
+    <string name="settings_group_sport">Sport</string>
+    <string name="settings_group_media">Media</string>
+    <string name="settings_group_home">Home</string>
+    <string name="settings_group_weather">Weather</string>
+    <string name="settings_group_phone">Phone &amp; apps</string>
+    <string name="settings_group_preview">Try it</string>
+    <string name="settings_google_home_needs_sign_in">Sign in to Google Home in Connections first</string>
+    <string name="settings_octopus_needs_key">Add your Octopus API key in Connections</string>
+    <string name="settings_house_needs_ha">Set up Home Assistant in Connections to include its players</string>
+    <string name="settings_f1_summary_on">On · tap for the live tracker, drivers and alerts</string>
+    <string name="settings_football_summary_none">On · no teams yet</string>
+
+    <!-- Appearance -->
+    <string name="settings_group_widget">Widget</string>
+    <string name="settings_group_paging">Moving between cards</string>
+    <string name="settings_widget_height">Height</string>
+    <string name="settings_widget_height_description">Resize the widget on your home screen: one row for a slim line, two rows or more for the bold style with the plate.</string>
+
+    <!-- Football page -->
+    <string name="glance_football_add_heading">Add a team</string>
+    <string name="settings_football_switch">Show football</string>
+    <string name="settings_f1_switch">Show Formula 1</string>
+
+    <string name="settings_group_examples">Examples &amp; testing</string>
+
+    <!-- Connections -->
+    <string name="settings_connections_description">Accounts the cards read from. Keys and tokens stay on this phone and are never shown in full.</string>
+
+    <!-- About -->
+    <string name="settings_about_version">Version</string>
+    <string name="settings_about_source">Source code</string>
+    <string name="settings_about_source_description">github.com/dawnofwar911/enhanced-glance</string>
+    <string name="settings_about_nightly">Latest build</string>
+    <string name="settings_about_nightly_description">The glance-nightly release</string>
+</resources>
