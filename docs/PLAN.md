@@ -275,7 +275,8 @@ Launcher mode has two ways in:
   and Lawnchair's "Smartspacer" At a Glance mode and any other launcher with Smartspacer support.
   Shows title, subtitle, icon: no bold 2-row layout. Needs the Smartspacer app.
   Setup: Settings → "Use in other launchers".
-- **Native API** (`launcher/GlanceProviderService`, AIDL in `app/src/main/aidl/.../api/`): a bound
+- **Native API** (`launcher/GlanceProviderService`, AIDL from origami-core's `:core-protocol`,
+  `core/core-protocol/src/main/aidl/.../api/`): a bound
   service found by the action `dev.dawnofwar911.enhancedglance.action.GLANCE_PROVIDER`, guarded by
   the runtime permission `dev.dawnofwar911.enhancedglance.permission.READ_GLANCE`. It hands out the
   full cards (bold info, crests, progress, countdowns, buttons) as Bundles shaped like Origami's
@@ -415,6 +416,14 @@ A shared `glance-core` library used by both Origami and this app is possible lat
   - [x] native launcher API v1 (bound service, AIDL, Bundle schema, listener) and docs/LAUNCHER_API.md
   - [x] Origami: an "Enhanced Glance" At a Glance mode that binds the native API (Origami PR #31,
     `1514705`, on `main`)
+- [x] **Shared constants from origami-core**: `core/` is the origami-core submodule pinned to
+  `v0.1.0` (`dc3b866`), built as `:core-protocol`. EG's own `IGlanceProvider` / `IGlanceListener` AIDL
+  is deleted (byte-identical to core's, same package). `GlanceProviderService`'s ACTION / PERMISSION /
+  HOST_* alias `LauncherApi` / `HostKey`, `HostKeyPolicy.ORIGAMI_PACKAGE` aliases `Packages.ORIGAMI`,
+  `GlanceApi.ACTION_POST` / `ACTION_REMOVE` alias `GlancePost` (values checked byte-identical). The
+  Origami cert pins stay local (colon-less hex for `TRUSTED`; the written-out colon form stays as is).
+  Bump the pin in a normal PR: `git -C core fetch --tags && git -C core checkout vX.Y.Z && git add core`,
+  together with Origami's and Enhanced Feed's bumps. CI checks out with `submodules: true`.
 
 ## Parity with Origami
 
