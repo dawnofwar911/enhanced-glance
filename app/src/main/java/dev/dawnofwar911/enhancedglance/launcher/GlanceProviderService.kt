@@ -36,7 +36,6 @@ import dev.dawnofwar911.enhancedglance.api.IGlanceListener
 import dev.dawnofwar911.enhancedglance.api.IGlanceProvider
 import dev.dawnofwar911.enhancedglance.widget.GlanceScheduler
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
-import dev.dawnofwar911.core.protocol.HostKey
 import dev.dawnofwar911.core.protocol.LauncherApi
 
 /**
@@ -44,6 +43,10 @@ import dev.dawnofwar911.core.protocol.LauncherApi
  * [ACTION_GLANCE_PROVIDER] and binds while its At a Glance is in view. Only callers holding
  * [readPermission] (a runtime permission the user grants the launcher) can bind or call.
  * Not a foreground service: it lives only while a launcher is bound.
+ *
+ * Binding is the only thing a launcher gets here: cards, actions and visibility. It cannot hand
+ * over a key to post with (the old set_host_key action was removed); a launcher, Home Assistant or
+ * Tasker posts with this app's own key, from a trusted package, or with POST_GLANCE.
  */
 class GlanceProviderService : Service() {
 
@@ -162,14 +165,6 @@ class GlanceProviderService : Service() {
     private fun perform(targetId: String?, actionId: String?, activityOptions: Bundle?): Boolean {
         enforce()
         if (targetId == null || actionId == null) return false
-        if (targetId == HOST_TARGET) {
-            // Who is asking, read before the identity is cleared: READ_GLANCE alone may not set a key.
-            val uid = Binder.getCallingUid()
-            return when (actionId) {
-                ACTION_SET_HOST_KEY -> withOurIdentity { setHostKey(uid, activityOptions) }
-                else -> false
-            }
-        }
         return withOurIdentity {
             when (val resolved = resolve(targetId, actionId)) {
                 // A button: the launcher has asked for any confirmation the card wants already.
@@ -183,21 +178,6 @@ class GlanceProviderService : Service() {
                 null -> false
             }
         }
-    }
-
-    /**
-     * set_host_key (docs/LAUNCHER_API.md, section 11): the launcher hands over its own GLANCE_POST
-     * key, so the same key posts to both. An empty key clears it. Only a trusted caller's key is
-     * stored straight away (Origami with its signing certificate, or an app the user allowed);
-     * any other caller's waits for the user's answer in settings ([GlanceHostTrust]). Returns true
-     * when stored or cleared.
-     */
-    private fun setHostKey(uid: Int, options: Bundle?): Boolean {
-        options ?: return false
-        val key = runCatching { options.getString(EXTRA_HOST_KEY) }.getOrNull()?.trim() ?: return false
-        if (key.length > MAX_HOST_KEY_LENGTH) return false
-        val name = runCatching { options.getString(EXTRA_HOST_NAME) }.getOrNull()?.trim().orEmpty().take(MAX_HOST_NAME_LENGTH)
-        return GlanceHostTrust.get(this).setHostKey(uid, key, name)
     }
 
     /** The manifest already guards binding; this also covers a binder handed on to another app. */
@@ -230,14 +210,6 @@ class GlanceProviderService : Service() {
          */
         fun readPermission(context: Context): String = context.packageName + ".permission.READ_GLANCE"
         const val ACTION_HEADER = "header"
-
-        /** performActionWithOptions(HOST_TARGET, ACTION_SET_HOST_KEY, options): the launcher's key. */
-        const val HOST_TARGET = HostKey.TARGET_ID
-        const val ACTION_SET_HOST_KEY = HostKey.ACTION_SET_KEY
-        const val EXTRA_HOST_KEY = HostKey.EXTRA_HOST_KEY
-        const val EXTRA_HOST_NAME = HostKey.EXTRA_HOST_NAME
-        private const val MAX_HOST_KEY_LENGTH = 256
-        private const val MAX_HOST_NAME_LENGTH = 40
         const val ACTION_BASE = "base"
     }
 }
