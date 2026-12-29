@@ -121,7 +121,9 @@ off by default, only you can turn it on, and only someone with the key can post.
 **One key for Origami and Enhanced Glance.** While Origami is installed and connected, it hands
 Enhanced Glance its own key (`set_host_key`, [LAUNCHER_API.md](LAUNCHER_API.md) section 11), so a
 task or automation carrying your Origami key is accepted here too (**Using Origami's key**, with a
-switch to use only this app's own key). This app's own key always works. A launcher other than
+switch to use only this app's own key). Origami's key works here even while **Allow apps to
+post** is off, because Origami relays the broadcasts sent to it (its own Cards API) to Enhanced
+Glance with that key; this app's own key needs **Allow apps to post**. A launcher other than
 Origami that wants to share its key is asked about once in settings, and can be revoked under
 **Trusted apps**.
 
