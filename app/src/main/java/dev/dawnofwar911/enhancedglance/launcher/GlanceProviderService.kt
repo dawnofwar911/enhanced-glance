@@ -17,10 +17,15 @@
 package dev.dawnofwar911.enhancedglance.launcher
 
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButton
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButtons
+import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
+import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
+import dev.dawnofwar911.enhancedglance.widget.GlanceButtonActivity
 import dev.dawnofwar911.enhancedglance.smartspace.glance.LauncherVisibility
 import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import android.os.Binder
@@ -34,7 +39,7 @@ import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 /**
  * Launcher mode, native API (docs/LAUNCHER_API.md): a bound service a launcher finds by
  * [ACTION_GLANCE_PROVIDER] and binds while its At a Glance is in view. Only callers holding
- * [PERMISSION_READ_GLANCE] (a runtime permission the user grants the launcher) can bind or call.
+ * [readPermission] (a runtime permission the user grants the launcher) can bind or call.
  * Not a foreground service: it lives only while a launcher is bound.
  */
 class GlanceProviderService : Service() {
@@ -66,28 +71,30 @@ class GlanceProviderService : Service() {
             if (listener != null) LauncherFeed.listeners.unregister(listener)
         }
 
-        override fun performAction(targetId: String?, actionId: String?): Boolean {
+        override fun performAction(targetId: String?, actionId: String?): Boolean =
+            perform(targetId, actionId, null)
+
+        override fun performActionWithOptions(targetId: String?, actionId: String?, activityOptions: Bundle?): Boolean =
+            perform(targetId, actionId, activityOptions)
+
+        override fun getActionIntent(targetId: String?, actionId: String?): Bundle? {
             enforce()
-            if (targetId == null || actionId == null) return false
+            if (targetId == null || actionId == null) return null
             return withOurIdentity {
-                val target = LauncherFeed.targets(this@GlanceProviderService).firstOrNull { it.id == targetId }
-                // A button: the launcher has asked for any confirmation the card wants already.
-                if (actionId.startsWith(GlanceBundles.ACTION_BUTTON_PREFIX)) {
-                    val button = actionId.removePrefix(GlanceBundles.ACTION_BUTTON_PREFIX).toIntOrNull()
-                        ?.let { target?.glanceButtons?.getOrNull(it) }
-                        ?: return@withOurIdentity false
-                    Handler(Looper.getMainLooper()).post {
-                        GlanceButtons.press(this@GlanceProviderService, button, confirmed = true)
+                val context = this@GlanceProviderService
+                when (val resolved = resolve(targetId, actionId)) {
+                    is Resolved.Button -> Bundle().apply {
+                        putParcelable(GlanceBundles.KEY_PENDING_INTENT, GlanceButtonActivity.pending(context, targetId, resolved.index))
+                        putString(KEY_KIND, KIND_BUTTON)
                     }
-                    return@withOurIdentity true
+                    is Resolved.Action -> LauncherIntents.pendingFor(context, resolved.target, resolved.action)?.let { pi ->
+                        Bundle().apply {
+                            putParcelable(GlanceBundles.KEY_PENDING_INTENT, pi)
+                            putString(KEY_KIND, KIND_ACTIVITY)
+                        }
+                    }
+                    null -> null
                 }
-                val action = when {
-                    target == null -> null
-                    actionId == ACTION_HEADER || actionId == target.headerAction?.id -> target.headerAction
-                    actionId == ACTION_BASE || actionId == target.baseAction?.id -> target.baseAction
-                    else -> null
-                }
-                if (target != null && action != null) LauncherIntents.run(this@GlanceProviderService, target, action) else false
             }
         }
 
@@ -118,8 +125,56 @@ class GlanceProviderService : Service() {
         super.onDestroy()
     }
 
+    private sealed interface Resolved {
+        class Action(val target: SmartspaceTarget, val action: SmartspaceAction) : Resolved
+        class Button(val target: SmartspaceTarget, val index: Int, val button: GlanceButton) : Resolved
+    }
+
+    /**
+     * Finds what [actionId] names on the card [targetId]: "header"/"base", an action's own id, a
+     * button's own id, or the legacy "button:<n>".
+     */
+    private fun resolve(targetId: String, actionId: String): Resolved? {
+        val target = LauncherFeed.targets(this).firstOrNull { it.id == targetId } ?: return null
+        val header = target.headerAction
+        val base = target.baseAction
+        when {
+            header != null && (actionId == ACTION_HEADER || actionId == header.id) -> return Resolved.Action(target, header)
+            base != null && (actionId == ACTION_BASE || actionId == base.id) -> return Resolved.Action(target, base)
+        }
+        val buttons = target.glanceButtons
+        val index = if (actionId.startsWith(GlanceBundles.ACTION_BUTTON_PREFIX)) {
+            actionId.removePrefix(GlanceBundles.ACTION_BUTTON_PREFIX).toIntOrNull() ?: -1
+        } else {
+            GlanceBundles.buttonIds(buttons).indexOf(actionId)
+        }
+        val button = buttons.getOrNull(index) ?: return null
+        return Resolved.Button(target, index, button)
+    }
+
+    private fun perform(targetId: String?, actionId: String?, activityOptions: Bundle?): Boolean {
+        enforce()
+        if (targetId == null || actionId == null) return false
+        return withOurIdentity {
+            when (val resolved = resolve(targetId, actionId)) {
+                // A button: the launcher has asked for any confirmation the card wants already.
+                is Resolved.Button -> {
+                    Handler(Looper.getMainLooper()).post {
+                        GlanceButtons.press(this, resolved.button, confirmed = true)
+                    }
+                    true
+                }
+                is Resolved.Action -> LauncherIntents.run(this, resolved.target, resolved.action, activityOptions)
+                null -> false
+            }
+        }
+    }
+
     /** The manifest already guards binding; this also covers a binder handed on to another app. */
-    private fun enforce() = enforceCallingOrSelfPermission(PERMISSION_READ_GLANCE, "Needs $PERMISSION_READ_GLANCE")
+    private fun enforce() {
+        val permission = readPermission(this)
+        enforceCallingOrSelfPermission(permission, "Needs $permission")
+    }
 
     private inline fun <T> withOurIdentity(block: () -> T): T {
         val token = Binder.clearCallingIdentity()
@@ -132,7 +187,18 @@ class GlanceProviderService : Service() {
 
     companion object {
         const val ACTION_GLANCE_PROVIDER = "dev.dawnofwar911.enhancedglance.action.GLANCE_PROVIDER"
+        /** The release build's permission; other applicationIds get their own, see [readPermission]. */
         const val PERMISSION_READ_GLANCE = "dev.dawnofwar911.enhancedglance.permission.READ_GLANCE"
+        const val KEY_KIND = "kind"
+        const val KIND_ACTIVITY = "activity"
+        const val KIND_BUTTON = "button"
+
+        /**
+         * The permission this install defines: `${applicationId}.permission.READ_GLANCE` in the
+         * manifest, so a debug or test applicationId installs beside the release one. Launchers
+         * read it from the service's meta-data rather than hard-coding it.
+         */
+        fun readPermission(context: Context): String = context.packageName + ".permission.READ_GLANCE"
         const val ACTION_HEADER = "header"
         const val ACTION_BASE = "base"
     }

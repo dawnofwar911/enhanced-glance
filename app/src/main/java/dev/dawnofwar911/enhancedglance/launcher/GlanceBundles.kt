@@ -21,6 +21,8 @@ import dev.dawnofwar911.enhancedglance.widget.GlanceButtonActivity
 import android.graphics.drawable.Icon
 import android.os.Bundle
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButton
+import java.util.Locale
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
 
@@ -40,6 +42,8 @@ object GlanceBundles {
     // Target
     const val KEY_ID = "id"
     const val KEY_SCORE = "score"
+    /** v1 final: the card's place in the app's order (0 = front). The order is authoritative. */
+    const val KEY_RANK = "rank"
     const val KEY_FEATURE_TYPE = "featureType"
     const val KEY_HEADER_ACTION = "headerAction"
     const val KEY_BASE_ACTION = "baseAction"
@@ -70,29 +74,67 @@ object GlanceBundles {
     const val KEY_URL = "url"
     const val KEY_CONFIRM = "confirm"
     const val KEY_HOUSE = "house"
+    // Button "id" (v1 final) reuses KEY_ID.
 
-    /** performAction's actionId for a card's button n (0 or 1): pressed without asking. */
+    /**
+     * Legacy (pre-final v1) performAction id for a card's button by index: "button:0", "button:1".
+     * Still accepted; v1 final clients pass the button's own "id" instead.
+     */
     const val ACTION_BUTTON_PREFIX = "button:"
+
+    /** Every button id starts with this, so it never collides with a header/base action id. */
+    const val BUTTON_ID_PREFIX = "button."
 
     fun feed(context: Context, targets: List<SmartspaceTarget>, generation: Long): Bundle = Bundle().apply {
         putInt(KEY_VERSION, API_VERSION)
         putLong(KEY_GENERATION, generation)
-        putParcelableArrayList(KEY_TARGETS, ArrayList(targets.map { target(context, it) }))
+        // The app's order is authoritative. Scores are made non-increasing down the list, so a
+        // launcher whose pager (stable-)sorts by score still shows exactly this order.
+        var ceiling = Float.POSITIVE_INFINITY
+        val bundles = targets.mapIndexed { rank, t ->
+            val score = if (t.score.isNaN()) ceiling else minOf(t.score, ceiling)
+            if (!score.isInfinite()) ceiling = score
+            target(context, t, rank, if (score.isInfinite()) 0f else score)
+        }
+        putParcelableArrayList(KEY_TARGETS, ArrayList(bundles))
     }
 
-    private fun target(context: Context, t: SmartspaceTarget): Bundle = Bundle().apply {
+    /**
+     * The stable ids of a card's buttons, in order: unique within the card, the same on every
+     * render while the card shows the same buttons. Posted cards: "button.action1"/"button.action2";
+     * Cast: "button.cast.play|pause|next"; Home Assistant: "button.ha.<service>".
+     */
+    fun buttonIds(buttons: List<GlanceButton>): List<String> {
+        val seen = HashSet<String>()
+        return buttons.mapIndexed { i, b ->
+            val base = BUTTON_ID_PREFIX + when {
+                b.cast != null -> "cast." + b.cast.command.name.lowercase(Locale.ROOT)
+                b.homeAssistant != null -> "ha." + b.homeAssistant.service
+                else -> "action${i + 1}"
+            }
+            var id = base
+            var n = 2
+            while (!seen.add(id)) id = "$base.${n++}"
+            id
+        }
+    }
+
+    private fun target(context: Context, t: SmartspaceTarget, rank: Int, score: Float): Bundle = Bundle().apply {
         putString(KEY_ID, t.id)
-        putFloat(KEY_SCORE, t.score)
+        putInt(KEY_RANK, rank)
+        putFloat(KEY_SCORE, score)
         putString(KEY_FEATURE_TYPE, t.featureType.name)
         t.headerAction?.let { putBundle(KEY_HEADER_ACTION, action(context, t, it)) }
         t.baseAction?.let { putBundle(KEY_BASE_ACTION, action(context, t, it)) }
         t.bold?.let { putBundle(KEY_BOLD, bold(it)) }
         if (t.glanceButtons.isNotEmpty()) {
+            val ids = buttonIds(t.glanceButtons)
             putParcelableArrayList(
                 KEY_BUTTONS,
                 ArrayList(
                     t.glanceButtons.mapIndexed { i, b ->
                         Bundle().apply {
+                            putString(KEY_ID, ids[i])
                             putString(KEY_LABEL, b.label)
                             putString(KEY_URL, b.url)
                             putBoolean(KEY_CONFIRM, b.confirm)
