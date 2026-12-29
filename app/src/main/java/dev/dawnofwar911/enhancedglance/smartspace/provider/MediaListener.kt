@@ -18,6 +18,7 @@
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
 import android.app.Notification
+import android.app.PendingIntent
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadata
@@ -26,10 +27,12 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import android.view.KeyEvent
 import androidx.core.os.BundleCompat
+import dev.dawnofwar911.enhancedglance.smartspace.glance.PhoneMediaRules
 
 /**
  * Origami's MediaListener (Lawnchair), in Kotlin: follows the media sessions behind media
@@ -63,34 +66,70 @@ class MediaListener(private val context: Context, private val onChange: (MediaLi
         controllers = next
     }
 
+    /**
+     * Fold (Origami PR #33, ce9b20e): a session the user paused keeps its card, with a Play button,
+     * for [PhoneMediaRules.PAUSED_KEEP_MS] (1 minute), so pausing from the Glance doesn't make the
+     * card vanish under the finger.
+     */
+    private var pausedSince = 0L
+    private val pausedExpiry = Runnable { updateTracking() }
+
+    /**
+     * Enhanced Glance: when (SystemClock.elapsedRealtime) the paused card shown now clears, or null
+     * when the tracked session isn't kept paused. The widget schedules a redraw for it.
+     */
+    var pausedKeepUntil: Long? = null
+        private set
+
     private fun updateTracking() {
-        tracking?.reloadInfo()
-        // If the current controller is not playing, stop tracking it.
-        val current = tracking
-        if (current != null && (current !in controllers || !current.isPlaying())) tracking = null
-        for (mnc in controllers) {
-            // Either we are not tracking a controller and this one is valid,
-            // or this one is playing while the one we track is not.
-            val t = tracking
-            if ((t == null && mnc.isPlaying()) || (t != null && mnc.isPlaying() && !t.isPlaying())) {
-                tracking = mnc
+        // Enhanced Glance: the controllers are kept between notification changes (Origami rebuilds
+        // them on every update), so their track info is reloaded here instead.
+        controllers.forEach { runCatching { it.reloadInfo() } }
+        val previous = tracking
+        tracking = null
+        pausedKeepUntil = null
+        handler.removeCallbacks(pausedExpiry)
+
+        // The first playing session wins.
+        tracking = controllers.firstOrNull { it.isPlaying() }
+
+        if (tracking != null) {
+            pausedSince = 0L
+        } else if (previous != null) {
+            // Fold: nothing plays; keep the session we were showing while it is only paused.
+            val same = controllers.firstOrNull { it.isSameSession(previous) }
+            if (same != null && same.isPaused) {
+                val now = SystemClock.elapsedRealtime()
+                val keep = PhoneMediaRules.pausedKeep(pausedSince, now)
+                pausedSince = keep.pausedSince
+                if (keep.keeps) {
+                    tracking = same
+                    pausedKeepUntil = now + keep.leftMs
+                    handler.postDelayed(pausedExpiry, keep.leftMs)
+                }
+            } else {
+                pausedSince = 0L
             }
+        } else {
+            pausedSince = 0L
         }
+
         handler.removeCallbacks(notifyChange)
         handler.post(notifyChange)
-    }
-
-    private fun pressButton(keyCode: Int) {
-        tracking?.pressButton(keyCode)
     }
 
     /** Enhanced Glance: the session a Now Playing button is for: the tracked one, else any of [packageName]'s. Main thread. */
     fun controllerFor(packageName: String): MediaNotificationController? =
         tracking?.takeIf { it.packageName == packageName } ?: controllers.firstOrNull { it.packageName == packageName }
 
-    fun toggle() {
-        Log.d(TAG, "Toggle")
-        pressButton(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+    /**
+     * Fold: play or pause the tracked session through its transport controls (the old toggle()
+     * did nothing for a final click), falling back to the media play/pause key.
+     */
+    fun playPause() {
+        val t = tracking ?: return
+        Log.d(TAG, "Play/pause")
+        t.playPause()
     }
 
     private fun getControllers(): List<MediaNotificationController> = notifications.mapNotNull { notif ->
@@ -152,24 +191,38 @@ class MediaListener(private val context: Context, private val onChange: (MediaLi
                 false
             }
 
-        /**
-         * Enhanced Glance: what the session's own transport controls allow, for the card's Play/Pause
-         * and Next buttons. A session that lists no actions still takes the media keys.
-         */
-        private val actions: Long
-            get() = runCatching { controller.playbackState?.actions }.getOrNull() ?: 0L
+        /** Fold: whether this and [other] are the same media session. */
+        fun isSameSession(other: MediaNotificationController?): Boolean = try {
+            other != null && controller.sessionToken == other.controller.sessionToken
+        } catch (e: RuntimeException) {
+            false
+        }
 
+        /** Fold: paused (not stopped) with a track, so its card can stay with a Play button. */
         val isPaused: Boolean
             get() = hasTitle() && runCatching { controller.playbackState?.state == PlaybackState.STATE_PAUSED }.getOrDefault(false)
 
-        val canPause: Boolean
-            get() = actions == 0L || actions and (PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE) != 0L
+        /** Fold: whether the session is playing now (for the Play/Pause button). */
+        val isPlayingNow: Boolean
+            get() = runCatching { controller.playbackState?.state == PlaybackState.STATE_PLAYING }.getOrDefault(false)
 
-        val canPlay: Boolean
-            get() = actions == 0L || actions and (PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PLAY_PAUSE) != 0L
+        /** What the session's own transport controls allow (0 when it declares none). */
+        val actions: Long
+            get() = runCatching { controller.playbackState?.actions }.getOrNull() ?: 0L
 
-        val canNext: Boolean
-            get() = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L
+        /** Fold: the session can play or pause (sessions that declare no actions are assumed to). */
+        fun canPlayPause(): Boolean = PhoneMediaRules.canPlayPause(actions, isPlayingNow)
+
+        /** Fold: the session supports skipping to the next track. */
+        fun canSkipNext(): Boolean = PhoneMediaRules.canSkipNext(actions)
+
+        /** Fold: the activity the session says opens its UI (may be null). */
+        val sessionActivity: PendingIntent?
+            get() = try {
+                controller.sessionActivity
+            } catch (e: RuntimeException) {
+                null
+            }
 
         /** Enhanced Glance: a Play/Pause/Next button on the phone's card, through the transport controls. */
         fun play() = runCatching { controller.transportControls.play() }.onFailure { pressButton(KeyEvent.KEYCODE_MEDIA_PLAY) }
@@ -177,6 +230,17 @@ class MediaListener(private val context: Context, private val onChange: (MediaLi
         fun pause() = runCatching { controller.transportControls.pause() }.onFailure { pressButton(KeyEvent.KEYCODE_MEDIA_PAUSE) }
 
         fun next() = runCatching { controller.transportControls.skipToNext() }.onFailure { pressButton(KeyEvent.KEYCODE_MEDIA_NEXT) }
+
+        /** Fold: play or pause by the playback state, falling back to the media play/pause key. */
+        fun playPause() {
+            try {
+                val controls = controller.transportControls
+                if (isPlayingNow) controls.pause() else controls.play()
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Play/pause through the transport controls failed, sending the key", e)
+                pressButton(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            }
+        }
 
         fun pressButton(keyCode: Int) {
             controller.dispatchMediaButtonEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
