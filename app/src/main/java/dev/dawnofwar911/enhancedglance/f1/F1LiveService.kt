@@ -24,15 +24,19 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.util.Log
+import android.widget.Toast
 import androidx.core.content.ContextCompat
+import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.f1.core.F1Plan
 import dev.dawnofwar911.enhancedglance.f1.core.F1Replay
 import dev.dawnofwar911.enhancedglance.f1.core.FeedUpdate
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
+import java.io.FileNotFoundException
 import java.io.IOException
-import java.util.zip.GZIPInputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -251,8 +255,19 @@ class F1LiveService : Service() {
     }
 
     private suspend fun replay(speed: Int) {
-        val replay = assets.open(REPLAY_ASSET).use { input ->
-            F1Replay.parse(GZIPInputStream(input).bufferedReader().readText())
+        val replay = try {
+            assets.open(REPLAY_ASSET).use { F1Replay.decode(it.readBytes()) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Say so in settings and on screen, not only in the log (main-44 failed silently).
+            Log.w(TAG, "Replay data unreadable", e)
+            val message = getString(if (e is FileNotFoundException) R.string.f1_replay_missing else R.string.f1_replay_unreadable)
+            F1LiveHub.replayFailed(message)
+            Handler(Looper.getMainLooper()).post {
+                runCatching { Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show() }
+            }
+            return
         }
         F1LiveHub.startReplay(this, replay, speed)
         val run = F1LiveHub.replay ?: return
@@ -292,7 +307,7 @@ class F1LiveService : Service() {
         const val ACTION_STOP = "dev.dawnofwar911.enhancedglance.action.F1_LIVE_STOP"
         const val ACTION_REPLAY = "dev.dawnofwar911.enhancedglance.action.F1_REPLAY"
         const val EXTRA_SPEED = "speed"
-        const val REPLAY_ASSET = "f1/replay_abu_dhabi_2026_race.jsonl.gz"
+        const val REPLAY_ASSET = F1Replay.ASSET
 
         private const val MAX_RUN_MS = 4 * 60 * 60_000L
         private const val CHECK_MS = 30_000L
