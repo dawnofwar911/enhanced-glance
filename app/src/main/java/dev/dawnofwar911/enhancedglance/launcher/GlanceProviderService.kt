@@ -26,6 +26,7 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButtons
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
 import dev.dawnofwar911.enhancedglance.widget.GlanceButtonActivity
+import dev.dawnofwar911.enhancedglance.smartspace.glance.FootballLive
 import dev.dawnofwar911.enhancedglance.smartspace.glance.LauncherVisibility
 import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import android.os.Binder
@@ -103,6 +104,9 @@ class GlanceProviderService : Service() {
             withOurIdentity {
                 LauncherFeed.markSeen(this@GlanceProviderService)
                 GlanceWidgetProvider.requestUpdate(this@GlanceProviderService)
+                // Enhanced Glance: a live match is fetched now, not at the next poll (home came
+                // back into view; Origami calls this on every connect).
+                FootballLive.kick()
             }
         }
     }

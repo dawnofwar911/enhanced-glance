@@ -6,6 +6,16 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Live football on a placed widget (widget/FootballLiveService) and the F1 live tracker
+         (f1/F1LiveService): quiet specialUse foreground services during a followed match or a
+         shown F1 session, each started by an exact alarm 5 min before it starts (an exact alarm
+         may start a foreground service from the background). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- The live-match / live-session notifications show in the drawer if the user allows it
+         (a foreground service runs either way). F1 alerts ask for it when one is turned on. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Earbuds battery (Origami's HeadphoneBatteryProvider): off until turned on, then asked for -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Birthdays (Origami's BirthdayProvider): off until turned on -->
@@ -13,12 +23,6 @@
     <!-- Google Home speaker timers and Cast now playing on the home Wi-Fi -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-    <!-- F1 live tracker: a short-lived foreground service while a session is live, its alerts,
-         and (when the user allows "Alarms & reminders") an exact alarm to start it on time -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <!-- The open cards API (GLANCE_POST), as in Origami: apps holding this permission post through
          GlancePostReceiver; Tasker / Home Assistant use the open receiver with the user's key. -->
@@ -197,6 +201,16 @@
                 <action android:name="android.bluetooth.device.action.BATTERY_LEVEL_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- Live football for a placed widget, only during a followed match (FootballLive). -->
+        <service
+            android:name=".widget.FootballLiveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Live score of a football match the user follows, shown on the home screen widget while the match is being played. Runs from 5 minutes before kick-off until 5 minutes after full time and pauses while the screen is off." />
+        </service>
 
         <!-- F1 live tracker: follows F1 live timing from five minutes before a shown session until it
              ends, then stops itself; also plays the debug replay. See f1/F1LiveService.kt. -->

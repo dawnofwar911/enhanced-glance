@@ -96,7 +96,7 @@ class SmartspaceProvider private constructor(private val context: Context) {
         val requiresSetup: List<SmartspaceDataSource>,
     )
 
-    suspend fun collect(network: Boolean): Result = withContext(Dispatchers.Default) {
+    suspend fun collect(network: Boolean, liveNetwork: Boolean = false): Result = withContext(Dispatchers.Default) {
         val prefs = GlancePrefs.get(context).snapshot()
         val now = System.currentTimeMillis()
         // Fold: "Preview cards" swaps every source's sample() in for the real cards.
@@ -114,8 +114,12 @@ class SmartspaceProvider private constructor(private val context: Context) {
             )
         }
         val cached = withContext(Dispatchers.IO) { GlanceCardCache.load(context, now) }
-        val env = SmartspaceDataSource.Env(now, network, prefs)
-        val timeout = if (network) NETWORK_TIMEOUT_MS else REDRAW_TIMEOUT_MS
+        val env = SmartspaceDataSource.Env(now, network, prefs, liveNetwork)
+        val timeout = when {
+            network -> NETWORK_TIMEOUT_MS
+            liveNetwork -> LIVE_TIMEOUT_MS
+            else -> REDRAW_TIMEOUT_MS
+        }
 
         suspend fun ask(source: SmartspaceDataSource): Pair<SmartspaceDataSource.State, SmartspaceDataSource.Snapshot>? = when {
             !source.isAvailable || !prefs[source.enabledPref] ->
@@ -228,5 +232,7 @@ class SmartspaceProvider private constructor(private val context: Context) {
         /** A redraw must finish inside a broadcast; sources only read caches then. */
         private const val REDRAW_TIMEOUT_MS = 3_000L
         private const val NETWORK_TIMEOUT_MS = 25_000L
+        /** Enhanced Glance: a live redraw fetches one small scoreboard (two at worst). */
+        private const val LIVE_TIMEOUT_MS = 12_000L
     }
 }

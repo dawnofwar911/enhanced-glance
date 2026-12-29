@@ -49,8 +49,12 @@ abstract class SmartspaceDataSource(
     /** Enhanced Glance: whether it reads the network (fetched in refresh jobs, cached for redraws). */
     open val usesNetwork: Boolean = false
 
-    /** What a render gives a source. [network] is false for a redraw, true in a refresh job. */
-    class Env(val now: Long, val network: Boolean, val prefs: Preferences)
+    /**
+     * What a render gives a source. [network] is false for a redraw, true in a refresh job.
+     * Enhanced Glance: [liveNetwork] is a redraw that may fetch live data only (a live match,
+     * FootballLive's loop): other sources read their caches as in any redraw.
+     */
+    class Env(val now: Long, val network: Boolean, val prefs: Preferences, val liveNetwork: Boolean = false)
 
     data class Snapshot(
         val targets: List<SmartspaceTarget>,

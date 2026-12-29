@@ -382,7 +382,7 @@ A shared `glance-core` library used by both Origami and this app is possible lat
     with the screen off and no alerts on the socket closes until the screen is back; widget redraws
     at most every 10 s, none with the screen off; reconnect backoff 2/5/15/30/60 s, then 5 min of
     OpenF1 polling (20 s) before trying the socket again. Started by an exact alarm at the live
-    window (when "Alarms & reminders" is allowed), by opening the app, or by a refresh job when
+    window (USE_EXACT_ALARM, shared with live football), by opening the app, or by a refresh job when
     Android allows it; otherwise job mode: each refresh job (about every minute while live) takes
     a one-shot Subscribe snapshot, falling back to OpenF1
   - [x] Cards in the ranking (`F1Provider`): countdown (off / 1 h / 1 day / 1 week; score 3 rising to
