@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: weather icon for the date card (drawn for Enhanced Glance) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#FFD54F" android:pathData="M8,3a4,4 0 1,0 0.01,0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M7.5,20h10a3.5,3.5 0 0,0 0.4,-6.97a5.2,5.2 0 0,0 -10,-0.9A3.9,3.9 0 0,0 7.5,20z" />
+</vector>

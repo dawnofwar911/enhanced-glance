@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: one card in the 2-row Glance's bold layout (Origami's glance_bold_block):
+     eyebrow, big headline, progress track, supporting line, visuals at the end. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/card_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="@dimen/glance_bold_plate_padding_horizontal">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/eyebrow_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/eyebrow_icon"
+                android:layout_width="@dimen/glance_bold_eyebrow_icon"
+                android:layout_height="@dimen/glance_bold_eyebrow_icon"
+                android:layout_marginEnd="@dimen/glance_bold_eyebrow_icon_gap"
+                android:importantForAccessibility="no"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/eyebrow"
+                style="@style/GlanceBoldEyebrow"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/headline"
+            style="@style/GlanceBoldHeadline"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/glance_bold_headline_slot" />
+
+        <ProgressBar
+            android:id="@+id/progress"
+            style="@android:style/Widget.Material.ProgressBar.Horizontal"
+            android:layout_width="@dimen/glance_bold_progress_max_width"
+            android:layout_height="@dimen/glance_bold_progress_height"
+            android:layout_marginTop="2dp"
+            android:indeterminate="false"
+            android:max="1000"
+            android:progressTint="@android:color/system_accent1_200"
+            android:progressBackgroundTint="@android:color/system_accent1_200"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/support_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/support_icon"
+                android:layout_width="@dimen/glance_bold_support_icon"
+                android:layout_height="@dimen/glance_bold_support_icon"
+                android:layout_marginEnd="6dp"
+                android:importantForAccessibility="no"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/support"
+                style="@style/GlanceBoldSupport"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/pips"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+            <ImageView
+                android:id="@+id/pip_0"
+                android:layout_width="6dp"
+                android:layout_height="6dp"
+                android:layout_marginEnd="5dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/glance_pip"
+                android:visibility="gone" />
+            <ImageView
+                android:id="@+id/pip_1"
+                android:layout_width="6dp"
+                android:layout_height="6dp"
+                android:layout_marginEnd="5dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/glance_pip"
+                android:visibility="gone" />
+            <ImageView
+                android:id="@+id/pip_2"
+                android:layout_width="6dp"
+                android:layout_height="6dp"
+                android:layout_marginEnd="5dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/glance_pip"
+                android:visibility="gone" />
+            <ImageView
+                android:id="@+id/pip_3"
+                android:layout_width="6dp"
+                android:layout_height="6dp"
+                android:layout_marginEnd="5dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/glance_pip"
+                android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/visual_1"
+        android:layout_width="@dimen/glance_bold_visual_pair_size"
+        android:layout_height="@dimen/glance_bold_visual_pair_size"
+        android:layout_marginStart="@dimen/glance_bold_visual_gap"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
+
+    <ImageView
+        android:id="@+id/visual_2"
+        android:layout_width="@dimen/glance_bold_visual_pair_size"
+        android:layout_height="@dimen/glance_bold_visual_pair_size"
+        android:layout_marginStart="8dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
+
+    <ImageView
+        android:id="@+id/visual_tonal"
+        android:layout_width="@dimen/glance_bold_visual_size"
+        android:layout_height="@dimen/glance_bold_visual_size"
+        android:layout_marginStart="@dimen/glance_bold_visual_gap"
+        android:background="@drawable/glance_tonal_circle"
+        android:importantForAccessibility="no"
+        android:padding="16dp"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
+</LinearLayout>
