@@ -122,8 +122,14 @@ class SettingsActivity : ComponentActivity() {
                     BackHandler(enabled = page != Page.MAIN) { page = Page.MAIN }
                     HostKeyRequestDialog()
                     when (page) {
-                        Page.MAIN -> MainScreen(tick, onPinWidget = ::pinWidget, onFootballTeams = { page = Page.FOOTBALL })
+                        Page.MAIN -> MainScreen(
+                            tick,
+                            onPinWidget = ::pinWidget,
+                            onFootballTeams = { page = Page.FOOTBALL },
+                            onF1 = { page = Page.F1 },
+                        )
                         Page.FOOTBALL -> FootballTeamsScreen()
+                        Page.F1 -> F1SettingsScreen(tick)
                     }
                 }
             }
@@ -153,7 +159,7 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
-    private enum class Page { MAIN, FOOTBALL }
+    private enum class Page { MAIN, FOOTBALL, F1 }
 
     companion object {
         const val EXTRA_PERMISSIONS = "permissions"
@@ -173,7 +179,7 @@ internal fun <T> setPref(context: Context, pref: GlancePrefs.Pref<T>, value: T) 
 }
 
 @Composable
-private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -> Unit) {
+private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -> Unit, onF1: () -> Unit) {
     val context = LocalContext.current
     val prefs = prefsState() ?: return
     val sources = remember { SmartspaceProvider.get(context).dataSources }
@@ -198,6 +204,10 @@ private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -
             }
             if (source is NextAlarmProvider && prefs[GlancePrefs.nextAlarm]) AlarmAppRow(prefs)
             if (source is NowPlayingProvider && prefs[GlancePrefs.nowPlaying]) HouseNowPlayingSection(prefs, tick)
+            // Enhanced Glance: the F1 live tracker's settings (followed drivers, sessions, cards, alerts)
+            if (source.enabledPref === GlancePrefs.f1 && prefs[GlancePrefs.f1]) {
+                ClickRow(stringResource(R.string.f1_settings), stringResource(R.string.f1_settings_description), onClick = onF1)
+            }
             if (source.enabledPref === GlancePrefs.football && prefs[GlancePrefs.football]) {
                 val teams = GlanceFootballTeams.decode(
                     prefs[GlancePrefs.footballTeams],
