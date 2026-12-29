@@ -79,7 +79,12 @@ class GlancePrefs private constructor(context: Context) {
         // Enhanced Glance only: how opaque the plate is, in percent
         val plateOpacity = Pref(intPreferencesKey("glance_plate_opacity"), 35)
 
-        // Enhanced Glance only: seconds between cards when several show (0 = front card only)
+        // Enhanced Glance only: whether the cards take turns by themselves. Off by default, as in
+        // Origami: the front card shows and the user swipes for the rest. (A new key, so the old
+        // "rotate every 8 s" default doesn't carry over.)
+        val autoRotate = Pref(booleanPreferencesKey("glance_auto_rotate"), false)
+
+        // Enhanced Glance only: seconds between cards while [autoRotate] is on
         val rotateSeconds = Pref(intPreferencesKey("glance_rotate_seconds"), 8)
 
         // Enhanced Glance only: "auto" (from the wallpaper), "light" or "dark" text

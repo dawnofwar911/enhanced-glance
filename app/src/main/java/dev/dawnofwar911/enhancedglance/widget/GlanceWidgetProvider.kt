@@ -49,15 +49,25 @@ class GlanceWidgetProvider : AppWidgetProvider() {
                 redraw(context, network = false)
             }
             AppWidgetManager.ACTION_APPWIDGET_DISABLED -> GlanceScheduler.cancelAll(context)
+            ACTION_SCROLL -> {
+                val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+                if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return
+                val scroll = if (intent.hasExtra(EXTRA_PAGE)) {
+                    GlanceRenderer.Scroll(id, page = intent.getIntExtra(EXTRA_PAGE, 0))
+                } else {
+                    GlanceRenderer.Scroll(id, delta = intent.getIntExtra(EXTRA_DELTA, 0))
+                }
+                redraw(context, network = false, scroll)
+            }
             else -> super.onReceive(context, intent)
         }
     }
 
-    private fun redraw(context: Context, network: Boolean) {
+    private fun redraw(context: Context, network: Boolean, scroll: GlanceRenderer.Scroll? = null) {
         val pending = goAsync()
         scope.launch {
             try {
-                withTimeoutOrNull(BROADCAST_BUDGET_MS) { GlanceUpdater.update(context, network) }
+                withTimeoutOrNull(BROADCAST_BUDGET_MS) { GlanceUpdater.update(context, network, scroll) }
             } finally {
                 pending.finish()
             }
@@ -66,6 +76,11 @@ class GlanceWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_REDRAW = "dev.dawnofwar911.enhancedglance.action.REDRAW"
+
+        /** Move one widget's cards: to [EXTRA_PAGE] (a pip), or by [EXTRA_DELTA] (an edge tap). */
+        const val ACTION_SCROLL = "dev.dawnofwar911.enhancedglance.action.SCROLL"
+        const val EXTRA_PAGE = "page"
+        const val EXTRA_DELTA = "delta"
         private const val BROADCAST_BUDGET_MS = 8_000L
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -81,3 +96,4 @@ class GlanceWidgetProvider : AppWidgetProvider() {
         }
     }
 }
+

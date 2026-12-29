@@ -35,8 +35,32 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
   launcher's "Glance height" setting. Works in One UI and Pixel Launcher.
 - **Date**: `TextClock`, so it ticks without any updates from the app.
 - **Countdowns** (timers, leave-by, boarding): `Chronometer` in countdown mode, so the system ticks it.
-- **Rotation and pips**: `ViewFlipper` (`autoStart`, `flipInterval`) holding the top 2 to 4 ranked cards,
-  plus a row of pip dots. If a launcher misbehaves with flippers, fall back to rotating via updates.
+- **Swiping between cards**: widgets can't page sideways (RemoteViews has no horizontal pager), so
+  the cards swipe **vertically**, inside the widget. All ranked cards (up to 8; Origami's pager has no
+  limit) are items of a `ListView` fed by `setRemoteAdapter(RemoteCollectionItems)` (API 31, no
+  RemoteViewsService), front card first, then by score, as in Origami's pager. Each item is exactly
+  as tall as the widget (`setViewLayoutHeight` with the heights from `OPTION_APPWIDGET_SIZES`, one
+  responsive entry per size the launcher reports, e.g. a Fold's cover and inner screens), so one
+  card fills the widget and a swipe up/down brings the next. Items are transparent; no scrollbar,
+  divider or selector.
+  - **Why not StackView**: StackView snaps card by card, but it draws each card at 90% of the widget
+    and keeps up to 3 more cards peeking behind it, offset by up to 10% (`PERSPECTIVE_SHIFT_FACTOR_X/Y`,
+    `NUM_ACTIVE_VIEWS = 5` in AOSP StackView), plus a glow outline while dragging. None of that can be
+    turned off through RemoteViews, and with transparent At a Glance cards the text of the cards
+    behind shows through the front one. The ListView keeps the flat look.
+  - **Limit**: a ListView doesn't snap. A slow drag or a long fling can stop between two cards; a
+    pip or edge tap lines it up again. Taps also jump exactly.
+- **Pips**: each card carries the row of dots with its own dot lit, so the dots always match the card
+  in view (they scroll with it). Tapping a dot jumps to that card; tapping the left or right edge
+  strip (20 dp) goes to the previous / next card. A jump is a widget update for that widget only with
+  `setScrollPosition` / `setRelativeScrollPosition` (a list can only be moved by an update).
+- **Taps**: list items can't hold their own PendingIntents, only fill-ins for one template per
+  widget, so card, date and dot taps go to `GlanceClickActivity` (no UI), which runs the card's
+  action, opens the calendar, or asks the widget to jump. An activity rather than a broadcast, so
+  the card's action may still open an app (background activity start rules).
+- **Auto-rotate** (setting, **off** by default, as in Origami where the front card shows and you swipe):
+  when on, a `ViewFlipper` (`autoStart`, `flipInterval`, 3 to 30 s, 8 s by default) takes the cards
+  in turn instead, with dots but no swiping.
 - **Progress** (timers, parcels, battery): `ProgressBar`.
 - **Background plate**: optional rounded plate drawable with adjustable alpha; text colour follows the
   wallpaper's light/dark hint by default.
@@ -87,10 +111,12 @@ A shared `glance-core` library used by both Origami and this app is possible lat
   - [x] battery, F1 (Jolpica schedule; live lap data still "Lap data soon", as in Origami)
   - [x] football teams (ESPN, Spurs by default, team picker with search)
   - [x] GLANCE_POST / GLANCE_REMOVE (both action names, permission receiver + open receiver with key)
-- [ ] **M2 Look**: GlanceBold 2-row style with icons, ViewFlipper rotation + pips, background plate,
+- [ ] **M2 Look**: GlanceBold 2-row style with icons, swipeable cards + pips, background plate,
   wallpaper-aware colours, tap actions.
   - [x] 1-row and bold 2-row RemoteViews (eyebrow, headline, progress track, support line, crests/flag)
   - [x] ViewFlipper rotation of the top 4 cards with pips; tap actions; date opens the calendar
+  - [x] swipe between cards (vertical ListView, all cards up to 8), tap a dot or an edge to page,
+    auto-rotate now an opt-in setting
   - [x] background plate (2-row, with opacity) and text colour from the wallpaper's dark-text hint
   - [ ] posted cards' buttons (stored, not drawn yet)
   - [ ] "Preview cards" and date/time format settings
