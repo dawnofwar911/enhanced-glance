@@ -2,7 +2,42 @@
 <resources>
     <string name="app_name">Enhanced Glance</string>
     <string name="widget_name">Enhanced Glance</string>
+    <string name="date_format_fallback" translatable="false">EEE d MMM</string>
     <string name="widget_description">Date and what matters right now, ranked like At a Glance</string>
-    <string name="date_format_short">EEE d MMM</string>
-    <string name="date_format_long">EEEE d MMMM</string>
+    <string name="glance_previous_card">Previous card</string>
+    <string name="glance_next_card">Next card</string>
+
+    <!-- Sources only Enhanced Glance has -->
+    <string name="smartspace_weather">Weather</string>
+    <string name="weather_clear">Clear</string>
+    <string name="weather_partly_cloudy">Partly cloudy</string>
+    <string name="weather_cloudy">Cloudy</string>
+    <string name="weather_fog">Fog</string>
+    <string name="weather_rain">Rain</string>
+    <string name="weather_snow">Snow</string>
+    <string name="weather_storm">Thunderstorm</string>
+
+    <!-- Settings -->
+    <string name="settings_intro">Add the widget from your launcher\'s widget list, or tap below. Make it taller for the bold two-row style.</string>
+    <string name="settings_add_widget">Add to home screen</string>
+    <string name="settings_permissions">Permissions</string>
+    <string name="settings_permission_calendar">Counts down to your next event</string>
+    <string name="settings_permission_location_title">Location</string>
+    <string name="settings_permission_location">Approximate location, for rain soon and the weather</string>
+    <string name="settings_permission_background_title">Location all the time (optional)</string>
+    <string name="settings_permission_background">Lets rain and weather follow you while the app is closed. Without it they use where you last opened the app.</string>
+    <string name="settings_permission_granted">Allowed</string>
+    <string name="settings_permission_allow">Allow</string>
+    <string name="settings_look">Look</string>
+    <string name="settings_plate_opacity">Plate opacity</string>
+    <string name="settings_rotate">Rotate cards automatically</string>
+    <string name="settings_rotate_description">Off: the front card shows and you swipe up or down for the rest, as in Origami. On: the cards take turns and swiping is off.</string>
+    <string name="settings_rotate_interval">Next card every</string>
+    <string name="settings_rotate_seconds">%1$d s</string>
+    <string name="settings_text_colour">Text colour</string>
+    <string name="settings_text_auto">Follow wallpaper</string>
+    <string name="settings_text_light">Light</string>
+    <string name="settings_text_dark">Dark</string>
+    <string name="settings_search">Search</string>
+    <string name="settings_api_actions">Send GLANCE_POST / GLANCE_REMOVE to this app (dev.dawnofwar911.enhancedglance). Both Origami\'s action names and dev.dawnofwar911.enhancedglance.action.GLANCE_POST / GLANCE_REMOVE work, with the same extras.</string>
 </resources>

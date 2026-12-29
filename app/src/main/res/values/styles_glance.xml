@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: Origami's At a Glance text roles (EnhancedSmartspaceText*, GlanceBold*),
+     with the platform's sans-serif in place of the launcher's Google Sans Flex. -->
+<resources>
+    <style name="GlanceText">
+        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:shadowColor">#55000000</item>
+        <item name="android:shadowRadius">3</item>
+        <item name="android:shadowDy">1</item>
+    </style>
+
+    <!-- 1-row: title 18sp, subtitle 14sp, the temperature beside the date 16sp (Pixel's sizes) -->
+    <style name="GlanceTitle" parent="GlanceText">
+        <item name="android:textSize">18sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="GlanceSubtitle" parent="GlanceText">
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+
+    <style name="GlanceWeather" parent="GlanceSubtitle">
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <!-- 2-row bold layout -->
+    <style name="GlanceBoldEyebrow" parent="GlanceText">
+        <item name="android:textSize">@dimen/glance_bold_eyebrow_size</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@android:color/system_accent1_200</item>
+    </style>
+
+    <style name="GlanceBoldHeadline" parent="GlanceText">
+        <item name="android:textSize">@dimen/glance_bold_headline_size</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">@dimen/glance_bold_headline_min_size</item>
+        <item name="android:autoSizeMaxTextSize">@dimen/glance_bold_headline_size</item>
+        <item name="android:autoSizeStepGranularity">1sp</item>
+    </style>
+
+    <style name="GlanceBoldSupport" parent="GlanceText">
+        <item name="android:textSize">@dimen/glance_bold_support_size</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+</resources>
