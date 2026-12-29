@@ -382,14 +382,11 @@ class NowPlayingProvider(context: Context) :
     ): SmartspaceTarget {
         val title = p.displayTitle.orEmpty()
         val on = context.getString(R.string.glance_house_on_device, p.deviceName)
-        val second = if (p.title != null) {
-            p.artist
-        } else {
-            // App only (Netflix on a TV): its status line when it says more than the app's name.
-            p.statusText?.takeIf { GlanceHomeAssistant.normalize(it) != GlanceHomeAssistant.normalize(p.app) }
-        }
+        // The artist, else the app's name; with no title (Netflix on a TV), a status line that says
+        // more than the app's name (PhoneMediaRules.houseDetail).
+        val second = PhoneMediaRules.houseDetail(p.title, p.artist, p.app, p.statusText)
         // Fold: the phone's own playback on this device puts the device first, so it isn't cut off.
-        val subtitle = (if (merged) listOfNotNull(on, second) else listOfNotNull(second, on)).joinToString(GlanceBold.SEPARATOR)
+        val subtitle = PhoneMediaRules.houseSubtitle(second, on, merged, GlanceBold.SEPARATOR)
         val app = p.app?.takeIf { p.title != null && it != second }
         val label = context.getString(R.string.glance_bold_now_playing)
         val buttons = buildList {
@@ -445,8 +442,9 @@ class NowPlayingProvider(context: Context) :
     ): SmartspaceTarget {
         val title = p.displayTitle.orEmpty()
         val on = context.getString(R.string.glance_house_on_device, p.name)
-        val artist = p.artist?.takeIf { p.title != null }
-        val subtitle = (if (merged) listOfNotNull(on, artist) else listOfNotNull(artist, on)).joinToString(GlanceBold.SEPARATOR)
+        // The artist, else the app's name (PhoneMediaRules.houseDetail).
+        val artist = PhoneMediaRules.houseDetail(p.title, p.artist, p.app)
+        val subtitle = PhoneMediaRules.houseSubtitle(artist, on, merged, GlanceBold.SEPARATOR)
         val app = p.app?.takeIf { p.title != null && it != artist }
         val label = context.getString(R.string.glance_bold_now_playing)
         val buttons = buildList {
@@ -568,7 +566,7 @@ class NowPlayingProvider(context: Context) :
             score = SmartspaceScores.SCORE_MEDIA,
             featureType = SmartspaceTarget.FeatureType.FEATURE_MEDIA,
             glanceButtons = phoneButtons(tracking), // Fold
-            bold = boldInfo(title, subtitle, mediaInfo.art, sbnAppName(sbn)), // Fold
+            bold = boldInfo(title, subtitle, mediaInfo.art, runCatching { sbnAppName(sbn) }.getOrNull()), // Fold
         )
     }
 
