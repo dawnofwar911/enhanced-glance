@@ -38,7 +38,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,7 +46,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import dev.dawnofwar911.enhancedglance.launcher.GlanceHostTrust
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceApi
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCardStore
 
@@ -94,17 +92,13 @@ data:
 
 /**
  * Trusted apps (gap #9): the packages whose GLANCE_POST broadcasts are accepted without the key
- * (Android 14+, sender identity shared), with Revoke and Add; and the launchers the user allowed to
- * share their Glance key (set_host_key), with Revoke.
+ * (Android 14+, sender identity shared), with Revoke and Add.
  */
 @Composable
 internal fun TrustedAppsScreen() {
     val context = LocalContext.current
     val store = remember { GlanceCardStore.get(context) }
-    val trust = remember { GlanceHostTrust.get(context) }
     val trusted by store.trustedPackages.collectAsState()
-    var reload by remember { mutableIntStateOf(0) }
-    val approved = remember(reload) { trust.approvedApps() }
     var adding by remember { mutableStateOf("") }
     val packages = store.trustedSet(trusted).sorted()
 
@@ -152,23 +146,6 @@ internal fun TrustedAppsScreen() {
                 store.setTrustedPackages((packages + store.trustedSet(adding)).joinToString(", "))
                 adding = ""
             }) { Text(stringResource(R.string.glance_api_trusted_add)) }
-        }
-
-        Heading(stringResource(R.string.glance_api_host_approved))
-        if (approved.isEmpty()) {
-            Text(stringResource(R.string.glance_api_trusted_none), modifier = Modifier.padding(16.dp))
-        }
-        approved.forEach { app ->
-            ListItem(
-                headlineContent = { Text(app.label) },
-                supportingContent = { Text(app.packageName) },
-                trailingContent = {
-                    TextButton(onClick = {
-                        trust.revoke(app.identity)
-                        reload++
-                    }) { Text(stringResource(R.string.glance_api_revoke)) }
-                },
-            )
         }
     }
 }

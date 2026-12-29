@@ -32,7 +32,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import dev.dawnofwar911.enhancedglance.BuildConfig
 import dev.dawnofwar911.enhancedglance.R
-import dev.dawnofwar911.enhancedglance.launcher.GlanceHostTrust
 import dev.dawnofwar911.enhancedglance.launcher.LauncherFeed
 import dev.dawnofwar911.enhancedglance.notify.GlanceNotifications
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
@@ -146,10 +145,7 @@ object GlanceDebugReport {
 
         appendLine()
         appendLine("== Trust and posted cards ==")
-        val trust = GlanceHostTrust.get(context)
-        appendLine("host key request waiting: ${trust.pending.value?.packageName ?: "none"}")
         val cards = GlanceCardStore.get(context)
-        appendLine("host key stored: ${cards.hostKey.value.isNotEmpty()} (${cards.hostName.value.ifEmpty { "-" }}), use it: ${cards.useHostKey.value}")
         appendLine("allow apps to post: ${cards.allowOpen.value}")
         appendLine("trusted packages: ${cards.trustedSet().sorted().joinToString(", ").ifEmpty { "none" }}")
         appendLine("posted cards: ${cards.cards.value.size}")

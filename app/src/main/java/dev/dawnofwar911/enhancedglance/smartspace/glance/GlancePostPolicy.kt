@@ -22,20 +22,16 @@ import java.util.Locale
 /**
  * Who may post through the open GLANCE_POST receiver, and as whom (pure, unit tested).
  *
- * - The launcher's host key (handed over with set_host_key by a launcher Enhanced Glance trusts:
- *   allowlisted by signing certificate, or approved by the user) is accepted even while "Allow
- *   apps to post" is off, as long as "Use the launcher's key" is on. Origami forwards the
- *   GLANCE_POST / GLANCE_REMOVE broadcasts sent to it (its Cards API: Tasker, Home Assistant)
- *   unchanged with its key, so those keep working with Enhanced Glance's defaults. The card's
- *   source is then [SOURCE_LAUNCHER].
- * - Everything else needs "Allow apps to post": this app's own key ([SOURCE_KEY]), or on
- *   Android 14+ a trusted package that shared its identity (the source is that package).
+ * - Everything needs "Allow apps to post": this app's own key ([SOURCE_KEY]), or on Android 14+ a
+ *   trusted package that shared its identity (the source is that package).
+ * - Apps holding POST_GLANCE use the permission receiver instead ([SOURCE_PERMISSION]).
+ * - No other key is accepted. A launcher's key handed over with set_host_key used to work too
+ *   (source "launcher", for Origami's relay); that was removed once Home Assistant posted here
+ *   directly with this app's own key, and any stored launcher key is cleared on upgrade
+ *   ([GlanceHostKeyMigration]).
  * - Keys are compared in constant time, case-insensitively, after trimming.
  */
 object GlancePostPolicy {
-    /** Posted with the launcher's key (Origami's relay). */
-    const val SOURCE_LAUNCHER = "launcher"
-
     /** Posted with this app's own key. */
     const val SOURCE_KEY = "key"
 
@@ -50,13 +46,10 @@ object GlancePostPolicy {
         allowOpen: Boolean,
         key: String?,
         ownKey: String,
-        hostKey: String,
-        useHostKey: Boolean,
         sender: String?,
         trusted: Set<String>,
     ): String? {
         val k = key?.trim()?.takeIf { it.isNotEmpty() }
-        if (k != null && useHostKey && hostKey.isNotBlank() && sameKey(k, hostKey)) return SOURCE_LAUNCHER
         if (!allowOpen) return null
         if (k != null && ownKey.isNotBlank() && sameKey(k, ownKey)) return SOURCE_KEY
         if (sender != null && sender in trusted) return sender

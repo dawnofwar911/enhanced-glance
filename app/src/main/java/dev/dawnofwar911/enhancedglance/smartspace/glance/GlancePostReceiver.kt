@@ -53,11 +53,9 @@ open class GlancePostReceiver : BroadcastReceiver() {
 
 /**
  * Fold Launcher: the open door, for apps that can't hold another app's permission (Tasker,
- * Home Assistant). A broadcast carrying the launcher's key (handed over with set_host_key by a
- * trusted launcher, while "Use the launcher's key" is on) is taken even while "Allow apps to
- * post" is off: that is Origami relaying its Cards API. Anything else needs "Allow apps to post"
- * and this app's own key, or on Android 14+ a trusted app that shared its identity with
- * BroadcastOptions.setShareIdentityEnabled(true). See [GlancePostPolicy].
+ * Home Assistant). Needs "Allow apps to post" and this app's own key, or on Android 14+ a trusted
+ * app that shared its identity with BroadcastOptions.setShareIdentityEnabled(true). No launcher
+ * key is accepted. See [GlancePostPolicy].
  */
 class GlanceOpenPostReceiver : GlancePostReceiver() {
 
@@ -68,8 +66,6 @@ class GlanceOpenPostReceiver : GlancePostReceiver() {
             allowOpen = store.allowOpen.value,
             key = intent.getStringExtra(GlanceApi.EXTRA_KEY),
             ownKey = store.key.value,
-            hostKey = store.hostKey.value,
-            useHostKey = store.useHostKey.value,
             sender = sender,
             trusted = store.trustedSet(),
         )
