@@ -52,7 +52,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
-        aidl = true // launcher mode: IGlanceProvider (docs/LAUNCHER_API.md)
+        aidl = true // IGlanceProvider/IGlanceListener now come from :core-protocol (origami-core); harmless with no local AIDL
     }
 
     compileOptions {
@@ -73,6 +73,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core-protocol"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.datastore.preferences)

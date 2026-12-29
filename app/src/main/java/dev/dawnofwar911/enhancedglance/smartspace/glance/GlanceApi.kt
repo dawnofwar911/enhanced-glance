@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import dev.dawnofwar911.core.protocol.GlancePost
 
 /**
  * Fold Launcher: the open At a Glance cards API. Other apps (Tasker, Home Assistant, …) post
@@ -48,8 +49,8 @@ import org.json.JSONObject
 object GlanceApi {
     // Origami's action names, accepted as they are so existing Tasker / Home Assistant setups only
     // need the package changed.
-    const val ACTION_POST = "dev.dawnofwar911.foldlauncher.action.GLANCE_POST"
-    const val ACTION_REMOVE = "dev.dawnofwar911.foldlauncher.action.GLANCE_REMOVE"
+    const val ACTION_POST = GlancePost.ACTION_POST
+    const val ACTION_REMOVE = GlancePost.ACTION_REMOVE
 
     // Enhanced Glance's own names; same extras.
     const val ACTION_POST_APP = "dev.dawnofwar911.enhancedglance.action.GLANCE_POST"
