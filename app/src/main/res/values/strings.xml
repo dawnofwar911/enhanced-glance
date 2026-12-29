@@ -69,29 +69,15 @@
     <string name="onboarding_welcome">Welcome to Enhanced Glance</string>
     <string name="onboarding_open_settings_subtitle">Tap to choose what it shows</string>
 
-    <!-- Widget paging experiments (docs/PLAN.md, Rendering) -->
-    <string name="widget_swipe_name">Enhanced Glance (swipe test)</string>
-    <string name="widget_swipe_description">Experimental second widget: swipe between cards, up-down or sideways (Swipe direction in the app). Remote Compose, Android 16 QPR2 and later</string>
+    <!-- Widget paging (docs/PLAN.md, Rendering) -->
     <string name="settings_widget_paging">Widget paging</string>
     <string name="settings_paging_taps">Taps (left / right third)</string>
     <string name="settings_paging_stack">Stack swipe (swipe up or down)</string>
     <string name="settings_paging_stack_note">Stack swipe looks like one normal card (with your plate setting) and moves one card per swipe up or down. Applies to every Enhanced Glance widget.</string>
-    <string name="settings_swipe_test">Swipe test widget</string>
     <string name="settings_home_widgets">Widgets on your home screen</string>
-    <string name="settings_home_widgets_none">None yet. Add Enhanced Glance (or the swipe test) from your launcher\'s widget list.</string>
+    <string name="settings_home_widgets_none">None yet. Add Enhanced Glance from your launcher\'s widget list.</string>
     <string name="settings_home_widgets_line">#%1$d %2$s: %3$s, %4$s</string>
     <string name="settings_home_widgets_one_row">1-row</string>
     <string name="settings_home_widgets_two_row">2-row</string>
     <string name="settings_home_widgets_rotate">rotates every %1$d s</string>
-    <string name="settings_home_widgets_swipe_sideways">swipe sideways (remote compose)</string>
-    <string name="settings_home_widgets_swipe_updown">swipe up or down (remote compose)</string>
-    <string name="settings_home_widgets_swipe_fallback">can\'t play remote compose here, so drawn like the normal widget (%1$s)</string>
-    <string name="settings_swipe_test_add">Add the swipe test widget</string>
-    <string name="settings_swipe_engine">Swipe engine: %1$s</string>
-    <string name="settings_swipe_engine_rc">remote compose</string>
-    <string name="settings_swipe_engine_fallback">fallback</string>
-    <string name="settings_swipe_direction">Swipe direction</string>
-    <string name="settings_swipe_direction_vertical">Up-down</string>
-    <string name="settings_swipe_direction_horizontal">Sideways</string>
-    <string name="settings_swipe_direction_horizontal_note">Most home screens take a sideways drag for their own pages once it moves a little, so sideways only pages the widget when you drag steeply or flick. Up-down drags always reach the widget.</string>
 </resources>

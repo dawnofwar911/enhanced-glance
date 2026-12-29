@@ -126,10 +126,6 @@ class GlancePrefs private constructor(context: Context) {
         // or "stack" (a StackView, one card per vertical swipe). For every Enhanced Glance widget.
         val widgetPaging = Pref(stringPreferencesKey("glance_widget_paging"), "taps")
 
-        // Enhanced Glance only: which way the swipe test widget pages, "vertical" (up-down, the
-        // default: a home screen takes sideways drags for its own pages) or "horizontal"
-        val swipeDirection = Pref(stringPreferencesKey("glance_swipe_direction"), "vertical")
-
         // Enhanced Glance only: "auto" (from the wallpaper), "light" or "dark" text
         val textColor = Pref(stringPreferencesKey("glance_text_color"), "auto")
 

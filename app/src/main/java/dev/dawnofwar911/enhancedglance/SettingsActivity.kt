@@ -92,8 +92,6 @@ import dev.dawnofwar911.enhancedglance.smartspace.provider.NextAlarmProvider
 import dev.dawnofwar911.enhancedglance.smartspace.provider.NowPlayingProvider
 import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import dev.dawnofwar911.enhancedglance.widget.GlanceRenderer
-import dev.dawnofwar911.enhancedglance.widget.GlanceSwipeRenderer
-import dev.dawnofwar911.enhancedglance.widget.GlanceSwipeWidgetProvider
 import dev.dawnofwar911.enhancedglance.widget.GlanceUpdater
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 import kotlinx.coroutines.CancellationException
@@ -389,10 +387,7 @@ private fun LookSection(prefs: Preferences, tick: Int) {
 
 /** Origami's GlanceApiPreferences, without the setup guide and copied examples. */
 /** Launcher mode: Smartspacer setup, and a note on launchers that read the native API. */
-/**
- * Widget paging (Taps, the default, or Stack swipe) and the swipe test widget with its engine
- * diagnostic (docs/PLAN.md, Rendering).
- */
+/** Widget paging: Taps, the default, or Stack swipe (docs/PLAN.md, Rendering). */
 @Composable
 private fun WidgetPagingRows(prefs: Preferences) {
     val context = LocalContext.current
@@ -419,50 +414,11 @@ private fun WidgetPagingRows(prefs: Preferences) {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
     }
-    // Swipe test: which engine this device gets, and why (support() is cheap: an SDK check and one parcel).
-    val support = remember { GlanceSwipeRenderer.support() }
-    val engine = if (support.engine == GlanceSwipeRenderer.Engine.REMOTE_COMPOSE) {
-        stringResource(R.string.settings_swipe_engine_rc)
-    } else {
-        stringResource(R.string.settings_swipe_engine_fallback)
-    }
-    val detail = listOfNotNull(support.detail, GlanceSwipeRenderer.lastError?.let { "last render: $it" }).joinToString("\n")
-    ClickRow(stringResource(R.string.settings_swipe_test_add), stringResource(R.string.settings_swipe_engine, engine) + "\n" + detail) {
-        val manager = context.getSystemService(AppWidgetManager::class.java)
-        if (manager?.isRequestPinAppWidgetSupported == true) {
-            manager.requestPinAppWidget(ComponentName(context, GlanceSwipeWidgetProvider::class.java), null, null)
-        }
-    }
-    // Swipe test: which way it pages. Up-down by default, as the home screen takes sideways drags.
-    var directionOpen by remember { mutableStateOf(false) }
-    val directions = listOf(
-        GlanceSwipeRenderer.DIRECTION_VERTICAL to stringResource(R.string.settings_swipe_direction_vertical),
-        GlanceSwipeRenderer.DIRECTION_HORIZONTAL to stringResource(R.string.settings_swipe_direction_horizontal),
-    )
-    val direction = prefs[GlancePrefs.swipeDirection]
-    ClickRow(
-        stringResource(R.string.settings_swipe_direction),
-        directions.firstOrNull { it.first == direction }?.second ?: directions[0].second,
-    ) { directionOpen = true }
-    if (directionOpen) {
-        ChoiceDialog(stringResource(R.string.settings_swipe_direction), directions, direction, { directionOpen = false }) {
-            setPref(context, GlancePrefs.swipeDirection, it)
-            directionOpen = false
-        }
-    }
-    if (direction == GlanceSwipeRenderer.DIRECTION_HORIZONTAL) {
-        Text(
-            stringResource(R.string.settings_swipe_direction_horizontal_note),
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        )
-    }
 }
 
 /**
  * "Widgets on your home screen": every Enhanced Glance widget the launcher has, by id, with the
- * mode it is drawn in, so the normal widget and the swipe test can be told apart (they look the
- * same at rest). Read again on every resume ([tick]) and when a setting changes.
+ * mode it is drawn in. Read again on every resume ([tick]) and when a setting changes.
  */
 @Composable
 private fun HomeWidgetsRow(prefs: Preferences, tick: Int) {
@@ -490,24 +446,9 @@ private fun homeWidgetLines(context: Context, prefs: Preferences): List<String> 
         prefs[GlancePrefs.autoRotate] -> context.getString(R.string.settings_home_widgets_rotate, prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30))
         else -> context.getString(R.string.settings_paging_taps)
     }
-    val swipeMode = if (GlanceSwipeRenderer.support().engine == GlanceSwipeRenderer.Engine.REMOTE_COMPOSE) {
-        context.getString(
-            if (prefs[GlancePrefs.swipeDirection] == GlanceSwipeRenderer.DIRECTION_HORIZONTAL) {
-                R.string.settings_home_widgets_swipe_sideways
-            } else {
-                R.string.settings_home_widgets_swipe_updown
-            },
-        )
-    } else {
-        context.getString(R.string.settings_home_widgets_swipe_fallback, mainMode)
-    }
-    val main = ids(GlanceWidgetProvider::class.java).sorted().map { id ->
+    return ids(GlanceWidgetProvider::class.java).sorted().map { id ->
         context.getString(R.string.settings_home_widgets_line, id, context.getString(R.string.widget_name), mainMode, rows(id))
     }
-    val swipe = ids(GlanceSwipeWidgetProvider::class.java).sorted().map { id ->
-        context.getString(R.string.settings_home_widgets_line, id, context.getString(R.string.widget_swipe_name), swipeMode, rows(id))
-    }
-    return main + swipe
 }
 
 @Composable

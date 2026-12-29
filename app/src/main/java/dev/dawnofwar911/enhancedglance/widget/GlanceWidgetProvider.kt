@@ -93,11 +93,10 @@ class GlanceWidgetProvider : AppWidgetProvider() {
         private const val BROADCAST_BUDGET_MS = 8_000L
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-        /** The last widget of either kind went: launcher mode may still want the cards kept fresh. */
+        /** The last widget went: launcher mode may still want the cards kept fresh. */
         fun stopIfUnused(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
-            val widgets = manager.getAppWidgetIds(android.content.ComponentName(context, GlanceWidgetProvider::class.java)).size +
-                manager.getAppWidgetIds(android.content.ComponentName(context, GlanceSwipeWidgetProvider::class.java)).size
+            val widgets = manager.getAppWidgetIds(android.content.ComponentName(context, GlanceWidgetProvider::class.java)).size
             if (widgets == 0 && !LauncherFeed.isActive(context)) GlanceScheduler.cancelAll(context)
         }
 
