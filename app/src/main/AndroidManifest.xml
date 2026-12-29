@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Earbuds battery (Origami's HeadphoneBatteryProvider): off until turned on, then asked for -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
     <!-- The open cards API (GLANCE_POST), as in Origami: apps holding this permission post through
          GlancePostReceiver; Tasker / Home Assistant use the open receiver with the user's key. -->
@@ -26,6 +28,11 @@
     <!-- Launcher mode through Smartspacer: settings checks whether it is installed. -->
     <queries>
         <package android:name="com.kieronquinn.app.smartspacer" />
+        <!-- App names on Now Playing cards, and the apps a card opens (Google Home, Home Assistant) -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application
@@ -136,6 +143,35 @@
                 <action android:name="com.kieronquinn.app.smartspacer.COMPLICATION" />
             </intent-filter>
         </provider>
+
+        <!-- Timers, now playing, Wallet passes, parcels (Origami reads the launcher's listener).
+             Bound by Android while notification access is on; not a foreground service. -->
+        <service
+            android:name=".notify.GlanceNotificationListener"
+            android:exported="true"
+            android:label="@string/widget_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Taps that run code (turn the torch off, play/pause, card buttons) -->
+        <receiver
+            android:name=".widget.GlanceActionReceiver"
+            android:exported="false" />
+
+        <!-- Earbuds connecting, for the earbuds battery card -->
+        <receiver
+            android:name=".smartspace.provider.HeadphoneReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED" />
+                <action android:name="android.bluetooth.headset.profile.action.CONNECTION_STATE_CHANGED" />
+                <action android:name="android.bluetooth.action.LE_AUDIO_CONNECTION_STATE_CHANGED" />
+                <action android:name="android.bluetooth.device.action.BATTERY_LEVEL_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".widget.GlanceRefreshJob"

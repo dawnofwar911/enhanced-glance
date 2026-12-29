@@ -45,6 +45,15 @@
             android:layout_width="match_parent"
             android:layout_height="@dimen/glance_bold_headline_slot" />
 
+        <!-- A running countdown (timers): ticked by the system, so the widget needn't redraw each second -->
+        <Chronometer
+            android:id="@+id/headline_chrono"
+            style="@style/GlanceBoldHeadline"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/glance_bold_headline_slot"
+            android:countDown="true"
+            android:visibility="gone" />
+
         <ProgressBar
             android:id="@+id/progress"
             style="@android:style/Widget.Material.ProgressBar.Horizontal"

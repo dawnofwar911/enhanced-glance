@@ -28,6 +28,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.Icon
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.CalendarContract
 import android.text.format.DateFormat
 import android.util.SizeF
@@ -40,6 +41,7 @@ import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTimers
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
 import java.util.Locale
@@ -285,6 +287,17 @@ object GlanceRenderer {
         if (!hasTitle || !hasSubtitle) subtitle = null
         views.setTextViewText(R.id.title, title)
         views.setTextColor(R.id.title, colors.primary)
+        // A running countdown ("Timer · 4:32 left") is a Chronometer the system ticks.
+        val format = header?.extras?.getString(GlanceTimers.EXTRA_TITLE_FORMAT)
+        val endsAt = target.bold?.countdownEndsAt
+        val counting = hasTitle && format != null && endsAt != null && endsAt > System.currentTimeMillis()
+        views.setViewVisibility(R.id.title, if (counting) View.GONE else View.VISIBLE)
+        views.setViewVisibility(R.id.title_chrono, if (counting) View.VISIBLE else View.GONE)
+        if (counting) {
+            views.setChronometer(R.id.title_chrono, chronometerBase(endsAt!!), format, true)
+            views.setChronometerCountDown(R.id.title_chrono, true)
+            views.setTextColor(R.id.title_chrono, colors.primary)
+        }
         header?.contentDescription?.let { views.setContentDescription(R.id.title, it) }
         setIcon(views, R.id.title_icon, if (iconOnTitle) header?.icon else null, colors.primary, target)
         views.setTextViewText(R.id.subtitle, subtitle)
@@ -317,6 +330,16 @@ object GlanceRenderer {
 
         views.setTextViewText(R.id.headline, content.headline)
         views.setTextColor(R.id.headline, colors.primary)
+        // Origami's view counts a running countdown down by itself; here a Chronometer does.
+        val endsAt = content.countdownEndsAt
+        val counting = endsAt != null && endsAt > System.currentTimeMillis()
+        views.setViewVisibility(R.id.headline, if (counting) View.GONE else View.VISIBLE)
+        views.setViewVisibility(R.id.headline_chrono, if (counting) View.VISIBLE else View.GONE)
+        if (counting) {
+            views.setChronometer(R.id.headline_chrono, chronometerBase(endsAt!!), null, true)
+            views.setChronometerCountDown(R.id.headline_chrono, true)
+            views.setTextColor(R.id.headline_chrono, colors.primary)
+        }
 
         val progress = content.progress
         views.setViewVisibility(R.id.progress, if (progress != null) View.VISIBLE else View.GONE)
@@ -441,6 +464,10 @@ object GlanceRenderer {
             )
         }
     }
+
+    /** A Chronometer's base (elapsed-realtime clock) for a countdown ending at wall-clock [endsAt]. */
+    private fun chronometerBase(endsAt: Long): Long =
+        SystemClock.elapsedRealtime() + (endsAt - System.currentTimeMillis())
 
     private fun withAlpha(color: Int, alpha: Int) = (color and 0x00FFFFFF) or (alpha shl 24)
 

@@ -30,6 +30,16 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1" />
 
+            <!-- "Timer · %s left", counted down by the system -->
+            <Chronometer
+                android:id="@+id/title_chrono"
+                style="@style/GlanceTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:countDown="true"
+                android:visibility="gone" />
+
             <LinearLayout
                 android:id="@+id/pips"
                 android:layout_width="wrap_content"
