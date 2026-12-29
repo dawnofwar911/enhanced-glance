@@ -24,6 +24,7 @@ import android.util.Log
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
+import android.media.session.MediaController
 import android.service.notification.StatusBarNotification
 import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.notify.GlanceNotifications
@@ -173,16 +174,70 @@ class NowPlayingProvider(context: Context) :
     }
 
     /**
+     * The phone's own media session, as far as matching it to a house player goes: its app (package
+     * and name), its track, and whether it plays on another device (a cast from this phone).
+     */
+    private class LocalSession(val packageName: String, val appName: CharSequence?, val title: CharSequence?, val remote: Boolean)
+
+    /**
+     * Origami PR #31 rule: one card per playback. A Cast or Home Assistant player matches the phone's
+     * own session when it shows the same app (package or app name), the same title (ignoring case
+     * and spaces), or the session plays remotely (PLAYBACK_TYPE_REMOTE). A matched player gets no
+     * card of its own; its device goes on the phone's card ("on Kids' Speaker"), which keeps its
+     * buttons. A house card stays only when no local session matches it.
+     */
+    private fun matchesLocal(local: LocalSession?, app: String?, title: String?, displayTitle: String?): Boolean {
+        local ?: return false
+        val n = GlanceHomeAssistant::normalize
+        val localApp = n(local.appName)
+        val localPackage = n(local.packageName)
+        val localTitle = n(local.title)
+        val names = listOfNotNull(app, displayTitle).map(n).filter { it.isNotEmpty() }
+        if (names.any { it == localApp || it == localPackage }) return true
+        if (localApp.isNotEmpty() && n(title) == localApp) return true
+        if (localTitle.isNotEmpty() && (n(title) == localTitle || n(displayTitle) == localTitle)) return true
+        return false
+    }
+
+    /** The house players matched to the phone's session (see [matchesLocal]), by id. */
+    private class Matched(val castIds: Set<String>, val haIds: Set<String>, val devices: List<String>)
+
+    private fun matchHouse(local: LocalSession?): Matched {
+        if (local == null) return Matched(emptySet(), emptySet(), emptyList())
+        val cast = castPlayers.map { it.first }
+        val house = housePlayers.map { it.first }
+        var castHit = cast.filter { matchesLocal(local, it.app, it.title, it.displayTitle) }
+        var haHit = house.filter { matchesLocal(local, it.app, it.title, it.displayTitle) }
+        // A remote session (casting from this phone) with nothing else to tell the device apart: it
+        // matches the house player when there is only one, so an unrelated speaker isn't hidden.
+        if (castHit.isEmpty() && haHit.isEmpty() && local.remote) {
+            val haLeft = house.filterNot { GlanceCast.coveredByCast(it, cast) }
+            if (cast.size + haLeft.size == 1) {
+                castHit = cast
+                haHit = haLeft
+            }
+        }
+        // A Home Assistant entry for a matched Cast device is the same playback too.
+        haHit = haHit + house.filter { it !in haHit && castHit.isNotEmpty() && GlanceCast.coveredByCast(it, castHit) }
+        val devices = (castHit.map { it.deviceName } + haHit.map { it.name })
+            .distinctBy { GlanceHomeAssistant.deviceKey(it) }
+        return Matched(castHit.map { it.id }.toSet(), haHit.map { it.entityId }.toSet(), devices)
+    }
+
+    /**
      * Fold: the phone's own session comes first; a house player showing the same track (Spotify
      * Connect, a cast from this phone) isn't shown twice. Cast beats Home Assistant for the same
      * device or track; at most three house cards in all.
      */
-    private fun houseTargets(phoneTitle: CharSequence?, phoneArtist: CharSequence?): List<SmartspaceTarget> = runCatching {
+    private fun houseTargets(phoneTitle: CharSequence?, phoneArtist: CharSequence?, matched: Matched): List<SmartspaceTarget> = runCatching {
         val cast = castPlayers
         val house = housePlayers
-        val castShown = cast.filterNot { (p, _) -> GlanceCast.sameAsPhone(p, phoneTitle, phoneArtist) }
+        val castShown = cast
+            .filterNot { (p, _) -> p.id in matched.castIds }
+            .filterNot { (p, _) -> GlanceCast.sameAsPhone(p, phoneTitle, phoneArtist) }
         val castList = cast.map { it.first }
         val haShown = house
+            .filterNot { (p, _) -> p.entityId in matched.haIds }
             .filterNot { (p, _) -> GlanceHomeAssistant.sameAsPhone(p, phoneTitle, phoneArtist) }
             .filterNot { (p, _) -> GlanceCast.coveredByCast(p, castList) }
         val targets = castShown.map { (p, art) -> { i: Int -> castTarget(p, art, i) } } +
@@ -299,13 +354,22 @@ class NowPlayingProvider(context: Context) :
 
     override suspend fun snapshot(env: Env): Snapshot = withContext(Dispatchers.Main) {
         mediaListener.update(GlanceNotifications.current())
-        val target = getSmartspaceTarget(mediaListener)
-        val info = mediaListener.tracking?.info
+        val tracking = mediaListener.tracking
+        val info = tracking?.info
+        val local = tracking?.takeIf { info?.title != null }?.let { t ->
+            val remote = runCatching { t.controller.playbackInfo?.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE }
+                .getOrDefault(false)
+            LocalSession(t.packageName, appName(t.packageName), info?.title, remote)
+        }
+        val matched = runCatching { matchHouse(local) }
+            .onFailure { Log.w(GlanceHomeAssistant.TAG, "Couldn't match house players to the phone", it) }
+            .getOrDefault(Matched(emptySet(), emptySet(), emptyList()))
+        val target = getSmartspaceTarget(mediaListener, matched.devices)
         phoneTitle = info?.title
         phoneArtist = info?.artist
-        lastKey = "${info?.title}|${info?.artist}|${mediaListener.tracking?.isPlaying()}"
+        lastKey = "${info?.title}|${info?.artist}|${tracking?.isPlaying()}"
         startHouse()
-        Snapshot(listOfNotNull(target) + houseTargets(info?.title, info?.artist))
+        Snapshot(listOfNotNull(target) + houseTargets(info?.title, info?.artist, matched))
     }
 
     /** Origami's onClick on a card with no notification to open. Main thread. */
@@ -313,7 +377,8 @@ class NowPlayingProvider(context: Context) :
         android.os.Handler(android.os.Looper.getMainLooper()).post { mediaListener.toggle() }
     }
 
-    private fun getSmartspaceTarget(media: MediaListener): SmartspaceTarget? {
+    /** The phone's own card; [devices] are the house players it plays on ("on Kids' Speaker"). */
+    private fun getSmartspaceTarget(media: MediaListener, devices: List<String> = emptyList()): SmartspaceTarget? {
         val tracking = media.tracking ?: return null
         val title = tracking.info?.title ?: return null
 
@@ -321,8 +386,9 @@ class NowPlayingProvider(context: Context) :
         val icon = sbn.notification.smallIcon ?: defaultIcon
 
         val mediaInfo = tracking.info!!
-        val subtitle = mediaInfo.artist?.takeIf { it.isNotEmpty() }
-            ?: appName(sbn.packageName)
+        val on = devices.takeIf { it.isNotEmpty() }?.let { context.getString(R.string.glance_house_on_device, it.joinToString(", ")) }
+        val artistOrApp = mediaInfo.artist?.takeIf { it.isNotEmpty() } ?: appName(sbn.packageName)
+        val subtitle: CharSequence = listOfNotNull(artistOrApp, on).joinToString(GlanceBold.SEPARATOR)
         val intent = sbn.notification?.contentIntent
         return SmartspaceTarget(
             id = "nowPlaying-${mediaInfo.hashCode()}",
@@ -335,7 +401,7 @@ class NowPlayingProvider(context: Context) :
             ),
             score = SmartspaceScores.SCORE_MEDIA,
             featureType = SmartspaceTarget.FeatureType.FEATURE_MEDIA,
-            bold = boldInfo(title, subtitle, mediaInfo.art, appName(sbn.packageName)), // Fold
+            bold = boldInfo(title, artistOrApp, mediaInfo.art, appName(sbn.packageName), support = subtitle), // Fold
         )
     }
 
@@ -347,7 +413,13 @@ class NowPlayingProvider(context: Context) :
      * Fold: the 2-row Glance: "Now playing" (and the app) above, the track as the headline, the
      * artist under it, and the album art at the end (the music note on a tonal circle without art).
      */
-    private fun boldInfo(title: CharSequence, artist: CharSequence?, art: Bitmap?, app: CharSequence?): GlanceBold.Info {
+    private fun boldInfo(
+        title: CharSequence,
+        artist: CharSequence?,
+        art: Bitmap?,
+        app: CharSequence?,
+        support: CharSequence? = artist,
+    ): GlanceBold.Info {
         val visual = art?.let {
             if (it !== artBitmap) {
                 artBitmap = it
@@ -360,7 +432,7 @@ class NowPlayingProvider(context: Context) :
         return GlanceBold.Info(
             eyebrow = app?.takeIf { it.isNotBlank() && it != artist }?.let { "$label${GlanceBold.SEPARATOR}$it" } ?: label,
             headline = title,
-            support = artist,
+            support = support,
             visuals = listOf(visual ?: defaultIcon),
             visualStyle = if (visual != null) GlanceBold.VisualStyle.ROUNDED else GlanceBold.VisualStyle.TONAL,
         )
