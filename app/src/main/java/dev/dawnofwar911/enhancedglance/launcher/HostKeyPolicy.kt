@@ -34,8 +34,8 @@ object HostKeyPolicy {
      * Origami's current signing certificate: `origami-release` (alias `origami`, CN=Origami,
      * O=dawnofwar911), SHA-256
      * 71:16:A6:5A:30:DD:2C:CF:3C:D3:69:6C:65:73:F3:73:C7:A5:B5:FF:46:4D:81:6F:58:47:68:92:A6:DE:0F:FF.
-     * Origami PR #34 (APK Signature Scheme v3 key rotation, fold/signing/README.md there) makes it
-     * the v3 signer, with a proof-of-rotation lineage from the retired fold-ci key. Checked against
+     * Origami PR #34 (APK Signature Scheme v3 key rotation, fold/signing/README.md there; merged
+     * to main as 4c6afaf) makes it the v3 signer, with a proof-of-rotation lineage from the retired fold-ci key. Checked against
      * the v3 signer and lineage printed by CI run 52575868945 (Origami-34-merge-180-11162d8.apk).
      */
     const val ORIGAMI_RELEASE_SHA256 = "7116A65A30DD2CCF3CD3696C6573F373C7A5B5FF464D816F58476892A6DE0FFF"
@@ -45,13 +45,14 @@ object HostKeyPolicy {
      * CN=Fold Launcher CI): SHA-256
      * C7:77:03:D6:AC:E6:DE:1F:3A:4D:9F:18:7D:47:64:98:70:20:54:F7:AC:03:49:F4:EB:3D:E2:6B:D9:EA:DB:2E.
      * Its keystore and password are public in the Origami repo, so anyone can sign an APK with it.
-     * It is accepted only so Origami builds from before the rotation (everything on main until PR
-     * #34 merges) keep sharing their key.
+     * It is accepted only so Origami builds from before the rotation (main before 4c6afaf) keep
+     * sharing their key.
      *
-     * TODO(origami-key-rotation): set [ACCEPT_LEGACY_ORIGAMI_CI_CERT] to false and delete this
-     * constant once Origami's rotation (PR #34) is on main AND at least one more Origami release
-     * after it has shipped (the phone has then installed a rotated build). Also remove it from
-     * docs/LAUNCHER_API.md section 11, docs/PARITY.md and HostKeyPolicyTest.
+     * TODO(origami-key-rotation): Origami's rotation (PR #34) merged to main as 4c6afaf on
+     * 2026-12-29. Set [ACCEPT_LEGACY_ORIGAMI_CI_CERT] to false and delete this constant once at
+     * least one more Origami release after 4c6afaf has shipped (the phone has then installed a
+     * rotated build). Also remove it from docs/LAUNCHER_API.md section 11, docs/PARITY.md and
+     * HostKeyPolicyTest.
      */
     const val ORIGAMI_LEGACY_CI_SHA256 = "C77703D6ACE6DE1F3A4D9F187D476498702054F7AC0349F4EB3DE26BD9EADB2E"
 

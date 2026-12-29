@@ -516,9 +516,10 @@ provider.performActionWithOptions("__host__", "set_host_key", Bundle().apply {
     `C7:77:03:D6:AC:E6:DE:1F:3A:4D:9F:18:7D:47:64:98:70:20:54:F7:AC:03:49:F4:EB:3D:E2:6B:D9:EA:DB:2E`,
     so Origami builds from before the rotation keep working. Its keystore and password are public,
     so this is accepted only behind `HostKeyPolicy.ACCEPT_LEGACY_ORIGAMI_CI_CERT` /
-    `ORIGAMI_LEGACY_CI_SHA256`. **Removal plan**: once Origami's rotation (PR #34) is on main and
-    at least one more Origami release after it has shipped, set the switch to `false`, delete the
-    constant, and remove it from this section, `docs/PARITY.md` and `HostKeyPolicyTest`.
+    `ORIGAMI_LEGACY_CI_SHA256`. **Removal plan**: Origami's rotation (PR #34) is on main since
+    `4c6afaf` (2026-12-29); once at least one more Origami release after it has shipped, set the
+    switch to `false`, delete the constant, and remove it from this section, `docs/PARITY.md` and
+    `HostKeyPolicyTest`.
   - **Any other caller** (another launcher, an Origami build with a different key or package
     such as `.debug`): the key is held, the call returns `false`, and the next time Enhanced
     Glance's settings open they ask once: "*App* wants to share its Glance key. Allow?". Allow

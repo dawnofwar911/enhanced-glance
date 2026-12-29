@@ -83,4 +83,29 @@ class PhoneMediaRulesTest {
         assertEquals(1_000L, atExpiry.pausedSince)
         assertFalse(PhoneMediaRules.pausedKeep(atExpiry.pausedSince, now = 120_000L).keeps)
     }
+
+    // Origami NowPlayingProvider.getSmartspaceTarget (main f28c0d7): artist, else notification app
+    // name, else the session package's label.
+    @Test fun subtitleIsTheArtistWhenThereIsOne() {
+        var labelRead = false
+        assertEquals("Artist", PhoneMediaRules.subtitle("Artist", "Spotify") { labelRead = true; "Spotify label" })
+        assertFalse("package label read only when needed", labelRead)
+    }
+
+    @Test fun subtitleFallsBackToTheNotificationAppName() {
+        assertEquals("Spotify", PhoneMediaRules.subtitle(null, "Spotify") { "Spotify label" })
+        assertEquals("Spotify", PhoneMediaRules.subtitle("", "Spotify") { "Spotify label" })
+    }
+
+    @Test fun subtitleFallsBackToThePackageLabelWithNoArtistAndNoNotificationName() {
+        assertEquals("BBC Sounds", PhoneMediaRules.subtitle(null, null) { "BBC Sounds" })
+        assertEquals("BBC Sounds", PhoneMediaRules.subtitle("", null) { "BBC Sounds" })
+        // Origami's getAppName gives the package name when the package has no label.
+        assertEquals("com.example.player", PhoneMediaRules.subtitle(null, null) { "com.example.player" })
+    }
+
+    @Test fun subtitleKeepsAnEmptyNotificationNameAsOrigamiDoes() {
+        // Origami only skips a null app name, not an empty one.
+        assertEquals("", PhoneMediaRules.subtitle(null, "") { "BBC Sounds" })
+    }
 }
