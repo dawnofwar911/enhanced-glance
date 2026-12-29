@@ -6,9 +6,9 @@ meet, with Enhanced Feed). This is the short index; the reasoning and details st
 
 **Canonical list:** Origami's
 [docs/PARITY.md](https://github.com/dawnofwar911/origami/blob/main/docs/PARITY.md). When it is on
-Origami `main`, it wins and this file follows its rows. As of 2026-12-29 it is in Origami's draft
-PR #36 (`fold/parity-stage1` @ `f509d02`), not yet on `main`, so this file keeps the agreed
-columns until it lands.
+Origami `main`, it wins and this file follows its rows. It is on Origami `main` since PR #36
+merged as `6a14f16` (2026-12-29), so it is canonical. Once Origami removes its built-in Glance
+(gap list #14), this file and Enhanced Glance's fixtures become the canonical ones.
 
 Compared against: Origami `main` @ `f28c0d7` (PR #33, review fixes) and `1514705` (PR #31, test
 bundle 3); Enhanced Glance `glance-parity` @ `c1216d8`. Parity stage 1 (golden fixtures, Now
@@ -39,17 +39,17 @@ Paths are shortened: **O:** = Origami `lawnchair/src/app/lawnchair/`, **O-lc:** 
 | BAL / activity starts (Android 14+) | `1514705` O: `EnhancedGlanceAppClient.kt` binds with `BIND_ALLOW_ACTIVITY_STARTS`; sends the card's PendingIntent (`ALLOW_ALWAYS` 36+, `ALLOWED` 34–35), then `getActionIntent`, `performActionWithOptions`, `performAction` | `5d5f7df`, `ed7a4bc` EG: `launcher/GlanceProviderService.kt`, `widget/GlanceActionReceiver.kt`; LAUNCHER_API.md §5 | None known. |
 | Smartspacer path (target + weather complication) | Origami's "Smartspacer" At a Glance mode (Smartspacer `sdk-client`) | `5a9a96a`, `51cff82` EG: `launcher/GlanceSmartspacer*.kt` | Smartspacer templates: no bold layout, timers show an end time, one button only. |
 | Settings (every At a Glance setting that applies to a widget) | `1514705` O: At a Glance preferences, `ui/preferences/destinations/GlanceApiPreferences.kt` | `4632232`, `84f6d10` EG: `SettingsActivity.kt`, `SettingsGlanceSections.kt`, `prefs/GlancePrefs.kt` (Origami's keys and defaults) | Placement, overlay and built-in widget mode are launcher-only. |
-| Golden fixtures (byte-identical JSON in every app; `expect` = Origami's answer) | `f509d02` (PR #36, draft) O: `fold/parity/fixtures/{glance_notices,now_playing_match,feed_ranker}.json`, runner `fold/parity/test/app/lawnchair/parity/` | `6d9ad55` EG: `app/src/test/resources/{glance_notices,now_playing_match}.json`, `app/src/test/java/dev/dawnofwar911/enhancedglance/parity/` (kotlinx-serialization-json, CI `testDebugUnitTest`) | `feed_ranker.json` runs in Enhanced Feed. Change a fixture only together with the code in all apps. |
+| Golden fixtures (byte-identical JSON in every app; `expect` = Origami's answer) | `6a14f16` (PR #36, merged; was `f509d02`) O: `fold/parity/fixtures/{glance_notices,now_playing_match,feed_ranker}.json`, runner `fold/parity/test/app/lawnchair/parity/` | `6d9ad55` EG: `app/src/test/resources/{glance_notices,now_playing_match}.json`, `app/src/test/java/dev/dawnofwar911/enhancedglance/parity/` (kotlinx-serialization-json, CI `testDebugUnitTest`) | `feed_ranker.json` runs in Enhanced Feed. Change a fixture only together with the code in all apps. |
 | Feed look, glass keys incl. `dark`, overlay protocol | — | — | Feed-side behaviours; see Enhanced Feed's [docs/PARITY.md](https://github.com/dawnofwar911/enhanced-feed/blob/feed-parity/docs/PARITY.md). |
 
 ## Gaps found while writing this (2026-12-29)
 
-- Origami's `docs/PARITY.md` was in draft PR #36 (`f509d02`); PR #36 is now merged to `main` as `6a14f16`.
+- ~~Origami's `docs/PARITY.md` was in draft PR #36.~~ Resolved: it is on Origami `main` (`6a14f16`).
 - ~~`parcelState("Delivered today at 10:42")` is classified as arriving today in both apps.~~
   Resolved: now `DELIVERED` in both (Origami `b053a8c`, PR #36 merged `6a14f16`; Enhanced Glance
   `9c6d9c6`; fixture v2).
-- PLAN.md M6 still shows Origami's Enhanced Glance mode as not done; it is on Origami `main` since
-  PR #31.
+- ~~PLAN.md M6 still shows Origami's Enhanced Glance mode as not done.~~ Resolved: marked done
+  (Origami PR #31, `1514705`).
 - Origami PR #34 (signing key rotation) merged as `4c6afaf`: `set_host_key` already trusts the new `origami-release` certificate (`770e9de`); drop the temporary `fold-ci` acceptance (`ACCEPT_LEGACY_ORIGAMI_CI_CERT`) once one more Origami release after it has shipped.
 - Enhanced Glance is itself rotated (v3) from `signing/ci.p12` to `glance-release`, SHA-256 `08:48:D5:3C:24:2E:5F:F2:39:A2:8B:88:1A:CD:24:51:C3:90:67:E4:CA:69:4B:B8:7C:FA:41:A2:82:C0:16:D7` (signing/README.md). Anything in Origami that pins Enhanced Glance's cert should use `hasSigningCertificate` with that digest.
 - Football (29 Dec 2026): Origami's built-in football is being removed, so Enhanced Glance's
@@ -59,4 +59,18 @@ Paths are shortened: **O:** = Origami `lawnchair/src/app/lawnchair/`, **O-lc:** 
   quotas cap one-off jobs for an app outside the active standby bucket, the team page used for
   live data had already moved on to the next fixture (and is edge-cached 137-210 s), and the
   minute only changed when a fetch landed. Fixed as in the football row above.
+
+## Built-in Glance removal hand-over (2026-12-29, branch `eg-handover`)
+
+Origami is removing its built-in At a Glance, so Enhanced Glance becomes the only implementation.
+What Enhanced Glance adds for that (gap list numbers):
+
+| # | Behaviour | Enhanced Glance |
+| --- | --- | --- |
+| 2 | 1-row timer countdown | The header action carries `titleFormat` + `countdownEndsAt` while a timer runs (LAUNCHER_API.md §4). Origami ticks its 1-row title from them with `GlanceTimers.formatRemaining`, as the built-in TimerProvider did. EG: `launcher/GlanceBundles.kt` (`headerCountdown`). |
+| 5 | Settings and credentials move | `performActionWithOptions("__host__", "import_settings", options)`, cert-checked like `set_host_key` (LAUNCHER_API.md §12). Origami's key names, fills only what Enhanced Glance still has unset or at its default unless `overwrite`; Octopus, Home Assistant and Google Home credentials go into the Keystore-encrypted stores. EG: `launcher/SettingsImporter.kt`, `SettingsImportPlan.kt`. |
+| 9 | Settings parity | Trusted apps screen (GLANCE_POST trusted packages and allowed launchers, revoke/add), Tasker and Home Assistant copy-example rows and setup guide (`docs/GLANCE_API.md`, aimed at this app), and Origami's full football picker (league browse, short-name edit, crest and short-name backfill, retry) ported from Enhanced Feed. EG: `SettingsApi.kt`, `SettingsFootballTeams.kt`. |
+| 10 | Followed football teams | **Two lists, by decision.** Enhanced Glance (`glance_prefs`) and Enhanced Feed (`feed_prefs`) each keep their own `smartspace_football_teams`; with no shared store between the two apps this is the only option. Origami's exporter sends its one list to both imports, so they start the same. |
+| 12 | Diagnostics | Settings > Troubleshooting > Share debug logs: status (permissions, launcher clients, cards, trust, credentials set or not, last import, settings) plus this app's logcat, shared as a file through a FileProvider like Enhanced Feed's. EG: `debug/GlanceDebugReport.kt`. |
+| 7 | Weather | Stays Open-Meteo (decided 2026-12-29); no Google At a Glance widget reader. |
 

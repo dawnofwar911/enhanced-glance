@@ -62,9 +62,9 @@ import java.util.Locale
  *   see-through stack (docs/PLAN.md, Rendering), so paging is by tap.
  * - auto-rotate (a setting): a ViewFlipper taking turns every few seconds.
  * - stack swipe (Settings > Look > Widget paging): a StackView of full cards, one card per vertical
- *   swipe, oversized and clipped so its front card is exactly the widget and the cards behind sit
- *   out of view (glance_widget_stack.xml), so at rest it looks like one normal card with the plate
- *   setting. Taps go through the collection's fill-in template to [GlanceButtonActivity]; the dots
+ *   swipe, oversized and clipped so its front card is exactly the widget, the cards behind sit
+ *   out of view and a swipe shows one card at a time (glance_widget_stack.xml,
+ *   [GlanceStackGeometry]), so it looks like one normal card with the plate setting. Taps go through the collection's fill-in template to [GlanceButtonActivity]; the dots
  *   only show where you are. Its empty view is the front card, drawn directly.
  */
 object GlanceRenderer {
@@ -236,8 +236,8 @@ object GlanceRenderer {
     }
 
     /**
-     * Stack swipe: the sizes to draw the stack at. Each card is given the widget's width
-     * (glance_stack_item.xml), so the stack needs the widget's real sizes: the ones the launcher
+     * Stack swipe: the sizes to draw the stack at. Each card is given the widget's width and
+     * height (glance_stack_item.xml), so the stack needs the widget's real sizes: the ones the launcher
      * shows it at (OPTION_APPWIDGET_SIZES, one per screen / orientation; the launcher then picks
      * the closest), or, when none are known, the screen's width less the usual home-screen margins
      * at the 1-row and 2-row heights.
@@ -255,14 +255,17 @@ object GlanceRenderer {
 
     /**
      * Stack swipe: the cards as items of a StackView (RemoteCollectionItems, no RemoteViewsService),
-     * at the widget's [size]. The stack is oversized and clipped (glance_widget_stack.xml) so its
-     * front card is exactly the widget and the cards behind are out of view, which lets the cards
-     * keep the normal look: no plates of their own, the plate setting's plate behind the whole
-     * widget, as in Taps mode. Each item gets the widget's width (that is what pushes the cards
-     * behind out of view); its height is the stack's to give, which is the widget's.
+     * at the widget's [size]. The stack is oversized and clipped (glance_widget_stack.xml,
+     * [GlanceStackGeometry]) so its front card is exactly the widget, the cards behind are far
+     * above it out of view, and a swipe moves the outgoing card out of the widget before the next
+     * one comes in: one card's text at a time, with the normal look (no plates of their own, the
+     * plate setting's plate behind the whole widget, as in Taps mode). Each item gets the widget's
+     * width and height: being much smaller than the stack is what makes StackView spread the
+     * cards behind out of view.
      * The stack's empty view is the front card drawn directly ([Taps.DIRECT]), so the widget is
      * never blank when the stack has nothing to show (no adapter when a launcher draws the widget
-     * outside an AppWidgetHostView, such as a long-press preview).
+     * outside an AppWidgetHostView, such as a long-press preview). AdapterView shows it only
+     * while the stack is empty and hides the stack meanwhile, so the two never show together.
      * A card's tap and its buttons are fill-in intents on the stack's template
      * ([GlanceButtonActivity.template]), the only way a collection item can take taps.
      */
@@ -290,6 +293,7 @@ object GlanceRenderer {
             val id = target?.id ?: DATE_ID
             val item = RemoteViews(context.packageName, R.layout.glance_stack_item)
             item.setViewLayoutWidth(R.id.stack_item_root, size.width, TypedValue.COMPLEX_UNIT_DIP)
+            item.setViewLayoutHeight(R.id.stack_item_root, size.height, TypedValue.COMPLEX_UNIT_DIP)
             item.removeAllViews(R.id.stack_card)
             item.addView(R.id.stack_card, card(context, target, index, pages.size, bold, colors, Taps.STACK))
             item.setOnClickFillInIntent(R.id.stack_item_root, GlanceButtonActivity.openFillIn(id))
