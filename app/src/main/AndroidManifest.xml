@@ -6,14 +6,15 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Live football on a placed widget (widget/FootballLiveService): a quiet specialUse
-         foreground service during a followed match, started by an exact alarm 5 min before
-         kick-off (an exact alarm may start a foreground service from the background). -->
+    <!-- Live football on a placed widget (widget/FootballLiveService) and the F1 live tracker
+         (f1/F1LiveService): quiet specialUse foreground services during a followed match or a
+         shown F1 session, each started by an exact alarm 5 min before it starts (an exact alarm
+         may start a foreground service from the background). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    <!-- Only so the live-match notification can show in the drawer if the user allows it; never
-         asked for (a foreground service runs either way). -->
+    <!-- The live-match / live-session notifications show in the drawer if the user allows it
+         (a foreground service runs either way). F1 alerts ask for it when one is turned on. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Earbuds battery (Origami's HeadphoneBatteryProvider): off until turned on, then asked for -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
@@ -210,6 +211,28 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Live score of a football match the user follows, shown on the home screen widget while the match is being played. Runs from 5 minutes before kick-off until 5 minutes after full time and pauses while the screen is off." />
         </service>
+
+        <!-- F1 live tracker: follows F1 live timing from five minutes before a shown session until it
+             ends, then stops itself; also plays the debug replay. See f1/F1LiveService.kt. -->
+        <service
+            android:name=".f1.F1LiveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Live Formula 1 timing for the home-screen widget and alerts, only while a session the user follows is live" />
+        </service>
+
+        <!-- F1: the live window opening (an alarm five minutes before a session) -->
+        <receiver
+            android:name=".f1.F1LiveReceiver"
+            android:exported="false" />
+
+        <!-- F1: standings, opened from the F1 card when "Tap opens" is set to it -->
+        <activity
+            android:name=".f1.F1StandingsActivity"
+            android:exported="false"
+            android:label="@string/f1_standings_title" />
 
         <!-- Settings > Share debug logs: the report goes to the share sheet as a file, since a few
              hundred KB of log text in the intent can exceed the Binder transaction limit. -->

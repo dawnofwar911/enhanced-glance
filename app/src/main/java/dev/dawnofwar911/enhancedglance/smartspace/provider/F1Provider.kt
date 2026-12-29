@@ -18,25 +18,50 @@
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.drawable.Icon
-import android.net.Uri
 import android.text.format.DateFormat
 import android.util.Log
 import dev.dawnofwar911.enhancedglance.R
+import dev.dawnofwar911.enhancedglance.f1.F1Config
+import dev.dawnofwar911.enhancedglance.f1.F1Intents
+import dev.dawnofwar911.enhancedglance.f1.F1LiveAlarm
+import dev.dawnofwar911.enhancedglance.f1.F1LiveHub
+import dev.dawnofwar911.enhancedglance.f1.F1LiveService
+import dev.dawnofwar911.enhancedglance.f1.F1OpenF1Poller
+import dev.dawnofwar911.enhancedglance.f1.F1Repository
+import dev.dawnofwar911.enhancedglance.f1.F1SignalRClient
+import dev.dawnofwar911.enhancedglance.f1.F1Text
+import dev.dawnofwar911.enhancedglance.f1.core.F1Card
+import dev.dawnofwar911.enhancedglance.f1.core.F1Kind
+import dev.dawnofwar911.enhancedglance.f1.core.F1Live
+import dev.dawnofwar911.enhancedglance.f1.core.F1LiveField
+import dev.dawnofwar911.enhancedglance.f1.core.F1Plan
+import dev.dawnofwar911.enhancedglance.f1.core.F1Results
+import dev.dawnofwar911.enhancedglance.f1.core.F1Session
+import dev.dawnofwar911.enhancedglance.f1.core.F1Settings
+import dev.dawnofwar911.enhancedglance.f1.core.F1Weekend
+import dev.dawnofwar911.enhancedglance.f1.core.SessionPhase
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
-import dev.dawnofwar911.enhancedglance.smartspace.glance.F1LiveSource
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
-import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceF1
-import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceNet
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
+import java.io.IOException
 import java.util.Date
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
- * Fold Launcher: the next F1 session on At a Glance (see [GlanceF1]). Schedule cached 6 h.
- * Tap opens the F1 app if it is installed, else F1 live timing on the web.
+ * Fold Launcher: Formula 1 on At a Glance. Enhanced Glance: the F1 live tracker (M5), the one F1
+ * path (it replaces the Jolpica-only countdown ported from Origami's F1Provider; the source's
+ * switch keeps Origami's key, so it stays on or off across the update).
+ *
+ * Cards ([F1Plan]): the countdown to the next shown session, the live card with the chosen
+ * fields while it runs, and the results for the chosen hours after. Schedule and results from
+ * Jolpica; live data from [F1LiveHub], fed by the live service (or, when Android won't start
+ * it, by a one-shot snapshot in each refresh job, about every minute while live).
  */
 class F1Provider(context: Context) :
     SmartspaceDataSource(
@@ -48,108 +73,207 @@ class F1Provider(context: Context) :
     private val icon = Icon.createWithResource(context, R.drawable.ic_smartspace_flag)
     override val usesNetwork = true
 
-    // Enhanced Glance: Origami's loop, one pass per render. The schedule sits in GlanceNet's disk
-    // cache (6 h); a redraw uses it as it is, the refresh job fetches it again when it's due.
     override suspend fun snapshot(env: Env): Snapshot {
         val now = env.now
-        var weekend = schedule(GlanceF1.SCHEDULE_MAX_AGE_MS, env.network)
-        // The race weekend moved on (last session over): fetch the next one sooner.
-        if (env.network && weekend != null && weekend.sessions.all { it.end < now }) {
-            weekend = schedule(0L, true) ?: weekend
+        val settings = F1Config.read(env.prefs)
+        F1LiveHub.replay?.let { return replaySnapshot(it, settings, now) }
+
+        val weekends = F1Repository.weekends(context, env.network, now)
+        var live = F1LiveHub.live(context, settings.follow)
+        val window = F1Plan.liveWindow(weekends, now, settings, live?.liveInfo())
+        var fetchAt: Long? = null
+        if (window != null) {
+            F1LiveAlarm.schedule(context, null)
+            // Only a refresh job tries to start the service (a redraw runs inside a broadcast).
+            if (!F1LiveService.running && !(env.network && F1LiveService.tryStart(context))) {
+                // Job mode: the service can't run, so each refresh job takes a snapshot.
+                if (env.network) live = fetchOnce(settings) ?: live
+                fetchAt = now + JOB_MODE_INTERVAL_MS
+            }
+        } else {
+            F1LiveAlarm.schedule(context, nextWindow(weekends, now, settings))
         }
-        val phase = weekend?.let { GlanceF1.phaseOf(it, now) }
-        val live = if (phase is GlanceF1.Phase.Live && weekend != null) liveState(phase.session, weekend) else null
-        val targets = listOfNotNull(if (phase != null && weekend != null) toTarget(weekend, phase, live, now) else null)
-        return Snapshot(targets, redrawAt = if (weekend != null) GlanceF1.nextChange(weekend, phase, now) else null)
+
+        val info = live?.liveInfo()
+        val cards = F1Plan.cards(weekends, now, settings, info)
+        // Results without live timing's: Jolpica's (race, sprint, qualifying), cached by the refresh job.
+        val results = cards.filterIsInstance<F1Card.Results>()
+            .filter { card -> live?.isAbout(card.session) != true }
+            .mapNotNull { card ->
+                F1Repository.lastResults(context, card.session.kind, env.network)
+                    ?.takeIf { it.season == card.weekend.season && it.round == card.weekend.round }
+                    ?.let { card.session.kind to it }
+            }.toMap()
+        val targets = cards.map { card -> toTarget(card, live?.takeIf { it.isAbout(card.session) }, settings, now, results[card.session.kind]) }
+        return Snapshot(
+            targets = targets,
+            redrawAt = F1Plan.nextChange(weekends, cards, now, settings),
+            fetchAt = fetchAt ?: resultsFetchAt(cards, live, now),
+        )
     }
 
-    private suspend fun schedule(maxAgeMs: Long, network: Boolean): GlanceF1.Weekend? = try {
-        GlanceF1.parse(GlanceNet.get(context, GlanceF1.SCHEDULE_URL, maxAgeMs, network = network))
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        if (e !is GlanceNet.OfflineException) Log.d(TAG, "Schedule unavailable: ${e.javaClass.simpleName}")
-        null
+    /** When the next live window opens, for the alarm that starts the live service. */
+    private fun nextWindow(weekends: List<F1Weekend>, now: Long, settings: F1Settings): Long? {
+        if (!settings.liveCard && settings.alerts.isEmpty()) return null
+        return weekends.flatMap { it.sessions }
+            .filter { settings.shows(it.kind) && it.start - F1Plan.LIVE_LEAD_MS > now }
+            .minOfOrNull { it.start - F1Plan.LIVE_LEAD_MS }
     }
 
-    private suspend fun liveState(session: GlanceF1.Session, weekend: GlanceF1.Weekend): F1LiveSource.LiveState? = try {
-        GlanceF1.liveSource.live(session, weekend)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        Log.d(TAG, "Live data unavailable: ${e.javaClass.simpleName}")
-        null
+    /** A results card with no live result yet: look again in a few minutes (Jolpica fills in). */
+    private fun resultsFetchAt(cards: List<F1Card>, live: F1Live?, now: Long): Long? {
+        val results = cards.filterIsInstance<F1Card.Results>().firstOrNull() ?: return null
+        if (live?.isAbout(results.session) == true && live.phase.isOver) return null
+        return if (now - results.finishedAt < 60 * MINUTE) now + 5 * MINUTE else null
     }
 
-    private fun toTarget(weekend: GlanceF1.Weekend, phase: GlanceF1.Phase, live: F1LiveSource.LiveState?, now: Long): SmartspaceTarget {
-        val session = phase.session
-        val name = context.getString(sessionName(session.kind))
-        val (title, subtitle) = when (phase) {
-            is GlanceF1.Phase.Live -> context.getString(R.string.smartspace_f1_live, name, weekend.shortName) to liveText(live)
-            is GlanceF1.Phase.Upcoming -> context.getString(R.string.smartspace_f1_session, name, weekend.shortName) to
-                whenText(session.start, phase.minutesUntil)
+    private suspend fun fetchOnce(settings: F1Settings): F1Live? {
+        try {
+            val full = F1SignalRClient().snapshot()
+            if (full != null) {
+                F1LiveHub.applyFull(context, full, F1LiveHub.Source.SNAPSHOT)
+                return F1LiveHub.live(context, settings.follow)
+            }
+            F1LiveHub.apply(context, poller.poll(), F1LiveHub.Source.OPENF1)
+            return F1LiveHub.live(context, settings.follow)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            Log.d(TAG, "Live data unavailable: ${e.javaClass.simpleName}")
+        } catch (e: RuntimeException) {
+            Log.d(TAG, "Live data unreadable: ${e.javaClass.simpleName}")
+        }
+        return null
+    }
+
+    /** The debug replay: its live card while it plays, then its results card. */
+    private fun replaySnapshot(run: F1LiveHub.ReplayRun, settings: F1Settings, now: Long): Snapshot {
+        val live = F1LiveHub.live(context, settings.follow) ?: return Snapshot(emptyList())
+        val start = live.sessionStart ?: run.replay.t0
+        val kind = F1Kind.ofSessionName(live.sessionName) ?: F1Kind.RACE
+        val session = F1Session(kind, start)
+        val weekend = F1Weekend("2026", "23", live.meeting ?: run.replay.name, listOf(session))
+        val finished = run.finishedAt
+        val card = if (finished != null || live.phase.isOver) {
+            val at = finished ?: now
+            F1Card.Results(weekend, session, at, at + settings.resultsMs / run.speed)
+        } else {
+            F1Card.Live(weekend, session)
+        }
+        val target = toTarget(card, live, settings.copy(liveCard = true), now)
+        // The hub redraws as the replay moves; this is only the floor.
+        return Snapshot(listOf(target.copy(id = target.id + "-replay")), redrawAt = now + 5_000L)
+    }
+
+    private fun toTarget(card: F1Card, live: F1Live?, settings: F1Settings, now: Long, results: F1Results? = null): SmartspaceTarget {
+        val weekend = card.weekend
+        val session = card.session
+        val name = F1Text.sessionName(context, session.kind)
+        val kindKey = "${weekend.id}-${session.kind}"
+        val title: String
+        val subtitle: String
+        val bold: GlanceBold.Info
+        when (card) {
+            is F1Card.Countdown -> {
+                title = context.getString(R.string.smartspace_f1_session, name, weekend.shortName)
+                subtitle = whenText(session.start, card.minutesUntil)
+                val progress = if (card.minutesUntil <= COUNTDOWN_MINUTES) 1f - card.minutesUntil.toFloat() / COUNTDOWN_MINUTES else null
+                bold = GlanceBold.Info(
+                    eyebrow = weekend.shortName,
+                    headline = name,
+                    support = subtitle,
+                    progress = progress,
+                    visuals = listOf(icon),
+                    visualStyle = GlanceBold.VisualStyle.TONAL,
+                )
+            }
+            is F1Card.Live -> {
+                title = context.getString(R.string.smartspace_f1_live, name, weekend.shortName)
+                val line = live?.let { F1Text.liveLine(context, it, settings.liveFields) }?.takeIf { it.isNotBlank() }
+                subtitle = line ?: context.getString(R.string.smartspace_f1_lap_data_soon)
+                val flag = live?.takeIf { F1LiveField.FLAGS in settings.liveFields }?.let { F1Text.flag(context, it) }
+                val lap = live?.lap
+                val total = live?.totalLaps
+                bold = GlanceBold.Info(
+                    eyebrow = weekend.shortName,
+                    headline = flag?.let { context.getString(R.string.f1_card_headline_flag, name, it) } ?: name,
+                    support = listOf(context.getString(R.string.glance_bold_live), subtitle).joinToString(GlanceBold.SEPARATOR),
+                    progress = if (lap != null && total != null && total > 0) lap.toFloat() / total else null,
+                    visuals = listOf(icon),
+                    visualStyle = GlanceBold.VisualStyle.TONAL,
+                )
+            }
+            is F1Card.Results -> {
+                title = context.getString(R.string.f1_card_result, name, weekend.shortName)
+                subtitle = resultText(live, results, settings)
+                bold = GlanceBold.Info(
+                    eyebrow = weekend.shortName,
+                    headline = context.getString(R.string.f1_card_result_headline, name),
+                    support = subtitle,
+                    visuals = listOf(icon),
+                    visualStyle = GlanceBold.VisualStyle.TONAL,
+                )
+            }
+        }
+        val phase = when (card) {
+            is F1Card.Countdown -> "next"
+            is F1Card.Live -> "live"
+            is F1Card.Results -> "result"
         }
         return SmartspaceTarget(
-            id = "f1-${weekend.season}-${weekend.round}-${session.kind}",
+            id = "f1-$kindKey-$phase",
             headerAction = SmartspaceAction(
-                id = "f1Action-${weekend.season}-${weekend.round}-${session.kind}",
+                id = "f1Action-$kindKey-$phase",
                 icon = icon,
                 title = title,
                 subtitle = subtitle,
-                intent = openIntent(),
+                intent = F1Intents.intent(context, settings.tap),
             ),
-            score = GlanceF1.score(phase),
+            score = F1Plan.score(card, now),
             featureType = SmartspaceTarget.FeatureType.FEATURE_SPORTS,
-            bold = boldInfo(weekend, phase, name, subtitle, live), // Fold
+            bold = bold,
         )
     }
 
-    /**
-     * Fold: the 2-row Glance: the Grand Prix above, the session as the headline, when (or the
-     * laps) under it, the flag at the end, and a track counting down the last hours (or the laps).
-     */
-    private fun boldInfo(
-        weekend: GlanceF1.Weekend,
-        phase: GlanceF1.Phase,
-        name: String,
-        subtitle: String,
-        live: F1LiveSource.LiveState?,
-    ): GlanceBold.Info {
-        val progress = when (phase) {
-            is GlanceF1.Phase.Upcoming -> if (phase.minutesUntil <= COUNTDOWN_MINUTES) {
-                1f - phase.minutesUntil.toFloat() / COUNTDOWN_MINUTES
-            } else {
-                null
-            }
-            is GlanceF1.Phase.Live -> {
-                val lap = live?.lap
-                val total = live?.totalLaps
-                if (lap != null && total != null && total > 0) lap.toFloat() / total else null
-            }
+    /** The podium and your drivers: from live timing when it followed the session, else Jolpica's results. */
+    private fun resultText(live: F1Live?, results: F1Results?, settings: F1Settings): String {
+        if (live != null && (live.phase.isOver || live.phase == SessionPhase.STOPPED) && live.order.isNotEmpty()) {
+            return F1Text.resultLine(context, live)
         }
-        return GlanceBold.Info(
-            eyebrow = weekend.shortName,
-            headline = name,
-            support = if (phase is GlanceF1.Phase.Live) {
-                listOf(context.getString(R.string.glance_bold_live), subtitle).joinToString(GlanceBold.SEPARATOR)
-            } else {
-                subtitle
-            },
-            progress = progress,
-            visuals = listOf(icon),
-            visualStyle = GlanceBold.VisualStyle.TONAL,
-        )
+        if (results != null) {
+            return F1Text.resultLine(context, results) { code, team -> settings.follow.matches(code, null, team) }
+        }
+        return context.getString(R.string.f1_card_result_soon)
     }
 
-    private fun liveText(live: F1LiveSource.LiveState?): String {
-        if (live == null) return context.getString(R.string.smartspace_f1_lap_data_soon)
-        val lap = live.lap?.let { lap ->
-            live.totalLaps?.let { context.getString(R.string.smartspace_f1_lap_of, lap, it) }
-                ?: context.getString(R.string.smartspace_f1_lap, lap)
+    override fun startLive() {
+        // The settings screen opened: if a session is live, follow it (allowed from the foreground).
+        if (F1LiveHub.replay == null && !F1LiveService.running) {
+            scope.launchSafely {
+                val prefs = GlancePrefs.get(context).snapshot()
+                if (prefs[GlancePrefs.f1.key] != true) return@launchSafely
+                val settings = F1Config.read(prefs)
+                val now = System.currentTimeMillis()
+                val weekends = F1Repository.weekends(context, network = false, now)
+                if (F1Plan.liveWindow(weekends, now, settings, F1LiveHub.live(context, settings.follow)?.liveInfo()) != null) {
+                    F1LiveService.tryStart(context)
+                }
+            }
         }
-        val leader = live.positions.minByOrNull { it.position }?.driverCode
-        val gap = live.leaderGap?.let { g -> leader?.let { "$it $g" } } ?: leader
-        return listOfNotNull(lap, gap).joinToString(" · ").ifBlank { context.getString(R.string.smartspace_f1_lap_data_soon) }
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private fun CoroutineScope.launchSafely(block: suspend () -> Unit) {
+        launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.d(TAG, "F1 start check failed: ${e.javaClass.simpleName}")
+            }
+        }
     }
 
     /** "in 25 min", "in 2 h 15 min", or "Sat 14:00" when it's more than 6 h away. */
@@ -164,29 +288,15 @@ class F1Provider(context: Context) :
         return "$day ${DateFormat.getTimeFormat(context).format(Date(time))}"
     }
 
-    private fun openIntent(): Intent {
-        val app = runCatching { context.packageManager.getLaunchIntentForPackage(GlanceF1.F1_APP_PACKAGE) }.getOrNull()
-        return (app ?: Intent(Intent.ACTION_VIEW, Uri.parse(GlanceF1.LIVE_TIMING_URL))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-
-    private fun sessionName(kind: GlanceF1.Kind): Int = when (kind) {
-        GlanceF1.Kind.PRACTICE_1 -> R.string.smartspace_f1_fp1
-        GlanceF1.Kind.PRACTICE_2 -> R.string.smartspace_f1_fp2
-        GlanceF1.Kind.PRACTICE_3 -> R.string.smartspace_f1_fp3
-        GlanceF1.Kind.SPRINT_QUALIFYING -> R.string.smartspace_f1_sprint_qualifying
-        GlanceF1.Kind.SPRINT -> R.string.smartspace_f1_sprint
-        GlanceF1.Kind.QUALIFYING -> R.string.smartspace_f1_qualifying
-        GlanceF1.Kind.RACE -> R.string.smartspace_f1_race
-    }
-
     /** Qualifying in 2 h 15 min, and the race live. */
     override fun sample(now: Long): List<SmartspaceTarget> {
-        val quali = GlanceF1.Session(GlanceF1.Kind.QUALIFYING, now + 135 * MINUTE)
-        val race = GlanceF1.Session(GlanceF1.Kind.RACE, now - 40 * MINUTE)
-        val weekend = GlanceF1.Weekend("sample", "0", "Abu Dhabi Grand Prix", listOf(quali, race))
+        val quali = F1Session(F1Kind.QUALIFYING, now + 135 * MINUTE)
+        val race = F1Session(F1Kind.RACE, now - 40 * MINUTE)
+        val weekend = F1Weekend("sample", "0", "Abu Dhabi Grand Prix", listOf(quali, race))
+        val settings = F1Settings()
         return listOf(
-            toTarget(weekend, GlanceF1.Phase.Upcoming(quali, 135), null, now),
-            toTarget(weekend, GlanceF1.Phase.Live(race), null, now),
+            toTarget(F1Card.Countdown(weekend, quali, 135), null, settings, now),
+            toTarget(F1Card.Live(weekend, race), null, settings, now),
         )
     }
 
@@ -194,5 +304,7 @@ class F1Provider(context: Context) :
         const val TAG = "F1Provider"
         const val MINUTE = 60_000L
         const val COUNTDOWN_MINUTES = 180L // Fold
+        const val JOB_MODE_INTERVAL_MS = 60_000L
+        val poller = F1OpenF1Poller()
     }
 }

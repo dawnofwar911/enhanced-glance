@@ -5,7 +5,22 @@ cards from the Origami launcher (calendar, alarms, timers, rain, flights, parcel
 playing and more) to a resizable home-screen widget: one row, or the bold two-row style when you make
 it taller.
 
-Status: early scaffold. See [docs/PLAN.md](docs/PLAN.md).
+Status: in development. See [docs/PLAN.md](docs/PLAN.md).
+
+## Features
+
+- Calendar countdowns, next alarm (Sleep as Android, Google and Samsung Clock), weather and rain soon
+- Phone and Google Home speaker timers, now playing (phone, Cast and Home Assistant, with buttons)
+- Flights, Wallet passes, parcels, earbuds battery, torch, battery
+- Football teams (live scores), Octopus Energy prices, birthdays, Met Office warnings, leave-by
+- **F1 live tracker**: a countdown to the sessions you choose, a live card during them (leader and
+  gap, your drivers' positions and gaps, lap, safety car / VSC / red flag, fastest lap, places
+  gained, pit stops, race control; you pick), a results card afterwards, alerts (session start,
+  red flag / safety car, your drivers overtaking or retiring, final result) and a standings
+  screen. Live data from F1 live timing, OpenF1 as the fallback, schedule and standings from
+  Jolpica. Follows only while a session is live. A debug replay of the 2026 Abu Dhabi race shows
+  it any time.
+- Cards posted by other apps (GLANCE_POST), and launcher mode (native API, Smartspacer)
 
 **Install**: download the APK from the `glance-nightly` release, install it, then add the widget from
 your launcher's widget list.
