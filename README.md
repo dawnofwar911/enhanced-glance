@@ -1,9 +1,10 @@
 # Enhanced Glance
 
-A Pixel-style At a Glance widget for any launcher, Samsung One UI included. It brings the contextual
-cards from the Origami launcher (calendar, alarms, timers, rain, flights, parcels, football, F1, now
-playing and more) to a resizable home-screen widget: one row, or the bold two-row style when you make
-it taller.
+A Pixel-style At a Glance widget for any launcher, Samsung One UI included: contextual cards
+(calendar, alarms, timers, rain, flights, parcels, football, F1, now playing and more) on a resizable
+home-screen widget, one row or the bold two-row style when you make it taller. It is also the At a
+Glance provider for the Origami launcher, and the single source of truth for Glance behaviour; what it
+shares with launchers is in [docs/CONTRACT.md](docs/CONTRACT.md).
 
 Status: in development. See [docs/PLAN.md](docs/PLAN.md).
 
@@ -18,8 +19,8 @@ Status: in development. See [docs/PLAN.md](docs/PLAN.md).
   gained, pit stops, race control; you pick), a results card afterwards, alerts (session start,
   red flag / safety car, your drivers overtaking or retiring, final result) and a standings
   screen. Live data from F1 live timing, OpenF1 as the fallback, schedule and standings from
-  Jolpica. Follows only while a session is live. A debug replay of the 2026 Abu Dhabi race shows
-  it any time.
+  Jolpica. Follows only while a session is live. **Preview a race** (F1 settings) plays the 2026
+  Abu Dhabi race through the real card in about two minutes, labelled Replay.
 - Cards posted by other apps (GLANCE_POST), and launcher mode (native API, Smartspacer)
 
 **Install**: download the APK from the `glance-nightly` release, install it, then add the widget from

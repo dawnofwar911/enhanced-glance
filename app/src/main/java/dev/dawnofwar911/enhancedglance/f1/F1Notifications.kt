@@ -60,8 +60,11 @@ object F1Notifications {
     fun canNotify(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    /** Posts one alert; [id] (stable per event) also keys the notification, so a repeat replaces it. */
-    suspend fun alert(context: Context, alert: F1Alert, live: F1Live, id: String) {
+    /**
+     * Posts one alert; [id] (stable per event) also keys the notification, so a repeat replaces it.
+     * An alert from a [replay] is labelled "Replay" in its header, so it's never taken for live.
+     */
+    suspend fun alert(context: Context, alert: F1Alert, live: F1Live, id: String, replay: Boolean = false) {
         if (!canNotify(context)) return
         ensureChannels(context)
         val tap = F1Config.read(context).tap
@@ -93,20 +96,26 @@ object F1Notifications {
             .setGroup(GROUP)
             .setAutoCancel(true)
             .setContentIntent(F1Intents.pending(context, tap, requestCode = id.hashCode()))
+            .apply { if (replay) setSubText(context.getString(R.string.f1_replay_label)) }
             .build()
         runCatching { context.getSystemService(NotificationManager::class.java)?.notify(id, 1, notification) }
     }
 
-    /** The live service's notification: the session and its lap, with Stop. */
-    fun live(context: Context, live: F1Live?, replay: F1LiveHub.ReplayRun?, viaOpenF1: Boolean): Notification {
+    /**
+     * The live service's notification: the session and its lap, with Stop. While a replay plays
+     * (or is [startingReplay]) it reads "Previewing Abu Dhabi GP", labelled "Replay", with Stop.
+     */
+    fun live(context: Context, live: F1Live?, replay: F1LiveHub.ReplayRun?, viaOpenF1: Boolean, startingReplay: Boolean = false): Notification {
         ensureChannels(context)
+        val replaying = replay != null || startingReplay
         val title = when {
-            replay != null -> context.getString(R.string.f1_replay_title, replay.replay.name, replay.speed)
+            replay != null -> context.getString(R.string.f1_preview_title, replay.meetingName(live))
+            startingReplay -> context.getString(R.string.f1_preview_starting)
             live?.sessionName != null -> context.getString(R.string.f1_live_title, live.sessionName)
             else -> context.getString(R.string.smartspace_f1)
         }
         val text = live?.let { F1Text.notificationLine(context, it) }?.takeIf { it.isNotBlank() }
-            ?: context.getString(R.string.f1_live_connecting)
+            ?: if (replaying) null else context.getString(R.string.f1_live_connecting)
         val stop = PendingIntent.getService(
             context,
             1,
@@ -116,7 +125,8 @@ object F1Notifications {
         return Notification.Builder(context, CHANNEL_LIVE)
             .setSmallIcon(R.drawable.ic_smartspace_flag)
             .setContentTitle(title)
-            .setContentText(if (viaOpenF1) "$text · ${context.getString(R.string.f1_source_openf1)}" else text)
+            .setContentText(if (viaOpenF1 && !replaying && text != null) "$text · ${context.getString(R.string.f1_source_openf1)}" else text)
+            .apply { if (replaying) setSubText(context.getString(R.string.f1_replay_label)) }
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_SERVICE)

@@ -51,23 +51,15 @@ object HostKeyPolicy {
         "71:16:A6:5A:30:DD:2C:CF:3C:D3:69:6C:65:73:F3:73:C7:A5:B5:FF:46:4D:81:6F:58:47:68:92:A6:DE:0F:FF"
 
     /**
-     * TEMPORARY. Origami's retired CI certificate `fold-ci` (fold/signing/fold-ci.p12, alias "fold",
+     * Origami's retired CI certificate `fold-ci` (fold/signing/fold-ci.p12, alias "fold",
      * CN=Fold Launcher CI): SHA-256
      * C7:77:03:D6:AC:E6:DE:1F:3A:4D:9F:18:7D:47:64:98:70:20:54:F7:AC:03:49:F4:EB:3D:E2:6B:D9:EA:DB:2E.
-     * Its keystore and password are public in the Origami repo, so anyone can sign an APK with it.
-     * It is accepted only so Origami builds from before the rotation (main before 4c6afaf) keep
-     * sharing their key.
-     *
-     * TODO(origami-key-rotation): Origami's rotation (PR #34) merged to main as 4c6afaf on
-     * 2026-12-29. Set [ACCEPT_LEGACY_ORIGAMI_CI_CERT] to false and delete this constant once at
-     * least one more Origami release after 4c6afaf has shipped (the phone has then installed a
-     * rotated build). Also remove it from docs/LAUNCHER_API.md section 11, docs/PARITY.md and
-     * HostKeyPolicyTest.
+     * Its keystore and password are public in the Origami repo, so anyone can sign an APK with it:
+     * it is **not** trusted (not in [TRUSTED]). Kept by name only so HostKeyPolicyTest can check a
+     * build signed with it alone is refused. Origami ships v3-rotated builds signed by
+     * `origami-release` ([ORIGAMI_RELEASE_SHA256]), which match through hasSigningCertificate.
      */
-    const val ORIGAMI_LEGACY_CI_SHA256 = "C77703D6ACE6DE1F3A4D9F187D476498702054F7AC0349F4EB3DE26BD9EADB2E"
-
-    /** TEMPORARY switch for [ORIGAMI_LEGACY_CI_SHA256]; see its TODO. */
-    const val ACCEPT_LEGACY_ORIGAMI_CI_CERT = true
+    const val ORIGAMI_RETIRED_CI_SHA256 = "C77703D6ACE6DE1F3A4D9F187D476498702054F7AC0349F4EB3DE26BD9EADB2E"
 
     /**
      * Launchers trusted without asking: package to the SHA-256 of a certificate it must be signed
@@ -77,10 +69,7 @@ object HostKeyPolicy {
      * certificate. Never compare raw signatures, apkContentsSigners or the v2 certificate.
      */
     val TRUSTED: Map<String, Set<String>> = mapOf(
-        ORIGAMI_PACKAGE to buildSet {
-            add(ORIGAMI_RELEASE_SHA256)
-            if (ACCEPT_LEGACY_ORIGAMI_CI_CERT) add(ORIGAMI_LEGACY_CI_SHA256)
-        },
+        ORIGAMI_PACKAGE to setOf(ORIGAMI_RELEASE_SHA256),
     )
 
     enum class Decision {

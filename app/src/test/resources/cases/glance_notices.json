@@ -1,7 +1,6 @@
 {
-  "fixture": "glance_notices",
-  "version": 2,
-  "about": "GlanceNotices: which Wallet/parcel notifications become Glance cards. Inputs are what a notification carries (no Android types). Missing optional fields mean null/false. 'expect' is what Origami returns today; every app must return the same.",
+  "cases": "glance_notices",
+  "about": "GlanceNotices: which Wallet/parcel notifications become Glance cards. Inputs are what a notification carries (no Android types). Missing optional fields mean null/false. 'expect' is Enhanced Glance's answer (regression cases; change a case only together with the code).",
   "walletAppName": [
     {
       "packageName": "com.google.android.apps.walletnfcrel",

@@ -99,6 +99,17 @@ class F1ReplayTest {
     }
 
     @Test
+    fun previewNamesTheMeetingLikeTheCard() {
+        // The preview plays at 60x, one of the developer speeds, and names the meeting as cards do.
+        assertTrue(F1Replay.PREVIEW_SPEED in F1Replay.SPEEDS)
+        assertEquals("Abu Dhabi GP", F1Replay.shortMeeting("Abu Dhabi Grand Prix", "anything"))
+        assertEquals("Abu Dhabi GP", F1Replay.shortMeeting(null, "2026 Abu Dhabi Grand Prix · Race"))
+        assertEquals("Abu Dhabi GP", F1Replay.shortMeeting(" ", "2026 Abu Dhabi Grand Prix · Race"))
+        // The bundled replay at preview speed: the race in a couple of minutes.
+        assertTrue(replay.durationMs / F1Replay.PREVIEW_SPEED < 3 * MINUTE)
+    }
+
+    @Test
     fun encodeRoundTrips() {
         val back = F1Replay.parse(replay.encode())
         assertEquals(replay.events.size, back.events.size)

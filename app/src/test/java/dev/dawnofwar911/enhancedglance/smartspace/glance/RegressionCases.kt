@@ -14,10 +14,8 @@
  * limitations under the License.
  */
 
-package dev.dawnofwar911.enhancedglance.parity
+package dev.dawnofwar911.enhancedglance.smartspace.glance
 
-import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceNotices
-import dev.dawnofwar911.enhancedglance.smartspace.glance.NowPlayingMatch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -32,16 +30,16 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
 /**
- * Runs Origami's shared golden fixtures (Origami fold/parity/fixtures, copied byte for byte to
- * app/src/test/resources; see docs/PARITY.md) through Enhanced Glance's own code. Ported from
- * Origami's fold/parity/test/app/lawnchair/parity/ParityFixtures.kt (PR #36, f509d02) with the
- * package renamed and the feed ranker section dropped (it lives in Enhanced Feed).
+ * Enhanced Glance's table-driven regression cases (app/src/test/resources/cases/\*.json): each
+ * case's inputs run through Enhanced Glance's own code and must give its "expect". The cases began
+ * as a shared fixture with Origami; Origami's built-in Glance is gone, so they are Enhanced
+ * Glance's own now. Change a case only together with the code it covers.
  */
-object ParityFixtures {
+object RegressionCases {
 
     fun load(name: String): JsonObject {
-        val stream = ParityFixtures::class.java.classLoader?.getResourceAsStream(name)
-            ?: error("Fixture $name is not on the test classpath (app/src/test/resources)")
+        val stream = RegressionCases::class.java.classLoader?.getResourceAsStream("cases/$name")
+            ?: error("Cases $name are not on the test classpath (app/src/test/resources/cases)")
         return Json.parseToJsonElement(stream.bufferedReader(Charsets.UTF_8).use { it.readText() }).jsonObject
     }
 

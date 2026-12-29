@@ -22,15 +22,13 @@ class HostKeyPolicyTest {
         assertFalse(HostKeyPolicy.isAllowlisted("com.example.launcher", listOf(origamiCert)))
     }
 
-    // TODO(origami-key-rotation): when ACCEPT_LEGACY_ORIGAMI_CI_CERT goes, assert the retired cert is refused.
-    @Test fun retiredOrigamiCiCertificateOnlyWhileTheLegacySwitchIsOn() {
-        assertEquals(HostKeyPolicy.normalizeSha256(origamiCert), HostKeyPolicy.ORIGAMI_LEGACY_CI_SHA256)
-        assertEquals(HostKeyPolicy.ACCEPT_LEGACY_ORIGAMI_CI_CERT, HostKeyPolicy.isAllowlisted("dev.dawnofwar911.foldlauncher", listOf(origamiCert.lowercase())))
-        val expected = buildSet {
-            add(HostKeyPolicy.ORIGAMI_RELEASE_SHA256)
-            if (HostKeyPolicy.ACCEPT_LEGACY_ORIGAMI_CI_CERT) add(HostKeyPolicy.ORIGAMI_LEGACY_CI_SHA256)
-        }
-        assertEquals(mapOf(HostKeyPolicy.ORIGAMI_PACKAGE to expected), HostKeyPolicy.TRUSTED)
+    @Test fun retiredOrigamiCiCertificateIsRefused() {
+        // fold-ci's keystore is public: a build signed with it alone must not be trusted.
+        assertEquals(HostKeyPolicy.normalizeSha256(origamiCert), HostKeyPolicy.ORIGAMI_RETIRED_CI_SHA256)
+        assertFalse(HostKeyPolicy.isAllowlisted("dev.dawnofwar911.foldlauncher", listOf(origamiCert)))
+        assertFalse(HostKeyPolicy.isAllowlisted("dev.dawnofwar911.foldlauncher", listOf(origamiCert.lowercase())))
+        assertEquals(mapOf(HostKeyPolicy.ORIGAMI_PACKAGE to setOf(HostKeyPolicy.ORIGAMI_RELEASE_SHA256)), HostKeyPolicy.TRUSTED)
+        assertFalse(HostKeyPolicy.ORIGAMI_RETIRED_CI_SHA256 in HostKeyPolicy.TRUSTED.values.flatten())
     }
 
     @Test fun origamiRotatedCertificateIsPinnedExplicitly() {

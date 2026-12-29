@@ -97,7 +97,23 @@ class F1Replay(
             val text = if (gzipped) GZIPInputStream(bytes.inputStream()).bufferedReader().readText() else bytes.decodeToString()
             return parse(text)
         }
+        /** Developer options: the replay speeds offered. */
         val SPEEDS = listOf(10, 30, 60)
+
+        /** "Preview a race" in F1 settings: the race in about a minute and a half. */
+        const val PREVIEW_SPEED = 60
+
+        /** How long the preview's results card stays before the preview ends by itself. */
+        const val PREVIEW_RESULTS_MS = 45_000L
+
+        /**
+         * The meeting's short name for the card and notifications: live timing's meeting when
+         * known, else the replay's own name ("2026 Abu Dhabi Grand Prix · Race"), as "Abu Dhabi GP".
+         */
+        fun shortMeeting(meeting: String?, replayName: String): String {
+            val name = meeting?.takeIf { it.isNotBlank() } ?: replayName.substringBefore(" · ").replace(Regex("^\\d{4}\\s+"), "")
+            return name.replace("Grand Prix", "GP").trim()
+        }
 
         fun parse(text: String): F1Replay {
             val lines = text.lineSequence().filter { it.isNotBlank() }.iterator()

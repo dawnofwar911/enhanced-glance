@@ -56,7 +56,15 @@
     <string name="f1_live_title">%1$s live</string>
     <string name="f1_live_connecting">Connecting to live timing…</string>
     <string name="f1_live_stop">Stop</string>
-    <string name="f1_replay_title">Replay: %1$s (%2$dx)</string>
+    <!-- Replays (Preview a race, Developer options): the label on the card and notifications -->
+    <string name="f1_replay_label">Replay</string>
+    <!-- 1-row card title during a replay. "Race replay · Abu Dhabi GP" -->
+    <string name="f1_card_replay_title">%1$s replay · %2$s</string>
+    <!-- "Replay · Race result · Abu Dhabi GP" -->
+    <string name="f1_card_result_replay">Replay · %1$s result · %2$s</string>
+    <!-- Ongoing notification during a replay. "Previewing Abu Dhabi GP" -->
+    <string name="f1_preview_title">Previewing %1$s</string>
+    <string name="f1_preview_starting">Starting the preview…</string>
     <string name="f1_source_openf1">via OpenF1</string>
 
     <!-- Settings -->
@@ -113,13 +121,23 @@
     <string name="f1_tap_app">The F1 app (live timing on the web without it)</string>
     <string name="f1_tap_live_timing">F1 live timing on the web</string>
     <string name="f1_tap_standings">Standings in Enhanced Glance</string>
-    <string name="f1_debug_heading">Debug</string>
-    <!-- "Replay 2026 Abu Dhabi at 30x" -->
-    <string name="f1_replay_start">Replay 2026 Abu Dhabi at %dx</string>
-    <string name="f1_replay_start_description">Plays the race through the live card and alerts</string>
-    <string name="f1_replay_stop">Stop the replay</string>
-    <string name="f1_replay_running">Playing at %dx</string>
-    <string name="f1_replay_failed">The replay couldn\'t start</string>
+    <string name="f1_preview">Preview a race</string>
+    <string name="f1_preview_description">Watch the 2026 Abu Dhabi GP play out on your Glance in about two minutes. Labelled Replay, so it\'s never mistaken for live.</string>
+    <string name="f1_preview_stop">Stop the preview</string>
+    <!-- "Previewing Abu Dhabi GP on your Glance" -->
+    <string name="f1_preview_running">Previewing %1$s on your Glance</string>
+    <string name="f1_preview_needs_f1">Turn on Formula 1 in What to show to preview a race</string>
+    <string name="f1_preview_failed">The preview couldn\'t start</string>
+
+    <!-- Developer options (Troubleshooting) -->
+    <!-- "F1 replay at 30x" -->
+    <string name="f1_dev_replay_start">F1 replay at %dx</string>
+    <string name="f1_dev_replay_start_description">Plays the bundled 2026 Abu Dhabi race through the live card and alerts</string>
+    <string name="f1_dev_replay_stop">Stop the F1 replay</string>
+    <!-- "Playing at 30x" -->
+    <string name="f1_dev_replay_running">Playing at %dx</string>
+    <string name="f1_dev_replay_failed">The F1 replay couldn\'t start</string>
+    <string name="f1_dev_status">F1 live status</string>
     <string name="f1_replay_missing">The replay data is missing from this build</string>
     <string name="f1_replay_unreadable">The replay data in this build couldn\'t be read</string>
 

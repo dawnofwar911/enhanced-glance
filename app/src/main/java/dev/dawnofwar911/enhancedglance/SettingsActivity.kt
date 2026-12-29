@@ -65,6 +65,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -510,7 +511,7 @@ private fun ApiSection(onTrustedApps: () -> Unit) {
     val trusted by store.trustedPackages.collectAsState()
     var confirmNewKey by remember { mutableStateOf(false) }
     val copied = stringResource(R.string.glance_api_key_copied)
-    // As Origami: tap a key to copy it; Android 13+ shows its own clipboard confirmation.
+    // Tap a key to copy it; Android 13+ shows its own clipboard confirmation.
     val copy = { label: String, value: String ->
         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, value))
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
@@ -599,15 +600,24 @@ private fun ApiSection(onTrustedApps: () -> Unit) {
     }
 }
 
-/** Gap #12: the shareable debug report (logs and state), as Origami's and Enhanced Feed's. */
+/**
+ * Troubleshooting: the shareable debug report (logs and state), and Developer options, collapsed
+ * until tapped, which hold the testing tools (the F1 replay at a chosen speed, raw status).
+ */
 @Composable
 private fun TroubleshootingSection() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var developer by rememberSaveable { mutableStateOf(false) }
     Heading(stringResource(R.string.debug_heading))
     ClickRow(stringResource(R.string.debug_report_share), stringResource(R.string.debug_report_share_description)) {
         scope.launch { GlanceDebugReport.share(context) }
     }
+    ClickRow(
+        stringResource(R.string.developer_options),
+        stringResource(if (developer) R.string.developer_options_hide else R.string.developer_options_show),
+    ) { developer = !developer }
+    if (developer) F1DeveloperRows()
 }
 
 /**

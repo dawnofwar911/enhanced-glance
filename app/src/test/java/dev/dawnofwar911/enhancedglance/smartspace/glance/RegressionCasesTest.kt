@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package dev.dawnofwar911.enhancedglance.parity
+package dev.dawnofwar911.enhancedglance.smartspace.glance
 
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -25,33 +25,32 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 /**
- * Origami's shared golden fixtures (docs/PARITY.md). Origami, Enhanced Glance and Enhanced Feed
- * keep byte-identical copies of Origami's fold/parity/fixtures/\*.json (here in
- * app/src/test/resources); each case's "expect" is the answer all three must give. A failure lists
- * every case that answered differently. Enhanced Glance runs the notices and Now Playing sets.
+ * The GlanceNotices (Wallet passes, flight codes, parcel states) and NowPlayingMatch (one card per
+ * playback) regression cases ([RegressionCases]). A failure lists every case that answered
+ * differently.
  */
-class ParityFixtureTest {
+class RegressionCasesTest {
 
     @Test fun glanceNotices() = check(
         "glance_notices.json",
-        "walletAppName" to ParityFixtures::walletAppName,
-        "classifyWallet" to ParityFixtures::classifyWallet,
-        "flightCodeIn" to ParityFixtures::flightCodeIn,
-        "parcelState" to ParityFixtures::parcelState,
+        "walletAppName" to RegressionCases::walletAppName,
+        "classifyWallet" to RegressionCases::classifyWallet,
+        "flightCodeIn" to RegressionCases::flightCodeIn,
+        "parcelState" to RegressionCases::parcelState,
     )
 
     @Test fun nowPlayingMatch() = check(
         "now_playing_match.json",
-        "sameTrack" to ParityFixtures::sameTrack,
-        "why" to ParityFixtures::why,
+        "sameTrack" to RegressionCases::sameTrack,
+        "why" to RegressionCases::why,
     )
 
     private fun check(file: String, vararg sections: Pair<String, (JsonObject) -> JsonElement>) {
-        val fixture = ParityFixtures.load(file)
+        val table = RegressionCases.load(file)
         val failures = mutableListOf<String>()
         var count = 0
         for ((section, run) in sections) {
-            val cases = fixture[section]?.jsonArray ?: error("$file has no \"$section\" section")
+            val cases = table[section]?.jsonArray ?: error("$file has no \"$section\" section")
             cases.forEachIndexed { i, element ->
                 val case = element.jsonObject
                 val expected = case["expect"] ?: error("$file $section[$i] has no \"expect\"")
@@ -63,7 +62,7 @@ class ParityFixtureTest {
                 }
             }
         }
-        println("parity: $file ${sections.joinToString { it.first }}: $count cases checked, ${failures.size} differ")
+        println("cases: $file ${sections.joinToString { it.first }}: $count cases checked, ${failures.size} differ")
         if (failures.isNotEmpty()) fail("$file: ${failures.size} case(s) differ:\n" + failures.joinToString("\n"))
         assertTrue("$file has no cases", count > 0)
     }

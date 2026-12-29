@@ -1,12 +1,15 @@
 # Enhanced Glance: plan
 
-Enhanced Glance is Origami's At a Glance as a normal home-screen widget, so it runs in any launcher,
-Samsung One UI included. Package `dev.dawnofwar911.enhancedglance`, minSdk 31 (Android 12, needed for
+Enhanced Glance is a Pixel-style At a Glance as a normal home-screen widget, so it runs in any
+launcher, Samsung One UI included, and the At a Glance provider for Origami. It began as a port of
+Origami's built-in At a Glance; that has been removed from Origami (December 2026), so **Enhanced
+Glance is the single source of truth for Glance behaviour**. Only the wire values in origami-core and
+the launcher contract are shared ([CONTRACT.md](CONTRACT.md)). Package `dev.dawnofwar911.enhancedglance`, minSdk 31 (Android 12, needed for
 responsive widget layouts), target 37.
 
 ## Architecture
 
-The engine keeps Origami's folders and names, so the two can be diffed file by file.
+The engine kept the folder and class names it was ported with.
 
 ```
 app/
@@ -25,7 +28,7 @@ app/
   prefs/GlancePrefs      DataStore with Origami's PreferenceManager2 keys and defaults
   widget/                GlanceRenderer (RemoteViews), GlanceUpdater, GlanceScheduler (alarms + jobs),
                          GlanceRefreshJob (JobService), GlanceWidgetProvider
-  SettingsActivity       Compose settings, mirroring Origami's At a Glance settings
+  SettingsActivity       Compose settings (Troubleshooting holds the debug report and Developer options)
 ```
 
 Each render asks every enabled source for a snapshot: its cards, when they next change by
@@ -281,12 +284,13 @@ Launcher mode has two ways in:
   the runtime permission `dev.dawnofwar911.enhancedglance.permission.READ_GLANCE`. It hands out the
   full cards (bold info, crests, progress, countdowns, buttons) as Bundles shaped like Origami's
   `SmartspaceTarget`, with a change listener, so Origami can draw them with its own
-  `BcSmartspaceView` pager and no Smartspacer. Spec: [LAUNCHER_API.md](LAUNCHER_API.md). Origami
-  still needs its side (a fifth At a Glance mode that binds the service).
+  `BcSmartspaceView` pager and no Smartspacer. Spec: [LAUNCHER_API.md](LAUNCHER_API.md). Origami's
+  side shipped in Origami PR #31 and is now its only At a Glance source.
 
-## What is shared with Origami
-For now, code is **copied** from fold-launcher `16-dev` (f70b574), keeping each file's Apache 2.0
-header and the attribution in NOTICE. Launcher-only dependencies are replaced:
+## Origins
+The engine was **copied** from fold-launcher `16-dev` (f70b574), keeping each file's Apache 2.0
+header and the attribution in NOTICE; it has been Enhanced Glance's own code since, with no parity
+target. Launcher-only dependencies were replaced:
 
 | Origami dependency | Replacement here |
 | --- | --- |
@@ -297,7 +301,7 @@ header and the attribution in NOTICE. Launcher-only dependencies are replaced:
 | `BlankActivity`, `PermissionRequestActivity` | the app's own settings/permission activity |
 | `NotificationManager` (launcher's listener) | the app's own NotificationListenerService |
 
-A shared `glance-core` library used by both Origami and this app is possible later (see questions).
+What is still shared (wire values and the launcher contract, not logic) is in [CONTRACT.md](CONTRACT.md).
 
 ## Milestones
 - [x] **M0 Scaffold**: widget with date + next alarm, responsive 1-row/2-row, settings activity with
@@ -404,9 +408,18 @@ A shared `glance-core` library used by both Origami and this app is possible lat
     header `emphasis` in the launcher API; outside it they keep their own field. Replaces the
     leader field when both are on. Default on; a one-time DataStore migration swaps a stored
     `leader` for `top3`. The results card always leads with the podium "1 VER 2 PIA 3 ANT".
-  - [x] Debug replay: 2026 Abu Dhabi race at 10x / 30x / 60x from the bundled
+  - [x] Replay of the 2026 Abu Dhabi race from the bundled
     `assets/f1/replay_abu_dhabi_2026_race.jsonl` (355 KB as text, 44 KB deflated in the APK; never `.gz`, which AGP renames; built from OpenF1 with `tools/f1replay`),
-    through the same state, card and alerts. In main assets, not debug-only: CI ships the release APK
+    through the same state, card and alerts. In main assets, not debug-only: CI ships the release APK.
+    - **Preview a race** (F1 settings, `eg-tidy`): one tap plays it at 60x through the real card
+      with normal styling, labelled **Replay** (eyebrow "Abu Dhabi GP · Replay", "Replay" where live
+      says "Live", 1-row title "Race replay · Abu Dhabi GP", results "Replay · Race result · Abu Dhabi
+      GP"); the ongoing notification reads "Previewing Abu Dhabi GP" with a Replay label and Stop,
+      and alerts it fires carry the Replay label too. It ends by itself 45 s after the results
+      card appears; Stop on the row or the notification ends it at once.
+    - **Developer options** (Settings > Troubleshooting, collapsed until tapped): the replay at
+      10x / 30x / 60x, Stop, why it failed, and the live tracker's raw status. Nothing
+      debug-looking is left on the F1 settings page.
   - [x] Settings keys: Origami's `enable_smartspace_f1` kept (the old provider's only key); new
     `f1_follow_drivers`, `f1_follow_teams`, `f1_sessions`, `f1_countdown` (default `1d`, the old
     fixed 24 h lead), `f1_live_card`, `f1_results_hours`, `f1_live_fields`, `f1_alerts`, `f1_tap`
@@ -424,13 +437,30 @@ A shared `glance-core` library used by both Origami and this app is possible lat
   Origami cert pins stay local (colon-less hex for `TRUSTED`; the written-out colon form stays as is).
   Bump the pin in a normal PR: `git -C core fetch --tags && git -C core checkout vX.Y.Z && git add core`,
   together with Origami's and Enhanced Feed's bumps. CI checks out with `submodules: true`.
+- [x] **Built-in Glance hand-over: done** (December 2026). Origami removed its built-in At a Glance
+  and feed (Origami #38, merged `5da017d`; #39, `12c2fbe`, which also deleted Origami's Glance logic,
+  parity fixtures and PARITY.md in favour of its `docs/ENHANCED_APPS.md`). The hand-over ran and
+  was verified on the test phone. What Enhanced Glance added for it stays (1-row timer countdown keys,
+  trusted apps screen, copy-example rows, the football picker, Troubleshooting > Share debug logs,
+  the launcher-key relay). Tidied up afterwards (`eg-tidy`):
+  - `import_settings` removed (`SettingsImporter`, `SettingsImportPlan` and their test, the
+    `GlancePrefs.importable` list, the debug report's last-import section); LAUNCHER_API.md
+    section 12 is a short "removed" note.
+  - Origami's retired public `fold-ci` certificate is no longer trusted for `set_host_key`; only
+    `origami-release` (v3 lineage) is (`HostKeyPolicy`, `HostKeyPolicyTest`).
+  - docs/PARITY.md retired for [CONTRACT.md](CONTRACT.md); the shared golden fixtures became
+    Enhanced Glance's own regression cases (`app/src/test/resources/cases/`, `RegressionCasesTest`).
+  - Weather stays Open-Meteo (decided 2026-12-29). Followed football teams are Enhanced Glance's
+    own list (`glance_prefs`), separate from Enhanced Feed's.
 
-## Parity with Origami
+## Ported from Origami (history)
 
 Ported from fold-launcher `16-dev` a8d8a44 (Wallet classifier from `fold/glance-wallet-promo`
-3044c1b), keeping Origami's behaviour, wording, setting keys and defaults. Branch `glance-parity`.
+3044c1b), branch `glance-parity`. A record of what came from Origami and how the widget adapts it;
+not a parity target any more: Origami's built-in At a Glance is removed, and Enhanced Glance decides
+Glance behaviour on its own.
 
-### Ported (same as Origami)
+### Ported
 - [x] Every source, in Origami's order and with its scores: date + weather, battery, torch, now playing
   (phone + house), calendar, phone timers, Google Home speaker timers, flights, Wallet passes, parcels,
   next alarm, earbuds, cards from other apps, F1, football, Octopus Energy, birthdays, Met Office
@@ -460,15 +490,13 @@ Ported from fold-launcher `16-dev` a8d8a44 (Wallet classifier from `fold/glance-
   notification changes (Origami rebuilds them every update), so track info is reloaded each update;
   the paused expiry is also scheduled as a widget redraw (Origami only posts a Handler callback).
 
-### Differs from Origami (Enhanced Glance's side is ahead; Origami to follow)
-- [x] ~~Phone Now Playing card buttons~~ and ~~phone card tap with no notification intent~~:
-  both resolved by Origami PR #33 and ported back (see Ported above).
+### Settings
 - [x] Settings: every Origami At a Glance setting that applies to a widget (sources, alarm app,
   football teams, house now playing + ignored devices, Google Home sign-in, Home Assistant, Preview
   cards, Octopus, Met Office region, leave-by buffer/mode, date and time, one card at a time, plate,
   open cards API)
 
-### Adapted (a widget can't do it Origami's way)
+### Adapted (a widget can't do it a launcher's way)
 - [x] Notification sources read the app's own NotificationListenerService (Origami: the launcher's,
   behind notification dots). It also keeps the process alive for the torch, media session and
   Bluetooth listeners. No foreground service.

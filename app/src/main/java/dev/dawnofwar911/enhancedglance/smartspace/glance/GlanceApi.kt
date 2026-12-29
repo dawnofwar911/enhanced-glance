@@ -221,9 +221,6 @@ class GlanceCardStore private constructor(context: Context) {
         _allowOpen.value = allow
     }
 
-    /** Whether "Allow apps to post" was ever set (import_settings fills it only when not). */
-    fun hasAllowOpenSetting(): Boolean = prefs.contains(KEY_ALLOW_OPEN)
-
     fun setTrustedPackages(value: String) {
         val cleaned = trustedSet(value).joinToString(", ")
         prefs.edit().putString(KEY_TRUSTED, cleaned).apply()

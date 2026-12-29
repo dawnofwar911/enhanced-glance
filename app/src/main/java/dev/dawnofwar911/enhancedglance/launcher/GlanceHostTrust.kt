@@ -28,9 +28,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * set_host_key (docs/LAUNCHER_API.md, section 11): checks who is calling before a launcher's key
- * is stored. Origami, signed with its release certificate ([HostKeyPolicy.TRUSTED]; the retired
- * CI certificate is accepted temporarily, see [HostKeyPolicy.ORIGAMI_LEGACY_CI_SHA256]), is trusted
- * straight away. Any other READ_GLANCE holder's key waits for the user: settings asks once
+ * is stored. Origami, signed with its release certificate `origami-release` ([HostKeyPolicy.TRUSTED];
+ * the retired public `fold-ci` certificate is not trusted), is trusted straight away. Any other READ_GLANCE holder's key waits for the user: settings asks once
  * ("<app> wants to share its Glance key: Allow?"), and the answer is kept for that package and
  * signing certificate.
  */
@@ -88,18 +87,6 @@ class GlanceHostTrust private constructor(private val context: Context) {
                 false
             }
         }
-    }
-
-    /**
-     * import_settings (docs/LAUNCHER_API.md, section 12): the package of [uid] that is on the
-     * trusted list ([HostKeyPolicy.TRUSTED], checked with hasSigningCertificate, the same check
-     * as set_host_key's), or null. Unlike set_host_key there is no "ask the user" path: an import
-     * carries credentials, so only an allowlisted launcher may send one.
-     */
-    fun trustedPackage(uid: Int): String? {
-        val pm = context.packageManager
-        val packages = pm.getPackagesForUid(uid)?.toList().orEmpty()
-        return packages.firstOrNull { isAllowlisted(pm, it) }
     }
 
     /** The user's answer to [pending]: allow stores its key and remembers the app; deny remembers the no. */
