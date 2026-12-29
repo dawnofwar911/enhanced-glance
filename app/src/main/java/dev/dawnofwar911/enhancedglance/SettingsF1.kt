@@ -82,6 +82,7 @@ internal fun F1SettingsScreen(tick: Int) {
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.padding(horizontal = 24.dp),
         )
+        F1PreviewRow(f1On = prefs[GlancePrefs.f1], tick = tick)
         F1FollowSection(prefs)
 
         Heading(stringResource(R.string.f1_sessions_heading))
@@ -150,24 +151,61 @@ internal fun F1SettingsScreen(tick: Int) {
         val taps = F1Tap.entries.map { it.key to stringResource(tapLabel(it)) }
         ChoiceRow(stringResource(R.string.f1_tap_heading), taps, prefs[GlancePrefs.f1Tap]) { setPref(context, GlancePrefs.f1Tap, it) }
 
-        Heading(stringResource(R.string.f1_debug_heading))
-        val version by F1LiveHub.version.collectAsState()
-        val replay = remember(version, tick) { F1LiveHub.replay }
-        if (replay != null) {
-            ClickRow(stringResource(R.string.f1_replay_stop), stringResource(R.string.f1_replay_running, replay.speed)) {
-                F1LiveService.stop(context)
-            }
-        }
-        val replayError = remember(version, tick) { F1LiveHub.replayError }
-        if (replay == null && replayError != null) {
-            ClickRow(stringResource(R.string.f1_replay_failed), replayError) {}
-        }
-        F1Replay.SPEEDS.forEach { speed ->
-            ClickRow(stringResource(R.string.f1_replay_start, speed), stringResource(R.string.f1_replay_start_description)) {
-                F1LiveService.startReplay(context, speed)
-            }
-        }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/**
+ * "Preview a race": one tap plays the bundled 2026 Abu Dhabi race at [F1Replay.PREVIEW_SPEED]
+ * through the real F1 card (normal styling, labelled "Replay") and the notification; it ends by
+ * itself shortly after the results card, or here / from the notification with Stop.
+ */
+@Composable
+private fun F1PreviewRow(f1On: Boolean, tick: Int) {
+    val context = LocalContext.current
+    val version by F1LiveHub.version.collectAsState()
+    val run = remember(version, tick) { F1LiveHub.replay }
+    val error = remember(version, tick) { F1LiveHub.replayError }
+    when {
+        run != null -> ClickRow(
+            stringResource(R.string.f1_preview_stop),
+            stringResource(R.string.f1_preview_running, run.meetingName(null)),
+        ) { F1LiveService.stop(context) }
+        !f1On -> ClickRow(stringResource(R.string.f1_preview), stringResource(R.string.f1_preview_needs_f1)) {}
+        else -> ClickRow(
+            stringResource(R.string.f1_preview),
+            if (error != null) stringResource(R.string.f1_preview_failed) + " · " + error else stringResource(R.string.f1_preview_description),
+        ) { F1LiveService.startPreview(context) }
+    }
+}
+
+/**
+ * Developer options (Settings > Troubleshooting): the F1 replay at a chosen speed, Stop, why the
+ * last one failed, and the live tracker's raw status. Kept out of the normal F1 settings.
+ */
+@Composable
+internal fun F1DeveloperRows() {
+    val context = LocalContext.current
+    val version by F1LiveHub.version.collectAsState()
+    val replay = remember(version) { F1LiveHub.replay }
+    val replayError = remember(version) { F1LiveHub.replayError }
+    val status = remember(version) {
+        "source ${F1LiveHub.source.name.lowercase()}, service ${if (F1LiveService.running) "running" else "stopped"}" +
+            (replay?.let { ", replay ${it.speed}x${if (it.preview) " (preview)" else ""}${if (it.finishedAt != null) ", finished" else ""}" } ?: "")
+    }
+    ClickRow(stringResource(R.string.f1_dev_status), status, indent = true) {}
+    if (replay != null) {
+        ClickRow(stringResource(R.string.f1_dev_replay_stop), stringResource(R.string.f1_dev_replay_running, replay.speed), indent = true) {
+            F1LiveService.stop(context)
+        }
+    }
+    if (replay == null && replayError != null) {
+        ClickRow(stringResource(R.string.f1_dev_replay_failed), replayError, indent = true) {}
+    }
+    F1Replay.SPEEDS.forEach { speed ->
+        ClickRow(stringResource(R.string.f1_dev_replay_start, speed), stringResource(R.string.f1_dev_replay_start_description), indent = true) {
+            F1LiveService.startReplay(context, speed)
+        }
     }
 }
 

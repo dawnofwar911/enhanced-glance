@@ -148,7 +148,10 @@ class F1Provider(context: Context) :
         return null
     }
 
-    /** The debug replay: its live card while it plays, then its results card. */
+    /**
+     * A replay (Preview a race, or Developer options): its live card while it plays, then its
+     * results card, styled as normal but labelled "Replay" so it's never taken for live.
+     */
     private fun replaySnapshot(run: F1LiveHub.ReplayRun, settings: F1Settings, now: Long): Snapshot {
         val live = F1LiveHub.live(context, settings.follow) ?: return Snapshot(emptyList())
         val start = live.sessionStart ?: run.replay.t0
@@ -158,16 +161,23 @@ class F1Provider(context: Context) :
         val finished = run.finishedAt
         val card = if (finished != null || live.phase.isOver) {
             val at = finished ?: now
-            F1Card.Results(weekend, session, at, at + settings.resultsMs / run.speed)
+            F1Card.Results(weekend, session, at, at + run.resultsMs(settings.resultsMs))
         } else {
             F1Card.Live(weekend, session)
         }
-        val target = toTarget(card, live, settings.copy(liveCard = true), now)
+        val target = toTarget(card, live, settings.copy(liveCard = true), now, replay = true)
         // The hub redraws as the replay moves; this is only the floor.
         return Snapshot(listOf(target.copy(id = target.id + "-replay")), redrawAt = now + 5_000L)
     }
 
-    private fun toTarget(card: F1Card, live: F1Live?, settings: F1Settings, now: Long, results: F1Results? = null): SmartspaceTarget {
+    private fun toTarget(
+        card: F1Card,
+        live: F1Live?,
+        settings: F1Settings,
+        now: Long,
+        results: F1Results? = null,
+        replay: Boolean = false,
+    ): SmartspaceTarget {
         val weekend = card.weekend
         val session = card.session
         val name = F1Text.sessionName(context, session.kind)
@@ -177,6 +187,9 @@ class F1Provider(context: Context) :
         val bold: GlanceBold.Info
         // The followed drivers' codes the card shows in bold (launcher API: headerAction "emphasis").
         var emphasis: List<String> = emptyList()
+        // A replay's "Replay" label: where live shows "Live", and at the end of the eyebrow.
+        val replayLabel = context.getString(R.string.f1_replay_label)
+        val liveLabel = if (replay) replayLabel else context.getString(R.string.glance_bold_live)
         when (card) {
             is F1Card.Countdown -> {
                 title = context.getString(R.string.smartspace_f1_session, name, weekend.shortName)
@@ -192,7 +205,7 @@ class F1Provider(context: Context) :
                 )
             }
             is F1Card.Live -> {
-                title = context.getString(R.string.smartspace_f1_live, name, weekend.shortName)
+                title = context.getString(if (replay) R.string.f1_card_replay_title else R.string.smartspace_f1_live, name, weekend.shortName)
                 // 1-row: flags, lap, the top 3 as codes ("VER NOR PIA"), then the other fields.
                 val line = live?.let { F1Text.liveLine(context, it, settings.liveFields) }?.takeIf { it.isNotBlank() }
                 subtitle = line ?: context.getString(R.string.smartspace_f1_lap_data_soon)
@@ -204,25 +217,25 @@ class F1Provider(context: Context) :
                 val two = live?.let { F1Text.twoRow(context, it, settings.liveFields) }
                 emphasis = live?.let { F1Text.emphasis(it, settings.liveFields) }.orEmpty()
                 bold = GlanceBold.Info(
-                    eyebrow = if (two != null) {
-                        listOf(weekend.shortName, two.extras ?: context.getString(R.string.glance_bold_live)).joinToString(GlanceBold.SEPARATOR)
-                    } else {
-                        weekend.shortName
+                    eyebrow = when {
+                        replay -> listOfNotNull(weekend.shortName, two?.extras, replayLabel).joinToString(GlanceBold.SEPARATOR)
+                        two != null -> listOf(weekend.shortName, two.extras ?: liveLabel).joinToString(GlanceBold.SEPARATOR)
+                        else -> weekend.shortName
                     },
                     headline = flag?.let { context.getString(R.string.f1_card_headline_flag, name, it) } ?: name,
-                    support = two?.top3 ?: F1Text.join(listOf(context.getString(R.string.glance_bold_live), subtitle), GlanceBold.SEPARATOR),
+                    support = two?.top3 ?: F1Text.join(listOf(liveLabel, subtitle), GlanceBold.SEPARATOR),
                     progress = if (lap != null && total != null && total > 0) lap.toFloat() / total else null,
                     visuals = listOf(icon),
                     visualStyle = GlanceBold.VisualStyle.TONAL,
                 )
             }
             is F1Card.Results -> {
-                title = context.getString(R.string.f1_card_result, name, weekend.shortName)
+                title = context.getString(if (replay) R.string.f1_card_result_replay else R.string.f1_card_result, name, weekend.shortName)
                 // The podium always ("1 VER 2 NOR 3 PIA"), your drivers in bold.
                 subtitle = resultText(live, results, settings)
                 emphasis = F1Text.boldParts(subtitle)
                 bold = GlanceBold.Info(
-                    eyebrow = weekend.shortName,
+                    eyebrow = if (replay) listOf(weekend.shortName, replayLabel).joinToString(GlanceBold.SEPARATOR) else weekend.shortName,
                     headline = context.getString(R.string.f1_card_result_headline, name),
                     support = subtitle,
                     visuals = listOf(icon),

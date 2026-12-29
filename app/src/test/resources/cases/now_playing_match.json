@@ -1,7 +1,6 @@
 {
-  "fixture": "now_playing_match",
-  "version": 1,
-  "about": "NowPlayingMatch: whether a house player (Cast or Home Assistant) is the phone's own playback. sameTrack compares titles/artists after normalize (lowercase letters and digits). why returns the reason string or null. 'expect' is what Origami returns today.",
+  "cases": "now_playing_match",
+  "about": "NowPlayingMatch: whether a house player (Cast or Home Assistant) is the phone's own playback. sameTrack compares titles/artists after normalize (lowercase letters and digits). why returns the reason string or null. 'expect' is Enhanced Glance's answer (regression cases; change a case only together with the code).",
   "sameTrack": [
     {
       "phoneTitle": "Mr. Brightside",
