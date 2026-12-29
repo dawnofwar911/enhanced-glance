@@ -36,6 +36,8 @@ import dev.dawnofwar911.enhancedglance.api.IGlanceListener
 import dev.dawnofwar911.enhancedglance.api.IGlanceProvider
 import dev.dawnofwar911.enhancedglance.widget.GlanceScheduler
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
+import dev.dawnofwar911.core.protocol.HostKey
+import dev.dawnofwar911.core.protocol.LauncherApi
 
 /**
  * Launcher mode, native API (docs/LAUNCHER_API.md): a bound service a launcher finds by
@@ -234,9 +236,9 @@ class GlanceProviderService : Service() {
     }
 
     companion object {
-        const val ACTION_GLANCE_PROVIDER = "dev.dawnofwar911.enhancedglance.action.GLANCE_PROVIDER"
+        const val ACTION_GLANCE_PROVIDER = LauncherApi.ACTION_GLANCE_PROVIDER
         /** The release build's permission; other applicationIds get their own, see [readPermission]. */
-        const val PERMISSION_READ_GLANCE = "dev.dawnofwar911.enhancedglance.permission.READ_GLANCE"
+        const val PERMISSION_READ_GLANCE = LauncherApi.PERMISSION_READ_GLANCE
         const val KEY_KIND = "kind"
         const val KIND_ACTIVITY = "activity"
         const val KIND_BUTTON = "button"
@@ -250,10 +252,10 @@ class GlanceProviderService : Service() {
         const val ACTION_HEADER = "header"
 
         /** performActionWithOptions(HOST_TARGET, ACTION_SET_HOST_KEY, options): the launcher's key. */
-        const val HOST_TARGET = "__host__"
-        const val ACTION_SET_HOST_KEY = "set_host_key"
-        const val EXTRA_HOST_KEY = "dev.dawnofwar911.glance.host_key"
-        const val EXTRA_HOST_NAME = "dev.dawnofwar911.glance.host_name"
+        const val HOST_TARGET = HostKey.TARGET_ID
+        const val ACTION_SET_HOST_KEY = HostKey.ACTION_SET_KEY
+        const val EXTRA_HOST_KEY = HostKey.EXTRA_HOST_KEY
+        const val EXTRA_HOST_NAME = HostKey.EXTRA_HOST_NAME
         private const val MAX_HOST_KEY_LENGTH = 256
         private const val MAX_HOST_NAME_LENGTH = 40
         const val ACTION_BASE = "base"
