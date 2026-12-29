@@ -23,6 +23,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import dev.dawnofwar911.enhancedglance.launcher.GlanceBundles
+import dev.dawnofwar911.enhancedglance.launcher.LauncherFeed
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButtons
+import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
 import dev.dawnofwar911.enhancedglance.smartspace.provider.NowPlayingProvider
 import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import dev.dawnofwar911.enhancedglance.smartspace.provider.TorchProvider
@@ -30,7 +34,8 @@ import dev.dawnofwar911.enhancedglance.smartspace.provider.TorchProvider
 /**
  * Enhanced Glance: taps that run code rather than open something. Origami gives such cards an
  * onClick Runnable (turn the torch off, play/pause the phone's media); a widget can only fire a
- * PendingIntent, so those cards carry [pending] and the code runs here.
+ * PendingIntent, so those cards carry [pending] and the code runs here. Card buttons that need
+ * no confirmation (media Play/Pause/Next among them) are pressed here too ([buttonPending]).
  */
 class GlanceActionReceiver : BroadcastReceiver() {
 
@@ -41,6 +46,7 @@ class GlanceActionReceiver : BroadcastReceiver() {
             when (intent.getStringExtra(EXTRA_CODE)) {
                 CODE_TORCH_OFF -> provider.source<TorchProvider>()?.turnOff()
                 CODE_MEDIA_TOGGLE -> provider.source<NowPlayingProvider>()?.toggle()
+                CODE_BUTTON -> pressButton(app, intent)
             }
         } catch (e: Exception) {
             Log.w(TAG, "Glance action failed", e)
@@ -48,8 +54,49 @@ class GlanceActionReceiver : BroadcastReceiver() {
         GlanceWidgetProvider.requestUpdate(app)
     }
 
+    /**
+     * Enhanced Glance: a card button that asks for no confirmation (Play/Pause/Next on a Now Playing
+     * card, Cast or Home Assistant or the phone's own session; a posted card's button). It is
+     * pressed here, so no activity opens over the home screen. Found by the card's id and the
+     * button's stable id (GlanceBundles.buttonIds), so a re-rank can't press another card's button.
+     */
+    private fun pressButton(context: Context, intent: Intent) {
+        val targetId = intent.getStringExtra(EXTRA_TARGET) ?: return
+        val buttonId = intent.getStringExtra(EXTRA_BUTTON) ?: return
+        val target = LauncherFeed.targets(context).firstOrNull { it.id == targetId } ?: return
+        val index = GlanceBundles.buttonIds(target.glanceButtons).indexOf(buttonId)
+        val button = target.glanceButtons.getOrNull(index) ?: return
+        // A button that asks first never gets here (see [buttonPending]); never press one unasked.
+        if (button.confirm) return
+        GlanceButtons.press(context, button)
+    }
+
     companion object {
         private const val TAG = "GlanceAction"
+        private const val EXTRA_TARGET = "target"
+        private const val EXTRA_BUTTON = "button"
+        const val CODE_BUTTON = "button"
+
+        /**
+         * The tap on button [index] of [target] in the widget (or Smartspacer): a broadcast here
+         * when it needs no confirmation, else GlanceButtonActivity, which shows Origami's dialog.
+         */
+        fun buttonPending(context: Context, target: SmartspaceTarget, index: Int): PendingIntent {
+            val button = target.glanceButtons.getOrNull(index)
+            val buttonId = GlanceBundles.buttonIds(target.glanceButtons).getOrNull(index)
+            if (button == null || buttonId == null || button.confirm) return GlanceButtonActivity.pending(context, target.id, index)
+            return PendingIntent.getBroadcast(
+                context,
+                ("${target.id}/$buttonId".hashCode()) and 0x7fffffff,
+                Intent(context, GlanceActionReceiver::class.java)
+                    .setAction(ACTION)
+                    .setData(Uri.parse("enhancedglance://run/$CODE_BUTTON/${Uri.encode(target.id)}/${Uri.encode(buttonId)}"))
+                    .putExtra(EXTRA_CODE, CODE_BUTTON)
+                    .putExtra(EXTRA_TARGET, target.id)
+                    .putExtra(EXTRA_BUTTON, buttonId),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        }
         private const val ACTION = "dev.dawnofwar911.enhancedglance.action.RUN"
         private const val EXTRA_CODE = "code"
 

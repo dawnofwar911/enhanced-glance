@@ -24,6 +24,8 @@ import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
 import dev.dawnofwar911.enhancedglance.R
+import dev.dawnofwar911.enhancedglance.smartspace.provider.NowPlayingProvider
+import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
@@ -54,7 +56,15 @@ data class GlanceButton(
     val homeAssistant: GlanceHomeAssistant.Call? = null,
     /** Set instead of [url] on a house Now Playing card from a Google Cast receiver ([GlanceCast]). */
     val cast: GlanceCast.Call? = null,
-)
+    /**
+     * Enhanced Glance: set instead of [url] on the phone's own Now Playing card: Play, Pause or
+     * Next on the media session it shows ([MediaCall]).
+     */
+    val media: MediaCall? = null,
+) {
+    /** Enhanced Glance: a press on the phone's own media session (by its app's package). */
+    data class MediaCall(val packageName: String, val command: GlanceCast.Command)
+}
 
 object GlanceButtons {
     const val MAX_BUTTONS = 2
@@ -75,6 +85,12 @@ object GlanceButtons {
      * [confirmed]). Must run on the main thread.
      */
     fun press(context: Context, button: GlanceButton, confirmed: Boolean = false) {
+        button.media?.let { call ->
+            runCatching {
+                SmartspaceProvider.get(context.applicationContext).source<NowPlayingProvider>()?.press(call)
+            }.onFailure { Log.w(GlanceCast.TAG, "Media button failed", it) }
+            return
+        }
         button.cast?.let { call ->
             runCatching { GlanceCast.press(context, call) }
                 .onFailure { Log.w(GlanceCast.TAG, "Cast button failed", it) }

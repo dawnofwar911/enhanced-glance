@@ -193,7 +193,7 @@ Launcher mode has two ways in:
 - **Smartspacer** (`launcher/GlanceSmartspacer*`, plugin SDK `com.kieronquinn.smartspacer:sdk-plugin:1.1.2`,
   same `sdk-core` 1.1.2 as Origami's `sdk-client` 1.3): a Smartspacer target with the ranked cards
   (front card first, date card left to Smartspacer's own date; Basic template, Head-to-Head for a
-  live/finished match with crests) and a weather complication beside the date. Works in Origami's
+  live/finished match with crests, Button for a Now Playing card with Play/Pause/Next) and a weather complication beside the date. Works in Origami's
   and Lawnchair's "Smartspacer" At a Glance mode and any other launcher with Smartspacer support.
   Shows title, subtitle, icon: no bold 2-row layout. Needs the Smartspacer app.
   Setup: Settings → "Use in other launchers".
@@ -240,19 +240,50 @@ A shared `glance-core` library used by both Origami and this app is possible lat
   - [x] page between cards, all up to 8: one card per tap (left / right third, or a dot). The
     swipeable ListView was replaced: it flung past several cards per swipe. Auto-rotate is opt-in
   - [x] background plate (2-row, with opacity) and text colour from the wallpaper's dark-text hint
-  - [x] posted cards' buttons and house players' play/pause/next (tonal pills; confirm dialog activity)
+  - [x] posted cards' buttons and Now Playing play/pause/next (phone, Cast, Home Assistant; tonal
+    pills; broadcast, or the confirm dialog activity when a button asks first)
   - [x] "Preview cards" and date/time format settings
 - [x] **M3 Listener**: own NotificationListenerService for timers (Google Clock, Samsung Clock), now playing,
   parcels, Wallet passes; flights from the calendar; Chronometer countdowns; earbuds battery; torch.
 - [x] **M4 House**: Google Home/Nest speaker timers (googlehome/) and house-wide now playing over Cast;
   optional Home Assistant now playing. Polled inside the poll window (below), not WorkManager.
-  One card per playback (Origami PR #31 rule, 2026-12-29): a Cast or Home Assistant player that
-  matches the phone's own media session (same package or app name, the same title ignoring case
-  and spaces, or a session with `PLAYBACK_TYPE_REMOTE`) gets no card of its own; the phone's card
-  keeps its buttons and says where it plays ("White noise", "Relaxing Sounds · on Jo's
-  Speaker"). A remote session with no other clue matches only when one house player is playing,
-  so an unrelated speaker isn't hidden. Done in `NowPlayingProvider`, so the widget, the native
-  API and Smartspacer all get the same cards.
+  One card per playback (Origami PR #31 at 248fe1a, the PR head on 2026-12-29; ported word for
+  word in `NowPlayingProvider.targets` / `phoneMatch`, replacing the wrong rule of 121ce20, which
+  folded any same-app or remote match into the phone's card and dropped the house card's buttons):
+  - **Match**: a house player (Cast receiver, or a Home Assistant player not already covered by a
+    Cast one) is the phone's playback when it shows the **same track** (title equal ignoring case and
+    punctuation, artists equal or one containing the other), or, only when the phone's session is
+    remote (`PLAYBACK_TYPE_REMOTE`, e.g. Google Play services' "Shared controls" after asking the
+    Assistant to play on a speaker: title = Cast app "Relaxing Sounds", artist = "Kids' Speaker"):
+    the session's names (title, artist, notification/app labels, album, display title/subtitle/
+    description, album artist) include the **Cast app** or contain the **device name**; or the
+    session's package contains the Cast app; or the player is the **only house device playing**.
+    A local (non-remote) session never matches on app or package alone, so a speaker playing
+    something else keeps its own card.
+  - **Card**: of the matched players, the first with Play/Pause stands for them. When it has
+    Play/Pause the **house card** stays, its subtitle **leads with "on <device>"** ("on Jo's
+    Speaker · Artist"), it takes the phone card's place (score) and its tap is the **session's
+    notification tap**; the phone's card goes. When none has Play/Pause the **phone's card** stays
+    with "· on <device>" added (just "on <device>" when its subtitle was the device name) and the
+    house card goes. Other matched players (a group and its speaker) are dropped either way.
+  - Merges and every comparison are logged under `FoldGlance` (`nowplaying: compare …`,
+    `nowplaying: merged …`), as in Origami, so the rule can be tuned from a debug log.
+  Done in `NowPlayingProvider`, so the widget, the native API and Smartspacer all get the same cards.
+- [x] **Now Playing buttons** (2026-12-29): the phone's own card now has **Pause** (or Play) and
+  **Next** pills too, on the session's transport controls (`button.media.pause|play|next`), like the
+  Cast (`button.cast.*`) and Home Assistant (`button.ha.*`) cards. Origami's phone card (248fe1a)
+  has **no** buttons; this is an Enhanced Glance addition until Origami adds the same (see the
+  parity note below). Since the phone's card only shows a *playing* session (Origami's
+  MediaListener rule), Pause makes it go away rather than turn into Play. Where they work:
+  - widget (tap zones and swipe test): a broadcast to `GlanceActionReceiver` (`CODE_BUTTON`, by card
+    id and the button's stable id), so no activity opens; a button that asks to confirm still goes
+    through `GlanceButtonActivity`'s dialog, and the Stack swipe mode still uses its fill-in template.
+  - native API: the button Bundles carry the ids above with `house = true`; `performAction(target,
+    id)` presses them (Origami's app mode does exactly that).
+  - Smartspacer: a Now Playing card with a button is Smartspacer's **Button** card (track as title,
+    Play/Pause/Next glyph and label); the button's tap (`subCardAction`) presses it, the rest of the
+    card opens what the card opens. Android 12 has no template data, so there the button opens the
+    card. One button only (Smartspacer's template has one).
 - [x] **M5 Extras**: leave-by, Octopus, weather warnings, birthdays, onboarding.
 - [ ] **M6 Launcher mode**
   - [x] Smartspacer target (ranked cards) + weather complication, settings section
@@ -277,6 +308,18 @@ Ported from fold-launcher `16-dev` a8d8a44 (Wallet classifier from `fold/glance-
   pills), 1-row layout, pips, plate
 - [x] Card buttons (posted cards' action1/action2, house players' play/pause/next) with the confirm
   dialog when asked; also in the launcher API (`docs/LAUNCHER_API.md`)
+- [x] Now Playing one card per playback: Origami PR #31 (248fe1a) matching, card choice, "on
+  <device>" wording (device first on a kept house card, "· on <device>" after the artist on a kept
+  phone card), and the session's tap on a kept house card. See M4 above.
+
+### Differs from Origami (Enhanced Glance's side is ahead; Origami to follow)
+- [ ] **Phone Now Playing card buttons**: Enhanced Glance's phone card has Pause/Play + Next;
+  Origami's (248fe1a `getSmartspaceTarget`) has none. With Origami in Enhanced Glance app mode the
+  buttons come through (Origami shows the app's cards only), so only Origami's built-in mode differs.
+  To match, Origami's `NowPlayingProvider.getSmartspaceTarget` needs the same `glanceButtons`.
+- [ ] **Phone card tap with no notification intent**: Enhanced Glance plays/pauses; Origami's
+  `onClick = media.toggle(true)` does nothing (Lawnchair's `toggle` only acts when `finalClick` is
+  false). Origami side to fix.
 - [x] Settings: every Origami At a Glance setting that applies to a widget (sources, alarm app,
   football teams, house now playing + ignored devices, Google Home sign-in, Home Assistant, Preview
   cards, Octopus, Met Office region, leave-by buffer/mode, date and time, one card at a time, plate,
@@ -291,15 +334,17 @@ Ported from fold-launcher `16-dev` a8d8a44 (Wallet classifier from `fold/glance-
 - [x] "Home screen in front" (`LauncherVisibility`) is a poll window: a minute every 15 min on
   Wi-Fi (job), while the app is open, and while a launcher has the Glance API bound. Speaker timers,
   Cast and Home Assistant only poll inside it; their last answer stays on the widget in between.
-- [x] Code taps (torch off, play/pause with no notification to open) go through a broadcast
-  receiver; buttons through a dialog activity (Origami runs them in its own view).
+- [x] Code taps (torch off, play/pause with no notification to open) and buttons that need no
+  confirmation (Now Playing Play/Pause/Next, plain posted buttons) go through a broadcast receiver;
+  buttons that ask first go through a dialog activity (Origami runs them in its own view).
 - [x] Onboarding is one card ("Welcome to Enhanced Glance · Tap to choose what it shows").
 - [x] Preview cards change card every 4 s by redrawing the widget (alarms may batch a little).
 - [x] Persian and Lunar dates are formatted by the app and redrawn at each change (TextClock only
   knows the Gregorian calendar).
 - [x] Paging is by tap (left / right third, dots), one card per tap; no swipe. See Rendering above.
   Smartspacer shows a timer's end time
-  ("Timer", "Pasta · until 14:32") since it can't count down, and has no room for buttons or tracks.
+  ("Timer", "Pasta · until 14:32") since it can't count down, and has no room for tracks; of the
+  buttons only a Now Playing card's first one (Button card) shows there.
 
 ### Not possible in a widget
 - [ ] Placement (top of first page, every page), overlay and built-in widget mode: launcher features.

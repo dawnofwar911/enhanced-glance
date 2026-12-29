@@ -204,11 +204,11 @@ Button Bundle (`GlanceButton`, up to two per card, drawn as Origami's tonal pill
 
 | Key | Type | |
 | --- | --- | --- |
-| `id` | String | **v1 final.** Stable id, unique within its card, the same on every render while the card shows that button. Always starts `button.`: `button.action1` / `button.action2` (a posted card's buttons), `button.cast.play` / `.pause` / `.next`, `button.ha.media_play_pause` / `button.ha.media_next_track`. Treat it as opaque |
+| `id` | String | **v1 final.** Stable id, unique within its card, the same on every render while the card shows that button. Always starts `button.`: `button.action1` / `button.action2` (a posted card's buttons), `button.media.play` / `.pause` / `.next` (the phone's own media session), `button.cast.play` / `.pause` / `.next`, `button.ha.media_play_pause` / `button.ha.media_next_track`. Treat it as opaque |
 | `label` | String | the button's text |
 | `url` | String? | https url a posted card's button POSTs to; null on a house player's button |
 | `confirm` | boolean | the sender asked for "Are you sure?" before pressing |
-| `house` | boolean | a house Now Playing button (Cast / Home Assistant play, pause, next): no url, Enhanced Glance sends it |
+| `house` | boolean | a Now Playing button (the phone's session, Cast or Home Assistant: play, pause, next): no url, Enhanced Glance sends it |
 | `pendingIntent` | PendingIntent | opens Enhanced Glance's own confirm dialog when `confirm` is set, then presses; send it while you are in front. Kept for compatibility |
 
 The date card is a normal target with `featureType = FEATURE_WEATHER`, an empty title and the
@@ -529,7 +529,7 @@ Additive, no AIDL change; v1 clients are unaffected.
 All changes are additive; a client written against the v1 draft keeps working unchanged.
 
 - **Button ids.** Every button Bundle carries `id`, stable and unique within its card
-  (`button.action1`, `button.cast.pause`, `button.ha.media_play_pause`, …). `performAction`
+  (`button.action1`, `button.media.pause`, `button.cast.pause`, `button.ha.media_play_pause`, …). `performAction`
   routes taps (`"header"`/`"base"`), card actions (their `id`) and buttons (their `id`), including
   the confirm flow (launcher confirms, then `performAction`). `"button:<n>"` still works.
 - **Activity starts on Android 14+.** New `performActionWithOptions` (code 7) takes the launcher's
