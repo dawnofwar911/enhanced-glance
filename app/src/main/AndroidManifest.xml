@@ -38,6 +38,15 @@
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- Taps inside the swipeable widget's list (one template for every card), passed on -->
+        <activity
+            android:name=".widget.GlanceClickActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <receiver
             android:name=".widget.GlanceWidgetProvider"
             android:exported="true"

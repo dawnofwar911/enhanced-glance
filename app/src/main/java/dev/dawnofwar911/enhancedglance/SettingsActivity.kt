@@ -284,12 +284,19 @@ private fun LookSection(prefs: Preferences) {
             { "$it%" },
         ) { setPref(context, GlancePrefs.plateOpacity, it) }
     }
-    SliderRow(
+    SwitchRow(
         stringResource(R.string.settings_rotate),
-        prefs[GlancePrefs.rotateSeconds],
-        0..30,
-        { if (it == 0) context.getString(R.string.settings_rotate_off) else context.getString(R.string.settings_rotate_seconds, it) },
-    ) { setPref(context, GlancePrefs.rotateSeconds, it) }
+        stringResource(R.string.settings_rotate_description),
+        checked = prefs[GlancePrefs.autoRotate],
+    ) { setPref(context, GlancePrefs.autoRotate, it) }
+    if (prefs[GlancePrefs.autoRotate]) {
+        SliderRow(
+            stringResource(R.string.settings_rotate_interval),
+            prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30),
+            3..30,
+            { context.getString(R.string.settings_rotate_seconds, it) },
+        ) { setPref(context, GlancePrefs.rotateSeconds, it) }
+    }
     var colourOpen by remember { mutableStateOf(false) }
     val colours = listOf(
         "auto" to stringResource(R.string.settings_text_auto),

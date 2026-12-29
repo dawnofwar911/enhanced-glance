@@ -4,6 +4,8 @@
     <string name="widget_name">Enhanced Glance</string>
     <string name="date_format_fallback" translatable="false">EEE d MMM</string>
     <string name="widget_description">Date and what matters right now, ranked like At a Glance</string>
+    <string name="glance_previous_card">Previous card</string>
+    <string name="glance_next_card">Next card</string>
 
     <!-- Sources only Enhanced Glance has -->
     <string name="smartspace_weather">Weather</string>
@@ -28,9 +30,10 @@
     <string name="settings_permission_allow">Allow</string>
     <string name="settings_look">Look</string>
     <string name="settings_plate_opacity">Plate opacity</string>
-    <string name="settings_rotate">Rotate cards</string>
-    <string name="settings_rotate_off">Off · only the card in front</string>
-    <string name="settings_rotate_seconds">Every %1$d s</string>
+    <string name="settings_rotate">Rotate cards automatically</string>
+    <string name="settings_rotate_description">Off: the front card shows and you swipe up or down for the rest, as in Origami. On: the cards take turns and swiping is off.</string>
+    <string name="settings_rotate_interval">Next card every</string>
+    <string name="settings_rotate_seconds">%1$d s</string>
     <string name="settings_text_colour">Text colour</string>
     <string name="settings_text_auto">Follow wallpaper</string>
     <string name="settings_text_light">Light</string>
