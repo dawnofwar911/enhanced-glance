@@ -67,7 +67,7 @@
             android:name=".smartspace.glance.googlehome.GoogleHomeSignInActivity"
             android:exported="false"
             android:label="@string/google_home_speakers"
-            android:theme="@android:style/Theme.Material.DayNight" />
+            android:theme="@android:style/Theme.DeviceDefault.DayNight" />
 
         <!-- Taps inside the swipeable widget's list (one template for every card), passed on -->
         <activity
