@@ -28,7 +28,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * set_host_key (docs/LAUNCHER_API.md, section 11): checks who is calling before a launcher's key
- * is stored. Origami, signed with its CI certificate ([HostKeyPolicy.TRUSTED]), is trusted
+ * is stored. Origami, signed with its release certificate ([HostKeyPolicy.TRUSTED]; the retired
+ * CI certificate is accepted temporarily, see [HostKeyPolicy.ORIGAMI_LEGACY_CI_SHA256]), is trusted
  * straight away. Any other READ_GLANCE holder's key waits for the user: settings asks once
  * ("<app> wants to share its Glance key: Allow?"), and the answer is kept for that package and
  * signing certificate.
@@ -107,6 +108,11 @@ class GlanceHostTrust private constructor(private val context: Context) {
         prefs.edit().putString(KEY_HOST_PACKAGE, packageName.takeIf { key.isNotEmpty() }).apply()
     }
 
+    /**
+     * Whether [pkg] (one of the calling UID's packages, so the package name is checked too) is
+     * signed with a [HostKeyPolicy.TRUSTED] certificate. hasSigningCertificate follows the APK
+     * Signature Scheme v3 rotation lineage, so this matches a rotated Origami by its new key.
+     */
     private fun isAllowlisted(pm: PackageManager, pkg: String): Boolean {
         val hashes = HostKeyPolicy.TRUSTED[pkg] ?: return false
         return hashes.any { hash ->

@@ -501,15 +501,24 @@ provider.performActionWithOptions("__host__", "set_host_key", Bundle().apply {
 - **Who may call it**: `READ_GLANCE` is needed, as for every method, but is not enough, since a
   stored key lets broadcasts carrying it post cards. The caller is checked with
   `Binder.getCallingUid()`:
-  - **Trusted without asking**: Origami, package `dev.dawnofwar911.foldlauncher`, signed with
-    its CI certificate, SHA-256
-    `C7:77:03:D6:AC:E6:DE:1F:3A:4D:9F:18:7D:47:64:98:70:20:54:F7:AC:03:49:F4:EB:3D:E2:6B:D9:EA:DB:2E`
-    (checked with `PackageManager.hasSigningCertificate`, so a rotated key's lineage counts).
-    Source: the committed CI keystore `fold/signing/fold-ci.p12` in dawnofwar911/origami (alias
-    `fold`, CN=Fold Launcher CI, O=dawnofwar911; see `fold/signing/README.md` there), matched
-    against the APK signing block of the `fold-nightly` release built from main @ `1514705`
-    (2026-12-29). The list is `HostKeyPolicy.TRUSTED`; if Origami moves to its private
-    `KEYSTORE` secret, that certificate's hash is added there.
+  - **Trusted without asking**: Origami, package `dev.dawnofwar911.foldlauncher` (the package
+    of the calling UID is checked), signed with its release certificate `origami-release`
+    (alias `origami`, CN=Origami, O=dawnofwar911), SHA-256
+    `71:16:A6:5A:30:DD:2C:CF:3C:D3:69:6C:65:73:F3:73:C7:A5:B5:FF:46:4D:81:6F:58:47:68:92:A6:DE:0F:FF`.
+    Origami signs with it through APK Signature Scheme v3 key rotation (Origami PR #34,
+    `fold/signing/README.md` there): v1/v2 stay on the retired `fold-ci` key, v3 is signed by
+    `origami-release` with a lineage from `fold-ci`. The check is
+    `PackageManager.hasSigningCertificate(package, sha256, CERT_INPUT_SHA256)`, which follows that
+    lineage; raw signatures, `apkContentsSigners` and the v2 certificate are never compared.
+    The list is `HostKeyPolicy.TRUSTED`.
+  - **Temporarily also trusted**: the retired, public `fold-ci` certificate (`fold/signing/fold-ci.p12`,
+    alias `fold`, CN=Fold Launcher CI), SHA-256
+    `C7:77:03:D6:AC:E6:DE:1F:3A:4D:9F:18:7D:47:64:98:70:20:54:F7:AC:03:49:F4:EB:3D:E2:6B:D9:EA:DB:2E`,
+    so Origami builds from before the rotation keep working. Its keystore and password are public,
+    so this is accepted only behind `HostKeyPolicy.ACCEPT_LEGACY_ORIGAMI_CI_CERT` /
+    `ORIGAMI_LEGACY_CI_SHA256`. **Removal plan**: once Origami's rotation (PR #34) is on main and
+    at least one more Origami release after it has shipped, set the switch to `false`, delete the
+    constant, and remove it from this section, `docs/PARITY.md` and `HostKeyPolicyTest`.
   - **Any other caller** (another launcher, an Origami build with a different key or package
     such as `.debug`): the key is held, the call returns `false`, and the next time Enhanced
     Glance's settings open they ask once: "*App* wants to share its Glance key. Allow?". Allow
@@ -532,6 +541,13 @@ provider.performActionWithOptions("__host__", "set_host_key", Bundle().apply {
 - The stored key stays after the launcher unbinds; the launcher clears it by sending `""`.
 
 ## Changelog
+
+### set_host_key trusts Origami's rotated key (2026-12-29)
+
+No API change. `set_host_key` now trusts Origami's new release certificate
+(`71:16:A6:5A:…:0F:FF`, APK Signature Scheme v3 rotation, Origami PR #34) via
+`hasSigningCertificate`, and accepts the retired `fold-ci` certificate only temporarily
+(`HostKeyPolicy.ACCEPT_LEGACY_ORIGAMI_CI_CERT`, removal plan in section 11).
 
 ### set_host_key caller check, stable button ids (2026-12-29)
 
