@@ -78,10 +78,18 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
     (display only: a collection item can't jump the stack). **Scale**: StackView measures every
     item at **90%** of the widget (`PERSPECTIVE_SHIFT_FACTOR_X/Y = 0.1`, private) and draws up to 4
     more cards behind the front one, offset by up to 10%; that can't be changed from RemoteViews,
-    so the card is about 10% smaller than in Taps mode. To stop the cards behind showing through,
-    each card sits on its own plate (`glance_stack_item.xml`) at the user's plate opacity but never
-    below **85%** (`GlanceRenderer.STACK_MIN_PLATE_OPACITY`), coloured like the plate (black with
-    light text, white with dark text). Taps: a collection item can only send a fill-in intent, so
+    so the card is about 10% smaller than in Taps mode. **Plates**: each card sits on its own
+    **fully opaque** plate (`glance_stack_item.xml`, `GlanceRenderer.STACK_PLATE_ALPHA = 255`),
+    whatever the plate setting, coloured from the wallpaper's Material You neutral palette
+    (`system_neutral1_900` under light text, `system_neutral1_50` under dark text;
+    `GlanceRenderer.stackPlateColor`). The first version used the plate opacity with an 85% floor;
+    on the Samsung foldable (2026-12-29 recording) the 15% let the text of the cards behind bleed
+    through, and the cards behind also stick out of the stack: StackView puts the front card at
+    the bottom left and the ones behind up and to the right by up to 10% of the widget
+    (`transformViewAtIndex`, scale factor 0), so their top and right strips show. So the card's
+    content sits in the item's lower-left 7/8 (LinearLayout weights 1:7 top, 7:1 right; a strip
+    is at most 11% of an item): the strips of the cards behind are blank plate, and the opaque
+    front plate hides the rest. Taps: a collection item can only send a fill-in intent, so
     the stack's template is `GlanceButtonActivity` (mutable, explicit, unexported); the card's
     fill-in opens what the card opens in Taps mode (its action, the calendar for the date), a
     button's fill-in presses that button. Caveat: a refresh resets the adapter, which can put the
@@ -138,13 +146,34 @@ public API and published libraries**, so it ships as a second widget for testing
   AOSP's own widget demos (`compose/remote/integration-tests/player-view-demos`, `RcTicker`,
   `TickerWidgetProvider`) do the same: write at document API level 7 with the widgets profile,
   then `RemoteViews(DrawInstructions)`.
-- **Paging**: a `row` of `fillParentMaxWidth()` pages under a scroll modifier whose
-  TouchExpression stops on even notches, one notch per page (what
-  `RemoteComposeWriter.addModifierScroll(direction, position, notches)` writes). On Android 17
-  the stop mode is `STOP_NOTCHES_SINGLE_EVEN` (TouchExpression mode 7, new in the android17
-  player), which never moves more than one page per gesture; on 16 QPR2 it's `STOP_NOTCHES_EVEN`,
-  which snaps but a hard fling can pass a page. Snapping and dragging run in the launcher; the app
-  hears nothing until a tap.
+- **Paging**: a `row` of `fillParentMaxWidth()` pages (each exactly the row's viewport width:
+  `LayoutManager` resolves fillParentMaxWidth to `mViewportWidth`) under a horizontal scroll
+  modifier, driven by the app's own pager (`GlanceSwipeRenderer.Pager` / `PagerScroll`):
+  - A TouchExpression **on the row itself** drags the scroll position with the finger. Its window
+    is the page nearest the position, one page either side (`lo`/`hi`, float expressions at the
+    top of the document), and it stops with `STOP_NOTCHES_EVEN` over 2 notches of one page
+    (`notchMax = lo + 2 pages`), so every stop is a whole page and a fling moves at most one.
+    One page = the scroll modifier's max (`(pages - 1) x page width`, loaded at each layout) /
+    (pages - 1), so the stops are exactly the pages' x positions on any widget width.
+  - Easing `{0, 2.4, 40 x width, 4 x width}` px: a whole page settles in about 0.3 s.
+  - The scroll modifier only draws the row at that position (its own TouchExpression is a
+    placeholder on a scratch variable; the modifier applies its position only when it has one).
+  - Why not the first version (`addModifierScroll`'s TouchExpression inside the scroll modifier,
+    `STOP_NOTCHES_SINGLE_EVEN` on 17): seen on the Samsung foldable (2026-12-29), cards stopped
+    part-way with the neighbours cut off at the edges. In the android17 player
+    ([TouchExpression](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/core/java/com/android/internal/widget/remotecompose/core/operations/TouchExpression.java),
+    [ScrollModifierOperation](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/core/java/com/android/internal/widget/remotecompose/core/operations/layout/modifiers/ScrollModifierOperation.java)):
+    (1) SINGLE_EVEN bounds a stop to the position at touch-down plus or minus one page, not to a
+    page, so a swipe started while the last one is settling ends off-page and keeps the offset;
+    (2) the default easing (max velocity 7, acceleration 5; time = distance / 14 capped at 2 s)
+    crawls for up to 2 s, which looks stopped; (3) `ScrollModifierOperation.onTouchCancel` never
+    ends its TouchExpression, so a gesture the launcher takes over (ACTION_CANCEL) leaves the row
+    where the finger was. A TouchExpression on the component itself is ended with `touchUp` on
+    cancel too (`Component.onTouchCancel`), so it settles.
+  - Snapping and dragging run in the launcher; the app hears nothing until a tap. Taps open the
+    card in view: each page has its own click (host action), and clicks are hit-tested with the
+    scroll offset, so only the page in view gets them; a drag never clicks (the player clicks only
+    without movement).
 - **Fallback** (`GlanceSwipeRenderer.support()`): API < 35, `getSupportedVersion() < 7`, or the
   flag off (checked by parcelling a RemoteViews(DrawInstructions) and seeing whether the payload
   survives), or a render that throws → the normal widget (tap-zone pager) for that widget.
