@@ -11,12 +11,17 @@ The engine keeps Origami's folders and names, so the two can be diffed file by f
 ```
 app/
   smartspace/model/      SmartspaceTarget, SmartspaceAction, SmartspaceScores        (copied)
-  smartspace/glance/     pure logic: GlanceRanker, GlanceTiming, GlanceAlarm, GlanceRain, GlanceF1,
+  smartspace/glance/     pure logic: GlanceRanker, GlanceTiming, GlanceAlarm, GlanceRain,
                          GlanceFootball(+Teams), GlanceBold, GlanceNet/GlanceBackoff, GlanceCardCache,
                          GlanceImages, GlanceApi/GlanceCardStore, GlancePostReceiver   (copied)
                          GlanceWeather, GlanceLocation                                 (new)
   smartspace/provider/   SmartspaceDataSource + one provider per source; SmartspaceProvider merges,
                          caches and ranks (Origami's providers, Flow loop -> one snapshot per render)
+  f1/core/               F1 live tracker, pure Kotlin (no Android; to move to origami-core): SignalR
+                         protocol, state merge, TrackStatus, derived fields, alerts, Jolpica, OpenF1,
+                         card planning, replay                                          (new, M5)
+  f1/                    F1 on Android: SignalR client (OkHttp), OpenF1 poller, live hub, live
+                         foreground service, alarm, notifications, standings screen     (new, M5)
   prefs/GlancePrefs      DataStore with Origami's PreferenceManager2 keys and defaults
   widget/                GlanceRenderer (RemoteViews), GlanceUpdater, GlanceScheduler (alarms + jobs),
                          GlanceRefreshJob (JobService), GlanceWidgetProvider
@@ -202,7 +207,7 @@ progress bar to the nearest 5%, the settings, sizes, text colours, date formats,
 any system broadcast (update, resize, boot, locale, time) forgets the last key and sends a fresh
 render. A launcher re-apply on returning home still shows the first card.
 
-### Update strategy (no foreground service)
+### Update strategy (no foreground service, except F1 while a session is live; see M5)
 - `TextClock` and `Chronometer` handle second-by-second changes on their own.
 - `updatePeriodMillis` (30 min) as a floor.
 - Exact boundaries (an event starts, a card expires, leave-by time) use `AlarmManager.setWindow`
@@ -279,7 +284,8 @@ A shared `glance-core` library used by both Origami and this app is possible lat
   - [x] next alarm with "Alarm app" (Sleep as Android, Google Clock, Samsung Clock)
   - [x] calendar countdown (permission screen in settings)
   - [x] weather on the date card (Open-Meteo) and rain nowcast (location permission)
-  - [x] battery, F1 (Jolpica schedule; live lap data still "Lap data soon", as in Origami)
+  - [x] battery, F1 (Jolpica schedule; live lap data was "Lap data soon", as in Origami, until the
+    M5 F1 live tracker replaced it)
   - [x] football teams (ESPN, Spurs by default, team picker with search)
   - [x] GLANCE_POST / GLANCE_REMOVE (both action names, permission receiver + open receiver with key)
 - [ ] **M2 Look**: GlanceBold 2-row style with icons, swipeable cards + pips, background plate,
@@ -336,6 +342,43 @@ A shared `glance-core` library used by both Origami and this app is possible lat
     card opens what the card opens. Android 12 has no template data, so there the button opens the
     card. One button only (Smartspacer's template has one).
 - [x] **M5 Extras**: leave-by, Octopus, weather warnings, birthdays, onboarding.
+- [x] **M5 F1 live tracker** (spec approved 2026-12-29; branch `glance-f1`, PR #7). F1 is now
+  Enhanced Glance's own (Origami's F1Provider / GlanceF1 is being removed), one F1 path:
+  - [x] `f1/core` (pure Kotlin, unit-tested on the captured 2026 Abu Dhabi race): SignalR Core JSON
+    protocol (negotiate token + AWSALB cookies, handshake with the 0x1E separator, Subscribe, type 3
+    full state, type 1 `feed` = `[topic, patch, utc]`, ping `{"type":6}` every 15 s); merge (objects
+    key by key, index-keyed patches onto arrays, `_deleted`, `_kf`); TrackStatus 1 clear, 2 yellow,
+    4 SC, 5 red, 6 VSC, 7 VSC ending; derived fields (leader and gap, followed drivers' positions and
+    gaps, places gained from the grid, fastest lap, pit stops, latest race control message, session
+    start from local time + offset, chequered flag time); alerts diff with stable ids; Jolpica
+    season schedule, standings and results; the OpenF1 fallback converter (rows → the same patches);
+    `F1Plan` (which cards, scores, live window, next change); replay engine (`eg-f1-replay/1`)
+  - [x] Live data: `F1LiveService`, a `specialUse` foreground service that runs only from 5 min
+    before a shown session until live timing says it's over (cap 4 h); one WebSocket, no wake lock;
+    with the screen off and no alerts on the socket closes until the screen is back; widget redraws
+    at most every 5 s, none with the screen off; reconnect backoff 2/5/15/30/60 s, then 5 min of
+    OpenF1 polling (20 s) before trying the socket again. Started by an exact alarm at the live
+    window (when "Alarms & reminders" is allowed), by opening the app, or by a refresh job when
+    Android allows it; otherwise job mode: each refresh job (about every minute while live) takes
+    a one-shot Subscribe snapshot, falling back to OpenF1
+  - [x] Cards in the ranking (`F1Provider`): countdown (off / 1 h / 1 day / 1 week; score 3 rising to
+    9 in the last hour), live card with the chosen fields (9.4), results card for 1 / 3 / 12 h
+    (6 for the first hour, then 3.5; live timing's classification, else Jolpica's)
+  - [x] Settings (own page under the Formula 1 switch): drivers and teams to follow (any number, or
+    none), sessions (race, sprint, qualifying, sprint qualifying, practice), countdown, live card,
+    live fields (leader + gap, followed positions + gaps, lap count, SC/VSC/red flags, fastest lap,
+    places gained/lost, followed pit stops, latest race control message), results hours, alerts
+    (session start, red flag / SC, followed driver overtakes or is overtaken, followed driver
+    retires, final result), tap target (F1 app, live timing on the web, in-app standings)
+  - [x] Alerts as notifications ("F1 alerts" channel), each event once across processes
+  - [x] Standings screen (session order, drivers, teams)
+  - [x] Debug replay: 2026 Abu Dhabi race at 10x / 30x / 60x from the bundled
+    `assets/f1/replay_abu_dhabi_2026_race.jsonl.gz` (42 KB; built from OpenF1 with `tools/f1replay`),
+    through the same state, card and alerts. In main assets, not debug-only: CI ships the release APK
+  - [x] Settings keys: Origami's `enable_smartspace_f1` kept (the old provider's only key); new
+    `f1_follow_drivers`, `f1_follow_teams`, `f1_sessions`, `f1_countdown` (default `1d`, the old
+    fixed 24 h lead), `f1_live_card`, `f1_results_hours`, `f1_live_fields`, `f1_alerts`, `f1_tap`
+    (default `app`, the old tap)
 - [ ] **M6 Launcher mode**
   - [x] Smartspacer target (ranked cards) + weather complication, settings section
   - [x] native launcher API v1 (bound service, AIDL, Bundle schema, listener) and docs/LAUNCHER_API.md
