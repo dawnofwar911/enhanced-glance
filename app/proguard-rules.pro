@@ -6,3 +6,9 @@
 
 # Launcher mode AIDL (IGlanceProvider / IGlanceListener): descriptors must keep their names.
 -keep class dev.dawnofwar911.enhancedglance.api.** { *; }
+
+# Swipe test widget: androidx.compose.remote (alpha) writes the document; keep it whole while it is
+# an experiment (operations register by reflection-free tables, but alpha builds aren't R8-tested
+# here), and don't fail the build on optional classes it references (Compose, JVM-only bits).
+-keep class androidx.compose.remote.** { *; }
+-dontwarn androidx.compose.remote.**

@@ -90,6 +90,9 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.PermissionRequestActivi
 import dev.dawnofwar911.enhancedglance.smartspace.provider.NextAlarmProvider
 import dev.dawnofwar911.enhancedglance.smartspace.provider.NowPlayingProvider
 import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
+import dev.dawnofwar911.enhancedglance.widget.GlanceRenderer
+import dev.dawnofwar911.enhancedglance.widget.GlanceSwipeRenderer
+import dev.dawnofwar911.enhancedglance.widget.GlanceSwipeWidgetProvider
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -339,7 +342,9 @@ private fun LookSection(prefs: Preferences) {
         stringResource(R.string.glance_bold_plate_description),
         checked = prefs[GlancePrefs.boldPlate],
     ) { setPref(context, GlancePrefs.boldPlate, it) }
-    if (prefs[GlancePrefs.boldPlate]) {
+    val stack = prefs[GlancePrefs.widgetPaging] == GlanceRenderer.PAGING_STACK
+    // Stack swipe always draws a plate under each card, at least STACK_MIN_PLATE_OPACITY.
+    if (prefs[GlancePrefs.boldPlate] || stack) {
         SliderRow(
             stringResource(R.string.settings_plate_opacity),
             prefs[GlancePrefs.plateOpacity],
@@ -360,6 +365,7 @@ private fun LookSection(prefs: Preferences) {
             { context.getString(R.string.settings_rotate_seconds, it) },
         ) { setPref(context, GlancePrefs.rotateSeconds, it) }
     }
+    WidgetPagingRows(prefs)
     var colourOpen by remember { mutableStateOf(false) }
     val colours = listOf(
         "auto" to stringResource(R.string.settings_text_auto),
@@ -380,6 +386,52 @@ private fun LookSection(prefs: Preferences) {
 
 /** Origami's GlanceApiPreferences, without the setup guide and copied examples. */
 /** Launcher mode: Smartspacer setup, and a note on launchers that read the native API. */
+/**
+ * Widget paging (Taps, the default, or Stack swipe) and the swipe test widget with its engine
+ * diagnostic (docs/PLAN.md, Rendering).
+ */
+@Composable
+private fun WidgetPagingRows(prefs: Preferences) {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    val options = listOf(
+        GlanceRenderer.PAGING_TAPS to stringResource(R.string.settings_paging_taps),
+        GlanceRenderer.PAGING_STACK to stringResource(R.string.settings_paging_stack),
+    )
+    val paging = prefs[GlancePrefs.widgetPaging]
+    ClickRow(
+        stringResource(R.string.settings_widget_paging),
+        options.firstOrNull { it.first == paging }?.second ?: options[0].second,
+    ) { open = true }
+    if (open) {
+        ChoiceDialog(stringResource(R.string.settings_widget_paging), options, paging, { open = false }) {
+            setPref(context, GlancePrefs.widgetPaging, it)
+            open = false
+        }
+    }
+    if (paging == GlanceRenderer.PAGING_STACK) {
+        Text(
+            stringResource(R.string.settings_paging_stack_note),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+    }
+    // Swipe test: which engine this device gets, and why (support() is cheap: an SDK check and one parcel).
+    val support = remember { GlanceSwipeRenderer.support() }
+    val engine = if (support.engine == GlanceSwipeRenderer.Engine.REMOTE_COMPOSE) {
+        stringResource(R.string.settings_swipe_engine_rc)
+    } else {
+        stringResource(R.string.settings_swipe_engine_fallback)
+    }
+    val detail = listOfNotNull(support.detail, GlanceSwipeRenderer.lastError?.let { "last render: $it" }).joinToString("\n")
+    ClickRow(stringResource(R.string.settings_swipe_test_add), stringResource(R.string.settings_swipe_engine, engine) + "\n" + detail) {
+        val manager = context.getSystemService(AppWidgetManager::class.java)
+        if (manager?.isRequestPinAppWidgetSupported == true) {
+            manager.requestPinAppWidget(ComponentName(context, GlanceSwipeWidgetProvider::class.java), null, null)
+        }
+    }
+}
+
 @Composable
 private fun LauncherSection(tick: Int) {
     val context = LocalContext.current

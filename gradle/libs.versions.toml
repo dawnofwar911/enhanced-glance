@@ -19,3 +19,6 @@ kotlinx-coroutines-android = "org.jetbrains.kotlinx:kotlinx-coroutines-android:1
 smartspacer-sdk-plugin = "com.kieronquinn.smartspacer:sdk-plugin:1.1.2"
 # Google Home speaker timers and Cast (googlehome/), as in Origami's catalogue.
 okhttp = "com.squareup.okhttp3:okhttp:5.5.1"
+# Swipe test widget only: writes Remote Compose documents for RemoteViews(DrawInstructions)
+# (maven.google.com, androidx.compose.remote, alpha). The player is the system's own copy.
+compose-remote-creation = "androidx.compose.remote:remote-creation-android:1.0.0-alpha26"

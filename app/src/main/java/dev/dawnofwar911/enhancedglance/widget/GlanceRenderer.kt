@@ -58,6 +58,10 @@ import java.util.Locale
  *   page by a swipe without either flinging past cards (ListView) or StackView's shrunken,
  *   see-through stack (docs/PLAN.md, Rendering), so paging is by tap.
  * - auto-rotate (a setting): a ViewFlipper taking turns every few seconds.
+ * - stack swipe (Settings > Look > Widget paging): a StackView of full cards, one card per vertical
+ *   swipe. StackView draws each card at 90% of the widget with the next ones showing behind it, so
+ *   every card gets an opaque plate of its own (at least [STACK_MIN_PLATE_OPACITY]). Taps go through
+ *   the collection's fill-in template to [GlanceButtonActivity]; the dots only show where you are.
  */
 object GlanceRenderer {
 
@@ -72,13 +76,23 @@ object GlanceRenderer {
     /** A tap that moves one widget's cards: to [page], or by [delta]. */
     class Scroll(val widgetId: Int, val page: Int? = null, val delta: Int = 0)
 
-    private class Colors(val primary: Int, val secondary: Int, val accent: Int, val plate: Int, val darkText: Boolean)
+    internal class Colors(val primary: Int, val secondary: Int, val accent: Int, val plate: Int, val darkText: Boolean)
 
     /**
      * How a card's taps are wired: the card takes its own taps (one card, auto-rotate), or, paged,
      * only its dots and buttons do and the rest falls through to the tap zones under the cards.
      */
-    private enum class Taps { DIRECT, PAGED }
+    private enum class Taps { DIRECT, PAGED, STACK }
+
+    /** Widget paging setting values ([GlancePrefs.widgetPaging]). */
+    const val PAGING_TAPS = "taps"
+    const val PAGING_STACK = "stack"
+
+    /** Stack swipe: the cards' plate is never fainter than this (percent), so cards behind don't show through. */
+    const val STACK_MIN_PLATE_OPACITY = 85
+
+    /** The id the date card goes by when there is no weather card (page ids, fill-in intents). */
+    const val DATE_ID = "date"
 
     /**
      * The main widget. [sizes] are the sizes the launcher shows this widget at
@@ -100,11 +114,12 @@ object GlanceRenderer {
         val pages: List<SmartspaceTarget?> = targets.take(MAX_PAGES).ifEmpty { listOf(null) } // nothing: the date
         val colors = colors(context, prefs[GlancePrefs.textColor])
         if (pages.size == 1) return responsive { bold -> single(context, pages[0], bold, colors, prefs) }
+        if (prefs[GlancePrefs.widgetPaging] == PAGING_STACK) return responsive { bold -> stack(context, pages, bold, colors, prefs) }
         if (prefs[GlancePrefs.autoRotate]) {
             val seconds = prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30)
             return responsive { bold -> flipper(context, pages, bold, seconds, colors, prefs) }
         }
-        val ids = pages.map { it?.id ?: "date" }
+        val ids = pages.map { it?.id ?: DATE_ID }
         val now = System.currentTimeMillis()
         val current = GlancePager.current(context, widgetId, ids, now)
         val moved = scroll?.let { s ->
@@ -185,6 +200,43 @@ object GlanceRenderer {
         return root
     }
 
+    /**
+     * Stack swipe: the cards as items of a StackView (RemoteCollectionItems, no RemoteViewsService),
+     * each on its own plate: the user's plate opacity, but never under [STACK_MIN_PLATE_OPACITY].
+     * The widget-wide plate is off (the cards carry theirs). A card's tap and its buttons are
+     * fill-in intents on the stack's template ([GlanceButtonActivity.template]), the only way a
+     * collection item can take taps.
+     */
+    @Suppress("DEPRECATION") // setRemoteAdapter(RemoteCollectionItems): still the way on API 31-34
+    private fun stack(
+        context: Context,
+        pages: List<SmartspaceTarget?>,
+        bold: Boolean,
+        colors: Colors,
+        prefs: Preferences,
+    ): RemoteViews {
+        val root = RemoteViews(context.packageName, R.layout.glance_widget_stack)
+        root.setViewVisibility(R.id.glance_plate, View.GONE)
+        val alpha = prefs[GlancePrefs.plateOpacity].coerceIn(STACK_MIN_PLATE_OPACITY, 100) * 255 / 100
+        val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
+        val used = HashSet<Long>()
+        pages.forEachIndexed { index, target ->
+            val id = target?.id ?: DATE_ID
+            val item = RemoteViews(context.packageName, R.layout.glance_stack_item)
+            item.setInt(R.id.stack_plate, "setColorFilter", colors.plate)
+            item.setInt(R.id.stack_plate, "setImageAlpha", alpha)
+            item.removeAllViews(R.id.stack_card)
+            item.addView(R.id.stack_card, card(context, target, index, pages.size, bold, colors, Taps.STACK))
+            item.setOnClickFillInIntent(R.id.stack_item_root, GlanceButtonActivity.openFillIn(id))
+            val hash = id.hashCode().toLong()
+            val stableId = if (used.add(hash)) hash else (1L shl 40) + index // same id twice: keep both
+            items.addItem(stableId, item)
+        }
+        root.setRemoteAdapter(R.id.glance_stack, items.build())
+        root.setPendingIntentTemplate(R.id.glance_stack, GlanceButtonActivity.template(context))
+        return root
+    }
+
     // Origami's plate is a 2-row Glance option
     private fun plate(root: RemoteViews, bold: Boolean, colors: Colors, prefs: Preferences) {
         val plate = bold && prefs[GlancePrefs.boldPlate]
@@ -212,7 +264,7 @@ object GlanceRenderer {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    private fun isDateCard(target: SmartspaceTarget?) =
+    internal fun isDateCard(target: SmartspaceTarget?) =
         target == null || target.featureType == SmartspaceTarget.FeatureType.FEATURE_WEATHER
 
     private fun card(
@@ -240,7 +292,7 @@ object GlanceRenderer {
             else -> bindCard(views, target!!, colors)
         }
         bindPips(views, index, count, colors)
-        if (!isDate) bindButtons(context, views, target!!, colors)
+        if (!isDate) bindButtons(context, views, target!!, colors, taps)
         // The card opens its action; the date opens the calendar, like Origami's.
         when (taps) {
             Taps.DIRECT -> {
@@ -257,6 +309,8 @@ object GlanceRenderer {
                     if (i != index) views.setOnClickPendingIntent(id, scrollIntent(context, widgetId, page = i))
                 }
             }
+            // Stack: the item's fill-in intent opens the card ([stack]); the dots only show the place.
+            Taps.STACK -> Unit
         }
         return views
     }
@@ -373,7 +427,7 @@ object GlanceRenderer {
     }
 
     /** Origami's tonal pill buttons (posted cards, house players); a tap goes to GlanceButtonActivity. */
-    private fun bindButtons(context: Context, views: RemoteViews, target: SmartspaceTarget, colors: Colors) {
+    private fun bindButtons(context: Context, views: RemoteViews, target: SmartspaceTarget, colors: Colors, taps: Taps) {
         val buttons = target.glanceButtons.take(2)
         views.setViewVisibility(R.id.buttons, if (buttons.isNotEmpty()) View.VISIBLE else View.GONE)
         BUTTONS.forEachIndexed { i, id ->
@@ -383,7 +437,11 @@ object GlanceRenderer {
             views.setTextViewText(id, button.label)
             views.setTextColor(id, colors.primary)
             views.setInt(id, "setBackgroundResource", if (colors.darkText) R.drawable.glance_button_pill_dark else R.drawable.glance_button_pill)
-            views.setOnClickPendingIntent(id, GlanceButtonActivity.pending(context, target.id, i))
+            if (taps == Taps.STACK) {
+                views.setOnClickFillInIntent(id, GlanceButtonActivity.buttonFillIn(target.id, i))
+            } else {
+                views.setOnClickPendingIntent(id, GlanceButtonActivity.pending(context, target.id, i))
+            }
         }
     }
 
@@ -478,6 +536,10 @@ object GlanceRenderer {
         views.setInt(id, "setColorFilter", if (tintable && tint != null) tint else Color.TRANSPARENT)
     }
 
+    /** What a tap on [target] opens: its own action, else the calendar for the date card. */
+    internal fun openIntent(context: Context, target: SmartspaceTarget?): PendingIntent? =
+        tapIntent(context, target) ?: if (isDateCard(target)) calendarIntent(context) else null
+
     private fun tapIntent(context: Context, target: SmartspaceTarget?): PendingIntent? {
         target ?: return null
         val action = listOfNotNull(target.headerAction, target.baseAction).firstOrNull { it.pendingIntent != null || it.intent != null }
@@ -496,7 +558,7 @@ object GlanceRenderer {
         )
     }
 
-    private fun openCalendarIntent(): Intent = Intent(Intent.ACTION_VIEW).setData(
+    internal fun openCalendarIntent(): Intent = Intent(Intent.ACTION_VIEW).setData(
         ContentUris.appendId(
             CalendarContract.CONTENT_URI.buildUpon().appendPath("time"),
             System.currentTimeMillis(),
@@ -504,7 +566,7 @@ object GlanceRenderer {
     ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
 
     /** Light text with shadows by default; dark text where the wallpaper asks for it ("auto"). */
-    private fun colors(context: Context, mode: String): Colors {
+    internal fun colors(context: Context, mode: String): Colors {
         val dark = when (mode) {
             "dark" -> true
             "light" -> false

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: the "Stack swipe" widget (Settings > Look > Widget paging). A StackView of
+     full cards, one card per vertical swipe. StackView draws every card at 90% of the widget and
+     keeps the next ones visible behind the front card (AOSP StackView, PERSPECTIVE_SHIFT_FACTOR 0.1,
+     docs/PLAN.md), so each card carries its own opaque plate (glance_stack_item.xml). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/glance_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/glance_plate"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/glance_plate"
+        android:visibility="gone" />
+
+    <StackView
+        android:id="@+id/glance_stack"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:loopViews="true" />
+</FrameLayout>
