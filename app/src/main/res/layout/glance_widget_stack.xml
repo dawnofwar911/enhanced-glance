@@ -5,23 +5,30 @@
      full cards, one card per vertical swipe, laid out so it looks like one normal card (text on
      the wallpaper, or on the plate setting's plate) and only the swipe shows it is a stack.
 
-     AOSP StackView (android17-release; docs/PLAN.md, "Stack swipe") draws its front card at 90% of
-     its own size, at its bottom left (PERSPECTIVE_SHIFT_FACTOR 0.1, transformViewAtIndex), inside a
-     frame padded by 4dp (FRAME_PADDING), and the next three cards behind it up and to the right by
-     a "perspective shift". When the cards are narrower than 90% of the stack, that shift becomes
-     the stack's width less the card's width ("spread the items out", measureChildren). So here:
+     AOSP StackView (android17-release; docs/PLAN.md, "Stack swipe") draws each card in a frame
+     padded by 4dp (FRAME_PADDING), measured at most 90% of the stack, the front card at the
+     bottom left, and the cards behind it up and to the right by a "perspective shift". When the
+     cards are smaller than 90% of the stack, that shift becomes the stack's size less the card's
+     ("spread the items out", measureChildren). So here (GlanceStackGeometry has the numbers):
      - stack_bleed reaches 4dp past every edge of the widget (the frame padding), so the card
        inside the front frame lines up with the widget's edges;
-     - the stack is (that height) / 0.9 tall, bottom aligned: the front card fills the height;
-     - the stack is 5 x (that width) wide, and each card is as wide as the widget
-       (GlanceRenderer.stack sets it from the widget's size), so the shift is about 4 widths and
-       the cards behind sit a whole widget or more to the right;
-     - stack_clip is the widget's own bounds and clips all of that, whatever the launcher does:
-       at rest only the front card shows.
-     stack_empty is the stack's empty view: the front card drawn directly, shown whenever the
+     - each card is exactly the widget's size (GlanceRenderer.stack sets it from the widget's
+       size), the stack is (that width) / 0.9 wide and 5 x (that height) tall, bottom aligned:
+       the front card is the widget, and the cards behind sit more than a widget's height above
+       it;
+     - a swipe down drags the front card down 1:1 (StackSlider) and StackView only lets go of it
+       after 0.2 x 0.7 x the stack's height (its swipe threshold), 0.7 of the widget's height, so
+       by then it is mostly below the widget and leaves it within a few ms; the next card then
+       drops in from above in 100 ms (STACK_RELAYOUT_DURATION). A swipe up pulls the previous
+       card up from 3.5 widget heights below, and the front card goes up and out in 100 ms before
+       it arrives. One card's text at a time, with no opaque plates (the cards are see-through:
+       the plate setting is optional and RemoteViews can't sample the wallpaper);
+     - stack_clip is the widget's own bounds and clips all of that, whatever the launcher does.
+     stack_empty is the stack's empty view: the front card drawn directly, shown only while the
      stack has no cards to show (a launcher that draws the widget outside an AppWidgetHostView,
-     e.g. a long-press preview, gets no collection adapter at all). The theme turns StackView's
-     drag highlight and tap outline (resOutColor / clickColor, ?colorPrimary in Material) off. -->
+     e.g. a long-press preview, gets no collection adapter at all); AdapterView hides it as soon
+     as the stack has cards. The theme turns StackView's drag highlight and tap outline
+     (resOutColor / clickColor, ?colorPrimary in Material) off. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/glance_root"
     android:layout_width="match_parent"
