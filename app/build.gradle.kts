@@ -82,8 +82,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.smartspacer.sdk.plugin)
     implementation(libs.okhttp)
+    // F1 live tracker core (f1/core): the JSON element API only, no serialization plugin
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
-    testImplementation(libs.kotlinx.serialization.json)
     testImplementation(libs.mockito.core)
 }
