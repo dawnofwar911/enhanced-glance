@@ -246,8 +246,13 @@ object GlanceRenderer {
         val bold = size.height >= BOLD_MIN_HEIGHT_DP
         val root = RemoteViews(context.packageName, R.layout.glance_widget_stack)
         plate(root, bold, colors, prefs)
-        root.removeAllViews(R.id.stack_empty)
-        root.addView(R.id.stack_empty, card(context, pages[0], 0, pages.size, bold, colors, Taps.DIRECT))
+        // The stack is a nested RemoteViews added afresh on every apply (no stable id, so never
+        // recycled): a launcher re-applying this render on returning home gets a new StackView
+        // (setAdapter -> showOnly(0)) instead of a data change on the old one, which left the
+        // front card undrawn until the next swipe (glance_stack_body.xml).
+        val body = RemoteViews(context.packageName, R.layout.glance_stack_body)
+        body.removeAllViews(R.id.stack_empty)
+        body.addView(R.id.stack_empty, card(context, pages[0], 0, pages.size, bold, colors, Taps.DIRECT))
         val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
         val used = HashSet<Long>()
         pages.forEachIndexed { index, target ->
@@ -261,9 +266,11 @@ object GlanceRenderer {
             val stableId = if (used.add(hash)) hash else (1L shl 40) + index // same id twice: keep both
             items.addItem(stableId, item)
         }
-        root.setRemoteAdapter(R.id.glance_stack, items.build())
-        root.setPendingIntentTemplate(R.id.glance_stack, GlanceButtonActivity.template(context))
-        root.setEmptyView(R.id.glance_stack, R.id.stack_empty)
+        body.setRemoteAdapter(R.id.glance_stack, items.build())
+        body.setPendingIntentTemplate(R.id.glance_stack, GlanceButtonActivity.template(context))
+        body.setEmptyView(R.id.glance_stack, R.id.stack_empty)
+        root.removeAllViews(R.id.stack_host)
+        root.addView(R.id.stack_host, body)
         return root
     }
 
