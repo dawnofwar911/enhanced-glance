@@ -201,6 +201,10 @@ object LauncherFeed {
         }
     }
 
+    /** [signatureOf] with each icon read by what it shows; the Stack swipe widget's "same render" check. */
+    internal fun signature(context: Context, targets: List<SmartspaceTarget>): String =
+        signatureOf(targets) { iconKey(context.applicationContext, it) }
+
     // A bitmap icon's content hash, worked out once per Icon object (sources keep one Icon per picture).
     private val bitmapKeys = WeakHashMap<Icon, String>()
 

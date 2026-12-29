@@ -41,6 +41,7 @@ import dev.dawnofwar911.enhancedglance.launcher.GlanceBundles
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCrestContrast
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTimers
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
@@ -131,6 +132,36 @@ object GlanceRenderer {
             page.coerceIn(0, pages.size - 1).also { GlancePager.set(context, widgetId, ids[it], now) }
         }
         return responsive { bold -> paged(context, pages, bold, widgetId, moved ?: current, moved != null, colors, prefs) }
+    }
+
+    /**
+     * Stack swipe: what a render of this widget depends on, or null in the other modes. Every
+     * Stack render builds a new StackView (glance_stack_body.xml), which ends a swipe in progress
+     * and goes back to the first card, so [GlanceUpdater] sends a Stack render only when this
+     * changes: the cards as a launcher would draw them (LauncherFeed.signature), a running progress
+     * bar to the nearest 5%, the settings, the sizes, the text colours, the date formats and the
+     * configuration. The many redraw triggers that change nothing (a notification, a media event,
+     * a scheduled redraw) then leave the stack, and the card swiped to, alone.
+     */
+    fun stackKey(context: Context, targets: List<SmartspaceTarget>, prefs: Preferences, sizes: List<SizeF>): String? {
+        if (prefs[GlancePrefs.widgetPaging] != PAGING_STACK) return null
+        val pages = targets.take(MAX_PAGES)
+        val now = System.currentTimeMillis()
+        val progress = pages.joinToString(",") { t ->
+            val p = if (t.bold?.progressStartAt != null) runCatching { GlanceBold.contentOf(context, t).progress }.getOrNull() else null
+            p?.let { Math.round(it.coerceIn(0f, 1f) * 20) }?.toString() ?: "-"
+        }
+        val config = context.resources.configuration
+        return buildString {
+            append(dev.dawnofwar911.enhancedglance.launcher.LauncherFeed.signature(context, pages)).append('#')
+            append(progress).append('#')
+            append(prefs.asMap().entries.map { "${it.key.name}=${it.value}" }.sorted()).append('#')
+            append(sizes.map { "${Math.round(it.width)}x${Math.round(it.height)}" }).append('#')
+            append(colors(context, prefs[GlancePrefs.textColor]).darkText).append('#')
+            append(dateFormats(context, prefs, now)).append('#')
+            append(config.locales).append(config.uiMode).append(config.densityDpi).append(config.fontScale)
+            append(DateFormat.is24HourFormat(context))
+        }
     }
 
     /** The classic two buckets: the launcher picks 1-row or bold 2-row as the widget is resized. */
@@ -266,11 +297,21 @@ object GlanceRenderer {
             val stableId = if (used.add(hash)) hash else (1L shl 40) + index // same id twice: keep both
             items.addItem(stableId, item)
         }
-        body.setRemoteAdapter(R.id.glance_stack, items.build())
-        body.setPendingIntentTemplate(R.id.glance_stack, GlanceButtonActivity.template(context))
-        body.setEmptyView(R.id.glance_stack, R.id.stack_empty)
         root.removeAllViews(R.id.stack_host)
         root.addView(R.id.stack_host, body)
+        // The collection actions go on the root, after the addView, never on the nested body:
+        // a launcher applies the views asynchronously (Launcher3 / Origami set an executor on
+        // the host view), and a nested RemoteViews' actions are then applied with the view it
+        // is added into as their root parent, not the AppWidgetHostView. setRemoteAdapter
+        // refuses anything else ("setRemoteAdapter can only be used for AppWidgets",
+        // RemoteViews.SetRemoteCollectionItemListAdapterAction.apply), so the StackView got no
+        // adapter, the empty view (the front card) showed, and nothing swiped (84f6d10, 29 Dec).
+        // On the root they run with the host as root parent once the new body is in place; a
+        // reapply inserts the new body before the old one (removed at the end of the apply),
+        // so findViewById reaches the new StackView and its empty view.
+        root.setRemoteAdapter(R.id.glance_stack, items.build())
+        root.setPendingIntentTemplate(R.id.glance_stack, GlanceButtonActivity.template(context))
+        root.setEmptyView(R.id.glance_stack, R.id.stack_empty)
         return root
     }
 
@@ -443,10 +484,25 @@ object GlanceRenderer {
             views.setImageViewIcon(R.id.visual_tonal, visuals[0])
             views.setInt(R.id.visual_tonal, "setColorFilter", colors.accent)
         }
+        val plain = content.visualStyle == GlanceBold.VisualStyle.PLAIN
         listOf(R.id.visual_1, R.id.visual_2).forEachIndexed { i, id ->
             val icon = if (!tonal) visuals.getOrNull(i) else null
             views.setViewVisibility(id, if (icon != null) View.VISIBLE else View.GONE)
-            if (icon != null) views.setImageViewIcon(id, icon)
+            if (icon == null) return@forEachIndexed
+            views.setImageViewIcon(id, icon)
+            // Origami's GlanceBoldView.styleVisual (PLAIN): a crest that barely shows over the
+            // wallpaper (a navy crest on a dark one) gets a soft light disc behind it (a dark disc
+            // over light wallpapers), the crest inset 13% of the visual's size inside it.
+            val darkBackdrop = !colors.darkText
+            if (plain && GlanceCrestContrast.needsBacking(context, icon, darkBackdrop)) {
+                views.setInt(id, "setBackgroundResource", if (darkBackdrop) R.drawable.glance_crest_disc_light else R.drawable.glance_crest_disc_dark)
+                val size = context.resources.getDimensionPixelSize(R.dimen.glance_bold_visual_pair_size)
+                val pad = Math.round(size * GlanceCrestContrast.PAD_FRACTION)
+                views.setViewPadding(id, pad, pad, pad, pad)
+            } else {
+                views.setInt(id, "setBackgroundResource", 0)
+                views.setViewPadding(id, 0, 0, 0, 0)
+            }
         }
     }
 

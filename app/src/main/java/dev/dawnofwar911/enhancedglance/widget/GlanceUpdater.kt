@@ -34,6 +34,17 @@ object GlanceUpdater {
     private const val TAG = "GlanceUpdater"
     private val mutex = Mutex()
 
+    /** Stack swipe: the last render sent to each widget ([GlanceRenderer.stackKey]); kept in memory only. */
+    private val lastStack = HashMap<Int, String>()
+
+    /**
+     * Forget the last Stack render of [ids] (null: every widget), so the next update sends one:
+     * the system asked for an update (a widget added or restored), a widget was resized or deleted.
+     */
+    fun forgetStack(ids: IntArray? = null) = synchronized(lastStack) {
+        if (ids == null) lastStack.clear() else ids.forEach { lastStack.remove(it) }
+    }
+
     /**
      * Draws every widget, and hands the same ranked cards to launcher mode (Smartspacer and the
      * native API), which keeps rendering even with no widget placed. A [scroll] (a page tap: a
@@ -68,8 +79,14 @@ object GlanceUpdater {
                         GlanceSwipeRenderer.noteFallback(swipe.detail)
                     }
                 }
+                // Stack swipe: an unchanged render is not sent (a new StackView would end a swipe
+                // and go back to the first card; GlanceRenderer.stackKey).
+                val stackKey = if (scroll == null && id !in swipeIds) GlanceRenderer.stackKey(app, result.targets, prefs, sizes) else null
+                if (stackKey != null && synchronized(lastStack) { lastStack[id] } == stackKey) return@forEach
+                synchronized(lastStack) { lastStack.remove(id) }
                 try {
                     manager.updateAppWidget(id, GlanceRenderer.build(app, result.targets, prefs, id, sizes, scroll))
+                    if (stackKey != null) synchronized(lastStack) { lastStack[id] = stackKey }
                 } catch (e: RuntimeException) {
                     // Most likely too big (every size repeats every card); draw the two basic sizes only.
                     Log.w(TAG, "Widget $id update failed with ${sizes.size} sizes, retrying with fewer", e)

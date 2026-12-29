@@ -34,6 +34,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 class GlanceWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        // Anything but our own redraw sends the Stack swipe widget a fresh render (GlanceRenderer.stackKey).
+        if (intent.action != ACTION_REDRAW && intent.action != ACTION_SCROLL) GlanceUpdater.forgetStack()
         when (intent.action) {
             AppWidgetManager.ACTION_APPWIDGET_UPDATE,
             AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED,
@@ -67,6 +69,7 @@ class GlanceWidgetProvider : AppWidgetProvider() {
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         GlancePager.forget(context, appWidgetIds)
+        GlanceUpdater.forgetStack(appWidgetIds)
     }
 
     private fun redraw(context: Context, network: Boolean, scroll: GlanceRenderer.Scroll? = null) {
