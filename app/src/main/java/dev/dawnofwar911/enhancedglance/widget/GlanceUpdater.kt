@@ -72,9 +72,10 @@ object GlanceUpdater {
                     manager.updateAppWidget(id, GlanceRenderer.build(app, result.targets, prefs, id, sizes, scroll))
                     if (stackKey != null) synchronized(lastStack) { lastStack[id] = stackKey }
                 } catch (e: RuntimeException) {
-                    // Most likely too big (every size repeats every card); draw the two basic sizes only.
+                    // Most likely too big (every size repeats every card); draw one size only (Stack
+                    // swipe sizes its cards from it), or the two basic sizes when none is known.
                     Log.w(TAG, "Widget $id update failed with ${sizes.size} sizes, retrying with fewer", e)
-                    manager.updateAppWidget(id, GlanceRenderer.build(app, result.targets, prefs, id, emptyList(), scroll))
+                    manager.updateAppWidget(id, GlanceRenderer.build(app, result.targets, prefs, id, sizes.take(1), scroll))
                 }
             }
             if (scroll == null) {
