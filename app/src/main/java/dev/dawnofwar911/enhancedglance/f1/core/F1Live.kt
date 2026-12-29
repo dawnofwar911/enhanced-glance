@@ -140,6 +140,9 @@ data class F1Live(
     val leader: F1Car? get() = order.firstOrNull()
     val followed: List<F1Car> get() = order.filter { it.followed }
 
+    /** The first three still running, with short gaps ([F1Top]). */
+    val top3: List<F1TopEntry> get() = F1Top.top(this)
+
     /** P1 to P2: P2's gap to the leader (or its interval), as the feed writes it. */
     val leaderGap: String? get() = order.getOrNull(1)?.let { p2 -> p2.gapToLeader?.takeIf { it.startsWith("+") } ?: p2.interval }
 

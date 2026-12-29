@@ -31,6 +31,7 @@ import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.f1.core.F1Alert
 import dev.dawnofwar911.enhancedglance.f1.core.F1Live
 import dev.dawnofwar911.enhancedglance.f1.core.F1Tap
+import dev.dawnofwar911.enhancedglance.f1.core.F1TopEntry
 import dev.dawnofwar911.enhancedglance.f1.core.TrackStatus
 
 /** The F1 alert notifications and the live service's ongoing one. */
@@ -77,7 +78,11 @@ object F1Notifications {
             is F1Alert.Retired -> context.getString(R.string.f1_alert_retired, alert.code) to
                 listOfNotNull(alert.lap?.let { context.getString(R.string.smartspace_f1_lap, it) }, meeting).joinToString(" · ")
             is F1Alert.FinalResult -> context.getString(R.string.f1_card_result, alert.session ?: session, meeting ?: "") to
-                F1Text.resultLine(context, alert.podium, alert.followed)
+                F1Text.resultLine(
+                    context,
+                    alert.podium.mapNotNull { car -> car.position?.let { F1TopEntry(it, car.code, car.number, null, car.followed) } },
+                    alert.followed,
+                )
         }
         val notification = Notification.Builder(context, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_smartspace_flag)

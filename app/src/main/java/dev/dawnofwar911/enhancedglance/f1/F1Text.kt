@@ -17,11 +17,19 @@
 package dev.dawnofwar911.enhancedglance.f1
 
 import android.content.Context
+import android.graphics.Typeface
+import android.text.SpannableString
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.StyleSpan
 import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.f1.core.F1Car
 import dev.dawnofwar911.enhancedglance.f1.core.F1Kind
 import dev.dawnofwar911.enhancedglance.f1.core.F1Live
 import dev.dawnofwar911.enhancedglance.f1.core.F1LiveField
+import dev.dawnofwar911.enhancedglance.f1.core.F1Marked
+import dev.dawnofwar911.enhancedglance.f1.core.F1Top
+import dev.dawnofwar911.enhancedglance.f1.core.F1TopEntry
 import dev.dawnofwar911.enhancedglance.f1.core.F1Results
 
 /** The words on the F1 cards and notifications. */
@@ -56,22 +64,66 @@ object F1Text {
     fun flag(context: Context, live: F1Live): String? =
         live.track.takeIf { it.isNeutralised }?.let { F1Notifications.trackName(context, it, short = true) }
 
+    /** How the Top 3 field is written: codes only (1-row), with gaps (2-row), or not at all. */
+    private enum class Top3 { NONE, CODES, GAPS }
+
     /**
-     * The live card's line, in the order the fields matter: flags, lap, leader, your drivers
+     * The 1-row live card's line, in the order the fields matter: flags, lap, the top 3 as codes
+     * ("VER NOR PIA", followed drivers in bold) or the leader and gap, your drivers outside it
      * (position, gap, places gained, pit stops), fastest lap, the latest race control message.
      * [withLap] false leaves the lap out (the bold card shows it on its track instead).
      */
-    fun liveLine(context: Context, live: F1Live, fields: Set<F1LiveField>, withLap: Boolean = true): String {
-        val parts = ArrayList<String>()
-        if (F1LiveField.FLAGS in fields) flag(context, live)?.let { parts += it }
+    fun liveLine(context: Context, live: F1Live, fields: Set<F1LiveField>, withLap: Boolean = true): CharSequence =
+        join(parts(context, live, fields, withFlag = true, withLap = withLap, top3 = if (F1LiveField.TOP3 in fields) Top3.CODES else Top3.NONE))
+
+    /** The 2-row live card when Top 3 is on: the top 3 with gaps on its own line, the other fields beside the eyebrow. */
+    data class TwoRow(val top3: CharSequence, val extras: CharSequence?, val emphasis: List<String>)
+
+    /**
+     * [TwoRow] for the bold card, or null when Top 3 is off or there's no order yet (the card
+     * then reads as before). The flag is left out of the extras (the headline carries it).
+     */
+    fun twoRow(context: Context, live: F1Live, fields: Set<F1LiveField>): TwoRow? {
+        if (F1LiveField.TOP3 !in fields) return null
+        val marked = F1Top.line(live, withGaps = true).takeUnless { it.isEmpty } ?: return null
+        val extras = parts(context, live, fields, withFlag = false, withLap = true, top3 = Top3.NONE, skipTop = true)
+        return TwoRow(bold(marked), join(extras).takeIf { it.isNotEmpty() }, marked.marked)
+    }
+
+    /** The followed drivers' codes in the top 3, for the launcher API's emphasis key. */
+    fun emphasis(live: F1Live, fields: Set<F1LiveField>): List<String> =
+        if (F1LiveField.TOP3 in fields) F1Top.line(live, withGaps = false).marked else emptyList()
+
+    private fun parts(
+        context: Context,
+        live: F1Live,
+        fields: Set<F1LiveField>,
+        withFlag: Boolean,
+        withLap: Boolean,
+        top3: Top3,
+        skipTop: Boolean = false,
+    ): List<CharSequence> {
+        val parts = ArrayList<CharSequence>()
+        if (withFlag && F1LiveField.FLAGS in fields) flag(context, live)?.let { parts += it }
         if (withLap && F1LiveField.LAP in fields) lap(context, live)?.let { parts += it }
-        if (F1LiveField.LEADER in fields) {
+        val top = if (top3 != Top3.NONE || skipTop) live.top3 else emptyList()
+        if (top3 != Top3.NONE && top.isNotEmpty()) parts += bold(F1Top.line(top, withGaps = top3 == Top3.GAPS))
+        // Top 3 already shows the leader, so the leader field gives way to it.
+        val showLeader = F1LiveField.LEADER in fields && top.isEmpty()
+        if (showLeader) {
             live.leader?.let { leader ->
                 parts += live.leaderGap?.let { context.getString(R.string.f1_field_leader, leader.code, it) }
                     ?: context.getString(R.string.f1_field_leader_alone, leader.code)
             }
         }
-        val followed = live.followed.filter { it.number != live.leader?.number || F1LiveField.LEADER !in fields }.take(MAX_FOLLOWED)
+        // Your drivers already in the top 3 (or leading, under the leader field) aren't repeated.
+        val followed = live.followed.filter { car ->
+            when {
+                top.isNotEmpty() -> !F1Top.contains(top, car.number)
+                showLeader -> car.number != live.leader?.number
+                else -> true
+            }
+        }.take(MAX_FOLLOWED)
         for (car in followed) {
             val bits = ArrayList<String>()
             if (F1LiveField.FOLLOWED in fields) {
@@ -101,34 +153,63 @@ object F1Text {
         }
         if (F1LiveField.FASTEST_LAP in fields) live.fastestLap?.let { parts += context.getString(R.string.f1_field_fastest_lap, it.code, it.time) }
         if (F1LiveField.RACE_CONTROL in fields) live.latestMessage?.message?.let { parts += it.lowercase().replaceFirstChar { c -> c.uppercase() } }
-        return parts.joinToString(SEPARATOR)
+        return parts
     }
 
-    /** "1 VER · 2 PIA · 3 ANT · NOR P5" from a finished live state. */
-    fun resultLine(context: Context, podium: List<F1Car>, followed: List<F1Car>): String {
-        val parts = podium.mapNotNull { car -> car.position?.let { context.getString(R.string.f1_result_entry, it, car.code) } }.toMutableList()
+    /** [marked] with its marks in bold (RemoteViews keeps a StyleSpan; the cache and Smartspacer get the plain text). */
+    fun bold(marked: F1Marked): CharSequence {
+        if (marked.marks.isEmpty()) return marked.text
+        val out = SpannableString(marked.text)
+        for (r in marked.marks) out.setSpan(StyleSpan(Typeface.BOLD), r.first, r.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return out
+    }
+
+    /** The bold substrings of [text] (the followed drivers [bold] marked), in order. */
+    fun boldParts(text: CharSequence): List<String> {
+        if (text !is Spanned) return emptyList()
+        return text.getSpans(0, text.length, StyleSpan::class.java)
+            .filter { it.style == Typeface.BOLD }
+            .sortedBy { text.getSpanStart(it) }
+            .map { text.subSequence(text.getSpanStart(it), text.getSpanEnd(it)).toString() }
+    }
+
+    fun join(parts: List<CharSequence>, separator: String = SEPARATOR): CharSequence {
+        if (parts.none { it is Spanned }) return parts.joinToString(separator)
+        val out = SpannableStringBuilder()
+        parts.forEachIndexed { i, p ->
+            if (i > 0) out.append(separator)
+            out.append(p)
+        }
+        return out
+    }
+
+    /** "1 VER 2 PIA 3 ANT · NOR P5" from a finished live state: the podium always, then your drivers off it. */
+    fun resultLine(context: Context, podium: List<F1TopEntry>, followed: List<F1Car>): CharSequence {
+        val parts = ArrayList<CharSequence>()
+        if (podium.isNotEmpty()) parts += bold(F1Top.podiumLine(podium))
         followed.filter { f -> podium.none { it.number == f.number } }.take(MAX_FOLLOWED).forEach { car ->
             parts += if (car.retired || car.position == null) context.getString(R.string.f1_field_retired, car.code)
             else context.getString(R.string.f1_field_position, car.code, car.position)
         }
-        return parts.joinToString(SEPARATOR)
+        return join(parts)
     }
 
-    fun resultLine(context: Context, live: F1Live): String =
-        resultLine(context, live.order.filter { !it.retired }.take(3), live.followed)
+    fun resultLine(context: Context, live: F1Live): CharSequence = resultLine(context, F1Top.podium(live), live.followed)
 
     /** The same from Jolpica's results, for when live timing wasn't followed. */
-    fun resultLine(context: Context, results: F1Results, followCodes: (code: String, team: String?) -> Boolean): String {
+    fun resultLine(context: Context, results: F1Results, followCodes: (code: String, team: String?) -> Boolean): CharSequence {
         val podium = results.rows.filter { (it.position ?: 99) <= 3 }.sortedBy { it.position }
-        val parts = podium.map { context.getString(R.string.f1_result_entry, it.position!!, it.code) }.toMutableList()
+            .map { F1TopEntry(it.position!!, it.code, it.code, null, followCodes(it.code, it.team)) }
+        val parts = ArrayList<CharSequence>()
+        if (podium.isNotEmpty()) parts += bold(F1Top.podiumLine(podium))
         results.rows.filter { row -> podium.none { it.code == row.code } && followCodes(row.code, row.team) }.take(MAX_FOLLOWED).forEach { row ->
             parts += row.position?.let { context.getString(R.string.f1_field_position, row.code, it) } ?: context.getString(R.string.f1_field_retired, row.code)
         }
-        return parts.joinToString(SEPARATOR)
+        return join(parts)
     }
 
     /** The live notification: flag, lap, leader, your drivers. */
-    fun notificationLine(context: Context, live: F1Live): String =
+    fun notificationLine(context: Context, live: F1Live): CharSequence =
         if (live.phase.isOver) {
             resultLine(context, live)
         } else {
