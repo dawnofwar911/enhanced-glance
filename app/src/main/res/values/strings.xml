@@ -68,4 +68,17 @@
     <!-- Origami's onboarding card, reworded for a widget -->
     <string name="onboarding_welcome">Welcome to Enhanced Glance</string>
     <string name="onboarding_open_settings_subtitle">Tap to choose what it shows</string>
+
+    <!-- Widget paging experiments (docs/PLAN.md, Rendering) -->
+    <string name="widget_swipe_name">Enhanced Glance (swipe test)</string>
+    <string name="widget_swipe_description">Experimental: swipe sideways between cards (Remote Compose, Android 16 QPR2 and later)</string>
+    <string name="settings_widget_paging">Widget paging</string>
+    <string name="settings_paging_taps">Taps (left / right third)</string>
+    <string name="settings_paging_stack">Stack swipe (swipe up or down)</string>
+    <string name="settings_paging_stack_note">Stack swipe shows each card on its own plate, slightly smaller than the widget (Android draws stacked cards at 90 percent of the widget). Applies to every Enhanced Glance widget.</string>
+    <string name="settings_swipe_test">Swipe test widget</string>
+    <string name="settings_swipe_test_add">Add the swipe test widget</string>
+    <string name="settings_swipe_engine">Swipe engine: %1$s</string>
+    <string name="settings_swipe_engine_rc">remote compose</string>
+    <string name="settings_swipe_engine_fallback">fallback</string>
 </resources>

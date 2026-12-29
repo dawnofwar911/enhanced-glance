@@ -122,6 +122,10 @@ class GlancePrefs private constructor(context: Context) {
         // Enhanced Glance only: seconds between cards while [autoRotate] is on
         val rotateSeconds = Pref(intPreferencesKey("glance_rotate_seconds"), 8)
 
+        // Enhanced Glance only: how the widget pages between cards: "taps" (tap zones, the default)
+        // or "stack" (a StackView, one card per vertical swipe). For every Enhanced Glance widget.
+        val widgetPaging = Pref(stringPreferencesKey("glance_widget_paging"), "taps")
+
         // Enhanced Glance only: "auto" (from the wallpaper), "light" or "dark" text
         val textColor = Pref(stringPreferencesKey("glance_text_color"), "auto")
 

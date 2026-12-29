@@ -1,0 +1,351 @@
+/*
+ * Copyright (C) 2026 dawnofwar911
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+@file:Suppress("RestrictedApiAndroidX") // androidx.compose.remote creation API is LIBRARY_GROUP-restricted in alpha
+
+package dev.dawnofwar911.enhancedglance.widget
+
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.os.Build
+import android.os.Bundle
+import android.os.Parcel
+import android.text.format.DateFormat
+import android.widget.RemoteViews
+import androidx.compose.remote.core.RcProfiles
+import androidx.compose.remote.core.RemoteContext
+import androidx.compose.remote.core.operations.TouchExpression
+import androidx.compose.remote.core.operations.Utils
+import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
+import androidx.compose.remote.core.operations.layout.managers.RowLayout
+import androidx.compose.remote.core.operations.layout.managers.TextLayout
+import androidx.compose.remote.core.operations.layout.modifiers.ScrollModifierOperation
+import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression
+import androidx.compose.remote.creation.RemoteComposeContext
+import androidx.compose.remote.creation.RemoteComposeContextAndroid
+import androidx.compose.remote.creation.RemoteComposeWriter
+import androidx.compose.remote.creation.actions.HostAction
+import androidx.compose.remote.creation.modifiers.ClipModifier
+import androidx.compose.remote.creation.modifiers.RecordingModifier
+import androidx.compose.remote.creation.modifiers.RectShape
+import androidx.compose.remote.creation.modifiers.RoundedRectShape
+import androidx.compose.remote.creation.modifiers.ScrollModifier
+import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
+import androidx.datastore.preferences.core.Preferences
+import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
+import dev.dawnofwar911.enhancedglance.prefs.get
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
+import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
+import java.util.Date
+
+/**
+ * Enhanced Glance (swipe test): the ranked cards as a Remote Compose document
+ * (RemoteViews(DrawInstructions), API 35+), drawn by the launcher's own copy of the system
+ * Remote Compose player. The document is a horizontal row of full-width pages with a scroll
+ * modifier that snaps to one page per swipe, entirely on the host side: no broadcast per swipe.
+ *
+ * What the platform offers (docs/PLAN.md, "Swipe test"): RemoteViews(DrawInstructions) and
+ * DrawInstructions.Builder(List<byte[]>) are public since API 35. There is no
+ * RemoteViews(DrawInstructions, fallback) constructor, and a sized RemoteViews can't mix XML and
+ * DrawInstructions, so the fallback is decided here at runtime ([support]): this device's own
+ * framework is the one the launcher draws with, so what it can play, the launcher can.
+ *
+ * The document is written with androidx.compose.remote:remote-creation-android (alpha), at
+ * document API level 7 (protocol 1.1) with the widgets profile, as AOSP's widget demo (RcTicker)
+ * does; Android 16 QPR2 plays up to level 8 and Android 17 up to 9 (CoreDocument.DOCUMENT_API_LEVEL).
+ */
+object GlanceSwipeRenderer {
+
+    enum class Engine { REMOTE_COMPOSE, FALLBACK }
+
+    class Support(val engine: Engine, val detail: String)
+
+    /** The document version written here (RemoteComposeWriter apiLevel 7 = protocol 1.1). */
+    const val DOCUMENT_API_LEVEL = 7
+
+    /** Host action ids (RemoteViews.setOnClickPendingIntent ids inside the document). */
+    private const val ACTION_OPEN = 0x4700
+    private const val ACTION_BUTTON = 0x4800
+
+    /** The last render that failed and fell back, for the diagnostic in settings. */
+    @Volatile var lastError: String? = null
+        private set
+
+    @Volatile var lastEngine: Engine? = null
+        private set
+
+    /**
+     * Whether this device can draw a DrawInstructions widget: API 35+, a system player that takes
+     * document version [DOCUMENT_API_LEVEL] (DrawInstructions.getSupportedVersion()), and the
+     * framework flag android.appwidget.flags.draw_data_parcel on (without it RemoteViews silently
+     * drops the instructions when it is parcelled to the launcher, which is checked here with a
+     * real parcel, using public API only).
+     */
+    fun support(): Support {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            return Support(Engine.FALLBACK, "API ${Build.VERSION.SDK_INT}: DrawInstructions needs API 35+")
+        }
+        val version = try {
+            RemoteViews.DrawInstructions.getSupportedVersion()
+        } catch (t: Throwable) {
+            return Support(Engine.FALLBACK, "DrawInstructions.getSupportedVersion() failed: ${t.javaClass.simpleName}")
+        }
+        if (version < DOCUMENT_API_LEVEL) {
+            return Support(Engine.FALLBACK, "system player takes document level $version, needs $DOCUMENT_API_LEVEL")
+        }
+        val parcels = try {
+            parcelsInstructions()
+        } catch (t: Throwable) {
+            return Support(Engine.FALLBACK, "parcel check failed: ${t.javaClass.simpleName}")
+        }
+        if (!parcels) return Support(Engine.FALLBACK, "draw_data_parcel is off: instructions don't reach the launcher")
+        return Support(Engine.REMOTE_COMPOSE, "system player document level $version (API ${Build.VERSION.SDK_INT})")
+    }
+
+    /** True when a RemoteViews(DrawInstructions) keeps its payload when parcelled (the flag is on). */
+    private fun parcelsInstructions(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return false
+        val payload = ByteArray(4096) { 0x2A }
+        val views = RemoteViews(RemoteViews.DrawInstructions.Builder(listOf(payload)).build())
+        val parcel = Parcel.obtain()
+        return try {
+            views.writeToParcel(parcel, 0)
+            parcel.dataSize() > payload.size
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    fun noteFallback(reason: String) {
+        lastEngine = Engine.FALLBACK
+        lastError = reason
+    }
+
+    /**
+     * The swipe widget [widgetId] as a Remote Compose document. Throws if the document can't be
+     * written; the caller then draws the normal widget instead ([noteFallback]).
+     */
+    fun build(
+        context: Context,
+        targets: List<SmartspaceTarget>,
+        prefs: Preferences,
+        options: Bundle?,
+    ): RemoteViews {
+        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM)
+        val metrics = context.resources.displayMetrics
+        val density = metrics.density
+        val fontScale = context.resources.configuration.fontScale
+        // Portrait size: min width, max height (the launcher's own convention for these options).
+        val widthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)?.takeIf { it > 0 } ?: 300
+        val heightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)?.takeIf { it > 0 } ?: 60
+        val bold = heightDp >= GlanceRenderer.BOLD_MIN_HEIGHT_DP
+        val pages: List<SmartspaceTarget?> = targets.take(GlanceRenderer.MAX_PAGES).ifEmpty { listOf(null) }
+        val colors = GlanceRenderer.colors(context, prefs[GlancePrefs.textColor])
+        val plateOn = prefs[GlancePrefs.boldPlate]
+        val plateColor = withAlpha(colors.plate, prefs[GlancePrefs.plateOpacity].coerceIn(0, 100) * 255 / 100)
+        val dateText = dateText(context, prefs)
+
+        fun dp(v: Float) = v * density
+        fun sp(v: Float) = v * density * fontScale
+
+        val doc = RemoteComposeContextAndroid(
+            (widthDp * density).toInt(),
+            (heightDp * density).toInt(),
+            "Enhanced Glance",
+            DOCUMENT_API_LEVEL,
+            RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_WIDGETS,
+            AndroidxRcPlatformServices(),
+        ) {
+            root {
+                val radius = dp(24f)
+                val outer = if (plateOn) {
+                    Modifier.fillMaxSize().clip(RoundedRectShape(radius, radius, radius, radius)).background(plateColor)
+                } else {
+                    Modifier.fillMaxSize()
+                }
+                box(outer) {
+                    val pager = Modifier.fillMaxSize()
+                        .then(ClipModifier(RectShape(0f, 0f, 0f, 0f)))
+                        .then(PagerScroll(pages.size, singleStep = Build.VERSION.SDK_INT >= 37))
+                    row(pager, RowLayout.START, RowLayout.CENTER) {
+                        pages.forEachIndexed { index, target ->
+                            glancePage(context, target, index, pages.size, bold, colors, dateText, ::dp, ::sp)
+                        }
+                    }
+                }
+            }
+        }
+        val bytes = doc.writer.encodeToByteArray()
+        val views = RemoteViews(RemoteViews.DrawInstructions.Builder(listOf(bytes)).build())
+        pages.forEachIndexed { index, target ->
+            GlanceRenderer.openIntent(context, target)?.let { views.setOnClickPendingIntent(ACTION_OPEN + index, it) }
+            if (target != null) {
+                target.glanceButtons.take(2).forEachIndexed { b, _ ->
+                    views.setOnClickPendingIntent(ACTION_BUTTON + index * 2 + b, GlanceButtonActivity.pending(context, target.id, b))
+                }
+            }
+        }
+        lastEngine = Engine.REMOTE_COMPOSE
+        lastError = null
+        return views
+    }
+
+    /** One full-width page: the card's text, its buttons, and the dots with its own lit. */
+    private fun RemoteComposeContext.glancePage(
+        context: Context,
+        target: SmartspaceTarget?,
+        index: Int,
+        count: Int,
+        bold: Boolean,
+        colors: GlanceRenderer.Colors,
+        dateText: String,
+        dp: (Float) -> Float,
+        sp: (Float) -> Float,
+    ) {
+        val pad = dp(16f)
+        val modifier = Modifier.fillParentMaxWidth().fillMaxHeight()
+            .padding(pad, 0f, pad, 0f)
+            .onClick(HostAction(ACTION_OPEN + index))
+        column(modifier, ColumnLayout.START, ColumnLayout.CENTER) {
+            val isDate = GlanceRenderer.isDateCard(target)
+            if (isDate) {
+                val temp = target?.headerAction?.subtitle?.toString()?.takeIf { it.isNotEmpty() }
+                glanceLine(dateText, colors.primary, if (bold) sp(30f) else sp(16f), 1)
+                temp?.let { glanceLine(it, colors.primary, sp(14f), 1) }
+            } else if (bold) {
+                val content = GlanceBold.contentOf(context, target!!)
+                val eyebrow = listOfNotNull(content.eyebrow, content.sample).joinToString(GlanceBold.SEPARATOR).ifEmpty { null }
+                eyebrow?.let { glanceLine(it, colors.accent, sp(13f), 1) }
+                glanceLine(content.headline.toString(), colors.primary, sp(22f), content.headlineMaxLines.coerceIn(1, 2))
+                content.support?.toString()?.takeIf { it.isNotEmpty() }?.let { glanceLine(it, colors.secondary, sp(14f), 1) }
+                glanceButtons(target, index, colors, dp, sp)
+            } else {
+                val header = target!!.headerAction
+                val title = header?.title?.toString()?.takeIf { it.isNotEmpty() } ?: header?.subtitle?.toString().orEmpty()
+                val hasTitle = !header?.title.isNullOrEmpty()
+                val subtitle = header?.subtitle?.toString()?.takeIf { it.isNotEmpty() && hasTitle }
+                glanceLine(title, colors.primary, sp(16f), 1)
+                subtitle?.let { glanceLine(it, colors.secondary, sp(14f), 1) }
+            }
+            if (count > 1) glancePips(index, count, colors.primary, dp)
+        }
+    }
+
+    private fun RemoteComposeContext.glanceLine(text: String, color: Int, size: Float, maxLines: Int) {
+        text(
+            text,
+            Modifier.fillMaxWidth(),
+            color = color,
+            fontSize = size,
+            overflow = TextLayout.OVERFLOW_ELLIPSIS,
+            maxLines = maxLines,
+        )
+    }
+
+    private fun RemoteComposeContext.glanceButtons(
+        target: SmartspaceTarget,
+        index: Int,
+        colors: GlanceRenderer.Colors,
+        dp: (Float) -> Float,
+        sp: (Float) -> Float,
+    ) {
+        val buttons = target.glanceButtons.take(2)
+        if (buttons.isEmpty()) return
+        val r = dp(16f)
+        row(Modifier.padding(0f, dp(6f), 0f, 0f).spacedBy(dp(8f)), RowLayout.START, RowLayout.CENTER) {
+            buttons.forEachIndexed { b, button ->
+                box(
+                    Modifier.clip(RoundedRectShape(r, r, r, r))
+                        .background(withAlpha(colors.primary, 0x33))
+                        .padding(dp(12f), dp(6f), dp(12f), dp(6f))
+                        .onClick(HostAction(ACTION_BUTTON + index * 2 + b)),
+                ) {
+                    text(button.label.toString(), color = colors.primary, fontSize = sp(13f), maxLines = 1)
+                }
+            }
+        }
+    }
+
+    private fun RemoteComposeContext.glancePips(index: Int, count: Int, color: Int, dp: (Float) -> Float) {
+        val size = dp(6f)
+        row(Modifier.padding(0f, dp(6f), 0f, 0f).spacedBy(dp(5f)), RowLayout.START, RowLayout.CENTER) {
+            repeat(count) { i ->
+                box(
+                    Modifier.size(size)
+                        .clip(RoundedRectShape(size / 2, size / 2, size / 2, size / 2))
+                        .background(if (i == index) color else withAlpha(color, 90)),
+                )
+            }
+        }
+    }
+
+    /**
+     * A horizontal scroll that snaps to whole pages. The same operations as
+     * RemoteComposeWriter.addModifierScroll(direction, position, notches) (a ScrollModifierOperation
+     * plus its TouchExpression, STOP_NOTCHES_EVEN over [pages] notches), except that from Android 17
+     * the stop mode is STOP_NOTCHES_SINGLE_EVEN (TouchExpression mode 7, in AOSP's
+     * android17-release player), which never moves more than one notch per gesture, like a pager.
+     */
+    private class PagerScroll(private val pages: Int, private val singleStep: Boolean) : RecordingModifier.Element {
+        override fun write(writer: RemoteComposeWriter) {
+            val position: Float = writer.addFloatConstant(0f)
+            val max = writer.reserveFloatVariable()
+            val notchMax = writer.reserveFloatVariable()
+            ScrollModifierOperation.apply(writer.buffer.buffer, ScrollModifier.HORIZONTAL, position, max, notchMax)
+            writer.buffer.addTouchExpression(
+                Utils.idFromNan(position),
+                0f,
+                0f,
+                max,
+                0f,
+                3,
+                floatArrayOf(RemoteContext.FLOAT_TOUCH_POS_X, -1f, AnimatedFloatExpression.MUL),
+                if (singleStep) TouchExpression.STOP_NOTCHES_SINGLE_EVEN else TouchExpression.STOP_NOTCHES_EVEN,
+                floatArrayOf(pages.toFloat(), notchMax),
+                null,
+            )
+            writer.buffer.addContainerEnd()
+        }
+    }
+
+    /** The date as the TextClock would show it now (the document can't tick; it's redrawn at [nextChange]). */
+    private fun dateText(context: Context, prefs: Preferences): String {
+        val now = System.currentTimeMillis()
+        val (p12, p24) = GlanceRenderer.dateFormats(context, prefs, now)
+        val h24 = when (prefs[GlancePrefs.timeFormat]) {
+            "12_hour_format" -> false
+            "24_hour_format" -> true
+            else -> DateFormat.is24HourFormat(context)
+        }
+        return DateFormat.format(if (h24) p24 else p12, Date(now)).toString()
+    }
+
+    /** When the swipe widget's static date next changes: the next minute with the time shown, else midnight. */
+    fun nextChange(prefs: Preferences, now: Long): Long {
+        if (prefs[GlancePrefs.showTime]) return now - now % 60_000L + 60_000L + 50
+        val midnight = java.util.Calendar.getInstance().apply {
+            timeInMillis = now
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+            add(java.util.Calendar.DAY_OF_MONTH, 1)
+        }
+        return midnight.timeInMillis + 50
+    }
+
+    private fun withAlpha(color: Int, alpha: Int) = (color and 0x00FFFFFF) or (alpha shl 24)
+}

@@ -26,6 +26,7 @@ import android.net.Uri
 import android.os.Bundle
 import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.launcher.LauncherFeed
+import dev.dawnofwar911.enhancedglance.launcher.LauncherIntents
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButton
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButtons
 
@@ -39,6 +40,11 @@ class GlanceButtonActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent.getBooleanExtra(EXTRA_OPEN, false)) {
+            open(intent.getStringExtra(EXTRA_TARGET))
+            finish()
+            return
+        }
         val button = find(intent)
         if (button == null) {
             finish()
@@ -57,6 +63,22 @@ class GlanceButtonActivity : Activity() {
             .show()
     }
 
+    /**
+     * Stack swipe: a tap on a card (a collection item can only send its fill-in intent through the
+     * stack's template, which is this activity). Opens what the card opens in the other modes: its
+     * own action, else the calendar for the date card.
+     */
+    private fun open(targetId: String?) {
+        targetId ?: return
+        val target = LauncherFeed.targets(this).firstOrNull { it.id == targetId }
+        val action = target?.let { t -> listOfNotNull(t.headerAction, t.baseAction).firstOrNull { it.pendingIntent != null || it.intent != null } }
+        when {
+            target != null && action != null -> LauncherIntents.run(this, target, action)
+            targetId == GlanceRenderer.DATE_ID || GlanceRenderer.isDateCard(target) && target != null ->
+                runCatching { startActivity(GlanceRenderer.openCalendarIntent()) }
+        }
+    }
+
     private fun find(intent: Intent): GlanceButton? {
         val targetId = intent.getStringExtra(EXTRA_TARGET) ?: return null
         val index = intent.getIntExtra(EXTRA_INDEX, -1)
@@ -67,6 +89,32 @@ class GlanceButtonActivity : Activity() {
     companion object {
         const val EXTRA_TARGET = "glance_button_target"
         const val EXTRA_INDEX = "glance_button_index"
+        const val EXTRA_OPEN = "glance_open"
+        private const val REQUEST_TEMPLATE = 0x5743
+
+        /**
+         * Stack swipe: the template every card and button of the stack fills in. Mutable, as a
+         * fill-in template must be; it can only ever start this (explicit, unexported) activity.
+         */
+        fun template(context: Context): PendingIntent = PendingIntent.getActivity(
+            context,
+            REQUEST_TEMPLATE,
+            Intent(context, GlanceButtonActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS),
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        /** Stack swipe: the fill-in for a tap on the card [targetId]. */
+        fun openFillIn(targetId: String): Intent = Intent()
+            .setData(Uri.parse("enhancedglance://open/${Uri.encode(targetId)}"))
+            .putExtra(EXTRA_TARGET, targetId)
+            .putExtra(EXTRA_OPEN, true)
+
+        /** Stack swipe: the fill-in for the button [index] of the card [targetId]. */
+        fun buttonFillIn(targetId: String, index: Int): Intent = Intent()
+            .setData(Uri.parse("enhancedglance://button/${Uri.encode(targetId)}/$index"))
+            .putExtra(EXTRA_TARGET, targetId)
+            .putExtra(EXTRA_INDEX, index)
 
         fun intent(context: Context, targetId: String, index: Int): Intent =
             Intent(context, GlanceButtonActivity::class.java)

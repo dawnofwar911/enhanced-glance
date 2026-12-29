@@ -76,4 +76,5 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.smartspacer.sdk.plugin)
     implementation(libs.okhttp)
+    implementation(libs.compose.remote.creation)
 }

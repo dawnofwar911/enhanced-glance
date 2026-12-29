@@ -42,7 +42,8 @@ object GlanceUpdater {
     suspend fun update(context: Context, network: Boolean, scroll: GlanceRenderer.Scroll? = null) = mutex.withLock {
         val app = context.applicationContext
         val manager = AppWidgetManager.getInstance(app)
-        val all = manager.getAppWidgetIds(ComponentName(app, GlanceWidgetProvider::class.java))
+        val swipeIds = manager.getAppWidgetIds(ComponentName(app, GlanceSwipeWidgetProvider::class.java)).toSet()
+        val all = manager.getAppWidgetIds(ComponentName(app, GlanceWidgetProvider::class.java)) + swipeIds
         val ids = if (scroll != null) all.filter { it == scroll.widgetId }.toIntArray() else all
         val launcher = scroll == null && LauncherFeed.isActive(app)
         if (ids.isEmpty() && !launcher) return@withLock
@@ -50,8 +51,23 @@ object GlanceUpdater {
             val result = SmartspaceProvider.get(app).collect(network)
             if (scroll == null) LauncherFeed.publish(app, result.targets)
             val prefs = GlancePrefs.get(app).snapshot()
+            // Swipe test widget: a Remote Compose document where this device can play one, else the normal widget.
+            val swipe = if (swipeIds.isNotEmpty()) GlanceSwipeRenderer.support() else null
             ids.forEach { id ->
                 val sizes = sizesOf(manager, id)
+                if (id in swipeIds) {
+                    if (swipe?.engine == GlanceSwipeRenderer.Engine.REMOTE_COMPOSE && scroll == null) {
+                        try {
+                            manager.updateAppWidget(id, GlanceSwipeRenderer.build(app, result.targets, prefs, manager.getAppWidgetOptions(id)))
+                            return@forEach
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Swipe widget $id: Remote Compose render failed, drawing the normal widget", e)
+                            GlanceSwipeRenderer.noteFallback("render failed: ${e.javaClass.simpleName}: ${e.message}")
+                        }
+                    } else if (swipe != null && swipe.engine == GlanceSwipeRenderer.Engine.FALLBACK) {
+                        GlanceSwipeRenderer.noteFallback(swipe.detail)
+                    }
+                }
                 try {
                     manager.updateAppWidget(id, GlanceRenderer.build(app, result.targets, prefs, id, sizes, scroll))
                 } catch (e: RuntimeException) {
@@ -62,7 +78,12 @@ object GlanceUpdater {
             }
             if (scroll == null) {
                 // A Persian or Lunar date is plain text, redrawn when it changes.
-                val dateChange = GlanceRenderer.nextDateChange(prefs, System.currentTimeMillis())
+                val now = System.currentTimeMillis()
+                val dateChange = listOfNotNull(
+                    GlanceRenderer.nextDateChange(prefs, now),
+                    // The swipe test's date is plain text in the document, redrawn when it changes.
+                    GlanceSwipeRenderer.nextChange(prefs, now).takeIf { swipe?.engine == GlanceSwipeRenderer.Engine.REMOTE_COMPOSE },
+                ).minOrNull()
                 GlanceScheduler.scheduleRedraw(app, listOfNotNull(result.redrawAt, dateChange.takeIf { ids.isNotEmpty() }).minOrNull())
                 GlanceScheduler.scheduleFetch(app, result.fetchAt)
             }

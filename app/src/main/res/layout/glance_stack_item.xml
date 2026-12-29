@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: one card of the Stack swipe widget: an opaque plate (recoloured and faded at
+     runtime, never below GlanceRenderer.STACK_MIN_PLATE_OPACITY) with the normal card on top. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/stack_item_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/stack_plate"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/glance_plate" />
+
+    <FrameLayout
+        android:id="@+id/stack_card"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+</FrameLayout>
