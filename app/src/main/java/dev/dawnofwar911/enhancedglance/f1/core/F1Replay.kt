@@ -50,15 +50,19 @@ class F1Replay(
         val finished: Boolean get() = index >= replay.events.size
 
         /** Applies the events up to [offsetMs]; returns how many were applied. */
-        fun advanceTo(offsetMs: Long): Int {
-            var applied = 0
+        fun advanceTo(offsetMs: Long): Int = next(offsetMs).size
+
+        /** Applies the events up to [offsetMs] and returns them as updates (to feed another state too). */
+        fun next(offsetMs: Long): List<FeedUpdate> {
+            val out = ArrayList<FeedUpdate>()
             while (index < replay.events.size && replay.events[index].offsetMs <= offsetMs) {
                 val e = replay.events[index++]
-                state.apply(FeedUpdate(e.topic, e.patch, replay.t0 + e.offsetMs))
-                applied++
+                val update = FeedUpdate(e.topic, e.patch, replay.t0 + e.offsetMs)
+                state.apply(update)
+                out += update
             }
             this.offsetMs = maxOf(this.offsetMs, offsetMs)
-            return applied
+            return out
         }
     }
 

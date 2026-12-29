@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: the F1 live tracker (cards, alerts, settings, standings, replay) -->
+<resources>
+    <!-- Cards. "Race result · Abu Dhabi GP" -->
+    <string name="f1_card_result">%1$s result · %2$s</string>
+    <!-- Bold card headline. "Race result" -->
+    <string name="f1_card_result_headline">%1$s result</string>
+    <string name="f1_card_result_soon">Results soon</string>
+    <!-- "Race · Safety car" -->
+    <string name="f1_card_headline_flag">%1$s · %2$s</string>
+    <!-- "12:34 left" -->
+    <string name="f1_field_remaining">%1$s left</string>
+    <!-- "VER +1.672" -->
+    <string name="f1_field_leader">%1$s %2$s</string>
+    <!-- "VER leads" -->
+    <string name="f1_field_leader_alone">%1$s leads</string>
+    <!-- "NOR P4" -->
+    <string name="f1_field_position">%1$s P%2$d</string>
+    <!-- "NOR P4 +8.790" -->
+    <string name="f1_field_position_gap">%1$s P%2$d %3$s</string>
+    <!-- "NOR out" -->
+    <string name="f1_field_retired">%1$s out</string>
+    <!-- "(+3)" / "(−2)" -->
+    <string name="f1_field_gained">(%1$s)</string>
+    <!-- "NOR +3" when followed positions are off -->
+    <string name="f1_field_gained_alone">%1$s %2$s</string>
+    <!-- "NOR in pit" -->
+    <string name="f1_field_in_pit">%1$s in pit</string>
+    <!-- "NOR 2 stops" -->
+    <plurals name="f1_field_stops">
+        <item quantity="one">%1$s %2$d stop</item>
+        <item quantity="other">%1$s %2$d stops</item>
+    </plurals>
+    <!-- "FL VER 1:27.335" -->
+    <string name="f1_field_fastest_lap">FL %1$s %2$s</string>
+    <!-- "1 VER · 2 PIA · 3 ANT" one entry -->
+    <string name="f1_result_entry">%1$d %2$s</string>
+    <string name="f1_track_safety_car">Safety car</string>
+    <string name="f1_track_vsc">Virtual safety car</string>
+    <string name="f1_track_vsc_short">VSC</string>
+    <string name="f1_track_vsc_ending">VSC ending</string>
+    <string name="f1_track_red_flag">Red flag</string>
+
+    <!-- Alerts -->
+    <string name="f1_channel_alerts">F1 alerts</string>
+    <string name="f1_channel_alerts_description">Session starts, safety cars and red flags, your drivers\' overtakes and retirements, and final results</string>
+    <string name="f1_channel_live">F1 live tracking</string>
+    <string name="f1_channel_live_description">Shown while Enhanced Glance follows a live session</string>
+    <!-- "Race started · Abu Dhabi GP" -->
+    <string name="f1_alert_started">%1$s started</string>
+    <!-- "Safety car · Lap 12" -->
+    <string name="f1_alert_track_lap">%1$s · Lap %2$d</string>
+    <!-- "NOR up to P4" -->
+    <string name="f1_alert_up">%1$s up to P%2$d</string>
+    <string name="f1_alert_down">%1$s down to P%2$d</string>
+    <string name="f1_alert_retired">%1$s retired</string>
+    <!-- Live notification -->
+    <string name="f1_live_title">%1$s live</string>
+    <string name="f1_live_connecting">Connecting to live timing…</string>
+    <string name="f1_live_stop">Stop</string>
+    <string name="f1_replay_title">Replay: %1$s (%2$dx)</string>
+    <string name="f1_source_openf1">via OpenF1</string>
+
+    <!-- Settings -->
+    <string name="f1_settings">F1 settings</string>
+    <string name="f1_settings_description">Drivers and teams, sessions, cards, alerts</string>
+    <string name="f1_follow_heading">Follow</string>
+    <string name="f1_follow_drivers">Drivers</string>
+    <string name="f1_follow_teams">Teams</string>
+    <string name="f1_follow_none">Nobody</string>
+    <string name="f1_follow_loading">Loading the grid…</string>
+    <string name="f1_follow_unavailable">Couldn\'t load the grid. Check the connection and try again.</string>
+    <string name="f1_sessions_heading">Sessions</string>
+    <string name="f1_session_race">Races</string>
+    <string name="f1_session_sprint">Sprints</string>
+    <string name="f1_session_qualifying">Qualifying</string>
+    <string name="f1_session_sprint_qualifying">Sprint qualifying</string>
+    <string name="f1_session_practice">Practice</string>
+    <string name="f1_cards_heading">Cards</string>
+    <string name="f1_countdown">Countdown</string>
+    <string name="f1_countdown_off">Off</string>
+    <string name="f1_countdown_1h">From 1 hour before</string>
+    <string name="f1_countdown_1d">From 1 day before</string>
+    <string name="f1_countdown_1w">From 1 week before</string>
+    <string name="f1_live_card">Live card</string>
+    <string name="f1_live_card_description">Live timing while a session runs</string>
+    <string name="f1_live_fields">Live card shows</string>
+    <string name="f1_live_fields_none">Session only</string>
+    <string name="f1_field_name_leader">Leader and gap</string>
+    <string name="f1_field_name_followed">Your drivers\' positions and gaps</string>
+    <string name="f1_field_name_lap">Lap count</string>
+    <string name="f1_field_name_flags">Safety car, VSC and red flags</string>
+    <string name="f1_field_name_fastest_lap">Fastest lap</string>
+    <string name="f1_field_name_gained">Positions gained or lost</string>
+    <string name="f1_field_name_pits">Your drivers\' pit stops</string>
+    <string name="f1_field_name_race_control">Latest race control message</string>
+    <string name="f1_results">Results card</string>
+    <string name="f1_results_off">Off</string>
+    <plurals name="f1_results_hours">
+        <item quantity="one">For %d hour after</item>
+        <item quantity="other">For %d hours after</item>
+    </plurals>
+    <string name="f1_alerts_heading">Alerts</string>
+    <string name="f1_alert_name_session_start">Session start</string>
+    <string name="f1_alert_name_red_flag_sc">Red flag and safety car</string>
+    <string name="f1_alert_name_overtakes">Your drivers overtake or are overtaken</string>
+    <string name="f1_alert_name_retirements">Your drivers retire</string>
+    <string name="f1_alert_name_final_result">Final result</string>
+    <string name="f1_permission_notifications">Allow notifications</string>
+    <string name="f1_permission_notifications_description">Alerts need Android\'s permission to notify</string>
+    <string name="f1_permission_exact_alarm">Start live tracking on time</string>
+    <string name="f1_permission_exact_alarm_description">Lets the live connection open right at the start (alarms and reminders); without it the card refreshes about every minute instead</string>
+    <string name="f1_tap_heading">Tap opens</string>
+    <string name="f1_tap_app">The F1 app (live timing on the web without it)</string>
+    <string name="f1_tap_live_timing">F1 live timing on the web</string>
+    <string name="f1_tap_standings">Standings in Enhanced Glance</string>
+    <string name="f1_debug_heading">Debug</string>
+    <!-- "Replay 2026 Abu Dhabi at 30x" -->
+    <string name="f1_replay_start">Replay 2026 Abu Dhabi at %dx</string>
+    <string name="f1_replay_start_description">Plays the race through the live card and alerts</string>
+    <string name="f1_replay_stop">Stop the replay</string>
+    <string name="f1_replay_running">Playing at %dx</string>
+
+    <!-- Standings -->
+    <string name="f1_standings_title">F1 standings</string>
+    <string name="f1_standings_session">Session</string>
+    <string name="f1_standings_drivers">Drivers</string>
+    <string name="f1_standings_teams">Teams</string>
+    <string name="f1_standings_loading">Loading…</string>
+    <string name="f1_standings_error">Couldn\'t load the standings</string>
+    <string name="f1_standings_no_session">No session data yet</string>
+    <!-- "25 pts" -->
+    <string name="f1_standings_points">%1$s pts</string>
+</resources>

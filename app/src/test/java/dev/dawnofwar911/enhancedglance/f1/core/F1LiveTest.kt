@@ -68,6 +68,22 @@ class F1LiveTest {
         assertEquals(F1FastestLap("VER", "1:27.335", 36), live.fastestLap)
         assertEquals("BLACK AND WHITE FLAG FOR CAR 63 (RUS) - TRACK LIMITS", live.latestMessage?.message)
         assertEquals(58, live.latestMessage?.lap)
+        // StartDate is Abu Dhabi time (GMT+4): 17:00 local is 13:00 UTC
+        assertEquals(F1Time.parse("2026-12-06T13:00:00Z"), live.sessionStart)
+        assertEquals(F1Time.parse("2026-12-06T14:31:07Z"), live.chequeredAt)
+        val info = live.liveInfo()
+        assertEquals(F1Kind.RACE, info.sessionKind)
+        assertEquals(live.chequeredAt, info.finishedAt)
+        assertTrue(live.isAbout(F1Session(F1Kind.RACE, F1Time.parse("2026-12-06T13:00:00Z")!!)))
+        assertFalse(live.isAbout(F1Session(F1Kind.QUALIFYING, F1Time.parse("2026-12-05T14:00:00Z")!!)))
+        assertFalse(live.isAbout(F1Session(F1Kind.RACE, F1Time.parse("2026-11-29T16:00:00Z")!!)))
+    }
+
+    @Test
+    fun sessionStartFromLocalTimeAndOffset() {
+        assertEquals(F1Time.parse("2026-12-06T13:00:00Z"), F1Live.startOf("2026-12-06T17:00:00", "04:00:00"))
+        assertEquals(F1Time.parse("2026-06-07T18:00:00Z"), F1Live.startOf("2026-06-07T14:00:00", "-04:00:00"))
+        assertEquals(F1Time.parse("2026-12-06T13:00:00Z"), F1Live.startOf("2026-12-06T13:00:00Z", "04:00:00"))
     }
 
     @Test

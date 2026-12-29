@@ -121,6 +121,8 @@ data class F1Live(
     val sessionName: String?,
     val sessionType: String?,
     val sessionKey: String?,
+    /** The scheduled start, epoch millis (SessionInfo.StartDate is the circuit's local time). */
+    val sessionStart: Long?,
     val phase: SessionPhase,
     val lap: Int?,
     val totalLaps: Int?,
@@ -131,6 +133,8 @@ data class F1Live(
     val order: List<F1Car>,
     val fastestLap: F1FastestLap?,
     val latestMessage: F1RaceControl?,
+    /** When the chequered flag fell (race control), or null. */
+    val chequeredAt: Long?,
     val updatedAt: Long?,
 ) {
     val leader: F1Car? get() = order.firstOrNull()
@@ -143,7 +147,30 @@ data class F1Live(
 
     fun car(number: String): F1Car? = order.firstOrNull { it.number == number }
 
+    /** What [F1Plan] needs to know from live timing. */
+    fun liveInfo(): F1Plan.LiveInfo = F1Plan.LiveInfo(
+        sessionKind = F1Kind.ofSessionName(sessionName),
+        sessionStart = sessionStart,
+        phase = phase,
+        finishedAt = chequeredAt ?: updatedAt.takeIf { phase.isOver },
+    )
+
+    /** Whether this state is about [session] (same kind, starting within a few hours of it). */
+    fun isAbout(session: F1Session): Boolean =
+        F1Kind.ofSessionName(sessionName) == session.kind &&
+            (sessionStart == null || kotlin.math.abs(sessionStart - session.start) < 6 * HOUR)
+
     companion object {
+        /** "2026-12-06T17:00:00" at "04:00:00" → 13:00 UTC; a time that names its zone is taken as it is. */
+        internal fun startOf(start: String?, gmtOffset: String?): Long? {
+            val at = F1Time.parse(start) ?: return null
+            val zoned = start!!.endsWith("Z") || Regex("""[+-]\d{2}:\d{2}$""").containsMatchIn(start.substringAfter('T'))
+            if (zoned) return at
+            val m = Regex("""^(-)?(\d{1,2}):(\d{2})""").find(gmtOffset?.trim().orEmpty()) ?: return at
+            val offset = (m.groupValues[2].toLong() * 60 + m.groupValues[3].toLong()) * MINUTE
+            return if (m.groupValues[1] == "-") at + offset else at - offset
+        }
+
         fun from(state: F1State, follow: F1Follow = F1Follow()): F1Live {
             val info = state["SessionInfo"]
             val drivers = state["DriverList"].obj()
@@ -194,11 +221,13 @@ data class F1Live(
                 }
             }
             val sessionStatus = state["SessionStatus"]["Status"].str() ?: info["SessionStatus"].str()
+            val chequered = messages.lastOrNull { it["Flag"].str().equals("CHEQUERED", ignoreCase = true) }?.let { F1Time.parse(it["Utc"].str()) }
             return F1Live(
                 meeting = info["Meeting"]["Name"].str(),
                 sessionName = info["Name"].str(),
                 sessionType = info["Type"].str(),
                 sessionKey = info["Key"].str(),
+                sessionStart = startOf(info["StartDate"].str(), info["GmtOffset"].str()),
                 phase = SessionPhase.of(sessionStatus),
                 lap = state["LapCount"]["CurrentLap"].int(),
                 totalLaps = state["LapCount"]["TotalLaps"].int(),
@@ -207,6 +236,7 @@ data class F1Live(
                 order = cars,
                 fastestLap = fastest,
                 latestMessage = latest,
+                chequeredAt = chequered,
                 updatedAt = state.updatedAt,
             )
         }
