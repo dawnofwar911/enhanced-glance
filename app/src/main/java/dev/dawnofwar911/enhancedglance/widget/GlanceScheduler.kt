@@ -64,6 +64,9 @@ object GlanceScheduler {
     private const val NEAR_MS = 5 * 60_000L
     private const val WINDOW_MS = 60_000L
     private const val MIN_FETCH_DELAY_MS = 30_000L
+    private const val OVERDUE_MS = 5 * 60_000L
+    private const val PREFS = "glance_scheduler"
+    private const val KEY_FETCH_SOON_AT = "fetch_soon_at"
 
     fun scheduleRedraw(context: Context, at: Long?) {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
@@ -87,18 +90,33 @@ object GlanceScheduler {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** A one-off network refresh at [at] (or the periodic job's next run, if that's sooner). */
+    /**
+     * A one-off network refresh at [at] (or the periodic job's next run, if that's sooner).
+     *
+     * Enhanced Glance: a fetch already booked for no later than [at] is left alone. Every redraw
+     * (each minute tick, every launcher requestUpdate, every notification change) calls this, and
+     * JobScheduler replaces a pending job with the same id and restarts its minimum latency, so
+     * re-booking pushed a live match's 60 s fetch out by another minute on each redraw: the fetch
+     * starved and the card stayed at the minute and score of the last periodic (15 min) job.
+     */
     fun scheduleFetch(context: Context, at: Long?) {
         val jobs = context.getSystemService(JobScheduler::class.java) ?: return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (at == null) {
             jobs.cancel(JOB_FETCH_SOON)
+            prefs.edit().remove(KEY_FETCH_SOON_AT).apply()
             return
         }
-        val delay = (at - System.currentTimeMillis()).coerceAtLeast(MIN_FETCH_DELAY_MS)
+        val now = System.currentTimeMillis()
+        val delay = (at - now).coerceAtLeast(MIN_FETCH_DELAY_MS)
         if (delay >= PERIOD_MS) {
             jobs.cancel(JOB_FETCH_SOON)
+            prefs.edit().remove(KEY_FETCH_SOON_AT).apply()
             return
         }
+        val target = now + delay
+        val booked = prefs.getLong(KEY_FETCH_SOON_AT, 0L)
+        if (keepBooked(booked, target, now) && jobs.getPendingJob(JOB_FETCH_SOON) != null) return
         schedule(
             jobs,
             JobInfo.Builder(JOB_FETCH_SOON, service(context))
@@ -106,6 +124,20 @@ object GlanceScheduler {
                 .setMinimumLatency(delay)
                 .build(),
         )
+        prefs.edit().putLong(KEY_FETCH_SOON_AT, target).apply()
+    }
+
+    /**
+     * Whether a fetch booked for [booked] should stay rather than be replaced by one at [target]:
+     * it is not later than the new one, and not overdue by more than [OVERDUE_MS] (a job that
+     * JobScheduler has held back that long, quota or Doze, is booked again).
+     */
+    internal fun keepBooked(booked: Long, target: Long, now: Long): Boolean =
+        booked > 0L && booked <= target && now - booked < OVERDUE_MS
+
+    /** The one-off fetch job started: nothing is booked any more. */
+    fun fetchStarted(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_FETCH_SOON_AT).apply()
     }
 
     /** A network refresh as soon as there is a network (the app was opened, a setting changed). */

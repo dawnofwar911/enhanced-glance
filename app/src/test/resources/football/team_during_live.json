@@ -1,0 +1,55 @@
+{
+ "team": {
+  "id": "367",
+  "nextEvent": [
+   {
+    "id": "401879180",
+    "date": "2027-01-03T16:30Z",
+    "league": {
+     "slug": "eng.1",
+     "abbreviation": "Premier League"
+    },
+    "competitions": [
+     {
+      "date": "2027-01-03T16:30Z",
+      "status": {
+       "addedClock": 0.0,
+       "clock": 0.0,
+       "displayClock": "0'",
+       "period": 0,
+       "type": {
+        "completed": false,
+        "description": "Scheduled",
+        "detail": "Sun, January 3rd at 11:30 AM EST",
+        "id": "1",
+        "name": "STATUS_SCHEDULED",
+        "shortDetail": "1/3 - 11:30 AM EST",
+        "state": "pre"
+       }
+      },
+      "competitors": [
+       {
+        "homeAway": "home",
+        "score": null,
+        "team": {
+         "id": "382",
+         "displayName": "Manchester City",
+         "shortDisplayName": "Man City"
+        }
+       },
+       {
+        "homeAway": "away",
+        "score": null,
+        "team": {
+         "id": "367",
+         "displayName": "Tottenham Hotspur",
+         "shortDisplayName": "Spurs"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -28,13 +28,17 @@ import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
+import dev.dawnofwar911.enhancedglance.smartspace.glance.FootballLive
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceFootball
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceFootballClock
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceFootballTeams
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceImages
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceNet
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
+import java.io.IOException
 import java.util.Date
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 
@@ -44,8 +48,13 @@ import org.json.JSONObject
  * gives its own card; a match between two tracked teams gives one. The list order is priority.
  *
  * Per team, fixtures are cached 3 h and the team page 1 h. Only a team with a match from 5 min
- * before kick-off until it ends is polled every 60 s, and a match two tracked teams share is
- * polled once.
+ * before kick-off until it ends is polled live, and a match two tracked teams share is polled once.
+ *
+ * Enhanced Glance, live: the match is read from the league scoreboard (5 KB gzipped, edge-cached
+ * 1-10 s), else the match summary. Not the team page: during a match its nextEvent is already the
+ * following fixture, and it is edge-cached for 2-4 minutes (seen 29 Dec 2026). [FootballLive]
+ * fetches every 25 s while a launcher shows the cards (or its foreground service runs), and the
+ * minute ticks on the device between fetches ([GlanceFootballClock]).
  */
 class FootballProvider(context: Context) :
     SmartspaceDataSource(
@@ -59,6 +68,9 @@ class FootballProvider(context: Context) :
     /** The last team list seen, for [sample]. */
     @Volatile
     private var lastTeams: List<GlanceFootballTeams.Team> = listOf(GlanceFootballTeams.TOTTENHAM)
+
+    /** Enhanced Glance: when each live match's shown minute started, for the local ticker. */
+    private val anchors = ConcurrentHashMap<String, GlanceFootballClock.Anchor>()
 
     override val usesNetwork = true
 
@@ -74,21 +86,72 @@ class FootballProvider(context: Context) :
             prefs[GlancePrefs.footballLeague],
         )
         lastTeams = teams
-        if (teams.isEmpty()) return Snapshot(emptyList())
-        return pass(teams, env.now, env.network)
+        if (teams.isEmpty()) {
+            FootballLive.onPass(context, live = false, summary = null)
+            return Snapshot(emptyList())
+        }
+        return pass(teams, env.now, env.network, env.network || env.liveNetwork)
     }
 
-    private suspend fun pass(teams: List<GlanceFootballTeams.Team>, now: Long, network: Boolean): Snapshot {
+    /**
+     * Enhanced Glance: the freshest answer for a match in progress: the scoreboard, then the
+     * summary, each fetched only when [network] and older than [GlanceFootball.LIVE_MAX_AGE_MS].
+     * Failed fetches fall back to whichever cached copy is newest. With the fetch time, for the clock.
+     */
+    private suspend fun liveFetch(match: GlanceFootball.Match, network: Boolean): Pair<GlanceFootball.Match, Long>? {
+        val slug = match.leagueSlug ?: return null
+        val sources: List<Pair<String, (String) -> GlanceFootball.Match?>> = listOf(
+            GlanceFootball.scoreboardUrl(slug, match.kickOff) to { json: String -> GlanceFootball.parseScoreboard(json, match.id) },
+            GlanceFootball.summaryUrl(slug, match.id) to { json: String -> GlanceFootball.parseSummary(json) },
+        )
+        if (network) {
+            for ((url, parse) in sources) {
+                try {
+                    val json = GlanceNet.get(context, url, GlanceFootball.LIVE_MAX_AGE_MS, staleOk = false, network = true)
+                    val parsed = parse(json)?.takeIf { it.id == match.id } ?: continue
+                    return parsed to (GlanceNet.fetchedAt(context, url) ?: System.currentTimeMillis())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: IOException) {
+                    Log.d(TAG, "Live source unavailable: ${e.javaClass.simpleName}")
+                } catch (e: org.json.JSONException) {
+                    Log.d(TAG, "Live source unreadable")
+                }
+            }
+        }
+        return sources.mapNotNull { (url, parse) ->
+            try {
+                val json = GlanceNet.get(context, url, 0L, network = false)
+                parse(json)?.takeIf { it.id == match.id }?.let { it to (GlanceNet.fetchedAt(context, url) ?: 0L) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+        }.maxByOrNull { it.second }
+    }
+
+    /** Enhanced Glance: the live clock text for [match] at [now] (ticking between fetches). */
+    private fun clockText(match: GlanceFootball.Match, now: Long): String? =
+        GlanceFootballClock.text(match, anchors[match.id], now)
+
+    private suspend fun pass(
+        teams: List<GlanceFootballTeams.Team>,
+        now: Long,
+        network: Boolean,
+        liveNetwork: Boolean,
+    ): Snapshot {
         val matches = LinkedHashMap<String, GlanceFootball.Match>()
         val seen = loadSeen()
         val fullTimeAt = HashMap<String, Long>()
         seen.forEach { (id, s) -> if (s.fullTimeAt > 0) fullTimeAt[id] = s.fullTimeAt }
 
-        fun merge(match: GlanceFootball.Match) {
-            if (match.id.isBlank()) return
-            val before = matches[match.id]
+        fun merge(incoming: GlanceFootball.Match) {
+            if (incoming.id.isBlank()) return
+            val before = matches[incoming.id]
             // A cached fixtures list must not turn a finished match back into an upcoming one.
-            if (before != null && before.state.ordinal > match.state.ordinal) return
+            if (before != null && before.state.ordinal > incoming.state.ordinal) return
+            val match = GlanceFootball.keepScores(before, incoming)
             val beforeState = before?.state ?: seen[match.id]?.state
             if (match.state == GlanceFootball.State.POST && beforeState != GlanceFootball.State.POST) {
                 // Seen going to full time: now. Already finished when we first saw it: about 115 min after kick-off.
@@ -114,25 +177,31 @@ class FootballProvider(context: Context) :
                 if (e !is GlanceNet.OfflineException) Log.d(TAG, "Fixtures unavailable for one team: ${e.javaClass.simpleName}")
             }
             try {
-                val matchTime = matches.values.filter { involves(it, team) && GlanceFootball.isMatchTime(it, now) }
-                val live = matchTime.isNotEmpty()
-                if (!live || matchTime.any { it.id !in polled }) {
-                    val maxAge = if (live) GlanceFootball.LIVE_POLL_MS - 5_000L else HOUR
-                    val json = GlanceNet.get(context, GlanceFootball.teamUrl(team.espnId, team.league), maxAge, network = network)
-                    GlanceFootball.parseTeam(json)?.let {
-                        merge(it)
-                        polled += it.id
-                    }
-                    // Two matches on (rare), or the team page moved on: read the league scoreboard instead.
-                    matchTime.filter { it.id !in polled && it.leagueSlug != null }.forEach { m ->
-                        val board = GlanceNet.get(
-                            context,
-                            GlanceFootball.scoreboardUrl(m.leagueSlug!!, m.kickOff),
-                            GlanceFootball.LIVE_POLL_MS - 5_000L,
-                            network = network,
-                        )
-                        GlanceFootball.parseScoreboard(board, m.id)?.let { merge(it) }
+                // Enhanced Glance: kick-off - 5 min until full time + 5 min (late corrections).
+                val matchTime = matches.values.filter { involves(it, team) && GlanceFootball.isLiveWindow(it, now, fullTimeAt[it.id]) }
+                if (matchTime.isEmpty()) {
+                    val json = GlanceNet.get(context, GlanceFootball.teamUrl(team.espnId, team.league), HOUR, network = network)
+                    GlanceFootball.parseTeam(json)?.let { merge(it) }
+                } else {
+                    // Enhanced Glance: a match in progress comes from the scoreboard (or summary),
+                    // never the team page (see the class comment).
+                    matchTime.filter { it.id !in polled }.forEach { m ->
                         polled += m.id
+                        val (fresh, seenAt) = liveFetch(m, liveNetwork) ?: return@forEach
+                        merge(fresh)
+                        val merged = matches[fresh.id] ?: return@forEach
+                        val anchor = GlanceFootballClock.anchor(merged, seenAt)
+                        if (anchor == null) {
+                            anchors.remove(merged.id)
+                        } else {
+                            anchors[merged.id] = GlanceFootballClock.refine(anchors[merged.id], anchor, seenAt)
+                        }
+                    }
+                    // A match with no league slug (never seen in practice): the team page, as before.
+                    if (matchTime.any { it.leagueSlug == null }) {
+                        val maxAge = GlanceFootball.LIVE_MAX_AGE_MS
+                        val json = GlanceNet.get(context, GlanceFootball.teamUrl(team.espnId, team.league), maxAge, network = liveNetwork)
+                        GlanceFootball.parseTeam(json)?.let { merge(it) }
                     }
                 }
             } catch (e: CancellationException) {
@@ -143,6 +212,7 @@ class FootballProvider(context: Context) :
         }
         matches.values.removeAll { now - it.kickOff > DAY }
         fullTimeAt.keys.retainAll(matches.keys)
+        anchors.keys.retainAll(matches.filterValues { it.state == GlanceFootball.State.LIVE }.keys)
         saveSeen(matches.values, fullTimeAt)
         val phases = phasesFor(teams, matches.values, now) { fullTimeAt[it.id] ?: (it.kickOff + 115 * MINUTE) }
         // Fold: the 2-row Glance shows both crests; fetch them once (cached) before the cards.
@@ -150,13 +220,21 @@ class FootballProvider(context: Context) :
             listOf(phase.match.home, phase.match.away).forEach { GlanceImages.load(context, crestUrl(it, teams), network) }
         }
         val targets = phases.map { (phase, priority) -> toTarget(phase, now, teams, priority) }
-        val matchTime = matches.values.any { GlanceFootball.isMatchTime(it, now) }
+        val liveWindow = matches.values.any { GlanceFootball.isLiveWindow(it, now, fullTimeAt[it.id]) }
+        // Enhanced Glance: the live loop (and its notification, when it runs as a service).
+        val front = phases.indexOfFirst { it.first is GlanceFootball.Phase.Live }
+            .takeIf { it >= 0 }?.let { targets.getOrNull(it)?.headerAction?.title?.toString() }
+        val nextKickOff = matches.values.filter { it.state == GlanceFootball.State.PRE && it.kickOff > now }.minOfOrNull { it.kickOff }
+        FootballLive.onPass(context, live = liveWindow, summary = front, nextKickOff = nextKickOff)
         return Snapshot(
             targets = targets,
             redrawAt = nextChange(phases.map { it.first }, matches.values, fullTimeAt, now),
-            fetchAt = if (matchTime) now + GlanceFootball.LIVE_POLL_MS else null,
+            fetchAt = if (liveWindow) now + GlanceFootball.LIVE_POLL_MS else null,
         )
     }
+
+    /** Enhanced Glance: when the next live minute ticks over, for the redraw alarm and the live loop. */
+    fun nextTick(now: Long): Long? = anchors.values.mapNotNull { GlanceFootballClock.nextTick(it, now) }.minOrNull()
 
     // Enhanced Glance: what each match was last seen as, and when it went to full time.
     private class Seen(val state: GlanceFootball.State, val fullTimeAt: Long)
@@ -199,7 +277,10 @@ class FootballProvider(context: Context) :
         fullTimeAt: Map<String, Long>,
         now: Long,
     ): Long {
-        if (matches.any { GlanceFootball.isMatchTime(it, now) }) return now + GlanceFootball.LIVE_POLL_MS
+        if (matches.any { GlanceFootball.isMatchTime(it, now) }) {
+            // Enhanced Glance: redraw when the minute ticks over, at least every live poll.
+            return listOfNotNull(nextTick(now), now + GlanceFootball.LIVE_POLL_MS).min()
+        }
         if (phases.any { it is GlanceFootball.Phase.Upcoming && it.minutesUntil <= 60 }) return now + MINUTE - now % MINUTE
         val marks = buildList {
             matches.filter { it.state == GlanceFootball.State.PRE }.forEach {
@@ -230,7 +311,7 @@ class FootballProvider(context: Context) :
                 context.getString(R.string.smartspace_football_fixture, home, away, kickOffText(m.kickOff, now))
             is GlanceFootball.Phase.Live -> {
                 val score = context.getString(R.string.smartspace_football_score, home, m.home.score ?: "0", m.away.score ?: "0", away)
-                m.clock?.let { context.getString(R.string.smartspace_football_live, score, it) } ?: score
+                clockText(m, now)?.let { context.getString(R.string.smartspace_football_live, score, it) } ?: score
             }
             is GlanceFootball.Phase.FullTime -> context.getString(
                 R.string.smartspace_football_full_time,
@@ -249,7 +330,7 @@ class FootballProvider(context: Context) :
             // Earlier teams in the list win a tie.
             score = GlanceFootball.score(phase) - PRIORITY_STEP * priority.coerceAtMost(GlanceFootballTeams.MAX_TEAMS),
             featureType = SmartspaceTarget.FeatureType.FEATURE_SPORTS,
-            bold = boldInfo(phase, home, away, teams), // Fold
+            bold = boldInfo(phase, home, away, teams, now), // Fold
         )
     }
 
@@ -262,13 +343,14 @@ class FootballProvider(context: Context) :
         home: String,
         away: String,
         teams: List<GlanceFootballTeams.Team>,
+        now: Long,
     ): GlanceBold.Info {
         val m = phase.match
         val score = context.getString(R.string.smartspace_football_score, home, m.home.score ?: "0", m.away.score ?: "0", away)
         // An upcoming fixture splits its own title ("Spurs v Arsenal · 8:45pm").
         val (headline, support) = when (phase) {
             is GlanceFootball.Phase.Upcoming -> null to null
-            is GlanceFootball.Phase.Live -> score to listOfNotNull(context.getString(R.string.glance_bold_live), m.clock).joinToString(GlanceBold.SEPARATOR)
+            is GlanceFootball.Phase.Live -> score to listOfNotNull(context.getString(R.string.glance_bold_live), clockText(m, now)).joinToString(GlanceBold.SEPARATOR)
             is GlanceFootball.Phase.FullTime -> score to context.getString(R.string.glance_bold_full_time)
         }
         val crests = listOf(m.home, m.away).mapNotNull { GlanceImages.cached(crestUrl(it, teams)) }

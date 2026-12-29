@@ -6,6 +6,15 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Live football on a placed widget (widget/FootballLiveService): a quiet specialUse
+         foreground service during a followed match, started by an exact alarm 5 min before
+         kick-off (an exact alarm may start a foreground service from the background). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Only so the live-match notification can show in the drawer if the user allows it; never
+         asked for (a foreground service runs either way). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Earbuds battery (Origami's HeadphoneBatteryProvider): off until turned on, then asked for -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Birthdays (Origami's BirthdayProvider): off until turned on -->
@@ -191,6 +200,16 @@
                 <action android:name="android.bluetooth.device.action.BATTERY_LEVEL_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- Live football for a placed widget, only during a followed match (FootballLive). -->
+        <service
+            android:name=".widget.FootballLiveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Live score of a football match the user follows, shown on the home screen widget while the match is being played. Runs from 5 minutes before kick-off until 5 minutes after full time and pauses while the screen is off." />
+        </service>
 
         <!-- Settings > Share debug logs: the report goes to the share sheet as a file, since a few
              hundred KB of log text in the intent can exceed the Binder transaction limit. -->

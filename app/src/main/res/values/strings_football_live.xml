@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: live football for a placed widget (widget/FootballLiveService) -->
+<resources>
+    <string name="football_live_channel">Live football</string>
+    <string name="football_live_channel_description">Shown while a match you follow is being played, so the widget keeps its score and minute up to date.</string>
+    <string name="football_live_title">Following a live match</string>
+    <string name="football_live_text">Keeping At a Glance up to date. Stops at full time.</string>
+</resources>
