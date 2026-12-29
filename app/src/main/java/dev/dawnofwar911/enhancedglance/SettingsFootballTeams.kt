@@ -82,7 +82,7 @@ import kotlinx.coroutines.launch
  * short name and crest filled in. Every network call is caught: failures show Retry.
  *
  * The list is Enhanced Glance's own (glance_prefs smartspace_football_teams); Enhanced Feed keeps
- * a separate copy for its strip (docs/PARITY.md).
+ * a separate copy for its strip (docs/PLAN.md, built-in Glance hand-over).
  */
 @Composable
 internal fun FootballTeamsScreen() {

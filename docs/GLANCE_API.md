@@ -6,8 +6,10 @@ and removed with another. Cards are kept across restarts until they expire or ar
 show on Enhanced Glance's widget and on any launcher that uses Enhanced Glance (Origami, or
 Smartspacer).
 
-Ported from Origami's `docs/GLANCE_API.md` (Origami `main` @ `6a14f16`), with every target changed
-to this app. Origami is removing its built-in At a Glance, so this app is where the cards live now.
+Enhanced Glance is the single source of truth for this API and for Glance behaviour. It began as a
+port of Origami's cards API; Origami's built-in At a Glance has since been removed (Origami #38,
+#39), so this app is where the cards live and this document is the spec. What Enhanced Glance shares
+with launchers is listed in [CONTRACT.md](CONTRACT.md).
 
 Turn **Enhanced Glance → What to show → Cards from other apps** on (it is on by default) to show them.
 
@@ -21,8 +23,8 @@ them to this app:
 - **Action**: Origami's action names (`dev.dawnofwar911.foldlauncher.action.GLANCE_POST` /
   `GLANCE_REMOVE`) are still accepted when sent to this app; the examples below use this app's own
   names (`dev.dawnofwar911.enhancedglance.action.GLANCE_POST` / `GLANCE_REMOVE`).
-- **Key**: your Origami key keeps working here while Origami hands it over (**Using Origami's key**
-  in Cards from other apps), so the `key` extra needn't change.
+- **Key**: your Origami key keeps working here, because Origami shares it with this app
+  (`set_host_key`; **Using Origami's key** in Cards from other apps), so the `key` extra needn't change.
 - **Permission**: an app that held `dev.dawnofwar911.foldlauncher.permission.POST_GLANCE` needs
   `dev.dawnofwar911.enhancedglance.permission.POST_GLANCE` instead (or the key).
 

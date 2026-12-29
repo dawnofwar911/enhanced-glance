@@ -167,7 +167,6 @@ class GlanceProviderService : Service() {
             val uid = Binder.getCallingUid()
             return when (actionId) {
                 ACTION_SET_HOST_KEY -> withOurIdentity { setHostKey(uid, activityOptions) }
-                SettingsImporter.ACTION_IMPORT_SETTINGS -> withOurIdentity { importSettings(uid, activityOptions) }
                 else -> false
             }
         }
@@ -199,25 +198,6 @@ class GlanceProviderService : Service() {
         if (key.length > MAX_HOST_KEY_LENGTH) return false
         val name = runCatching { options.getString(EXTRA_HOST_NAME) }.getOrNull()?.trim().orEmpty().take(MAX_HOST_NAME_LENGTH)
         return GlanceHostTrust.get(this).setHostKey(uid, key, name)
-    }
-
-    /**
-     * import_settings (docs/LAUNCHER_API.md, section 12): Origami's Glance settings and credentials.
-     * Only a launcher on the trusted list (signing certificate checked, as for set_host_key) may
-     * send one. Returns true when imported; the report goes to the caller's ResultReceiver.
-     */
-    private fun importSettings(uid: Int, options: Bundle?): Boolean {
-        val caller = GlanceHostTrust.get(this).trustedPackage(uid)
-        if (caller == null || options == null) {
-            android.util.Log.i("GlanceImport", "import_settings refused (uid $uid)")
-            SettingsImporter.reply(options, null)
-            return false
-        }
-        val report = runCatching { SettingsImporter.import(this, caller, options) }
-            .onFailure { android.util.Log.w("GlanceImport", "import_settings failed: ${it.javaClass.simpleName}") }
-            .getOrNull()
-        SettingsImporter.reply(options, report)
-        return report != null
     }
 
     /** The manifest already guards binding; this also covers a binder handed on to another app. */

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Copied from Origami (fold-launcher 16-dev a8d8a44) for the parity port, unchanged unless marked. -->
+<!-- Ported from Origami (fold-launcher 16-dev a8d8a44); Enhanced Glance's own since. -->
 <resources>
     <string name="smartspace_now_playing">Now playing</string>
     <string name="smartspace_phone_timers">Timers</string>
