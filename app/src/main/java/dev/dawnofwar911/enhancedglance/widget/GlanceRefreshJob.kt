@@ -36,6 +36,7 @@ class GlanceRefreshJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val id = params.jobId
         val network = id == GlanceScheduler.JOB_PERIODIC || id == GlanceScheduler.JOB_FETCH_SOON || id == GlanceScheduler.JOB_FETCH_NOW
+        if (id == GlanceScheduler.JOB_FETCH_SOON) GlanceScheduler.fetchStarted(applicationContext)
         running[id] = scope.launch {
             try {
                 if (id == GlanceScheduler.JOB_POLL_WINDOW) {

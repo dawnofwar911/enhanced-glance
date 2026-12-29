@@ -1,0 +1,137 @@
+{
+ "leagues": [
+  {
+   "slug": "eng.1"
+  }
+ ],
+ "events": [
+  {
+   "id": "401879190",
+   "date": "2026-12-29T19:30Z",
+   "competitions": [
+    {
+     "date": "2026-12-29T19:30Z",
+     "status": {
+      "clock": 1380.0,
+      "displayClock": "23'",
+      "period": 1,
+      "type": {
+       "id": "25",
+       "name": "STATUS_FIRST_HALF",
+       "state": "in",
+       "completed": false,
+       "description": "First Half",
+       "detail": "23'",
+       "shortDetail": "23'"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "score": "0",
+       "team": {
+        "id": "306",
+        "displayName": "Hull City",
+        "shortDisplayName": "Hull"
+       }
+      },
+      {
+       "homeAway": "away",
+       "score": "1",
+       "team": {
+        "id": "357",
+        "displayName": "Leeds United",
+        "shortDisplayName": "Leeds"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401879186",
+   "date": "2026-12-29T19:30Z",
+   "competitions": [
+    {
+     "date": "2026-12-29T19:30Z",
+     "status": {
+      "clock": 1440.0,
+      "displayClock": "24'",
+      "period": 1,
+      "type": {
+       "id": "2",
+       "name": "STATUS_IN_PROGRESS",
+       "state": "in",
+       "completed": false,
+       "description": "In Progress",
+       "detail": "24'",
+       "shortDetail": "24'"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "score": "1",
+       "team": {
+        "id": "367",
+        "displayName": "Tottenham Hotspur",
+        "shortDisplayName": "Spurs"
+       }
+      },
+      {
+       "homeAway": "away",
+       "score": "0",
+       "team": {
+        "id": "331",
+        "displayName": "Brighton & Hove Albion",
+        "shortDisplayName": "Brighton"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401879192",
+   "date": "2026-12-29T20:15Z",
+   "competitions": [
+    {
+     "date": "2026-12-29T20:15Z",
+     "status": {
+      "clock": 0.0,
+      "displayClock": "0'",
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Tue, December 29th at 3:15 PM EST",
+       "shortDetail": "Scheduled"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "score": "0",
+       "team": {
+        "id": "368",
+        "displayName": "Everton",
+        "shortDisplayName": "Everton"
+       }
+      },
+      {
+       "homeAway": "away",
+       "score": "0",
+       "team": {
+        "id": "382",
+        "displayName": "Manchester City",
+        "shortDisplayName": "Man City"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
