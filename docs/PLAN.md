@@ -378,10 +378,12 @@ A shared `glance-core` library used by both Origami and this app is possible lat
   Done in `NowPlayingProvider`, so the widget, the native API and Smartspacer all get the same cards.
 - [x] **Now Playing buttons** (2026-12-29): the phone's own card now has **Pause** (or Play) and
   **Next** pills too, on the session's transport controls (`button.media.pause|play|next`), like the
-  Cast (`button.cast.*`) and Home Assistant (`button.ha.*`) cards. Origami's phone card (248fe1a)
-  has **no** buttons; this is an Enhanced Glance addition until Origami adds the same (see the
-  parity note below). Since the phone's card only shows a *playing* session (Origami's
-  MediaListener rule), Pause makes it go away rather than turn into Play. Where they work:
+  Cast (`button.cast.*`) and Home Assistant (`button.ha.*`) cards. Since Origami PR #33 (2858ab5 +
+  ce9b20e on `fold/review-fixes`) these follow Origami's rule exactly (`PhoneMediaRules`):
+  Play/Pause, labelled by the state, when the session declares play/pause or declares no actions;
+  Next only while playing and when it can skip. A session the user pauses keeps its card with
+  **Play** for 60 s (`PAUSED_KEEP_MS`), then the card clears (the widget schedules a redraw for the
+  expiry through `Snapshot.redrawAt`, so it clears even if the process is gone). Where they work:
   - widget (tap zones and swipe test): a broadcast to `GlanceActionReceiver` (`CODE_BUTTON`, by card
     id and the button's stable id), so no activity opens; a button that asks to confirm still goes
     through `GlanceButtonActivity`'s dialog, and the Stack swipe mode still uses its fill-in template.
@@ -418,15 +420,23 @@ Ported from fold-launcher `16-dev` a8d8a44 (Wallet classifier from `fold/glance-
 - [x] Now Playing one card per playback: Origami PR #31 (248fe1a) matching, card choice, "on
   <device>" wording (device first on a kept house card, "· on <device>" after the artist on a kept
   phone card), and the session's tap on a kept house card. See M4 above.
+- [x] Phone Now Playing card (Origami PR #33, 2858ab5 + ce9b20e on `fold/review-fixes`, the PR head
+  on 2026-12-29): `MediaListener` (first playing session wins; a paused session keeps its card for
+  `PAUSED_KEEP_MS` = 60 s, then clears; `playPause()` through the transport controls, falling back to
+  the play/pause key), `NowPlayingProvider` (tap opens notification contentIntent → session activity
+  → launch intent, else play/pause; Play/Pause + Next buttons as `phoneButtons`), `PhoneMedia`
+  (transport-control presses: Enhanced Glance's `NowPlayingProvider.press`). Pure rules in
+  `PhoneMediaRules` (tested in `PhoneMediaRulesTest`). Cast/HA merge rule unchanged (`NowPlayingMatch`).
+  Intentional differences: the buttons carry the session's package, not its `MediaSession.Token`
+  (a widget broadcast routes them; the tracked session of that package is pressed), and a failed
+  transport-control press falls back to the media key; the no-intent tap is a broadcast to
+  `GlanceActionReceiver` (a widget can't run Origami's `onClick`); controllers are kept between
+  notification changes (Origami rebuilds them every update), so track info is reloaded each update;
+  the paused expiry is also scheduled as a widget redraw (Origami only posts a Handler callback).
 
 ### Differs from Origami (Enhanced Glance's side is ahead; Origami to follow)
-- [ ] **Phone Now Playing card buttons**: Enhanced Glance's phone card has Pause/Play + Next;
-  Origami's (248fe1a `getSmartspaceTarget`) has none. With Origami in Enhanced Glance app mode the
-  buttons come through (Origami shows the app's cards only), so only Origami's built-in mode differs.
-  To match, Origami's `NowPlayingProvider.getSmartspaceTarget` needs the same `glanceButtons`.
-- [ ] **Phone card tap with no notification intent**: Enhanced Glance plays/pauses; Origami's
-  `onClick = media.toggle(true)` does nothing (Lawnchair's `toggle` only acts when `finalClick` is
-  false). Origami side to fix.
+- [x] ~~Phone Now Playing card buttons~~ and ~~phone card tap with no notification intent~~:
+  both resolved by Origami PR #33 and ported back (see Ported above).
 - [x] Settings: every Origami At a Glance setting that applies to a widget (sources, alarm app,
   football teams, house now playing + ignored devices, Google Home sign-in, Home Assistant, Preview
   cards, Octopus, Met Office region, leave-by buffer/mode, date and time, one card at a time, plate,

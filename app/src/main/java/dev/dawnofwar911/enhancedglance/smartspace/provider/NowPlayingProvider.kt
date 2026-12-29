@@ -21,6 +21,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -35,6 +36,7 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButton
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCast
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceHomeAssistant
 import dev.dawnofwar911.enhancedglance.smartspace.glance.NowPlayingMatch
+import dev.dawnofwar911.enhancedglance.smartspace.glance.PhoneMediaRules
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceImages
 import dev.dawnofwar911.enhancedglance.smartspace.glance.HomeAssistantCredentials
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
@@ -61,8 +63,10 @@ import kotlinx.coroutines.withContext
  * on the 2-row Glance.
  *
  * Enhanced Glance: [MediaListener] follows the sessions behind media notifications from the app's
- * own listener and redraws the widget when the track or play state changes. A card with no
- * notification to open plays/pauses through [GlanceActionReceiver], as Origami's onClick does.
+ * own listener and redraws the widget when the track or play state changes. A tap opens the media
+ * app (notification intent, else session activity, else launch intent); with none of those it
+ * plays/pauses through [GlanceActionReceiver], as Origami's onClick does (Origami PR #33). A paused
+ * session keeps its card with a Play button for [PhoneMediaRules.PAUSED_KEEP_MS], then clears.
  *
  * Fold: other devices at home playing, from Google Cast receivers on the Wi-Fi and Home Assistant
  * media players. Enhanced Glance: they're followed inside the poll window (LauncherVisibility:
@@ -220,7 +224,8 @@ class NowPlayingProvider(context: Context) :
                     MediaMetadata.METADATA_KEY_ALBUM_ARTIST,
                 ).mapNotNull { key -> tracking.getMetadataText(key)?.toString()?.takeIf { t -> t.isNotBlank() } }.distinct()
             },
-            intent = tracking?.sbn?.notification?.contentIntent,
+            // Origami PR #33: the card's own tap, which a merged house card takes over.
+            intent = tracking?.let { it.sbn.notification?.contentIntent ?: it.sessionActivity },
         )
     }
 
@@ -497,7 +502,12 @@ class NowPlayingProvider(context: Context) :
         val phone = phoneOf(mediaListener)
         lastKey = "${info?.title}|${info?.artist}|${tracking?.isPlaying()}"
         startHouse()
-        Snapshot(targets(phone, castPlayers, housePlayers))
+        // Enhanced Glance: a paused card clears after PhoneMediaRules.PAUSED_KEEP_MS (Origami posts
+        // a Handler callback in its process); the widget redraws then even if this process is gone.
+        val redrawAt = mediaListener.pausedKeepUntil?.let { until ->
+            System.currentTimeMillis() + (until - SystemClock.elapsedRealtime()).coerceAtLeast(0L) + 50
+        }
+        Snapshot(targets(phone, castPlayers, housePlayers), redrawAt = redrawAt)
     }
 
     /** Enhanced Glance: a Play/Pause/Next button on the phone's own card. Main thread. */
@@ -511,14 +521,14 @@ class NowPlayingProvider(context: Context) :
         }
     }
 
-    /** Origami's onClick on a card with no notification to open. Main thread. */
+    /** Origami's onClick on a card with nothing to open: play/pause (PR #33 playPause). */
     fun toggle() {
-        android.os.Handler(android.os.Looper.getMainLooper()).post { mediaListener.toggle() }
+        android.os.Handler(android.os.Looper.getMainLooper()).post { mediaListener.playPause() }
     }
 
     /**
-     * The phone's own card. Enhanced Glance: with Play/Pause and Next buttons on the session's own
-     * transport controls (pressed in the app, GlanceActionReceiver), like the house cards'.
+     * The phone's own card, with Origami PR #33's Play/Pause and Next buttons. Enhanced Glance: the
+     * buttons act on the session's own transport controls, pressed in the app (GlanceActionReceiver).
      */
     private fun getSmartspaceTarget(media: MediaListener): SmartspaceTarget? {
         val tracking = media.tracking ?: return null
@@ -530,13 +540,15 @@ class NowPlayingProvider(context: Context) :
         val mediaInfo = tracking.info!!
         val subtitle = mediaInfo.artist?.takeIf { it.isNotEmpty() }
             ?: sbnAppName(sbn)
-        val intent = sbn.notification?.contentIntent
-        val buttons = buildList {
-            when {
-                tracking.isPlaying() && tracking.canPause -> add(mediaButton(R.string.glance_house_pause, tracking.packageName, GlanceCast.Command.PAUSE))
-                tracking.isPaused && tracking.canPlay -> add(mediaButton(R.string.glance_house_play, tracking.packageName, GlanceCast.Command.PLAY))
-            }
-            if (tracking.canNext && tracking.isPlaying()) add(mediaButton(R.string.glance_house_next, tracking.packageName, GlanceCast.Command.NEXT))
+        // Fold (Origami PR #33): a tap opens the media app: the notification's intent, else the
+        // session's own activity, else the app's launcher activity; only with none of those does it
+        // play/pause (here through GlanceActionReceiver, a widget can't run Origami's onClick).
+        val intent = sbn.notification?.contentIntent ?: tracking.sessionActivity
+        val launch = if (intent == null) {
+            runCatching { context.packageManager.getLaunchIntentForPackage(tracking.packageName) }
+                .getOrNull()?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        } else {
+            null
         }
         return SmartspaceTarget(
             id = "nowPlaying-${mediaInfo.hashCode()}",
@@ -545,14 +557,30 @@ class NowPlayingProvider(context: Context) :
                 icon = icon,
                 title = title,
                 subtitle = subtitle,
-                pendingIntent = intent ?: GlanceActionReceiver.pending(context, GlanceActionReceiver.CODE_MEDIA_TOGGLE),
+                pendingIntent = intent
+                    ?: if (launch == null) GlanceActionReceiver.pending(context, GlanceActionReceiver.CODE_MEDIA_TOGGLE) else null,
+                intent = launch,
             ),
             score = SmartspaceScores.SCORE_MEDIA,
             featureType = SmartspaceTarget.FeatureType.FEATURE_MEDIA,
-            glanceButtons = buttons,
+            glanceButtons = phoneButtons(tracking), // Fold
             bold = boldInfo(title, subtitle, mediaInfo.art, sbnAppName(sbn)), // Fold
         )
     }
+
+    /**
+     * Fold (Origami PR #33 phoneButtons): Play/Pause (its label follows the playback state) and
+     * Next (only while playing and when the session can skip). Rules in [PhoneMediaRules].
+     */
+    private fun phoneButtons(tracking: MediaListener.MediaNotificationController): List<GlanceButton> =
+        PhoneMediaRules.buttons(tracking.isPlayingNow, tracking.actions).map { command ->
+            val label = when (command) {
+                GlanceCast.Command.PLAY -> R.string.glance_house_play
+                GlanceCast.Command.PAUSE -> R.string.glance_house_pause
+                GlanceCast.Command.NEXT -> R.string.glance_house_next
+            }
+            mediaButton(label, tracking.packageName, command)
+        }
 
     private fun mediaButton(labelRes: Int, packageName: String, command: GlanceCast.Command) = GlanceButton(
         label = context.getString(labelRes),
