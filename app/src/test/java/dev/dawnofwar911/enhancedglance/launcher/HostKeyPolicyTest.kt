@@ -9,11 +9,28 @@ import org.junit.Test
 
 class HostKeyPolicyTest {
     private val origamiCert = "C7:77:03:D6:AC:E6:DE:1F:3A:4D:9F:18:7D:47:64:98:70:20:54:F7:AC:03:49:F4:EB:3D:E2:6B:D9:EA:DB:2E"
+    private val origamiReleaseCert = "71:16:A6:5A:30:DD:2C:CF:3C:D3:69:6C:65:73:F3:73:C7:A5:B5:FF:46:4D:81:6F:58:47:68:92:A6:DE:0F:FF"
 
-    @Test fun origamiWithItsCiCertificateIsAllowlisted() {
-        assertTrue(HostKeyPolicy.isAllowlisted("dev.dawnofwar911.foldlauncher", listOf(origamiCert.lowercase())))
+    @Test fun origamiWithItsReleaseCertificateIsAllowlisted() {
+        assertEquals("dev.dawnofwar911.foldlauncher", HostKeyPolicy.ORIGAMI_PACKAGE)
+        assertEquals(HostKeyPolicy.normalizeSha256(origamiReleaseCert), HostKeyPolicy.ORIGAMI_RELEASE_SHA256)
+        assertTrue(HostKeyPolicy.isAllowlisted("dev.dawnofwar911.foldlauncher", listOf(origamiReleaseCert)))
+        assertTrue(HostKeyPolicy.isAllowlisted("dev.dawnofwar911.foldlauncher", listOf(origamiReleaseCert.lowercase())))
         assertFalse(HostKeyPolicy.isAllowlisted("dev.dawnofwar911.foldlauncher", listOf("00".repeat(32))))
+        // The package name is checked too: the right certificate on another package is not enough.
+        assertFalse(HostKeyPolicy.isAllowlisted("com.example.launcher", listOf(origamiReleaseCert)))
         assertFalse(HostKeyPolicy.isAllowlisted("com.example.launcher", listOf(origamiCert)))
+    }
+
+    // TODO(origami-key-rotation): when ACCEPT_LEGACY_ORIGAMI_CI_CERT goes, assert the retired cert is refused.
+    @Test fun retiredOrigamiCiCertificateOnlyWhileTheLegacySwitchIsOn() {
+        assertEquals(HostKeyPolicy.normalizeSha256(origamiCert), HostKeyPolicy.ORIGAMI_LEGACY_CI_SHA256)
+        assertEquals(HostKeyPolicy.ACCEPT_LEGACY_ORIGAMI_CI_CERT, HostKeyPolicy.isAllowlisted("dev.dawnofwar911.foldlauncher", listOf(origamiCert.lowercase())))
+        val expected = buildSet {
+            add(HostKeyPolicy.ORIGAMI_RELEASE_SHA256)
+            if (HostKeyPolicy.ACCEPT_LEGACY_ORIGAMI_CI_CERT) add(HostKeyPolicy.ORIGAMI_LEGACY_CI_SHA256)
+        }
+        assertEquals(mapOf(HostKeyPolicy.ORIGAMI_PACKAGE to expected), HostKeyPolicy.TRUSTED)
     }
 
     @Test fun decisions() {
