@@ -41,6 +41,15 @@ object HostKeyPolicy {
     const val ORIGAMI_RELEASE_SHA256 = "7116A65A30DD2CCF3CD3696C6573F373C7A5B5FF464D816F58476892A6DE0FFF"
 
     /**
+     * [ORIGAMI_RELEASE_SHA256] as Origami publishes it (fold/signing/README.md there, and its
+     * FeedBridge / EnhancedAppPins), written out on its own, not derived from the pin, so a search
+     * for either form finds it; HostKeyPolicyTest checks the two agree. [TRUSTED] keeps the
+     * colon-less pin, which [isAllowlisted] compares after [normalizeSha256].
+     */
+    const val ORIGAMI_RELEASE_SHA256_COLONS =
+        "71:16:A6:5A:30:DD:2C:CF:3C:D3:69:6C:65:73:F3:73:C7:A5:B5:FF:46:4D:81:6F:58:47:68:92:A6:DE:0F:FF"
+
+    /**
      * TEMPORARY. Origami's retired CI certificate `fold-ci` (fold/signing/fold-ci.p12, alias "fold",
      * CN=Fold Launcher CI): SHA-256
      * C7:77:03:D6:AC:E6:DE:1F:3A:4D:9F:18:7D:47:64:98:70:20:54:F7:AC:03:49:F4:EB:3D:E2:6B:D9:EA:DB:2E.

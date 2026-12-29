@@ -18,6 +18,7 @@
 package dev.dawnofwar911.enhancedglance.prefs
 
 import android.content.Context
+import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -28,11 +29,15 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import dev.dawnofwar911.enhancedglance.f1.core.F1LiveField
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-private val Context.glanceDataStore: DataStore<Preferences> by preferencesDataStore(name = "glance_prefs")
+private val Context.glanceDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "glance_prefs",
+    produceMigrations = { listOf(F1Top3Migration) },
+)
 
 /**
  * Enhanced Glance: the At a Glance settings, in place of the launcher's PreferenceManager2 /
@@ -158,7 +163,9 @@ class GlancePrefs private constructor(context: Context) {
         val f1Countdown = Pref(stringPreferencesKey("f1_countdown"), "1d")
         val f1LiveCard = Pref(booleanPreferencesKey("f1_live_card"), true)
         val f1ResultsHours = Pref(intPreferencesKey("f1_results_hours"), 3)
-        val f1LiveFields = Pref(stringSetPreferencesKey("f1_live_fields"), setOf("leader", "followed", "lap", "flags"))
+        // Top 3 replaced the leader in the defaults (2026-12-29); F1Top3Migration moves stored sets once.
+        val f1LiveFields = Pref(stringSetPreferencesKey("f1_live_fields"), F1LiveField.DEFAULT_KEYS)
+        internal val f1Top3Migrated = booleanPreferencesKey("f1_top3_migrated")
         val f1Alerts = Pref(stringSetPreferencesKey("f1_alerts"), emptySet())
         val f1Tap = Pref(stringPreferencesKey("f1_tap"), "app")
 
@@ -189,3 +196,22 @@ class GlancePrefs private constructor(context: Context) {
 }
 
 operator fun <T> Preferences.get(pref: GlancePrefs.Pref<T>): T = this[pref.key] ?: pref.default
+
+/**
+ * Once: a stored F1 live-field set with "leader" gets "top3" in its place
+ * ([F1LiveField.migrateToTop3]); a marker keeps it from running again, so turning the leader back
+ * on later sticks. New installs only get the marker (their default already has Top 3).
+ */
+private object F1Top3Migration : DataMigration<Preferences> {
+    override suspend fun shouldMigrate(currentData: Preferences): Boolean = currentData[GlancePrefs.f1Top3Migrated] != true
+
+    override suspend fun migrate(currentData: Preferences): Preferences {
+        val prefs = currentData.toMutablePreferences()
+        val fields = GlancePrefs.f1LiveFields.key
+        prefs[fields]?.let { prefs[fields] = F1LiveField.migrateToTop3(it) }
+        prefs[GlancePrefs.f1Top3Migrated] = true
+        return prefs.toPreferences()
+    }
+
+    override suspend fun cleanUp() = Unit
+}

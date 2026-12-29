@@ -280,6 +280,7 @@ private fun countdownLabel(key: String) = when (key) {
 }
 
 private fun fieldLabel(field: F1LiveField) = when (field) {
+    F1LiveField.TOP3 -> R.string.f1_field_name_top3
     F1LiveField.LEADER -> R.string.f1_field_name_leader
     F1LiveField.FOLLOWED -> R.string.f1_field_name_followed
     F1LiveField.LAP -> R.string.f1_field_name_lap
