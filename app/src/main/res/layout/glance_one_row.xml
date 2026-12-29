@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1-row Glance: date, then the top-ranked card on the same line. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/glance_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="12dp">
+
+    <TextClock
+        android:id="@+id/glance_date"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:format12Hour="@string/date_format_short"
+        android:format24Hour="@string/date_format_short"
+        android:maxLines="1"
+        android:shadowColor="#66000000"
+        android:shadowRadius="4"
+        android:textColor="#FFFFFF"
+        android:textSize="18sp" />
+
+    <TextView
+        android:id="@+id/glance_card"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:shadowColor="#66000000"
+        android:shadowRadius="4"
+        android:textColor="#FFFFFF"
+        android:textSize="16sp" />
+</LinearLayout>

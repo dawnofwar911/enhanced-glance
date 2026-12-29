@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Enhanced Glance</string>
+    <string name="widget_name">Enhanced Glance</string>
+    <string name="widget_description">Date and what matters right now, ranked like At a Glance</string>
+    <string name="date_format_short">EEE d MMM</string>
+    <string name="date_format_long">EEEE d MMMM</string>
+</resources>
