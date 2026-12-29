@@ -26,6 +26,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
+import androidx.core.content.ContextCompat
 import dev.dawnofwar911.enhancedglance.f1.core.F1Plan
 import dev.dawnofwar911.enhancedglance.f1.core.F1Replay
 import dev.dawnofwar911.enhancedglance.f1.core.FeedUpdate
@@ -86,13 +87,14 @@ class F1LiveService : Service() {
         super.onCreate()
         running = true
         screenOn.value = F1LiveHub.screenOn(this)
-        registerReceiver(
+        ContextCompat.registerReceiver(
+            this,
             screenReceiver,
             IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_SCREEN_OFF)
             },
-            Context.RECEIVER_NOT_EXPORTED,
+            ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         scope.launch {
             F1LiveHub.version.collect { notifyThrottled() }
@@ -211,8 +213,8 @@ class F1LiveService : Service() {
                     connection = try {
                         client.connect(
                             object : F1SignalRClient.Listener {
-                                override fun onFull(result: JsonObject) {
-                                    events.trySend(Event.Full(result))
+                                override fun onFull(full: JsonObject) {
+                                    events.trySend(Event.Full(full))
                                 }
                                 override fun onUpdates(updates: List<FeedUpdate>) {
                                     events.trySend(Event.Updates(updates))

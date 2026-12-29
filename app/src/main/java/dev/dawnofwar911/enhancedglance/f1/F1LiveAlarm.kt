@@ -22,6 +22,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
+import kotlinx.coroutines.runBlocking
 
 /**
  * Wakes the live service when a shown session's live window opens (five minutes before it).
@@ -62,7 +63,10 @@ object F1LiveAlarm {
 class F1LiveReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != F1LiveAlarm.ACTION_WINDOW) return
-        F1LiveService.tryStart(context)
+        // Only while the F1 source is on (the alarm may predate turning it off). Started right
+        // here, inside the alarm's broadcast: that is what lets Android allow the start.
+        val enabled = runBlocking { runCatching { F1Config.enabled(context) }.getOrDefault(false) }
+        if (enabled) F1LiveService.tryStart(context)
         GlanceWidgetProvider.requestRefresh(context)
     }
 }

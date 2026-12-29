@@ -41,12 +41,13 @@ import kotlinx.serialization.json.JsonObject
  * The one live F1 state in the process, whoever feeds it: the live service's socket, OpenF1
  * polls, a job-mode snapshot, or the debug replay. Each change re-derives [F1Live], posts the
  * alerts it brings (each id once, remembered across processes), and redraws the widget, at
- * most every few seconds and not while the screen is off (the screen coming on redraws).
+ * most every 10 s (1.5 s in a replay) and not while the screen is off (the screen coming on
+ * redraws).
  * The state is saved now and then, so a redraw in a fresh process still has it.
  */
 object F1LiveHub {
     private const val TAG = "F1LiveHub"
-    private const val REDRAW_MS = 5_000L
+    private const val REDRAW_MS = 10_000L
     private const val REPLAY_REDRAW_MS = 1_500L
     private const val PERSIST_MS = 60_000L
     /** A saved state older than this is a past session's, not live. */

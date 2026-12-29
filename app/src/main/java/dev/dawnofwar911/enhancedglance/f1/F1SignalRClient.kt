@@ -52,9 +52,11 @@ class F1SignalRClient(base: OkHttpClient = shared) {
         .pingInterval(0, TimeUnit.SECONDS)
         .build()
 
+    private val negotiateClient = base.newBuilder().callTimeout(20, TimeUnit.SECONDS).build()
+
     interface Listener {
         /** The Subscribe answer: the full state of every topic. */
-        fun onFull(result: JsonObject)
+        fun onFull(full: JsonObject)
         fun onUpdates(updates: List<FeedUpdate>)
         /** The connection ended ([error] null: closed on purpose). */
         fun onClosed(error: Throwable?)
@@ -80,7 +82,7 @@ class F1SignalRClient(base: OkHttpClient = shared) {
             .header("User-Agent", USER_AGENT)
             .post(ByteArray(0).toRequestBody(null))
             .build()
-        client.newCall(request).execute().use { response ->
+        negotiateClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("negotiate HTTP ${response.code}")
             val token = SignalR.connectionToken(response.body.string()) ?: throw IOException("negotiate: no token")
             token to SignalR.cookieHeader(response.headers("Set-Cookie"))
@@ -175,8 +177,8 @@ class F1SignalRClient(base: OkHttpClient = shared) {
         val connection = try {
             connect(
                 object : Listener {
-                    override fun onFull(result2: JsonObject) {
-                        result.complete(result2)
+                    override fun onFull(full: JsonObject) {
+                        result.complete(full)
                     }
                     override fun onUpdates(updates: List<FeedUpdate>) = Unit
                     override fun onClosed(error: Throwable?) {
