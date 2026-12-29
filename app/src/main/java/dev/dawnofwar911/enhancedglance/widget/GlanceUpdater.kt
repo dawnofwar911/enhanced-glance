@@ -50,7 +50,12 @@ object GlanceUpdater {
      * native API), which keeps rendering even with no widget placed. A [scroll] (a page tap: a
      * dot, or the left / right third) redraws only the widget it is for, moved one card.
      */
-    suspend fun update(context: Context, network: Boolean, scroll: GlanceRenderer.Scroll? = null) = mutex.withLock {
+    suspend fun update(
+        context: Context,
+        network: Boolean,
+        scroll: GlanceRenderer.Scroll? = null,
+        liveNetwork: Boolean = false,
+    ) = mutex.withLock {
         val app = context.applicationContext
         val manager = AppWidgetManager.getInstance(app)
         val all = manager.getAppWidgetIds(ComponentName(app, GlanceWidgetProvider::class.java))
@@ -58,7 +63,7 @@ object GlanceUpdater {
         val launcher = scroll == null && LauncherFeed.isActive(app)
         if (ids.isEmpty() && !launcher) return@withLock
         try {
-            val result = SmartspaceProvider.get(app).collect(network)
+            val result = SmartspaceProvider.get(app).collect(network, liveNetwork = liveNetwork && scroll == null)
             if (scroll == null) LauncherFeed.publish(app, result.targets)
             val prefs = GlancePrefs.get(app).snapshot()
             ids.forEach { id ->

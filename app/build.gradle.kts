@@ -86,4 +86,5 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.serialization.json)
     testImplementation(libs.mockito.core)
+    testImplementation(libs.org.json)
 }
