@@ -76,6 +76,29 @@ object GlanceWarnings {
         }
     }
 
+    /**
+     * Enhanced Glance: where warnings come from. The Met Office for the UK, MeteoAlarm
+     * ([GlanceMeteoAlarm]) for the rest of Europe; another country's service would be one more
+     * entry here and a parser returning [Warning]s.
+     */
+    enum class Source(val key: String) { MET_OFFICE("metoffice"), METEOALARM("meteoalarm") }
+
+    const val SOURCE_AUTO = "auto"
+
+    /**
+     * The source for the settings ([setting]: "auto" / a [Source.key]) and where the phone is:
+     * a chosen Met Office region means the Met Office; otherwise the country (from the geocoder,
+     * when known), else the UK's rough outline. Null when there is nothing to go on.
+     */
+    fun chooseSource(setting: String, metOfficeRegion: String, country: String?, lat: Double?, lon: Double?): Source? =
+        Source.entries.firstOrNull { it.key == setting } ?: when {
+            Region.fromCode(metOfficeRegion) != null -> Source.MET_OFFICE
+            country != null -> if (country.equals("GB", ignoreCase = true)) Source.MET_OFFICE else Source.METEOALARM
+            lat == null || lon == null -> null
+            Region.nearest(lat, lon) != null -> Source.MET_OFFICE
+            else -> Source.METEOALARM
+        }
+
     enum class Level(val score: Float) { YELLOW(SCORE_YELLOW), AMBER(SCORE_AMBER), RED(SCORE_RED) }
 
     data class Warning(

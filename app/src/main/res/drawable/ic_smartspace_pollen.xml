@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: pollen icon (a flower on a stem) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#fff"
+        android:pathData="M11,12h2v10h-2z M12,2m-3,3a3,3 0,1 0,6 0a3,3 0,1 0,-6 0 M8,9m-3,0a3,3 0,1 0,6 0a3,3 0,1 0,-6 0 M16,9m-3,0a3,3 0,1 0,6 0a3,3 0,1 0,-6 0 M12,13m-3,0a3,3 0,1 0,6 0a3,3 0,1 0,-6 0" />
+</vector>

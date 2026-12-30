@@ -151,7 +151,9 @@ Enhanced Glance (home)
                          supplier that reads an account); Postcode area (GB); Grid carbon (Automatic /
                          Always / Off, GB only); Cheapest / greenest window; Cheap below, Peak from;
                          Electricity used
-    Weather              Weather, Rain soon, Met Office warnings (+ region),
+    Weather              Weather, Rain soon, Weather warnings (+ Warnings from: Automatic / Met
+                         Office / MeteoAlarm; Met Office region; MeteoAlarm country and area),
+                         UV index (+ show from UV), Pollen (+ show from level), Golden hour,
                          Location all the time (offered when missing)
     Phone & apps         Battery, Earbuds battery, Torch, Cards from other apps
   Appearance             "Taps · plate"
@@ -199,6 +201,8 @@ unchanged.
 | Octopus cheap / peak thresholds | **Keep** under the Energy switch | Card behaviour, not the account |
 | Octopus switch (`enable_smartspace_octopus`) | **Became** the Energy card switch (30 Dec 2026, `cards-energy`) | Same key, so it stays on; supplier and tariff pickers added (`energy_supplier`, `energy_tariff`, `energy_postcode`, `energy_carbon`, `energy_window_hours`, `energy_usage`) |
 | Met Office region | **Keep** under the warnings switch | |
+| Met Office warnings switch (`enable_smartspace_weather_warnings`) | **Became** "Weather warnings" (30 Dec 2026, `cards-warnings-air`) | Same key; source picker (`weather_warning_source`), MeteoAlarm country / area (`weather_warning_country`, `weather_warning_area`) |
+| UV index, Pollen, Golden hour (`enable_smartspace_uv` + `uv_threshold`, `enable_smartspace_pollen` + `pollen_level`, `enable_smartspace_golden_hour`) | **New**, off by default | Location-based cards that show only when relevant |
 | Preview cards (`glance_preview_until`) | **Keep**, top of Cards & sources | |
 | Plate (`pref_foldGlanceBoldPlate`), plate opacity | **Keep** in Appearance > Widget | |
 | Text colour | **Keep** in Appearance > Widget | |
