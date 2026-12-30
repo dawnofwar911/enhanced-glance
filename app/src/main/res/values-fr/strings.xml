@@ -476,8 +476,10 @@
     <string name="glance_ha_url_hint">par exemple https://xxxx.ui.nabu.casa</string>
     <string name="glance_house_done">Fait</string>
     <string name="glance_house_ignore">Appareils à ignorer</string>
-    <string name="glance_house_ignore_empty">Aucun appareil Cast ni lecteur multimédia Home Assistant n\'a encore été trouvé.</string>
+    <string name="glance_house_ignore_empty">Aucun appareil Cast, lecteur multimédia Home Assistant ni haut-parleur avec commandes partagées n\'a encore été trouvé.</string>
     <string name="glance_house_ignore_none">Aucun</string>
+    <string name="glance_house_ignore_description">Masque ces haut-parleurs partout, y compris dans les commandes partagées</string>
+    <string name="glance_house_source_label_shared">Commandes partagées</string>
     <string name="glance_house_include">Inclure d\'autres appareils à la maison</string>
     <string name="glance_house_include_description">Des téléviseurs et des haut-parleurs diffusent de la musique dans la maison, en dessous de ce que diffuse ce téléphone.</string>
     <string name="glance_house_permission_description">Android a besoin de cette autorisation pour détecter les appareils Cast sur votre réseau Wi-Fi.</string>

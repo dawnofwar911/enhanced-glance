@@ -124,6 +124,7 @@ import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCast
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceFootballTeams
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceHomeAssistant
+import dev.dawnofwar911.enhancedglance.smartspace.glance.NowPlayingIgnore
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlancePreview
 import dev.dawnofwar911.enhancedglance.smartspace.glance.HomeAssistantCredentials
 import dev.dawnofwar911.enhancedglance.smartspace.glance.PermissionRequestActivity
@@ -132,6 +133,7 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.googlehome.GoogleHomeSi
 import dev.dawnofwar911.enhancedglance.smartspace.glance.googlehome.GoogleHomeTimers
 import dev.dawnofwar911.enhancedglance.smartspace.provider.GoogleHomeTimerProvider
 import dev.dawnofwar911.enhancedglance.smartspace.provider.NextAlarmProvider
+import dev.dawnofwar911.enhancedglance.smartspace.provider.NowPlayingProvider
 import dev.dawnofwar911.enhancedglance.smartspace.provider.OnboardingProvider
 import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceDataSource
 import dev.dawnofwar911.enhancedglance.update.UpdateVersion
@@ -634,29 +636,40 @@ internal fun NowPlayingPage() {
     }
 }
 
-/** Which devices at home to leave out (any Yoto is left out unless ticked off). */
+/**
+ * Which devices at home to leave out (any Yoto is left out unless ticked off). Hidden from every
+ * source (NowPlayingIgnore): Cast, Home Assistant and the phone's shared controls, by id and by
+ * name; speakers only seen through shared controls are listed too.
+ */
 @Composable
 private fun HouseIgnoreRow(prefs: Preferences, scanCast: Boolean, enabled: Boolean) {
     val context = LocalContext.current
     val ignored = prefs[GlancePrefs.houseIgnored]
     val allowed = prefs[GlancePrefs.houseAllowed]
+    val ignoredNames = prefs[GlancePrefs.houseIgnoredNames]
     val haDiscovered by GlanceHomeAssistant.discovered.collectAsState()
     val castDiscovered by GlanceCast.discovered.collectAsState()
+    val sharedSeen by NowPlayingProvider.sharedDevices.collectAsState()
     val castLabel = stringResource(R.string.glance_house_source_label_cast)
-    val discovered = remember(haDiscovered, castDiscovered, castLabel) {
-        castDiscovered.map { (id, name) -> Triple(id, name, castLabel) } +
+    val sharedLabel = stringResource(R.string.glance_house_source_label_shared)
+    val discovered = remember(haDiscovered, castDiscovered, sharedSeen, ignored, castLabel, sharedLabel) {
+        val house = castDiscovered.map { (id, name) -> Triple(id, name, castLabel) } +
             haDiscovered.map { (id, name) -> Triple(id, name, id) }
+        // Speakers seen through shared controls, and ones ignored by name, that no entry above lists.
+        val byName = sharedSeen + ignored.filter { it.startsWith(NowPlayingIgnore.NAME_PREFIX) }.map { it.removePrefix(NowPlayingIgnore.NAME_PREFIX) }
+        house + NowPlayingIgnore.sharedOnly(byName, house.map { it.second }).map { (id, name) -> Triple(id, name, sharedLabel) }
     }
     LaunchedEffect(scanCast) {
         if (scanCast) runCatching { GlanceCast.scan(context) }
     }
     fun isIgnored(id: String, name: String) = id in ignored || (GlanceHomeAssistant.isYoto(id, name) && id !in allowed)
-    val ignoredNames = discovered.filter { (id, name) -> isIgnored(id, name) }.map { it.second }.distinct()
+    val shownNames = discovered.filter { (id, name) -> isIgnored(id, name) }.map { it.second }.distinct()
     var open by remember { mutableStateOf(false) }
+    val summary = shownNames.joinToString().ifEmpty { stringResource(R.string.glance_house_ignore_none) }
     ClickablePreference(
         label = stringResource(R.string.glance_house_ignore),
         icon = Icons.Rounded.VisibilityOff,
-        subtitle = ignoredNames.joinToString().ifEmpty { stringResource(R.string.glance_house_ignore_none) },
+        subtitle = summary + "\n" + stringResource(R.string.glance_house_ignore_description),
         enabled = enabled,
     ) { open = true }
     if (open) {
@@ -666,6 +679,11 @@ private fun HouseIgnoreRow(prefs: Preferences, scanCast: Boolean, enabled: Boole
             title = { Text(stringResource(R.string.glance_house_ignore)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        stringResource(R.string.glance_house_ignore_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
                     if (discovered.isEmpty()) Text(stringResource(R.string.glance_house_ignore_empty))
                     discovered.forEach { (id, name, source) ->
                         val checked = id in selected
@@ -691,6 +709,16 @@ private fun HouseIgnoreRow(prefs: Preferences, scanCast: Boolean, enabled: Boole
                     val yoto = discovered.filter { (id, name) -> GlanceHomeAssistant.isYoto(id, name) }.map { it.first }
                     setPref(context, GlancePrefs.houseIgnored, (ignored - ids) + selected)
                     setPref(context, GlancePrefs.houseAllowed, (allowed - ids) + yoto.filter { it !in selected })
+                    // The names too, so a speaker is hidden whichever source reports it.
+                    setPref(
+                        context,
+                        GlancePrefs.houseIgnoredNames,
+                        NowPlayingIgnore.namesAfterDialog(
+                            ignoredNames,
+                            discovered.map { it.second },
+                            discovered.filter { it.first in selected }.map { it.second },
+                        ),
+                    )
                     open = false
                 }) { Text(stringResource(R.string.glance_house_done)) }
             },

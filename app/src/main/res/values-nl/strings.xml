@@ -476,8 +476,10 @@
     <string name="glance_ha_url_hint">bijv. https://xxxx.ui.nabu.casa</string>
     <string name="glance_house_done">Klaar</string>
     <string name="glance_house_ignore">Apparaten om te negeren</string>
-    <string name="glance_house_ignore_empty">Er zijn nog geen Cast-apparaten of Home Assistant-mediaspelers gevonden.</string>
+    <string name="glance_house_ignore_empty">Er zijn nog geen Cast-apparaten, Home Assistant-mediaspelers of speakers met gedeelde bediening gevonden.</string>
     <string name="glance_house_ignore_none">Geen</string>
+    <string name="glance_house_ignore_description">Verbergt deze speakers overal, ook in gedeelde bediening</string>
+    <string name="glance_house_source_label_shared">Gedeelde bediening</string>
     <string name="glance_house_include">Neem ook andere apparaten thuis mee.</string>
     <string name="glance_house_include_description">Tv\'s en speakers spelen muziek af in huis, onder wat deze telefoon afspeelt.</string>
     <string name="glance_house_permission_description">Android heeft deze toestemming nodig om Cast-apparaten op je wifi-netwerk te kunnen zien.</string>

@@ -31,10 +31,13 @@ import android.service.notification.StatusBarNotification
 import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.notify.GlanceNotifications
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
+import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButton
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCast
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceHomeAssistant
+import dev.dawnofwar911.enhancedglance.smartspace.glance.NowPlayingDedupe
+import dev.dawnofwar911.enhancedglance.smartspace.glance.NowPlayingIgnore
 import dev.dawnofwar911.enhancedglance.smartspace.glance.NowPlayingMatch
 import dev.dawnofwar911.enhancedglance.smartspace.glance.PhoneMediaRules
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceImages
@@ -51,7 +54,13 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -89,13 +98,54 @@ class NowPlayingProvider(context: Context) :
 
     private val mediaListener: MediaListener by lazy {
         MediaListener(context) { listener ->
+            rememberSharedDevices(listener.remoteDevices())
             val info = listener.tracking?.info
             val key = "${info?.title}|${info?.artist}|${listener.tracking?.isPlaying()}"
             if (key != lastKey) {
                 lastKey = key
                 GlanceWidgetProvider.requestUpdate(context)
             }
-        }
+        }.also { it.ignore = ::sessionIgnored }
+    }
+
+    /**
+     * Enhanced Glance: Now playing › Devices to ignore, for every source (NowPlayingIgnore): the
+     * stored ids and names, plus the names of ignored Cast / Home Assistant devices seen now (so a
+     * device ignored before names were stored is matched by name straight away).
+     */
+    @Volatile private var ignoreRule = NowPlayingIgnore.Rule()
+
+    private fun ruleOf(ids: Set<String>, names: Set<String>): NowPlayingIgnore.Rule {
+        val seen = (GlanceCast.discovered.value + GlanceHomeAssistant.discovered.value)
+            .filter { (id, _) -> id in ids }.map { it.second }
+        return NowPlayingIgnore.Rule(ids, names + seen)
+    }
+
+    /** A phone session for an ignored speaker (a shared-controls session for it): never tracked. */
+    private fun sessionIgnored(c: MediaListener.MediaNotificationController): Boolean {
+        val rule = ignoreRule
+        if (rule.keys.isEmpty()) return false
+        val names = listOf<CharSequence?>(
+            c.info?.artist,
+            c.notificationText(android.app.Notification.EXTRA_SUB_TEXT),
+            c.notificationText(android.app.Notification.EXTRA_TEXT),
+            c.getMetadataText(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE),
+            c.getMetadataText(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION),
+            c.getMetadataText(MediaMetadata.METADATA_KEY_ALBUM),
+            c.getMetadataText(MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
+        )
+        val device = rule.ignoredSessionDevice(c.isRemote, c.sharedDevice, names) ?: return false
+        logIgnored(c, device)
+        return true
+    }
+
+    @Volatile private var lastIgnoreLog: String? = null
+
+    private fun logIgnored(c: MediaListener.MediaNotificationController, device: String) {
+        val line = "nowplaying: left out ${c.packageName} session \"${c.info?.title}\" (remote=${c.isRemote}): plays on ignored device \"$device\""
+        if (line == lastIgnoreLog) return
+        lastIgnoreLog = line
+        Log.i(GlanceCast.TAG, line)
     }
 
     override fun startLive() {
@@ -156,6 +206,28 @@ class NowPlayingProvider(context: Context) :
     private fun startHouse() {
         if (houseJob?.isActive == true) return
         houseJob = houseScope.launch {
+            // Devices to ignore: follow the setting, re-pick the phone's session when it changes,
+            // and store the names of ignored devices as they're seen, so every source can match them.
+            launch {
+                val prefs = GlancePrefs.get(context)
+                combine(
+                    prefs.flow(GlancePrefs.houseIgnored),
+                    prefs.flow(GlancePrefs.houseIgnoredNames),
+                    GlanceCast.discovered,
+                    GlanceHomeAssistant.discovered,
+                ) { ids, names, cast, ha -> Triple(ids, names, cast + ha) }
+                    .distinctUntilChanged()
+                    .collect { (ids, names, discovered) ->
+                        val missing = NowPlayingIgnore.missingNames(ids, names, discovered)
+                        if (missing.isNotEmpty()) runCatching { prefs.set(GlancePrefs.houseIgnoredNames, names + missing) }
+                        val rule = ruleOf(ids, names)
+                        if (rule != ignoreRule) {
+                            ignoreRule = rule
+                            withContext(Dispatchers.Main) { runCatching { mediaListener.refresh() } }
+                            GlanceWidgetProvider.requestUpdate(context)
+                        }
+                    }
+            }
             launch {
                 cast.collect {
                     if (it != castPlayers) {
@@ -193,6 +265,8 @@ class NowPlayingProvider(context: Context) :
          *  session for a Cast device often puts the Cast app or the device there. */
         val extras: List<String> = emptyList(),
         val intent: PendingIntent? = null,
+        /** The speaker a remote session plays on (shared controls), when it says. */
+        val device: String? = null,
     )
 
     private fun phoneOf(media: MediaListener): Phone {
@@ -226,6 +300,7 @@ class NowPlayingProvider(context: Context) :
             },
             // Origami PR #33: the card's own tap, which a merged house card takes over.
             intent = tracking?.let { it.sbn.notification?.contentIntent ?: it.sessionActivity },
+            device = tracking?.let { t -> runCatching { t.sharedDevice?.toString()?.trim() }.getOrNull()?.takeIf { it.isNotEmpty() } },
         )
     }
 
@@ -273,15 +348,34 @@ class NowPlayingProvider(context: Context) :
             val castMakers = castShown.map { (p, art) ->
                 val merged = keepHouse && merge?.castId == p.id
                 val make: (Int) -> SmartspaceTarget = { i -> castTarget(p, art, i, if (merged) mergedIntent else null, merged) }
-                make
+                NowPlayingDedupe.Card(NowPlayingDedupe.Source.CAST, p.deviceName, p.displayTitle, p.artist, p.canPause || p.canPlay) to make
             }
             val haMakers = haShown.map { (p, art) ->
                 val merged = keepHouse && merge?.haId == p.entityId
                 val make: (Int) -> SmartspaceTarget = { i -> houseTarget(p, art, i, if (merged) mergedIntent else null, merged) }
-                make
+                NowPlayingDedupe.Card(NowPlayingDedupe.Source.HOME_ASSISTANT, p.name, p.displayTitle, p.artist, p.canPause || p.canPlay) to make
             }
-            val targets = castMakers + haMakers
-            targets.take(GlanceCast.MAX_CARDS).mapIndexed { i, make -> make(i) }
+            // One card per playback, whichever sources report it (NowPlayingDedupe): never two
+            // cards for the same device or the same track.
+            val phoneCard = phoneTarget?.let {
+                NowPlayingDedupe.Card(
+                    NowPlayingDedupe.Source.PHONE,
+                    phone.device?.takeIf { phone.remote } ?: merge?.device,
+                    phone.title?.toString(),
+                    phone.artist?.toString(),
+                    it.glanceButtons.isNotEmpty(),
+                )
+            }
+            val house = castMakers + haMakers
+            val cards = listOfNotNull(phoneCard) + house.map { it.first }
+            val kept = NowPlayingDedupe.keep(cards).toSet()
+            if (phoneCard != null && 0 !in kept) {
+                Log.i(GlanceCast.TAG, "nowplaying: phone card \"${phone.title}\" is the same playback as a house card; kept the house card")
+                phoneTarget = null
+            }
+            val offset = if (phoneCard != null) 1 else 0
+            house.filterIndexed { i, _ -> (i + offset) in kept }
+                .take(GlanceCast.MAX_CARDS).mapIndexed { i, (_, make) -> make(i) }
         }.onFailure { Log.w(GlanceHomeAssistant.TAG, "Couldn't build house Now Playing cards", it) }
             .getOrDefault(emptyList())
         return listOfNotNull(phoneTarget) + houseTargets
@@ -320,7 +414,8 @@ class NowPlayingProvider(context: Context) :
             packageName = phone.packageName,
             apps = phone.apps,
             remote = phone.remote,
-            extras = phone.extras,
+            // The speaker a shared-controls session names, so it matches that speaker's card.
+            extras = phone.extras + listOfNotNull(phone.device),
         )
         val why = NowPlayingMatch.why(session, title, artist, app, device, playing, playingCount)
         logCompare(phone, title, artist, app, device, why)
@@ -494,6 +589,12 @@ class NowPlayingProvider(context: Context) :
 
 
     override suspend fun snapshot(env: Env): Snapshot = withContext(Dispatchers.Main) {
+        // Devices to ignore, read now so a shared-controls session for an ignored speaker is left
+        // out even before the house flows have started.
+        runCatching {
+            val prefs = GlancePrefs.get(context).data.first()
+            ignoreRule = ruleOf(prefs[GlancePrefs.houseIgnored], prefs[GlancePrefs.houseIgnoredNames])
+        }
         mediaListener.update(GlanceNotifications.current())
         val tracking = mediaListener.tracking
         val info = tracking?.info
@@ -670,6 +771,21 @@ class NowPlayingProvider(context: Context) :
 
     companion object {
         private const val ART_PX = 192
+        private const val MAX_SHARED_DEVICES = 12
+
+        private val _sharedDevices = MutableStateFlow<List<String>>(emptyList())
+
+        /** Speakers seen playing through the phone's shared controls (remote sessions), for Devices to ignore. */
+        val sharedDevices: StateFlow<List<String>> = _sharedDevices.asStateFlow()
+
+        private fun rememberSharedDevices(names: List<String>) {
+            if (names.isEmpty()) return
+            _sharedDevices.update { old ->
+                val keys = old.map { NowPlayingIgnore.key(it) }.toSet()
+                val added = names.filter { NowPlayingIgnore.key(it) !in keys }
+                if (added.isEmpty()) old else (old + added).takeLast(MAX_SHARED_DEVICES)
+            }
+        }
 
         fun scaled(bitmap: Bitmap): Bitmap {
             val big = maxOf(bitmap.width, bitmap.height)

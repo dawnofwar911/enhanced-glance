@@ -301,6 +301,8 @@ Enhanced Glance (home)                 [search]
           Add a team     search; browse leagues; results
       Media → Now playing  main switch; Speakers at home: include; Find them with: Cast, Home
                          Assistant, Nearby devices (Android 17); Leave out: Devices to ignore
+                         (hides a speaker from every source: Cast, Home Assistant and the
+                         phone's shared controls; lists speakers seen through shared controls)
       Energy             main switch; Supplier & tariff: Supplier, Tariff, Account (→ Connections);
                          Where you are: Postcode area, Grid carbon (GB); On the card: Prices &
                          window ▸, Electricity used
@@ -405,7 +407,7 @@ went (the page tree above has the rest):
 | F1 countdown, results card, tap opens | Formula 1 › Cards / When you tap the card | Formula 1 › On the widget |
 | F1 alerts + permissions | Formula 1 › Alerts group | Formula 1 › Alerts page |
 | Football (`enable_smartspace_football`) and teams | home category, and Cards & sources › Sport | Cards › Sport (two targets) → Football (your teams) → Add a team page; removed from the home |
-| Now playing + speakers at home, Cast, Home Assistant, ignored devices | Media, rows inline | Cards › Media opens the Now playing page |
+| Now playing + speakers at home, Cast, Home Assistant, ignored devices | Media, rows inline | Cards › Media opens the Now playing page. Devices to ignore (`smartspace_house_ignored` ids, `smartspace_house_ignored_names` names) applies to every source, by id else by name (case and punctuation ignored), including the phone's shared-controls session for that speaker; one card per playback across sources (NowPlayingDedupe) |
 | Energy card and its settings | Energy group, rows inline | Cards › Energy opens the Energy page; window and price levels on Prices & window |
 | Energy API key, account number, forget | in Energy and in Connections | Connections › Octopus Energy only; Energy has an Account row linking there |
 | Battery status, Flashlight status | Phone & apps | Cards › Phone & devices |
