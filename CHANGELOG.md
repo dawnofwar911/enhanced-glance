@@ -13,6 +13,10 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   choose (30 days by default) and "Holiday is today" on the day. Off until you add the first one.
   Birthdays stay their own card.
 
+- **Units & formats** (Appearance › Units & formats): temperature °C / °F, distance km / mi and
+  the 12 / 24-hour clock, each following the phone by default, used on every card (the weather,
+  every time shown on a card and the header clock).
+
 ### Fixes (1.0.1)
 - Formula 1: the settings page no longer fetches the standings while Formula 1 is off; tap
   **Load the grid** to pick drivers and teams before turning it on.

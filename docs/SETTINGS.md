@@ -310,7 +310,10 @@ Enhanced Glance (home)                 [search]
     Moving between cards Paging (segmented: Taps / Stack swipe), Rotate automatically (+ interval,
                          Taps only)
     Header               Date & time ▸
-      Date & time        Date: Date, Calendar; Time: Time, Time format
+      Date & time        Date: Date, Calendar; Time: Time, Time format (→ Units & formats)
+    Formats              Units & formats ▸
+      Units & formats    Temperature, Distance, Time format: each a radio group, Follow phone
+                         (default) / the two units
   Connections            Home Assistant ▸, Google Home ▸, the Energy supplier's account ▸ (only when
                          the chosen supplier reads one)
     Home Assistant       Server: URL, token, connection; Forget
@@ -381,6 +384,21 @@ went (the page tree above has the rest):
 Renamed: Cards & sources → Cards, Weather → Weather & sky, Phone & apps → Phone & devices, F1's
 Cards + When you tap the card → On the widget, the main switches "Show Formula 1" / "Show
 football" → "Use Formula 1" / "Use Football".
+
+## Units & formats (`SettingsUnits.kt`, `units/UnitChoices.kt`, `units/GlanceUnits.kt`)
+
+| Setting | Key | Values | Follow phone means |
+|---|---|---|---|
+| Temperature | `units_temperature` | `system` (default), `c`, `f` | the phone's regional temperature preference (Android 14+, the locale's `mu` extension) when set, else °F in the US and a few other countries |
+| Distance | `units_distance` | `system` (default), `km`, `mi` | miles in the UK, US and the other mile countries, else km |
+| Time format | `smartspace_time_format` (Origami's key, was the header's only) | `system` (default), `12_hour_format`, `24_hour_format` | the phone's 12 / 24-hour setting |
+
+Applied everywhere through `GlanceUnits` (updated from the stored settings on every render, by the
+app process while it lives, and on the Units page): the weather card asks Open-Meteo for the chosen
+unit; every time a card shows (calendar, leave by, commute, flights, F1, football, energy, alarm,
+warnings, UV / pollen / golden hour, timers' "until") uses `GlanceUnits.timeFormat`; the header
+clock uses the same key. No card shows a distance yet; `GlanceUnits.distance` is ready for one.
+The Date & time page's Time format row now opens this page. JVM-tested in `UnitChoicesTest`.
 
 ## Countdowns (`SettingsCountdowns.kt`, `countdown/Countdowns.kt`, `CountdownProvider`)
 

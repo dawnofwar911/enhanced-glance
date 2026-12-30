@@ -18,6 +18,7 @@
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
 import android.Manifest
+import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -117,7 +118,7 @@ class CalendarEventProvider(context: Context) :
 
     private fun toTarget(phase: GlanceTiming.Phase): SmartspaceTarget {
         val event = phase.event
-        val timeFormat = DateFormat.getTimeFormat(context)
+        val timeFormat = GlanceUnits.timeFormat(context)
         val whenText = when (phase) {
             is GlanceTiming.Phase.Upcoming -> context.getString(R.string.smartspace_calendar_in_minutes, phase.minutesUntil)
             is GlanceTiming.Phase.Now -> context.getString(

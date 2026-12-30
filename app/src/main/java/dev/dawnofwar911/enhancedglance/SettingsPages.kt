@@ -74,6 +74,7 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.material.icons.rounded.SportsMotorsports
 import androidx.compose.material.icons.rounded.SportsSoccer
@@ -784,6 +785,14 @@ internal fun AppearancePage(onOpen: (String) -> Unit) {
                 subtitle = dateTimeSummary(prefs),
             ) { onOpen(SettingsRoutes.DATE_TIME) }
         }
+
+        PreferenceGroup(heading = stringResource(R.string.units_group)) {
+            ClickablePreference(
+                label = stringResource(R.string.units_title),
+                icon = Icons.Rounded.Straighten,
+                subtitle = unitsSummary(prefs),
+            ) { onOpen(SettingsRoutes.UNITS) }
+        }
     }
 }
 
@@ -814,7 +823,7 @@ private fun ColoursGroup(pref: String) {
 }
 
 @Composable
-private fun timeFormatLabel(format: String): String = stringResource(
+internal fun timeFormatLabel(format: String): String = stringResource(
     when (format) {
         "12_hour_format" -> R.string.smartspace_time_12_hour_format
         "24_hour_format" -> R.string.smartspace_time_24_hour_format
@@ -830,9 +839,12 @@ private fun dateTimeSummary(prefs: Preferences): String = listOfNotNull(
         .takeIf { prefs[GlancePrefs.showTime] },
 ).joinToString(" · ")
 
-/** Appearance › Date & time (Origami's SmartspaceDateAndTimePreferences): date, calendar, time and its format. */
+/**
+ * Appearance › Date & time (Origami's SmartspaceDateAndTimePreferences): date, calendar, time.
+ * The 12 / 24-hour choice is on Units & formats since it applies to every card (same key).
+ */
 @Composable
-internal fun DateTimePage() {
+internal fun DateTimePage(onOpen: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = prefsState() ?: return
     val showDate = prefs[GlancePrefs.showDate]
@@ -869,17 +881,11 @@ internal fun DateTimePage() {
                 onCheckedChange = { if (it || !minimum) setPref(context, GlancePrefs.showTime, it) },
                 icon = Icons.Rounded.Schedule,
             )
-            ListPreference(
+            ClickablePreference(
                 label = stringResource(R.string.smartspace_time_format),
-                options = listOf(
-                    "system" to stringResource(R.string.smartspace_time_follow_system),
-                    "12_hour_format" to stringResource(R.string.smartspace_time_12_hour_format),
-                    "24_hour_format" to stringResource(R.string.smartspace_time_24_hour_format),
-                ),
-                selected = prefs[GlancePrefs.timeFormat],
                 icon = Icons.Rounded.AccessTime,
-                enabled = showTime,
-            ) { setPref(context, GlancePrefs.timeFormat, it) }
+                subtitle = timeFormatLabel(prefs[GlancePrefs.timeFormat]) + "\n" + stringResource(R.string.units_time_format_moved),
+            ) { onOpen(SettingsRoutes.UNITS) }
         }
     }
 }
