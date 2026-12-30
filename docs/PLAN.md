@@ -737,6 +737,10 @@ on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested 
   exchange rate (Frankfurter / ECB, free, cached daily), local weather from the weather card's
   source; on by default; settings page with home and per-part switches; in search
   (`travel/TravelMode`, tested). See docs/SETTINGS.md "Travel mode".
+- [x] **Tasks & reminders** (`tasks-reminders`): card with tasks due today and overdue from
+  Tasks.org and OpenTasks (OpenTasks content provider contract, read permission asked per app from
+  the settings page); off by default; overdue toggle; Google Tasks unsupported (no on-device
+  provider; Tasks.org syncs it) (`tasks/GlanceTasks`, tested). See docs/SETTINGS.md "Tasks & reminders".
 
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download

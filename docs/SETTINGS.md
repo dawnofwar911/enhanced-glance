@@ -267,13 +267,15 @@ Enhanced Glance (home)                 [search]
   Cards                  "n of m on"
     Try it               Preview cards (every source's sample for two minutes)
     Categories
-      Calendar & travel  Calendar: Calendar events, Birthdays, Countdowns ▸ · Getting there: Leave by ▸,
+      Calendar & travel  Calendar: Calendar events, Birthdays, Countdowns ▸, Tasks & reminders ▸ · Getting there: Leave by ▸,
                          Morning commute ▸ · Trips & deliveries: Flights, Wallet passes, Parcels, Travel mode ▸
         Leave by         main switch; Timing: Extra time before leaving (buffer)
         Morning commute  main switch; Where: Work address; When: Days, Arrive by
         Travel mode      main switch; Home: Home country, Home time zone, Detect home again
                          (note: home / abroad now); On the card: Time at home, Exchange rate,
                          Local weather
+        Tasks & reminders main switch (off); Task apps: Tasks.org, OpenTasks (not installed / tap to
+                         allow / reading); On the widget: Include overdue tasks
         Countdowns       main switch; Your countdowns (each: tap to edit / delete; name, date,
                          every year, emoji), Add a countdown; On the widget: Show from (days before)
       Weather & sky      Forecast: Weather, Rain soon · Warnings: Weather warnings ▸ ·
@@ -407,6 +409,21 @@ goes stale, rather than a clock that would need a redraw every minute. Rates: Fr
 only for the 30 currencies the ECB publishes and when home and local currencies differ. Weather:
 the weather card's own Open-Meteo request and cache, in the chosen unit. The debug log hides home.
 Logic JVM-tested in `TravelModeTest`.
+
+## Tasks & reminders (`SettingsTasks.kt`, `tasks/GlanceTasks.kt`, `TasksProvider`)
+
+Off by default (`enable_smartspace_tasks`). Reads open tasks due by the end of today (and, with
+**Include overdue tasks** (`tasks_overdue`, on), earlier ones not done) through the OpenTasks
+contract (`content://<authority>/tasks`, columns `_id`, `title`, `due`, `is_allday`, `status`;
+status 2+ is done / cancelled) from Tasks.org (`org.tasks`, authority `org.tasks.opentasks`,
+permission `org.tasks.permission.READ_TASKS`) and OpenTasks (`org.dmfs.tasks`, authority
+`org.dmfs.tasks`, `org.dmfs.permission.READ_TASKS`). Both permissions are declared, and asked for
+from the page's app rows (through `PermissionRequestActivity`) only when the user taps one; the
+manifest's `<queries>` names both packages and providers. Google Tasks has no on-device provider
+(its API needs a Google Cloud project), so it isn't read; Tasks.org can sync Google Tasks. The card
+says "2 overdue · Pay rent" or "3 tasks today · Buy milk" (first task by due time), with the other
+count as support, and opens the task app. All-day tasks count on their date in the phone's zone.
+Redraws every 15 minutes and at midnight. Logic JVM-tested in `GlanceTasksTest`.
 
 ## Backup & restore (`SettingsBackup.kt`, `backup/`)
 

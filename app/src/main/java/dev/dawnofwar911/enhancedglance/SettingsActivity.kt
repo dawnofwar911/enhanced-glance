@@ -570,6 +570,7 @@ private fun SettingsPageFor(route: String, nav: SettingsNav) {
         SettingsRoutes.COMMUTE -> CommutePage()
         SettingsRoutes.COUNTDOWNS -> CountdownsPage()
         SettingsRoutes.TRAVEL -> TravelPage()
+        SettingsRoutes.TASKS -> TasksPage()
         SettingsRoutes.WEATHER -> WeatherPage(onOpen = open)
         SettingsRoutes.WARNINGS -> WarningsPage()
         SettingsRoutes.UV -> UvPage()

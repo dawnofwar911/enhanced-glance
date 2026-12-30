@@ -32,6 +32,7 @@ internal object SettingsRoutes {
     const val COMMUTE = "cards/calendar/commute"
     const val COUNTDOWNS = "cards/calendar/countdowns"
     const val TRAVEL = "cards/calendar/travel"
+    const val TASKS = "cards/calendar/tasks"
     const val WEATHER = "cards/weather"
     const val WARNINGS = "cards/weather/warnings"
     const val UV = "cards/weather/uv"
@@ -77,7 +78,7 @@ internal object SettingsRoutes {
     /** Every page but the home. */
     val ALL = listOf(
         SEARCH,
-        CARDS, CALENDAR, LEAVE_BY, COMMUTE, COUNTDOWNS, TRAVEL, WEATHER, WARNINGS, UV, POLLEN, TIMERS, GOOGLE_HOME_TIMERS, NEXT_ALARM,
+        CARDS, CALENDAR, LEAVE_BY, COMMUTE, COUNTDOWNS, TRAVEL, TASKS, WEATHER, WARNINGS, UV, POLLEN, TIMERS, GOOGLE_HOME_TIMERS, NEXT_ALARM,
         SPORT, F1, F1_SESSIONS, F1_LIVE, F1_ALERTS, FOOTBALL, FOOTBALL_ADD, NOW_PLAYING, ENERGY, ENERGY_PRICES,
         DEVICES, EARBUDS,
         APPEARANCE, DATE_TIME, UNITS,
@@ -172,6 +173,9 @@ internal object SettingsSearch {
             o("travel_show_time", TRAVEL, "travel_show_time", keywords = "travel time at home difference"),
             o("travel_show_rate", TRAVEL, "travel_show_rate", keywords = "travel exchange rate currency money"),
             o("travel_show_weather", TRAVEL, "travel_show_weather", keywords = "travel local weather"),
+            o("tasks", CALENDAR, "enable_smartspace_tasks", keywords = "tasks reminders to-do todo tasks.org opentasks due overdue"),
+            o("tasks_apps", TASKS, keywords = "tasks.org opentasks google tasks permission allow"),
+            o("tasks_overdue", TASKS, "tasks_overdue", keywords = "overdue late tasks"),
             o("wallet_passes", CALENDAR, "enable_smartspace_wallet_passes", keywords = "boarding tickets wallet passes"),
             o("parcels", CALENDAR, "enable_smartspace_parcels", keywords = "delivery deliveries packages"),
             // Weather & sky
