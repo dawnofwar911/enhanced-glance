@@ -41,6 +41,8 @@ jobs:
       # $RUNNER_TEMP at build time (see signing/README.md). Gradle signs v2 with the retired CI key
       # so existing installs keep accepting the APK; "Rotate signing key" adds the v3 rotation.
       # Without the secrets (fork PRs) Gradle falls back to the debug key and rotation is skipped.
+      # ci.p12 is re-wrapped under a random password, so no secret value matches the package name
+      # (GitHub masks secret values in logs).
       - name: Decode signing keys
         env:
           CI_KEYSTORE_B64: ${{ secrets.GLANCE_CI_KEYSTORE_B64 }}
