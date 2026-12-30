@@ -113,6 +113,11 @@ class GlancePrefs private constructor(context: Context) {
         val energyWindowHours = Pref(floatPreferencesKey("energy_window_hours"), 2f)
         val energyUsage = Pref(booleanPreferencesKey("energy_usage"), false)
         val birthdays = Pref(booleanPreferencesKey("enable_smartspace_birthdays"), false)
+        // Enhanced Glance only: your own countdowns (countdown/Countdowns, a JSON list), off until
+        // the first one is added, shown from this many days before
+        val countdowns = Pref(booleanPreferencesKey("enable_smartspace_countdowns"), false)
+        val countdownList = Pref(stringPreferencesKey("user_countdowns"), "")
+        val countdownLeadDays = Pref(intPreferencesKey("countdown_lead_days"), 30)
         val weatherWarnings = Pref(booleanPreferencesKey("enable_smartspace_weather_warnings"), false)
         val weatherWarningRegion = Pref(stringPreferencesKey("smartspace_weather_warning_region"), "auto")
         // Enhanced Glance only: warnings source ("auto": the Met Office in the UK, MeteoAlarm elsewhere;

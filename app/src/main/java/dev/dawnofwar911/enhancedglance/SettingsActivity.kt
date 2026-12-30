@@ -568,6 +568,7 @@ private fun SettingsPageFor(route: String, nav: SettingsNav) {
         SettingsRoutes.CALENDAR -> CalendarPage(onOpen = open)
         SettingsRoutes.LEAVE_BY -> LeaveByPage()
         SettingsRoutes.COMMUTE -> CommutePage()
+        SettingsRoutes.COUNTDOWNS -> CountdownsPage()
         SettingsRoutes.WEATHER -> WeatherPage(onOpen = open)
         SettingsRoutes.WARNINGS -> WarningsPage()
         SettingsRoutes.UV -> UvPage()

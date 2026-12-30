@@ -24,7 +24,7 @@ Origami's design language, copied from Origami's Compose preference components
 - **Rows**: an icon in a 32 dp box at the start of every row; summaries show the current value;
   switches carry Origami's check / cross thumb; a card that has options shows on its category page
   as a two-target row (the name opens the card's page, the switch behind a divider toggles the card:
-  Leave by, Morning commute, Weather warnings, UV index, Pollen, Google Home timers, Next alarm,
+  Leave by, Morning commute, Countdowns, Weather warnings, UV index, Pollen, Google Home timers, Next alarm,
   Formula 1, Football, Earbuds & watch battery, Cards from other apps); cards with no options stay
   plain switch rows. Short choices are segmented buttons (Paging: Taps / Stack swipe); choices with
   explanations or three or more options are radio groups on the page (Colours, Alarm app, Pollen
@@ -249,10 +249,12 @@ Enhanced Glance (home)                 [search]
   Cards                  "n of m on"
     Try it               Preview cards (every source's sample for two minutes)
     Categories
-      Calendar & travel  Calendar: Calendar events, Birthdays · Getting there: Leave by ▸,
+      Calendar & travel  Calendar: Calendar events, Birthdays, Countdowns ▸ · Getting there: Leave by ▸,
                          Morning commute ▸ · Trips & deliveries: Flights, Wallet passes, Parcels
         Leave by         main switch; Timing: Extra time before leaving (buffer)
         Morning commute  main switch; Where: Work address; When: Days, Arrive by
+        Countdowns       main switch; Your countdowns (each: tap to edit / delete; name, date,
+                         every year, emoji), Add a countdown; On the widget: Show from (days before)
       Weather & sky      Forecast: Weather, Rain soon · Warnings: Weather warnings ▸ ·
                          Sky & air: UV index ▸, Pollen ▸, Golden hour ·
                          Location: Location all the time (only while missing)
@@ -360,6 +362,18 @@ went (the page tree above has the rest):
 Renamed: Cards & sources → Cards, Weather → Weather & sky, Phone & apps → Phone & devices, F1's
 Cards + When you tap the card → On the widget, the main switches "Show Formula 1" / "Show
 football" → "Use Formula 1" / "Use Football".
+
+## Countdowns (`SettingsCountdowns.kt`, `countdown/Countdowns.kt`, `CountdownProvider`)
+
+Your own named dates, stored as one JSON list in `user_countdowns` (id, name, ISO date, yearly,
+emoji), the card's switch `enable_smartspace_countdowns` (off by default; adding the first
+countdown turns it on, so it is only off while the list is empty unless you turn it off) and
+`countdown_lead_days` (Show from: 7, 14, 30 (default), 60, 90 or 365 days before). The card shows
+the soonest three within the lead time: "12 days to 🏖️ Holiday", "Tomorrow: …", "… is today";
+a yearly date rolls to next year (29 February falls on the 28th in other years) and a one-off
+date disappears after its day (listed as "passed" in settings). Tap opens the Countdowns page.
+In search (countdown, days until, holiday, anniversary…). Shared debug logs hide the list.
+Logic JVM-tested in `CountdownsTest`.
 
 ## Audit
 
