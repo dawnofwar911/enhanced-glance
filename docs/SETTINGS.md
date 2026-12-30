@@ -205,7 +205,7 @@ between, so back walks up the tree.
 
 ## Update channel (`update/`)
 
-About › Updates › **Update channel** (a choice sheet; in search as "Update channel", keywords stable,
+About › Updates › **Update channel** (segmented buttons; in search as "Update channel", keywords stable,
 nightly, release, beta, channel) picks where the in-app updater looks:
 
 | Channel | Source | Asset |
@@ -224,15 +224,33 @@ The installer also refuses a downloaded APK whose versionCode isn't above the in
 release without the build line is never offered. Logic in `UpdateVersion` (`Channel`, `verdict`,
 `parseStable`, `installAllowed`), JVM-tested in `UpdateVersionTest`.
 
+## About and Updates (`SettingsPages.kt` AboutPage, `SettingsUpdates.kt`)
+
+The same layout, labels and strings as Enhanced Feed's (its `AboutSettings`, `UpdateSettings`).
+About: Enhanced Glance › **Version** ("1.0.0" on a stable release; "1.0.0-abc1234 (151)", versionName
+and build, on any other build; `UpdateVersion.versionText`), **Source code**; then **Updates ▸**,
+whose summary is the update state and whether it checks daily ("Installed: 1.0.0 · checks daily",
+"Version 1.0.1 is available · checks daily"). About › Updates: Update channel; Check for updates
+(the installed build: "1.0.0" on a stable release, "build 151 · abc1234" on a nightly,
+`BuildId.display`), Download and install with progress then Android's install prompt; What's new
+(the installed build's notes in a sheet); **Latest release** (Stable: GitHub's `/releases/latest`)
+or **Latest nightly build** (Nightly: the `glance-nightly` release), following the channel. Automatic:
+**Show what's new after updates** (`whats_new_enabled` in the `first_run` preferences, on by default),
+**Check for updates daily** with a notification, and **Allow notifications** when the daily check is
+on without the permission. The update notification opens About › Updates. In search: Version,
+Source code, Update channel, Check for updates, What's new, Latest release, Show what's new after
+updates, Check for updates daily.
+
 ## What's new (`WhatsNew.kt`)
 
 After an update (versionCode above the last one seen), a bottom sheet shows that build's release
 notes once; a fresh install stores its build without a sheet, and an install from before the sheet
-existed gets it once. Also in Settings › About › Updates › What's new in this build. The notes are
+existed gets it once (unless About › Updates › Show what's new after updates is off). Also in Settings › About › Updates › What's new. The notes are
 bundled by CI: build.yml's "Release notes" step lists the titles of the pull requests merged into
 main since the previous `glance-nightly` (a pull request build lists its own first), writes them to
 `assets/release_notes.txt` and uses them as the nightly release's notes. A local build keeps the
-placeholder and never shows the sheet.
+placeholder and never shows the sheet. A stable release (release.yml) bundles the pull requests
+merged since the previous `v*` tag the same way.
 
 ## Structure
 
@@ -301,10 +319,11 @@ Enhanced Glance (home)                 [search]
                          apps ▸; Examples & testing (copy Home Assistant / Tasker, test card, clear)
     Trusted apps         list (Revoke), Add
   Launcher mode          Smartspacer steps; native API note
-  About & troubleshooting  Enhanced Glance: Version, Source code, Latest build; Updates ▸;
+  About & troubleshooting  Enhanced Glance: Version, Source code; Updates ▸;
                          Help: Run setup again; Troubleshooting: Share debug log, Developer options ▸
     Updates              Update channel (Stable / Nightly), Check for updates (Download and
-                         install with progress), What's new in this build, Check for updates daily
+                         install with progress), What's new, Latest release / Latest nightly build;
+                         Automatic: What's new after updates, Check daily, Allow notifications
     Developer options    Motion log; F1 live status, F1 replay speeds (Stop while running)
   Search                 every option, with its breadcrumb
 ```

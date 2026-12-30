@@ -76,6 +76,4 @@
     <string name="settings_about_version">Version</string>
     <string name="settings_about_source">Source code</string>
     <string name="settings_about_source_description">github.com/dawnofwar911/enhanced-glance</string>
-    <string name="settings_about_nightly">Latest build</string>
-    <string name="settings_about_nightly_description">The glance-nightly release</string>
 </resources>
