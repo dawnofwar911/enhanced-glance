@@ -32,7 +32,8 @@ import org.json.JSONObject
  */
 object GlanceBackup {
     const val FORMAT = "enhanced-glance-backup"
-    const val SCHEMA = 1
+    /** 2 added the optional password-encrypted "secrets" section; schema 1 files still import. */
+    const val SCHEMA = 2
     const val MIME = "application/json"
 
     enum class Kind(val tag: String) {
@@ -68,7 +69,8 @@ object GlanceBackup {
         return key !in NOT_SETTINGS && SECRET_WORDS.none { k.contains(it) }
     }
 
-    fun encode(values: Map<String, Any?>, exportedAt: Long, app: String): String {
+    /** [secrets] is a [SecretBox] envelope, or null to leave keys and sign-ins out. */
+    fun encode(values: Map<String, Any?>, exportedAt: Long, app: String, secrets: JSONObject? = null): String {
         val settings = JSONObject()
         values.toSortedMap().forEach { (key, value) ->
             if (!isBackedUp(key)) return@forEach
@@ -86,6 +88,7 @@ object GlanceBackup {
             .put("exportedAt", exportedAt)
             .put("app", app)
             .put("settings", settings)
+            .apply { if (secrets != null) put("secrets", secrets) }
             .toString(2)
     }
 
@@ -96,6 +99,8 @@ object GlanceBackup {
         val values: Map<String, Any>,
         /** Keys left out: unknown to this version, another type, or not restorable. */
         val skipped: List<String>,
+        /** The encrypted keys-and-sign-ins section, when the file has one. */
+        val secrets: JSONObject? = null,
     )
 
     class BackupException(val reason: Reason) : Exception(reason.name)
@@ -122,7 +127,7 @@ object GlanceBackup {
             val value = if (entry == null || kind == null || want == null || kind != want || !isBackedUp(key)) null else read(entry, kind)
             if (value == null) skipped += key else values[key] = value
         }
-        return Parsed(root.optLong("exportedAt", 0L), root.optString("app"), values, skipped)
+        return Parsed(root.optLong("exportedAt", 0L), root.optString("app"), values, skipped, root.optJSONObject("secrets"))
     }
 
     private fun read(entry: JSONObject, kind: Kind): Any? = runCatching {

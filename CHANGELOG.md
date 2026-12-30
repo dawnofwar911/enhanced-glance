@@ -19,8 +19,12 @@ On the `glance-nightly` build until tested; not in a stable release yet.
 
 - **Backup & restore** (About & troubleshooting › Backup & restore): export every setting, card
   choice, football team, F1 follow, countdown and energy supplier choice to a JSON file anywhere
-  the phone can save, and import one with a preview and a confirmation. API keys, tokens and
-  accounts are never in the file; re-enter them in Connections after restoring.
+  the phone can save, and import one with a preview and a confirmation. Keys and sign-ins are left
+  out unless you turn on **Include keys and sign-ins**: then the energy API key, Home Assistant
+  token, Google Home sign-in and Cards API key go in too, encrypted with a password you choose
+  (AES-256-GCM, key from PBKDF2-HMAC-SHA256), never in plain text. Importing such a file asks for
+  the password; a wrong one says so and you can still restore only the settings. Older backups
+  still import.
 
 - **Travel mode** (Cards › Calendar & travel › Travel mode): a card that appears only while
   you're in another country, with how far ahead or behind home is, the exchange rate from your
