@@ -464,6 +464,9 @@ What is still shared (wire values and the launcher contract, not logic) is in [C
   `GlanceHostKeyMigration` clears any stored launcher key, its name and switch, and the trust file
   once (cards store `prefs_version` 2). Posting: own key, trusted packages, `POST_GLANCE`; both
   action names stay. Binding (`READ_GLANCE`) is unchanged.
+- [x] **Settings entry point for launchers** (2026-12-30, `eg-settings-entry`): `SettingsActivity`
+  answers `ACTION_APPLICATION_PREFERENCES` (category `DEFAULT`), which Origami #42 (`cfcb107`) launches
+  package-scoped to open Enhanced Glance's settings. LAUNCHER_API.md section 6, CONTRACT.md.
 
 ## Ported from Origami (history)
 

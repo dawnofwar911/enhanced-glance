@@ -30,6 +30,7 @@ changed together with the code they cover.
 | Surface | Spec |
 | --- | --- |
 | Launcher API v1: discovery by meta-data, `READ_GLANCE`, AIDL codes 1-8, target / action / bold / button Bundles, stable button ids, `rank`, activity starts | [LAUNCHER_API.md](LAUNCHER_API.md) sections 1-10 |
+| Settings entry point: `Intent(ACTION_APPLICATION_PREFERENCES).setPackage("dev.dawnofwar911.enhancedglance")` opens the settings home (Origami #42, `cfcb107`) | [LAUNCHER_API.md](LAUNCHER_API.md) section 6 |
 
 The wire format only grows by additions (LAUNCHER_API.md section 7). `import_settings` (the
 one-time Origami hand-over) is removed (LAUNCHER_API.md section 12), and so are `set_host_key` and
