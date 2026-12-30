@@ -1,0 +1,352 @@
+/*
+ * Copyright (c) 2024, Lawnchair
+ * Copyright (c) 2026 dawnofwar911 (Origami / Enhanced Glance changes)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package dev.dawnofwar911.enhancedglance.update
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.util.Log
+import dev.dawnofwar911.enhancedglance.BuildConfig
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONObject
+
+/** Where the updater is in its check / download / install. */
+sealed interface UpdateState {
+    data object Idle : UpdateState
+    data object Checking : UpdateState
+    data class UpToDate(val latest: UpdateVersion.BuildId) : UpdateState
+    data class Available(
+        val latest: UpdateVersion.BuildId,
+        val assetName: String,
+        val url: String,
+        val size: Long,
+        val sha256: String?,
+    ) : UpdateState
+    data class Downloading(val latest: UpdateVersion.BuildId, val progress: Float) : UpdateState
+    /** Downloaded and verified; handed to the system installer (or waiting to be). */
+    data class ReadyToInstall(val latest: UpdateVersion.BuildId, val file: File) : UpdateState
+    data class Failed(val reason: String) : UpdateState
+}
+
+/**
+ * The in-app updater (Origami's NightlyBuildsRepository pattern): checks the rolling
+ * "glance-nightly" release of dawnofwar911/enhanced-glance through GitHub's public API (no token), downloads
+ * the APK, checks its SHA-256 against GitHub's asset digest and its signing certificate against
+ * this install's, then installs it with a PackageInstaller session (Android shows its own
+ * "update this app?" prompt). One instance per process ([get]) so Settings, the daily check and
+ * the notification share one state. Nothing throws out of here; failures end in [UpdateState.Failed]
+ * and a log line under [TAG].
+ */
+class AppUpdater private constructor(private val context: Context) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mutex = Mutex()
+    private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
+    val state: StateFlow<UpdateState> = _state.asStateFlow()
+
+    /** Install as soon as the download finishes (Download and install, or the notification). */
+    @Volatile private var installWhenReady = false
+
+    /** An install waiting for "Install unknown apps" to be allowed. */
+    @Volatile private var waitingForPermission: File? = null
+
+    val installed: UpdateVersion.BuildId
+        get() = UpdateVersion.installed(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)
+
+    fun check() {
+        scope.launch { runCheck() }
+    }
+
+    /** Checks once and returns the result; a download or install in progress is kept. */
+    suspend fun runCheck(): UpdateState = mutex.withLock {
+        val before = _state.value
+        if (before is UpdateState.Downloading || before is UpdateState.ReadyToInstall) return before
+        _state.value = UpdateState.Checking
+        val result = try {
+            val release = JSONObject(httpGetText(RELEASE_API))
+            val assets = release.optJSONArray("assets")
+            val byName = buildMap {
+                for (i in 0 until (assets?.length() ?: 0)) {
+                    val a = assets!!.optJSONObject(i) ?: continue
+                    put(a.optString("name"), a)
+                }
+            }
+            val name = UpdateVersion.pickAsset(byName.keys.toList())
+            val latest = name?.let(UpdateVersion::parseAsset)
+            if (name == null || latest == null) {
+                Log.w(TAG, "$TAG_NAME has no APK: ${byName.keys}")
+                UpdateState.Failed("no APK in the latest release")
+            } else {
+                val a = byName.getValue(name)
+                val newer = UpdateVersion.isNewer(latest, installed)
+                Log.i(TAG, "check: installed ${installed.label}, latest ${latest.label} -> ${if (newer) "update" else "up to date"}")
+                if (newer) {
+                    UpdateState.Available(
+                        latest = latest,
+                        assetName = name,
+                        url = a.optString("browser_download_url"),
+                        size = a.optLong("size"),
+                        sha256 = UpdateVersion.sha256FromDigest(a.optString("digest").takeIf { it.isNotEmpty() }),
+                    )
+                } else {
+                    UpdateState.UpToDate(latest)
+                }
+            }
+        } catch (e: IOException) {
+            Log.w(TAG, "check failed: ${e.javaClass.simpleName}: ${e.message}")
+            UpdateState.Failed("offline or GitHub unreachable")
+        } catch (e: Exception) {
+            Log.w(TAG, "check failed: ${e.javaClass.simpleName}: ${e.message}")
+            UpdateState.Failed(e.message ?: e.javaClass.simpleName)
+        }
+        _state.value = result
+        result
+    }
+
+    /** Settings' "Download and install", and the update notification: check if needed, download, install. */
+    fun downloadAndInstall() {
+        scope.launch {
+            when (val s = _state.value) {
+                is UpdateState.ReadyToInstall -> install(s.file)
+                is UpdateState.Downloading -> installWhenReady = true
+                else -> {
+                    val available = s as? UpdateState.Available ?: runCheck() as? UpdateState.Available
+                    if (available == null) {
+                        Log.i(TAG, "download+install: nothing newer")
+                        return@launch
+                    }
+                    installWhenReady = true
+                    download(available)
+                }
+            }
+        }
+    }
+
+    private suspend fun download(available: UpdateState.Available) {
+        _state.value = UpdateState.Downloading(available.latest, 0f)
+        val file = try {
+            downloadApk(available) { p -> _state.value = UpdateState.Downloading(available.latest, p) }
+        } catch (e: Exception) {
+            Log.w(TAG, "download failed: ${e.javaClass.simpleName}: ${e.message}")
+            installWhenReady = false
+            _state.value = UpdateState.Failed("download failed")
+            return
+        }
+        val problem = verify(file)
+        if (problem != null) {
+            Log.e(TAG, "refusing the download: $problem")
+            file.delete()
+            installWhenReady = false
+            _state.value = UpdateState.Failed(problem)
+            return
+        }
+        Log.i(TAG, "downloaded and verified ${available.assetName}")
+        _state.value = UpdateState.ReadyToInstall(available.latest, file)
+        if (installWhenReady) {
+            installWhenReady = false
+            install(file)
+        }
+    }
+
+    private fun downloadApk(available: UpdateState.Available, onProgress: (Float) -> Unit): File {
+        val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val file = File(dir, "update.apk")
+        val digest = MessageDigest.getInstance("SHA-256")
+        val conn = open(available.url)
+        try {
+            if (conn.responseCode !in 200..299) throw IOException("HTTP ${conn.responseCode}")
+            val total = conn.contentLengthLong.takeIf { it > 0 } ?: available.size
+            conn.inputStream.use { input ->
+                file.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    var done = 0L
+                    var lastReported = -1
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        digest.update(buf, 0, n)
+                        done += n
+                        if (total > 0) {
+                            val pct = (done * 100 / total).toInt()
+                            if (pct != lastReported) {
+                                lastReported = pct
+                                onProgress((done.toFloat() / total).coerceIn(0f, 1f))
+                            }
+                        }
+                    }
+                }
+            }
+        } finally {
+            conn.disconnect()
+        }
+        val hex = digest.digest().joinToString("") { "%02x".format(it) }
+        if (available.sha256 != null && !hex.equals(available.sha256, ignoreCase = true)) {
+            file.delete()
+            throw IOException("SHA-256 mismatch (expected ${available.sha256}, got $hex)")
+        }
+        return file
+    }
+
+    /**
+     * Null when [file] is an APK of this app signed by a certificate this install already has
+     * (PackageManager.hasSigningCertificate) or by the pinned release certificate; else why not.
+     */
+    private fun verify(file: File): String? {
+        val pm = context.packageManager
+        val info: PackageInfo = archiveInfo(pm, file) ?: return "not a readable APK"
+        if (info.packageName != context.packageName) return "APK is for ${info.packageName}"
+        val signing = info.signingInfo ?: return "APK is not signed"
+        val signers = signing.apkContentsSigners
+        if (signers.isNullOrEmpty()) return "APK is not signed"
+        val ok = signers.all { sig ->
+            val bytes = sig.toByteArray()
+            val sha = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+            sha == RELEASE_CERT_SHA256 ||
+                pm.hasSigningCertificate(context.packageName, bytes, PackageManager.CERT_INPUT_RAW_X509)
+        }
+        return if (ok) null else "signed with a different key"
+    }
+
+    @Suppress("DEPRECATION")
+    private fun archiveInfo(pm: PackageManager, file: File): PackageInfo? = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.getPackageArchiveInfo(
+                file.path,
+                PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()),
+            )
+        } else {
+            pm.getPackageArchiveInfo(file.path, PackageManager.GET_SIGNING_CERTIFICATES)
+        }
+    }.getOrNull()
+
+    /** Hands a verified APK to a PackageInstaller session; asks for "Install unknown apps" first if needed. */
+    fun install(file: File) {
+        try {
+            if (!file.exists()) {
+                _state.value = UpdateState.Idle
+                return
+            }
+            val pm = context.packageManager
+            if (!pm.canRequestPackageInstalls()) {
+                Log.i(TAG, "install: asking for Install unknown apps")
+                waitingForPermission = file
+                context.startActivity(
+                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+                return
+            }
+            waitingForPermission = null
+            val installer = pm.packageInstaller
+            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                setAppPackageName(context.packageName)
+                setSize(file.length())
+                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            }
+            val id = installer.createSession(params)
+            installer.openSession(id).use { session ->
+                session.openWrite("update.apk", 0, file.length()).use { out ->
+                    file.inputStream().use { it.copyTo(out) }
+                    session.fsync(out)
+                }
+                val status = Intent(context, UpdateInstallReceiver::class.java).setPackage(context.packageName)
+                val pending = PendingIntent.getBroadcast(
+                    context,
+                    id,
+                    status,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                )
+                Log.i(TAG, "install: committing session $id")
+                session.commit(pending.intentSender)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "install failed: ${e.javaClass.simpleName}: ${e.message}")
+            _state.value = UpdateState.Failed("install failed")
+        }
+    }
+
+    /** Settings came back to the front: finish an install that waited for the permission. */
+    fun onResumed() {
+        val file = waitingForPermission ?: return
+        if (context.packageManager.canRequestPackageInstalls()) scope.launch { install(file) }
+    }
+
+    /** From [UpdateInstallReceiver]: the installer failed or was cancelled; the download stays for a retry. */
+    fun onInstallFailed(message: String?) {
+        Log.w(TAG, "installer: ${message ?: "failed"}")
+        val s = _state.value
+        if (s !is UpdateState.ReadyToInstall) _state.value = UpdateState.Failed(message ?: "install failed")
+    }
+
+    private fun httpGetText(url: String): String {
+        val conn = open(url)
+        try {
+            conn.setRequestProperty("Accept", "application/vnd.github+json")
+            val code = conn.responseCode
+            if (code !in 200..299) throw IOException("HTTP $code")
+            return conn.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun open(url: String): HttpURLConnection =
+        (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000
+            readTimeout = 30_000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "EnhancedGlance/${BuildConfig.VERSION_NAME}")
+        }
+
+    companion object {
+        const val TAG = "GlanceUpdate"
+        const val OWNER = "dawnofwar911"
+        const val REPO = "enhanced-glance"
+        const val TAG_NAME = "glance-nightly"
+        const val RELEASE_API = "https://api.github.com/repos/$OWNER/$REPO/releases/tags/$TAG_NAME"
+        const val RELEASE_PAGE = "https://github.com/$OWNER/$REPO/releases/tag/$TAG_NAME"
+
+        /** SHA-256 of the release signing certificate (signing/README.md), accepted even before an install has rotated to it. */
+        const val RELEASE_CERT_SHA256 = "0848d53c242e5ff239a28b881acd2451c39067e4ca694bb87cfa41a282c016d7"
+
+        @Volatile private var instance: AppUpdater? = null
+
+        fun get(context: Context): AppUpdater = instance ?: synchronized(this) {
+            instance ?: AppUpdater(context.applicationContext).also { instance = it }
+        }
+    }
+}

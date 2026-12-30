@@ -790,6 +790,7 @@ internal fun AboutPage() {
                 subtitle = stringResource(R.string.settings_about_nightly_description),
             ) { openUrl(context, NIGHTLY_URL) }
         }
+        UpdatesGroup()
         PreferenceGroup(heading = stringResource(R.string.debug_heading)) {
             ClickablePreference(
                 label = stringResource(R.string.debug_report_share),
