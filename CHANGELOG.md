@@ -71,6 +71,15 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   recent log in one file, with keys, tokens, accounts, addresses and places left out.
 - Phone timers now come from any clock app (and other apps' alarm, stopwatch or timer
   notifications), not only Samsung, Google and AOSP Clock.
+- Now playing: **Devices to ignore** now hides a speaker everywhere, not only its Google Cast
+  card. The phone's own "Shared controls" card for a speaker (the remote-control session Android
+  and Google Play services post when something plays on it, e.g. "Relaxing Sounds — Kitchen
+  speaker" with Pause / Next) is left out too, as is a Home Assistant player with the same name.
+  Devices are matched by Cast id or entity id, else by name (ignoring case and punctuation), and
+  speakers seen only through shared controls can now be picked in the list.
+- Now playing never shows two cards for the same playback: cards for the same device, or the
+  same track, from the phone, Cast and Home Assistant become one, keeping the one with Play /
+  Pause buttons.
 
 ## 1.0.0 (30 December 2026)
 

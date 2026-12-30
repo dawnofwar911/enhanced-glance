@@ -170,11 +170,12 @@ object GlanceCast {
     private data class Settings(
         val include: Boolean,
         val cast: Boolean,
-        val ignored: Set<String>,
+        val ignored: NowPlayingIgnore.Rule,
         val allowed: Set<String>,
     ) {
+        /** By Cast id, or by name when the same speaker was ignored through Home Assistant or shared controls. */
         fun isIgnored(p: Player): Boolean =
-            p.id in ignored || (GlanceHomeAssistant.isYoto(p.id, p.deviceName) && p.id !in allowed)
+            ignored.ignores(p.id, p.deviceName) || (GlanceHomeAssistant.isYoto(p.id, p.deviceName) && p.id !in allowed)
     }
 
     // --- the live cards ---
@@ -194,7 +195,7 @@ object GlanceCast {
         return combine(
             prefs.flow(GlancePrefs.houseNowPlaying),
             prefs.flow(GlancePrefs.houseCast),
-            prefs.flow(GlancePrefs.houseIgnored),
+            combine(prefs.flow(GlancePrefs.houseIgnored), prefs.flow(GlancePrefs.houseIgnoredNames)) { ids, names -> NowPlayingIgnore.Rule(ids, names) },
             prefs.flow(GlancePrefs.houseAllowed),
         ) { include, cast, ignored, allowed -> Settings(include, cast, ignored, allowed) }
             .distinctUntilChanged()

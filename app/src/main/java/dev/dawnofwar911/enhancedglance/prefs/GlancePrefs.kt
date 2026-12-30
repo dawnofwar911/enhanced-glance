@@ -106,6 +106,9 @@ class GlancePrefs private constructor(context: Context) {
         val houseHomeAssistant = Pref(booleanPreferencesKey("smartspace_house_source_home_assistant"), true)
         val houseIgnored = Pref(stringSetPreferencesKey("smartspace_house_ignored"), emptySet())
         val houseAllowed = Pref(stringSetPreferencesKey("smartspace_house_allowed"), emptySet())
+
+        /** The display names of the ignored devices, so they're hidden from every source (NowPlayingIgnore). */
+        val houseIgnoredNames = Pref(stringSetPreferencesKey("smartspace_house_ignored_names"), emptySet())
         val phoneTimers = Pref(booleanPreferencesKey("enable_smartspace_phone_timers"), true)
         val googleHomeTimers = Pref(booleanPreferencesKey("enable_smartspace_google_home_timers"), false)
         val walletPasses = Pref(booleanPreferencesKey("enable_smartspace_wallet_passes"), true)
@@ -275,6 +278,7 @@ class GlancePrefs private constructor(context: Context) {
                 houseHomeAssistant,
                 houseIgnored,
                 houseAllowed,
+                houseIgnoredNames,
                 phoneTimers,
                 googleHomeTimers,
                 walletPasses,
