@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessTime
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Alarm
@@ -779,6 +780,12 @@ internal fun AboutPage() {
                 subtitle = BuildConfig.VERSION_NAME,
                 onClick = null,
             )
+            val runSetup = LocalRunSetup.current
+            ClickablePreference(
+                label = stringResource(R.string.setup_run_again),
+                icon = Icons.Rounded.RestartAlt,
+                subtitle = stringResource(R.string.setup_run_again_description),
+            ) { runSetup() }
             ClickablePreference(
                 label = stringResource(R.string.settings_about_source),
                 icon = Icons.Rounded.Code,

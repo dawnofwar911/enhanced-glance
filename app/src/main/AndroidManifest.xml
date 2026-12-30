@@ -18,6 +18,9 @@
     <!-- The live-match / live-session notifications show in the drawer if the user allows it
          (a foreground service runs either way). F1 alerts ask for it when one is turned on. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- First-run setup: "Unrestricted battery" asks Android directly (the user confirms in a system
+         dialog), so the widget's alarms and jobs aren't deferred. Sideloaded only. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Earbuds battery (Origami's HeadphoneBatteryProvider): off until turned on, then asked for -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Birthdays (Origami's BirthdayProvider): off until turned on -->
@@ -45,6 +48,11 @@
     <!-- Launcher mode through Smartspacer: settings checks whether it is installed. -->
     <queries>
         <package android:name="com.kieronquinn.app.smartspacer" />
+        <!-- Setup and health check: the default home app, and whether it uses the launcher API -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
         <!-- App names on Now Playing cards, and the apps a card opens (Google Home, Home Assistant) -->
         <intent>
             <action android:name="android.intent.action.MAIN" />

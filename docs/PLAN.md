@@ -472,6 +472,11 @@ What is still shared (wire values and the launcher contract, not logic) is in [C
   answers `ACTION_APPLICATION_PREFERENCES` (category `DEFAULT`), which Origami #42 (`cfcb107`) launches
   package-scoped to open Enhanced Glance's settings. LAUNCHER_API.md section 6, CONTRACT.md.
 
+- [x] **First-run setup, health check, What's new** (2026-12-30, `setup-health-whatsnew`): swipeable
+  setup (welcome, permissions with live state, cards, follow-ups, widget / launcher connection) for
+  fresh installs, "Run setup again" in About; the status card became a health check with one-tap
+  fixes; release notes bundled by CI and shown once after an update. docs/SETTINGS.md.
+
 ## Ported from Origami (history)
 
 Ported from fold-launcher `16-dev` a8d8a44 (Wallet classifier from `fold/glance-wallet-promo`

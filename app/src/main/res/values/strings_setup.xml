@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- First-run setup, the health check and What's new (docs/SETTINGS.md) -->
+<resources>
+    <!-- Setup: shared -->
+    <string name="setup_skip">Skip</string>
+    <string name="setup_next">Next</string>
+    <string name="setup_back">Back</string>
+    <string name="setup_done">Done</string>
+    <string name="setup_page">Step %1$d of %2$d</string>
+    <string name="setup_allowed">Allowed</string>
+    <string name="setup_run_again">Run setup again</string>
+    <string name="setup_run_again_description">Permissions, cards and the widget, step by step</string>
+
+    <!-- Setup: welcome -->
+    <string name="setup_welcome_title">Welcome to Enhanced Glance</string>
+    <string name="setup_welcome_body">At a Glance on any home screen: what\'s next, right when you need it. This takes about a minute, and you can change everything later in the settings.</string>
+    <string name="setup_welcome_cards">Cards that know what\'s next</string>
+    <string name="setup_welcome_cards_description">Your next event and when to leave, timers, rain soon, scores, parcels and more</string>
+    <string name="setup_welcome_widget">Works in any launcher</string>
+    <string name="setup_welcome_widget_description">A resizable widget, one row or the bold two-row style</string>
+    <string name="setup_welcome_free">Free and open source</string>
+    <string name="setup_welcome_free_description">No account, no ads, no paid services</string>
+
+    <!-- Setup: permissions -->
+    <string name="setup_permissions_title">Permissions</string>
+    <string name="setup_permissions_body">Each one unlocks some cards. Allow what you want; the cards that need something you skip just stay hidden.</string>
+    <string name="setup_permission_notifications">Notification access</string>
+    <string name="setup_permission_notifications_why">Timers, now playing, boarding passes and parcels are read from your notifications. Nothing leaves your phone.</string>
+    <string name="setup_permission_calendar_why">Counts down to your next event and works out when to leave</string>
+    <string name="setup_permission_location_why">Approximate location, for the weather and rain soon</string>
+    <string name="setup_permission_background_why">Lets the weather and rain follow you while the app is closed</string>
+    <string name="setup_permission_exact_alarms">Alarms and reminders</string>
+    <string name="setup_permission_exact_alarms_why">Starts live scores and countdowns right on time</string>
+    <string name="setup_permission_post_notifications">Notifications</string>
+    <string name="setup_permission_post_notifications_why">Live match and race updates, alerts and update notices</string>
+    <string name="setup_permission_battery">Unrestricted battery</string>
+    <string name="setup_permission_battery_why">Keeps the widget up to date when Android saves battery. It uses very little: no service runs in the background.</string>
+
+    <!-- Setup: cards -->
+    <string name="setup_cards_title">Choose your cards</string>
+    <string name="setup_cards_body">The widget shows the most useful card first. Turn off what you don\'t want; the same switches are in Settings › Cards &amp; sources.</string>
+    <string name="setup_cards_other">More</string>
+
+    <!-- Setup: follow-ups -->
+    <string name="setup_follow_title">Your teams</string>
+    <string name="setup_follow_body">Pick who you follow, so their matches and races come first.</string>
+    <string name="setup_follow_football">Football teams</string>
+    <string name="setup_follow_football_none">None yet: tap to pick your teams</string>
+    <string name="setup_follow_pick">Pick</string>
+
+    <!-- Setup: widget -->
+    <string name="setup_widget_title">Add the widget</string>
+    <string name="setup_widget_body">Put Enhanced Glance on your home screen. Make it two rows tall for the bold style.</string>
+    <string name="setup_widget_add">Add to home screen</string>
+    <string name="setup_widget_add_description">Your home app asks where to put it</string>
+    <string name="setup_widget_placed">On your home screen</string>
+    <plurals name="setup_widget_placed_description">
+        <item quantity="one">%d widget placed</item>
+        <item quantity="other">%d widgets placed</item>
+    </plurals>
+    <string name="setup_widget_manual">Or add it yourself</string>
+    <string name="setup_widget_manual_steps">Touch and hold an empty part of your home screen, tap Widgets, find Enhanced Glance and drag it onto the home screen. Then touch and hold it to resize it.</string>
+    <string name="setup_widget_manual_steps_oneui">On One UI: touch and hold an empty part of the home screen, tap Widgets, search for Enhanced Glance, tap it and tap Add. Touch and hold the widget and drag its edges to make it two rows tall.</string>
+    <string name="setup_launcher_heading">Your home app</string>
+    <string name="setup_launcher_supported">%1$s can show Enhanced Glance itself</string>
+    <string name="setup_launcher_supported_description">Instead of the widget, it draws the cards in its own At a Glance, with live paging and animations</string>
+    <string name="setup_launcher_connected">Connected to %1$s</string>
+    <string name="setup_launcher_connected_description">It can read your cards</string>
+    <string name="setup_launcher_connect">Connect</string>
+    <string name="setup_launcher_connect_description">Open %1$s\'s settings and choose Enhanced Glance for At a Glance, then allow it to read your cards</string>
+
+    <!-- Health check (status card) -->
+    <string name="health_listener_title">Notification listener stopped</string>
+    <string name="health_listener_description">Android disconnected it, so timers and now playing can\'t update. Tap to reconnect.</string>
+    <string name="health_fix">Fix</string>
+    <string name="health_reconnect">Reconnect</string>
+    <string name="health_post_notifications_description">F1 alerts are on, but Android won\'t show notifications</string>
+    <string name="health_exact_alarms_description">Live scores and races can only start on time with this</string>
+    <string name="health_battery_title">Battery is restricted</string>
+    <string name="health_battery_description">Android stops the widget updating in the background. Set the app\'s battery use to Unrestricted or Optimised.</string>
+    <string name="health_football_title">Pick your football teams</string>
+    <string name="health_football_description">Football is on but no team is picked</string>
+    <string name="health_google_home_title">Sign in to Google Home</string>
+    <string name="health_google_home_description">Google Home speaker timers are on, but you\'re signed out</string>
+    <string name="health_octopus_title">Add your Octopus Energy API key</string>
+    <string name="health_octopus_description">Octopus Energy is on, but the card needs your key</string>
+    <string name="health_launcher_shows">Shown by your home app</string>
+    <string name="health_launcher_shows_description">Your home app shows the cards in its own At a Glance</string>
+    <string name="health_open">Open</string>
+
+    <!-- What's new -->
+    <string name="whats_new_title">What\'s new</string>
+    <string name="whats_new_build">Build %1$s</string>
+    <string name="whats_new_row">What\'s new in this build</string>
+    <string name="whats_new_row_description">The changes in build %1$s</string>
+    <string name="whats_new_none">No notes for this build</string>
+    <string name="whats_new_all">All changes on GitHub</string>
+</resources>
