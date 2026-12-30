@@ -18,6 +18,7 @@
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
 import android.Manifest
+import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -156,7 +157,7 @@ class FlightProvider(context: Context) :
 
     /** "18:40" in the airport's zone when the calendar knows it, else the phone's. */
     private fun timeIn(time: Long, zone: String?): String {
-        val format = DateFormat.getTimeFormat(context)
+        val format = GlanceUnits.timeFormat(context)
         zone?.let { TimeZone.getTimeZone(it) }?.let { format.timeZone = it }
         return format.format(Date(time))
     }

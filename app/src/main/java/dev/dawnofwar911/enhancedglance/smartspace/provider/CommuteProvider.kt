@@ -17,6 +17,7 @@
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
 import android.Manifest
+import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import android.content.Context
 import android.graphics.drawable.Icon
 import android.location.Location
@@ -119,9 +120,9 @@ class CommuteProvider(context: Context) :
 
     private suspend fun toTarget(plan: GlanceLeaveBy.Plan, env: Env, now: Long): SmartspaceTarget {
         val leaveBy = SmartspaceProvider.get(context).source<LeaveByProvider>()
-        val time = DateFormat.getTimeFormat(context).format(Date(plan.leaveAt))
+        val time = GlanceUnits.timeFormat(context).format(Date(plan.leaveAt))
         val title = when {
-            plan.vague -> context.getString(R.string.smartspace_leave_by_vague_title, plan.title, DateFormat.getTimeFormat(context).format(Date(plan.begin)))
+            plan.vague -> context.getString(R.string.smartspace_leave_by_vague_title, plan.title, GlanceUnits.timeFormat(context).format(Date(plan.begin)))
             GlanceLeaveBy.leaveNow(plan, now) -> context.getString(R.string.smartspace_leave_now, plan.title)
             plan.approximate -> context.getString(R.string.smartspace_leave_by_time_approx, time, plan.title)
             else -> context.getString(R.string.smartspace_leave_by_time, time, plan.title)
@@ -134,7 +135,7 @@ class CommuteProvider(context: Context) :
         }
         val sunrise = sunrise(env, now)
         val subtitle = if (!plan.vague && GlanceCommute.beforeSunrise(plan.leaveAt, sunrise)) {
-            "$route · ${context.getString(R.string.commute_sunrise, DateFormat.getTimeFormat(context).format(Date(sunrise!!)))}"
+            "$route · ${context.getString(R.string.commute_sunrise, GlanceUnits.timeFormat(context).format(Date(sunrise!!)))}"
         } else {
             route
         }
@@ -185,7 +186,7 @@ class CommuteProvider(context: Context) :
             driveMinutes = 35,
             leaveAt = leaveAt,
         )
-        val time = DateFormat.getTimeFormat(context).format(Date(plan.leaveAt))
+        val time = GlanceUnits.timeFormat(context).format(Date(plan.leaveAt))
         return listOf(
             SmartspaceTarget(
                 id = "commute-sample",

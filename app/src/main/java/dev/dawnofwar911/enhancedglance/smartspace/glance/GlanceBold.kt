@@ -239,7 +239,7 @@ object GlanceBold {
         if (timerLengths.size > MAX_TIMERS) timerLengths.keys.firstOrNull { it != timer.key }?.let { timerLengths.remove(it) }
         val stateText = when (state) {
             is GlanceTimers.State.Running -> ends?.let {
-                context.getString(R.string.glance_bold_until, android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(it)))
+                context.getString(R.string.glance_bold_until, dev.dawnofwar911.enhancedglance.units.GlanceUnits.timeFormat(context).format(java.util.Date(it)))
             }
             is GlanceTimers.State.Paused -> context.getString(R.string.glance_bold_paused)
             GlanceTimers.State.Ringing -> null

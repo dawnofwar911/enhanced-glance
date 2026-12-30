@@ -18,6 +18,7 @@
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
+import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 import android.Manifest
@@ -326,7 +327,7 @@ class LeaveByProvider(context: Context) :
 
     private fun toTarget(plan: GlanceLeaveBy.Plan, now: Long): SmartspaceTarget {
         if (plan.vague) return vagueTarget(plan, now)
-        val time = DateFormat.getTimeFormat(context).format(Date(plan.leaveAt))
+        val time = GlanceUnits.timeFormat(context).format(Date(plan.leaveAt))
         val title = when {
             GlanceLeaveBy.leaveNow(plan, now) -> context.getString(R.string.smartspace_leave_now, plan.title)
             plan.approximate -> context.getString(R.string.smartspace_leave_by_time_approx, time, plan.title)
@@ -364,7 +365,7 @@ class LeaveByProvider(context: Context) :
         headerAction = SmartspaceAction(
             id = "leaveByAction-${plan.key}",
             icon = icon,
-            title = context.getString(R.string.smartspace_leave_by_vague_title, plan.title, DateFormat.getTimeFormat(context).format(Date(plan.begin))),
+            title = context.getString(R.string.smartspace_leave_by_vague_title, plan.title, GlanceUnits.timeFormat(context).format(Date(plan.begin))),
             subtitle = context.getString(R.string.smartspace_leave_by_vague_subtitle, plan.place),
             intent = navigationIntent(plan.location),
         ),

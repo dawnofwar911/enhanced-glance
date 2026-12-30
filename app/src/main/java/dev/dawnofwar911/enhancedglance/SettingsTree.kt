@@ -53,6 +53,7 @@ internal object SettingsRoutes {
 
     const val APPEARANCE = "appearance"
     const val DATE_TIME = "appearance/date_time"
+    const val UNITS = "appearance/units"
 
     const val CONNECTIONS = "connections"
     const val HOME_ASSISTANT = "connections/home_assistant"
@@ -77,7 +78,7 @@ internal object SettingsRoutes {
         CARDS, CALENDAR, LEAVE_BY, COMMUTE, COUNTDOWNS, WEATHER, WARNINGS, UV, POLLEN, TIMERS, GOOGLE_HOME_TIMERS, NEXT_ALARM,
         SPORT, F1, F1_SESSIONS, F1_LIVE, F1_ALERTS, FOOTBALL, FOOTBALL_ADD, NOW_PLAYING, ENERGY, ENERGY_PRICES,
         DEVICES, EARBUDS,
-        APPEARANCE, DATE_TIME,
+        APPEARANCE, DATE_TIME, UNITS,
         CONNECTIONS, HOME_ASSISTANT, GOOGLE_HOME, ENERGY_ACCOUNT,
         API, API_TRUSTED,
         LAUNCHER,
@@ -242,7 +243,9 @@ internal object SettingsSearch {
             o("show_date", DATE_TIME, "smartspace_show_date", keywords = "header"),
             o("calendar_system", DATE_TIME, "smartspace_calendar", keywords = "gregorian persian lunar"),
             o("show_time", DATE_TIME, "smartspace_show_time", keywords = "clock header"),
-            o("time_format", DATE_TIME, "smartspace_time_format", keywords = "12 24 hour"),
+            o("time_format", UNITS, "smartspace_time_format", keywords = "12 24 hour clock am pm units formats"),
+            o("units_temperature", UNITS, "units_temperature", keywords = "celsius fahrenheit degrees units weather"),
+            o("units_distance", UNITS, "units_distance", keywords = "kilometres kilometers miles km mi units"),
             // Connections
             o("ha_url", HOME_ASSISTANT, keywords = "home assistant server address"),
             o("ha_token", HOME_ASSISTANT, keywords = "home assistant long-lived access token"),

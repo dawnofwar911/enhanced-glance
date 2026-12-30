@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: Appearance › Units & formats -->
+<resources>
+    <string name="units_group">Formats</string>
+    <string name="units_title">Units &amp; formats</string>
+    <string name="units_description">How every card shows temperatures, distances and times. Follow phone uses your phone\'s regional settings.</string>
+    <string name="units_temperature">Temperature</string>
+    <string name="units_distance">Distance</string>
+    <!-- "Follow phone (°C now)" -->
+    <string name="units_follow_phone_now">Follow phone (%1$s now)</string>
+    <string name="units_celsius">Celsius (°C)</string>
+    <string name="units_fahrenheit">Fahrenheit (°F)</string>
+    <string name="units_km">Kilometres (km)</string>
+    <string name="units_miles">Miles (mi)</string>
+    <string name="units_distance_km_short">km</string>
+    <string name="units_distance_mi_short">mi</string>
+    <string name="units_clock_12_short">12-hour</string>
+    <string name="units_clock_24_short">24-hour</string>
+    <string name="units_distance_note">Used wherever a card shows a distance.</string>
+    <string name="units_clock_note">Every time on the cards and the clock in the header.</string>
+    <string name="units_time_format_moved">Set in Appearance › Units &amp; formats, for every card</string>
+</resources>

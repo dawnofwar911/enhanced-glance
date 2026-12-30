@@ -589,7 +589,8 @@ private fun SettingsPageFor(route: String, nav: SettingsNav) {
         SettingsRoutes.DEVICES -> DevicesPage(onOpen = open)
         SettingsRoutes.EARBUDS -> EarbudsPage()
         SettingsRoutes.APPEARANCE -> TopLevel { AppearancePage(onOpen = open) }
-        SettingsRoutes.DATE_TIME -> DateTimePage()
+        SettingsRoutes.DATE_TIME -> DateTimePage(onOpen = open)
+        SettingsRoutes.UNITS -> UnitsPage()
         SettingsRoutes.CONNECTIONS -> TopLevel { ConnectionsPage(onOpen = open) }
         SettingsRoutes.HOME_ASSISTANT -> HomeAssistantPage()
         SettingsRoutes.GOOGLE_HOME -> GoogleHomePage()

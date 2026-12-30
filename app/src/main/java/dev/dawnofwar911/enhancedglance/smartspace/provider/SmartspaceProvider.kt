@@ -23,6 +23,7 @@ import android.util.Log
 import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.SettingsActivity
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
+import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCardCache
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlancePreview
@@ -104,6 +105,7 @@ class SmartspaceProvider private constructor(private val context: Context) {
 
     suspend fun collect(network: Boolean, liveNetwork: Boolean = false): Result = withContext(Dispatchers.Default) {
         val prefs = GlancePrefs.get(context).snapshot()
+        GlanceUnits.update(prefs)
         val now = System.currentTimeMillis()
         // Fold: "Preview cards" swaps every source's sample() in for the real cards.
         GlancePreview.endsAt(prefs, now)?.let { endsAt ->
