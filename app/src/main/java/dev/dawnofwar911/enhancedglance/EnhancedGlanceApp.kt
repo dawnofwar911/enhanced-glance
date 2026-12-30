@@ -24,6 +24,12 @@ import android.content.Intent
 import android.content.IntentFilter
 import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
+import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
+import dev.dawnofwar911.enhancedglance.units.GlanceUnits
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * While the process is alive (a job, a redraw, the settings screen), redraw on the
@@ -51,5 +57,9 @@ class EnhancedGlanceApp : Application() {
         runCatching { SmartspaceProvider.get(this).startLive() }
         // The daily update check (Settings › About › Updates), on unless turned off.
         UpdateCheckJob.sync(this)
+        // Units & formats follow the stored settings while the process lives (renders also update them).
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            runCatching { GlancePrefs.get(this@EnhancedGlanceApp).data.collect { GlanceUnits.update(it) } }
+        }
     }
 }

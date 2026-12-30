@@ -17,6 +17,7 @@
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
 import android.content.ComponentName
+import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
@@ -52,7 +53,7 @@ class WeatherProvider(context: Context) :
 
     override suspend fun snapshot(env: Env): Snapshot {
         val location = GlanceLocation.last(context, env.prefs) ?: return Snapshot(disabledTargets)
-        val fahrenheit = GlanceWeather.usesFahrenheit()
+        val fahrenheit = GlanceUnits.fahrenheit()
         val url = GlanceWeather.url(location.first, location.second, fahrenheit)
         val current = try {
             GlanceWeather.parse(GlanceNet.get(context, url, GlanceWeather.MAX_AGE_MS, network = env.network), fahrenheit)

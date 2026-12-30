@@ -18,6 +18,7 @@
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
 import android.content.Context
+import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.location.Geocoder
@@ -506,7 +507,7 @@ class EnergyCardProvider(context: Context) :
     private fun progress(from: Long, to: Long, now: Long): Float =
         ((now - from).toFloat() / (to - from).coerceAtLeast(1L)).coerceIn(0f, 1f)
 
-    private fun time(t: Long) = DateFormat.getTimeFormat(context).format(Date(t))
+    private fun time(t: Long) = GlanceUnits.timeFormat(context).format(Date(t))
 
     /** "13:00" today, else "Thu 02:00". */
     private fun dayTime(t: Long): String = if (DateUtils.isToday(t)) time(t) else "${DateFormat.format("EEE", t)} ${time(t)}"

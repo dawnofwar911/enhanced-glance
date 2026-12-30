@@ -129,6 +129,7 @@ internal fun routeTitleRes(route: String): Int? = when (route) {
     SettingsRoutes.EARBUDS -> R.string.smartspace_headphone_battery
     SettingsRoutes.APPEARANCE -> R.string.settings_appearance
     SettingsRoutes.DATE_TIME -> R.string.settings_date_time
+    SettingsRoutes.UNITS -> R.string.units_title
     SettingsRoutes.CONNECTIONS -> R.string.settings_connections
     SettingsRoutes.HOME_ASSISTANT -> R.string.glance_ha_heading
     SettingsRoutes.GOOGLE_HOME -> R.string.settings_connections_google_home
@@ -233,6 +234,8 @@ internal fun searchTitleRes(id: String): Int? = when (id) {
     "calendar_system" -> R.string.smartspace_calendar
     "show_time" -> R.string.smartspace_time
     "time_format" -> R.string.smartspace_time_format
+    "units_temperature" -> R.string.units_temperature
+    "units_distance" -> R.string.units_distance
     "ha_url" -> R.string.glance_ha_url
     "ha_token" -> R.string.glance_ha_token
     "ha_status" -> R.string.glance_ha_status

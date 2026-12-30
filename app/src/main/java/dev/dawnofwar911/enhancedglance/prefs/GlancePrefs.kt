@@ -148,7 +148,12 @@ class GlancePrefs private constructor(context: Context) {
         val hasOpenedSettings = Pref(booleanPreferencesKey("pref_hasOpenedSettings"), false)
         val showDate = Pref(booleanPreferencesKey("smartspace_show_date"), true)
         val showTime = Pref(booleanPreferencesKey("smartspace_show_time"), false)
+        // Origami's header time format; since Units & formats (units/) the 12 / 24-hour clock of
+        // every card: "system" (follow the phone), "12_hour_format", "24_hour_format"
         val timeFormat = Pref(stringPreferencesKey("smartspace_time_format"), "system")
+        // Enhanced Glance only: units, "system" = follow the phone (UnitChoices)
+        val unitsTemperature = Pref(stringPreferencesKey("units_temperature"), "system")
+        val unitsDistance = Pref(stringPreferencesKey("units_distance"), "system")
         val calendar = Pref(stringPreferencesKey("smartspace_calendar"), "gregorian")
 
         // Origami's opt-in plate behind the 2-row Glance (PreferenceManager.glanceBoldPlate)

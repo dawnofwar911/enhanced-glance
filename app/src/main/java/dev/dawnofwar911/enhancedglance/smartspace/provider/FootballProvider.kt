@@ -18,6 +18,7 @@
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
 import android.app.PendingIntent
+import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
@@ -400,7 +401,7 @@ class FootballProvider(context: Context) :
 
     /** "17:30" today, "Tue 19:30" otherwise. */
     private fun kickOffText(kickOff: Long, now: Long): String {
-        val time = DateFormat.getTimeFormat(context).format(Date(kickOff))
+        val time = GlanceUnits.timeFormat(context).format(Date(kickOff))
         return if (DateUtils.isToday(kickOff) || kickOff <= now) time else "${DateFormat.format("EEE", kickOff)} $time"
     }
 

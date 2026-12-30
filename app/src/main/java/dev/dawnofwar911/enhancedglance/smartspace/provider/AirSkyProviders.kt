@@ -17,6 +17,7 @@
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
 import android.Manifest
+import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
@@ -84,7 +85,7 @@ abstract class AirSkySource(context: Context, name: Int, pref: GlancePrefs.Pref<
     override fun requiresSetup(): Boolean = !GlanceLocation.hasPermission(context)
     override val setupPermission: String = Manifest.permission.ACCESS_COARSE_LOCATION
 
-    protected fun time(t: Long): String = DateFormat.getTimeFormat(context).format(Date(t))
+    protected fun time(t: Long): String = GlanceUnits.timeFormat(context).format(Date(t))
 
     protected fun target(id: String, icon: Int, title: String, subtitle: String?, score: Float, intent: Intent, bold: GlanceBold.Info?, type: SmartspaceTarget.FeatureType = SmartspaceTarget.FeatureType.FEATURE_WEATHER_ALERT) =
         SmartspaceTarget(
