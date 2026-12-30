@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: your own countdowns (Cards › Calendar &amp; travel › Countdowns) -->
+<resources>
+    <string name="smartspace_countdowns">Countdowns</string>
+    <!-- Cards. %1$s is the countdown's name, with its emoji first when it has one -->
+    <plurals name="countdown_days_to">
+        <item quantity="one">%1$d day to %2$s</item>
+        <item quantity="other">%1$d days to %2$s</item>
+    </plurals>
+    <string name="countdown_tomorrow">Tomorrow: %1$s</string>
+    <string name="countdown_today">%1$s is today</string>
+    <plurals name="countdown_bold_days">
+        <item quantity="one">%1$d day to go</item>
+        <item quantity="other">%1$d days to go</item>
+    </plurals>
+    <string name="countdown_bold_tomorrow">Tomorrow</string>
+    <string name="countdown_bold_today">Today</string>
+    <string name="countdown_sample_name">Holiday</string>
+
+    <!-- Settings -->
+    <string name="countdown_switch">Use Countdowns</string>
+    <string name="countdown_description">Count down to your own dates: holidays, anniversaries, the next big day. Birthdays from your contacts are their own card.</string>
+    <string name="countdown_list_heading">Your countdowns</string>
+    <string name="countdown_add">Add a countdown</string>
+    <string name="countdown_add_description">A name, a date, every year or once, and an emoji if you like</string>
+    <string name="countdown_edit">Edit countdown</string>
+    <string name="countdown_name">Name</string>
+    <string name="countdown_date_value">Date: %1$s</string>
+    <string name="countdown_repeat_yearly">Every year</string>
+    <string name="countdown_emoji">Emoji (optional)</string>
+    <string name="countdown_delete">Delete this countdown</string>
+    <string name="countdown_save">Save</string>
+    <string name="countdown_yearly">every year</string>
+    <string name="countdown_passed">passed</string>
+    <string name="countdown_in_today">today</string>
+    <string name="countdown_in_tomorrow">tomorrow</string>
+    <plurals name="countdown_in_days">
+        <item quantity="one">in %1$d day</item>
+        <item quantity="other">in %1$d days</item>
+    </plurals>
+    <string name="countdown_lead">Show from</string>
+    <string name="countdown_lead_note">A countdown\'s card shows from this many days before its date, the soonest three at a time.</string>
+    <plurals name="countdown_lead_days">
+        <item quantity="one">%1$d day before</item>
+        <item quantity="other">%1$d days before</item>
+    </plurals>
+    <string name="countdown_summary_none">None yet</string>
+    <plurals name="countdown_summary_count">
+        <item quantity="one">%1$d countdown</item>
+        <item quantity="other">%1$d countdowns</item>
+    </plurals>
+    <string name="countdown_summary_next">next: %1$s %2$s</string>
+</resources>
