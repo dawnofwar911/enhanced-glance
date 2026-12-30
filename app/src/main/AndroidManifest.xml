@@ -48,6 +48,8 @@
     <!-- Launcher mode through Smartspacer: settings checks whether it is installed. -->
     <queries>
         <package android:name="com.kieronquinn.app.smartspacer" />
+        <!-- "Use launcher's colours": Origami's published colour scheme (origami-core LauncherColors) -->
+        <provider android:authorities="dev.dawnofwar911.foldlauncher.colors" />
         <!-- Setup and health check: the default home app, and whether it uses the launcher API -->
         <intent>
             <action android:name="android.intent.action.MAIN" />

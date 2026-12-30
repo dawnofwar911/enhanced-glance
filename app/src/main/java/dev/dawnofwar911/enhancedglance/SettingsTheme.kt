@@ -27,6 +27,13 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.platform.LocalContext
+import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
+import kotlinx.coroutines.runBlocking
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -40,7 +47,9 @@ import androidx.compose.ui.unit.sp
  * The settings' look, Origami's (lawnchair/ui/theme: Theme.kt, Shape.kt, Type.kt and
  * GoogleSansFlex.kt): Material 3 Expressive with the expressive motion scheme, the wallpaper's
  * dynamic colours, Origami's corner radii and Google Sans Flex (variable, SIL OFL 1.1) at each
- * role's optical size. Colours: Origami's own scheme (SystemColorScheme.kt), not androidx's.
+ * role's optical size. Colours: System by default (the system palettes mapped like Origami,
+ * SystemColorScheme.kt, not androidx's), or Origami's published scheme when "Use launcher's colours"
+ * is on and Origami is home (LauncherColorScheme.kt).
  */
 
 /** Origami's Shapes (lawnchair/ui/theme/Shape.kt). */
@@ -92,7 +101,7 @@ private val SettingsTypography = Typography(
 /** Origami's theme for the settings: Origami's system-palette colours, expressive motion, its shapes and type. */
 @Composable
 internal fun SettingsTheme(content: @Composable () -> Unit) {
-    val scheme = rememberSystemColorScheme(isSystemInDarkTheme())
+    val scheme = rememberGlanceColorScheme(isSystemInDarkTheme())
     MaterialExpressiveTheme(
         colorScheme = scheme,
         typography = SettingsTypography,
@@ -101,3 +110,18 @@ internal fun SettingsTheme(content: @Composable () -> Unit) {
         content = content,
     )
 }
+
+/** The stored colour setting (GlancePrefs.colourSource), read before the first frame. */
+@Composable
+internal fun rememberColourPref(): String {
+    val context = LocalContext.current
+    val prefs = remember { GlancePrefs.get(context) }
+    val initial = remember { runBlocking { prefs.get(GlancePrefs.colourSource) } }
+    val value by remember { prefs.flow(GlancePrefs.colourSource) }.collectAsState(initial = initial)
+    return value
+}
+
+/** The app's colours: System, or the launcher's when chosen and Origami is home. */
+@Composable
+internal fun rememberGlanceColorScheme(dark: Boolean): ColorScheme =
+    rememberAppColorScheme(dark, rememberColourPref())

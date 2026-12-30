@@ -32,6 +32,7 @@ import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 class EnhancedGlanceApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        LauncherColorsReader.install(this)
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)

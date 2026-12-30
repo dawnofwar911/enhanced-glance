@@ -170,6 +170,11 @@ class GlancePrefs private constructor(context: Context) {
         // Enhanced Glance only: "auto" (from the wallpaper), "light" or "dark" text
         val textColor = Pref(stringPreferencesKey("glance_text_color"), "auto")
 
+        // Enhanced Glance only: the settings' colours, "system" (the default: the system palettes)
+        // or "launcher" (Origami's published scheme, only while Origami is the default home app;
+        // kept when it isn't, so it comes back with Origami). See LauncherColorsPayload.kt.
+        val colourSource = Pref(stringPreferencesKey("glance_colour_source"), "system")
+
         // Enhanced Glance only: the last coarse location seen while the app was open, "lat,lon"
         // (rounded to two decimals), for rain and weather when Android won't give one in the background
         val lastLocation = Pref(stringPreferencesKey("glance_last_location"), "")

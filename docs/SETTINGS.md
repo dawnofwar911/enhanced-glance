@@ -234,6 +234,14 @@ Enhanced Glance (home)
                          Developer options (collapsed: F1 replay speeds, raw status)
 ```
 
+## Colours
+
+Default: **System**. The system's Material You tonal palettes (`android:color/system_{accent1,accent2,accent3,neutral1,neutral2}_*`), read through the Context the screen is drawn in and re-read on every configuration change, mapped to Material roles exactly like Origami's `toComposeColorScheme` (`SystemColorScheme.kt`). Origami's accent option "System" does the same, so on System all three apps show identical colours.
+
+Opt-in: **Use launcher's colours** (`glance_colour_source` = `launcher`). The Colours choice appears only while Origami is the default home app (checked on every resume and when Origami broadcasts `COLORS_CHANGED`); otherwise it is hidden and System is used. The stored choice is kept, so it comes back by itself when Origami is home again. Origami publishes its scheme through origami-core `LauncherColors` (provider `dev.dawnofwar911.foldlauncher.colors`, `getScheme`); an Origami that doesn't publish one leaves the app on System and the setting says so. Code: `LauncherColorsPayload.kt` (pure decision + payload decoding, JVM tests), `LauncherColorScheme.kt` (reader, Compose scheme).
+
+Where: Appearance › Colours (first group). It colours the settings and the F1 standings screen; the widget itself always follows the system colours (its RemoteViews use the system colour resources).
+
 ## Audit
 
 Every setting before the redesign, and what happened to it. Pref keys of settings that stay are
