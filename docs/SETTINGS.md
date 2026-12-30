@@ -48,10 +48,16 @@ Origami's design language, copied from Origami's Compose preference components
   | Motion | Spec |
   |---|---|
   | Between pages | Material shared axis X: both pages slide 30 dp over 300 ms (fast-out-slow-in); the old page fades out over the first 90 ms, the new one fades in over the remaining 210 ms (linear-out-slow-in) |
-  | Predictive back, during the gesture | previous page drawn behind, still, at full size; open page scale 1 → 90%, corners 0 → 28 dp, translation 0 → 24 dp toward the swipe edge, all linear in the gesture's progress |
-  | Predictive back, commit | from where the finger left it (scale and corners kept): a further 48 dp along the same direction and alpha → 0, over 200 ms with Material's emphasized-accelerate curve (0.3, 0, 0.8, 0.15); then the pop shows with no transition, in the same frame as the gesture ends |
+  | Predictive back, during the gesture | previous page drawn behind from the moment the gesture starts, still, at full size; open page scale 1 → 90%, corners 0 → 28 dp, translation 0 → 24 dp toward the swipe edge, all linear in the gesture's progress |
+  | Predictive back, commit | from where the finger left it (scale and corners kept): a further 48 dp along the same direction and alpha → 0, over 200 ms with Material's emphasized-accelerate curve (0.3, 0, 0.8, 0.15); then the pop shows with no transition, in the same frame as the gesture ends, and the page shown is the very page that was drawn behind (each page keyed by its route, `SettingsPageLayers`), so nothing is composed afresh and no frame is empty |
   | Predictive back, cancel | spring back to 1 (default spring) |
   | Back press without a gesture | the shared-axis slide back |
+
+  The gesture's progress reaches the app only if the window's attributes are applied after the
+  window attaches: `enableEdgeToEdge()` changes them before, so the settings activity re-applies
+  them in `onAttachedToWindow()`. Without that, some Android 17 builds send only the start and end
+  of the gesture and the page fades on release without ever shrinking. The settings themselves are
+  read once for all pages, so a page composed mid-gesture draws in its first frame.
 - **Accessibility**: page titles, step titles and group headings are headings for TalkBack;
   decorative row icons have no description, icon-only buttons do; buttons keep the 48 dp touch
   target (the football team buttons were 36 dp); toggles give Android's toggle on / off haptic and
