@@ -5,4 +5,7 @@
     <string name="football_live_channel_description">Shown while a match you follow is being played, so the widget keeps its score and minute up to date.</string>
     <string name="football_live_title">Following a live match</string>
     <string name="football_live_text">Keeping At a Glance up to date. Stops at full time.</string>
+    <!-- 1.0.1: Football is on with no team picked -->
+    <string name="football_pick_team">Pick a team</string>
+    <string name="football_pick_team_subtitle">Tap to choose who Football follows</string>
 </resources>

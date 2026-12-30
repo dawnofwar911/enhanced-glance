@@ -24,6 +24,7 @@ import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 import android.os.Handler
 import android.os.Looper
+import dev.dawnofwar911.enhancedglance.smartspace.glance.TimerSources
 
 /**
  * Enhanced Glance: the app's own notification listener, standing in for the launcher's (the one
@@ -75,6 +76,7 @@ class GlanceNotificationListener : NotificationListenerService() {
         val n = sbn.notification ?: return false
         return n.extras?.containsKey(android.app.Notification.EXTRA_MEDIA_SESSION) == true ||
             sbn.packageName in SmartspaceProvider.NOTIFICATION_PACKAGES ||
+            TimerSources.mayAffectTimers(sbn.packageName, n.category) ||
             n.category == android.app.Notification.CATEGORY_ALARM ||
             n.category == android.app.Notification.CATEGORY_PROGRESS ||
             n.extras?.getBoolean(android.app.Notification.EXTRA_CHRONOMETER_COUNT_DOWN) == true
