@@ -288,6 +288,7 @@ internal object SettingsSearch {
             o("update_auto", UPDATES, keywords = "daily check notification"),
             o("run_setup", ABOUT, keywords = "first run welcome onboarding wizard"),
             o("backup", ABOUT, keywords = "backup restore export import save settings file"),
+            o("backup_include_secrets", BACKUP, keywords = "backup keys tokens sign-ins password encrypted"),
             o("backup_export", BACKUP, keywords = "backup export save settings file json"),
             o("backup_import", BACKUP, keywords = "restore import load settings file json"),
             o("debug_report", ABOUT, keywords = "bug logs report troubleshooting"),

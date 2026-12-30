@@ -214,6 +214,15 @@ class GlanceCardStore private constructor(context: Context) {
         _key.value = key
     }
 
+    /** Puts back a key from an encrypted backup; false (and nothing changed) when it doesn't look like one. */
+    fun restoreKey(key: String): Boolean {
+        val k = key.trim()
+        if (!KEY_SHAPE.matches(k)) return false
+        saveKey(k)
+        _key.value = k
+        return true
+    }
+
     private fun saveKey(key: String) {
         prefs.edit().putString(KEY_KEY, key).apply()
     }
@@ -269,6 +278,7 @@ class GlanceCardStore private constructor(context: Context) {
         private const val KEY_ALLOW_OPEN = "allow_open"
         private const val KEY_TRUSTED = "trusted_packages"
         private const val KEY_KEY = "key"
+        private val KEY_SHAPE = Regex("[a-z0-9-]{8,128}")
         private val PACKAGE_NAME = Regex("""[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+""")
 
         @Volatile private var instance: GlanceCardStore? = null

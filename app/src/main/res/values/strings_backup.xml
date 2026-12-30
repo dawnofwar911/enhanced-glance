@@ -3,7 +3,21 @@
 <resources>
     <string name="backup_title">Backup &amp; restore</string>
     <string name="backup_summary">Save your settings to a file, or restore them</string>
-    <string name="backup_note">The file has every setting: cards, teams, F1 follows, countdowns, energy supplier and tariff, appearance. API keys, tokens and accounts are never included, so enter them again in Connections after restoring.</string>
+    <string name="backup_note">The file has every setting: cards, teams, F1 follows, countdowns, energy supplier and tariff, appearance. Keys and sign-ins are left out unless you include them below, and then they\'re encrypted with a password you choose.</string>
+    <string name="backup_include_secrets">Include keys and sign-ins</string>
+    <string name="backup_include_secrets_description">Energy API key, Home Assistant token, Google Home sign-in and the Cards API key, encrypted with a password (AES-256). Off: re-enter them after restoring.</string>
+    <string name="backup_password_title">Password for keys and sign-ins</string>
+    <string name="backup_password_note">You\'ll need this password to restore the keys and sign-ins. It can\'t be recovered: without it, only the settings restore.</string>
+    <string name="backup_password">Password</string>
+    <string name="backup_password_again">Password again</string>
+    <string name="backup_password_too_short">At least %1$d characters</string>
+    <string name="backup_password_mismatch">The passwords don\'t match</string>
+    <string name="backup_exported_with_secrets">Settings, keys and sign-ins exported</string>
+    <string name="backup_preview_secrets_encrypted">This backup also has keys and sign-ins, encrypted with a password. Enter it to restore them too, or restore only the settings.</string>
+    <string name="backup_password_wrong">Wrong password, or the file has been changed. You can still restore only the settings.</string>
+    <string name="backup_secrets_damaged">The keys and sign-ins in this file are damaged. You can still restore only the settings.</string>
+    <string name="backup_restore_without_secrets">Settings only</string>
+    <string name="backup_restored_with_secrets">Settings, keys and sign-ins restored.</string>
     <string name="backup_export">Export settings</string>
     <string name="backup_export_description">Save a backup file anywhere your phone can (Downloads, a cloud drive)</string>
     <string name="backup_import">Import settings</string>
@@ -38,7 +52,7 @@
         <item quantity="other">%1$d settings this version doesn\'t know will be skipped</item>
     </plurals>
     <string name="backup_preview_replace">Your current settings will be replaced.</string>
-    <string name="backup_preview_secrets">API keys, tokens and accounts aren\'t in backups: re-enter them in Connections.</string>
+    <string name="backup_preview_secrets">This backup has no keys or sign-ins: re-enter them in Connections.</string>
     <string name="backup_restore">Restore</string>
     <string name="backup_restored">Settings restored. Re-enter any API keys and accounts in Connections.</string>
     <string name="backup_error_newer">This backup is from a newer version of Enhanced Glance. Update the app, then import it again.</string>

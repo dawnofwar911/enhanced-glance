@@ -333,7 +333,8 @@ Enhanced Glance (home)                 [search]
     Updates              Update channel (Stable / Nightly), Check for updates (Download and
                          install with progress), What's new, Latest release / Latest nightly build;
                          Automatic: What's new after updates, Check daily, Allow notifications
-    Backup & restore     Export settings (save a JSON file), Import settings (preview, then Restore)
+    Backup & restore     Include keys and sign-ins (off; password), Export settings (save a JSON file),
+                         Import settings (preview, password if it has keys, then Restore / Settings only)
     Developer options    Motion log; F1 live status, F1 replay speeds (Stop while running)
   Search                 every option, with its breadcrumb
 ```
@@ -410,18 +411,35 @@ Logic JVM-tested in `TravelModeTest`.
 ## Backup & restore (`SettingsBackup.kt`, `backup/`)
 
 Export writes one JSON file through the Storage Access Framework (`CreateDocument`, suggested name
-`enhanced-glance-backup-<date>.json`): `{"format":"enhanced-glance-backup","schema":1,
-"exportedAt":…,"app":"<version> (<build>)","settings":{"<key>":{"t":"b|i|l|f|s|ss","v":…}}}`, every
-stored setting with its type. Left out: the app's own bookkeeping (last location, front card,
-preview end, onboarding, the F1 migration marker) and any key that looks like a secret; API keys,
-tokens and accounts (Home Assistant, Google Home, energy supplier) are in their own encrypted
-stores, never in the settings, so never in a backup; the page says so and the restore message asks
-to re-enter them in Connections. Import (`OpenDocument`) reads the file, refuses one that isn't a
-backup or is from a newer schema, keeps only keys this version has with the same type (others are
-listed as skipped), shows a preview (when exported, how many settings, cards on, football teams,
-F1 follows, countdowns, energy supplier, skipped) and on Restore replaces the stored settings in
-one DataStore edit. `GlancePrefs.ALL` lists every setting (`BackupCoverageTest` fails when a new
-one is missing); logic JVM-tested in `GlanceBackupTest`.
+`enhanced-glance-backup-<date>.json`): `{"format":"enhanced-glance-backup","schema":2,
+"exportedAt":…,"app":"<version> (<build>)","settings":{"<key>":{"t":"b|i|l|f|s|ss","v":…}},
+"secrets":{…}?}`, every stored setting with its type. Left out of `settings`: the app's own
+bookkeeping (last location, front card, preview end, onboarding, the F1 migration marker) and any
+key that looks like a secret.
+
+**Keys and sign-ins** (energy supplier API key and account, Home Assistant URL and token, Google
+Home sign-in, the Cards API key) live in their own Keystore-encrypted stores, never in the settings.
+They go in a backup only when **Include keys and sign-ins** (off every time the page opens, not a
+saved setting) is on: Export then asks for a password twice (8+ characters) and `backup/SecretBox`
+seals them into `"secrets"`: `{"v":1,"kdf":"PBKDF2WithHmacSHA256","iterations":600000,"salt":<16
+bytes b64>,"cipher":"AES-256-GCM","nonce":<12 bytes b64>,"data":<ciphertext+tag b64>}`. Salt and
+nonce are fresh per export; the KDF parameters and salt are GCM associated data, so changing any
+byte fails the tag. Nothing secret is ever written in plain text; password arrays and derived keys
+are wiped after use. The Android Keystore keys themselves can't leave the phone, so the backup
+carries the values, encrypted under the password, and restore re-encrypts them with the new
+phone's Keystore keys.
+
+Import (`OpenDocument`) reads the file, refuses one that isn't a backup or is from a newer schema
+(schema 1 files still import), keeps only keys this version has with the same type (others are
+listed as skipped), and shows a preview (when exported, how many settings, cards on, football teams,
+F1 follows, countdowns, energy supplier, skipped). When the file has a `"secrets"` section the
+preview asks for its password: **Restore** opens it (PBKDF2 off the main thread) and, on success,
+replaces the settings in one DataStore edit and writes each key or sign-in the file has back into
+its store (`OctopusCredentials`, `HomeAssistantCredentials`, `GoogleHomeCredentials`,
+`GlanceCardStore.restoreKey`); a wrong password or a changed file says so and leaves the dialog
+open, and **Settings only** restores everything else without them. `GlancePrefs.ALL` lists every
+setting (`BackupCoverageTest` fails when a new one is missing); logic JVM-tested in
+`GlanceBackupTest` and `BackupSecretsTest` (round trip, wrong password, tampered file, schema 1).
 
 ## Units & formats (`SettingsUnits.kt`, `units/UnitChoices.kt`, `units/GlanceUnits.kt`)
 
