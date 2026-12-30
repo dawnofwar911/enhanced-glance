@@ -66,6 +66,7 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LocalFlorist
 import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.Luggage
+import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NoAccounts
@@ -207,6 +208,7 @@ private val CALENDAR_CARDS = listOf(
     CardRef(GlancePrefs.walletPasses, R.string.smartspace_wallet_passes),
     CardRef(GlancePrefs.parcels, R.string.smartspace_parcels),
     CardRef(GlancePrefs.travel, R.string.smartspace_travel),
+    CardRef(GlancePrefs.tasks, R.string.smartspace_tasks),
 )
 private val WEATHER_CARDS = listOf(
     CardRef(GlancePrefs.weather, R.string.smartspace_weather),
@@ -337,6 +339,14 @@ internal fun CalendarPage(onOpen: (String) -> Unit) {
                 Icons.Rounded.HourglassTop,
                 description = countdownsSummary(prefs),
                 onClick = { onOpen(SettingsRoutes.COUNTDOWNS) },
+            )
+            PrefSwitch(
+                GlancePrefs.tasks,
+                prefs,
+                stringResource(R.string.smartspace_tasks),
+                Icons.Rounded.TaskAlt,
+                description = tasksSummary(prefs),
+                onClick = { onOpen(SettingsRoutes.TASKS) },
             )
         }
         PreferenceGroup(heading = stringResource(R.string.settings_group_getting_there)) {

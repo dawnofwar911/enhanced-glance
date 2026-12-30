@@ -81,6 +81,7 @@ class SmartspaceProvider private constructor(private val context: Context) {
         LeaveByProvider(context), // Fold: leave by
         CommuteProvider(context), // Enhanced Glance: the morning commute
         TravelProvider(context), // Enhanced Glance: travel mode (only abroad)
+        TasksProvider(context), // Enhanced Glance: tasks due today / overdue (Tasks.org, OpenTasks)
         OnboardingProvider(context),
     )
 

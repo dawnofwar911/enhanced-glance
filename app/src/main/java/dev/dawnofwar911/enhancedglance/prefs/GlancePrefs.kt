@@ -147,6 +147,9 @@ class GlancePrefs private constructor(context: Context) {
         val travelShowTime = Pref(booleanPreferencesKey("travel_show_time"), true)
         val travelShowRate = Pref(booleanPreferencesKey("travel_show_rate"), true)
         val travelShowWeather = Pref(booleanPreferencesKey("travel_show_weather"), true)
+        // Enhanced Glance only: Tasks & reminders (tasks/GlanceTasks), off; overdue tasks included
+        val tasks = Pref(booleanPreferencesKey("enable_smartspace_tasks"), false)
+        val tasksOverdue = Pref(booleanPreferencesKey("tasks_overdue"), true)
         val weatherWarnings = Pref(booleanPreferencesKey("enable_smartspace_weather_warnings"), false)
         val weatherWarningRegion = Pref(stringPreferencesKey("smartspace_weather_warning_region"), "auto")
         // Enhanced Glance only: warnings source ("auto": the Met Office in the UK, MeteoAlarm elsewhere;
@@ -288,6 +291,8 @@ class GlancePrefs private constructor(context: Context) {
                 travelShowTime,
                 travelShowRate,
                 travelShowWeather,
+                tasks,
+                tasksOverdue,
                 weatherWarnings,
                 weatherWarningRegion,
                 weatherWarningSource,
