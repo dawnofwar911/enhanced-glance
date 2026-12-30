@@ -482,6 +482,13 @@ What is still shared (wire values and the launcher contract, not logic) is in [C
   (motion spec shared with Enhanced Feed in docs/SETTINGS.md); headings, 48 dp targets, toggle
   haptics, widget dot descriptions. New launcher icon in Origami's style (folded paper on Origami's
   deep indigo, matching Enhanced Feed's).
+- [x] **Launcher icon and label** (30 Dec 2026, `launcher-icon-label`): the icon is now an origami
+  owl (cream folded planes, marigold eyes, coral beak) on Origami's deep indigo `#1D2B53`, with a
+  matching monochrome layer for themed icons; setup's welcome page shows it via
+  `ic_launcher_foreground`. The home-screen label is the short "Glance" (`launcher_label`, set on
+  the launcher activity `SettingsActivity` only); the app stays "Enhanced Glance" (`app_name`, the
+  application label) in App info, settings, notifications, the widget picker's widget name and the
+  README. Pairs with Enhanced Feed's newspaper boat and "Feed" label.
 - [x] **Energy card** (30 Dec 2026, `cards-energy`; was Origami's Octopus card, same switch key):
   - `energy/EnergyProvider` is the supplier interface (id, name, tariffs offered, whether it can
     detect the tariff, its account store, what it calls its events, `load()`), registered in

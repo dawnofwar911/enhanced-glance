@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Enhanced Glance</string>
+    <!-- The home-screen / app drawer label only (the launcher activity's android:label); the app
+         keeps "Enhanced Glance" (app_name) everywhere else: App info, settings, notifications, widgets. -->
+    <string name="launcher_label">Glance</string>
     <string name="widget_name">Enhanced Glance</string>
     <string name="date_format_fallback" translatable="false">EEE d MMM</string>
     <string name="widget_description">Date and what matters right now, ranked like At a Glance</string>
