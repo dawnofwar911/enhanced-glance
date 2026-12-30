@@ -52,12 +52,74 @@ Origami's design language, copied from Origami's Compose preference components
 - **No search**: Origami's settings have none, and Enhanced Glance's are now short enough to scan.
 - No Lawnchair name or logo anywhere in the UI.
 
+## First-run setup (`SettingsSetup.kt`, `FirstRun.kt`)
+
+Swipeable steps (`HorizontalPager`) in the settings' own style: the same theme, colours
+(`SystemColorScheme`), Google Sans Flex titles (display small, marked as headings) and the same
+segmented rows and groups. A bottom bar has **Skip** (every step but the last), page dots (read out
+as "Step n of m") and **Next** / **Done**; back goes to the previous step, and from the first step
+skips. Each swipe that lands on a step gives a light haptic tick.
+
+1. **Welcome**: the launcher icon, what the app does, that it is free.
+2. **Permissions**, each with why it is needed, **Allow** and its live state (re-read on resume and
+   every 2 s, so it flips to "Allowed" as soon as Android grants it): notification access, calendar,
+   approximate location, then location all the time (only once approximate is allowed), alarms and
+   reminders (exact alarms), notifications, unrestricted battery (Android's own "ignore battery
+   optimisations" dialog; needs `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`).
+3. **Choose your cards**: the card switches grouped as in Cards & sources, on the same prefs. A
+   source this list doesn't know yet (a new provider) still gets a switch under "More".
+4. **Your teams** (only while Football or Formula 1 is on): football teams (opens the full Football
+   page over the setup) and the F1 follow group (drivers and teams).
+5. **Add the widget**: `requestPinAppWidget` where the home app supports it, how many are placed
+   (live), and the manual steps (One UI's wording on Samsung). When the default home app asks for
+   `READ_GLANCE` (the launcher API, e.g. Origami), a "Your home app" group says it can show the cards
+   itself and whether it is connected (holds the permission); Connect opens its settings
+   (`ACTION_APPLICATION_PREFERENCES`, else its launch intent).
+
+**Who sees it** (`FirstRun.shouldShowSetup`, tested): only a fresh install, on the first launch
+of the settings. An install that was in use before (`pref_hasOpenedSettings` set, or any card
+switch stored) never gets it by itself and is marked done. A placed widget doesn't count as in use,
+since a new user may add the widget before opening the app. Done, Skip and back all mark it done
+(`first_run` shared prefs, apart from the Glance settings). **Run setup again** is in Settings ›
+About & troubleshooting.
+
+## Health check (status card, `SettingsHealth.kt`, `SettingsStatus.kt`)
+
+The card at the top of the settings home lists every problem with a one-tap fix, most important
+first (`SettingsStatus.issues`, tested), then the widget line ("All set · n widgets · bold
+two-row"). Re-read on resume and every 5 s.
+
+| Problem | When | Fix |
+|---|---|---|
+| Notification access missing | a notification source is on | Allow (access settings) |
+| Notification listener disconnected | access granted, listener not connected (after the first 15 s of the process) | Reconnect (`requestRebind`) |
+| Calendar / location / contacts / nearby missing | a source that needs it is on | Allow |
+| Notifications not allowed | F1 alerts are on | Allow |
+| Exact alarms not allowed (Android 12) | Football, or F1 live card / alerts, is on | Allow |
+| Battery restricted (`isBackgroundRestricted`) | always | Fix (app info) |
+| Football with no team picked | Football on, no stored team list or team | Open the Football page |
+| Google Home timers while signed out | timers on | Open Connections |
+| Octopus Energy without an API key | Octopus on | Open Connections |
+| No widget | none placed and the home app doesn't show the cards through the launcher API | Add (pin) |
+
+When no widget is placed but the home app holds `READ_GLANCE`, the line says "Shown by your home app".
+
+## What's new (`WhatsNew.kt`)
+
+After an update (versionCode above the last one seen), a bottom sheet shows that build's release
+notes once; a fresh install stores its build without a sheet, and an install from before the sheet
+existed gets it once. Also in Settings › About › Updates › What's new in this build. The notes are
+bundled by CI: build.yml's "Release notes" step lists the titles of the pull requests merged into
+main since the previous `glance-nightly` (a pull request build lists its own first), writes them to
+`assets/release_notes.txt` and uses them as the nightly release's notes. A local build keeps the
+placeholder and never shows the sheet.
+
 ## Structure
 
 ```
 Enhanced Glance (home)
-  Status card            missing permissions for sources that are on, each with Allow;
-                         then "Add the widget" (pin) or "All set · n widgets · bold two-row"
+  Health check           every problem with a one-tap fix (permissions, listener, battery,
+                         cards not set up, no widget); then "All set · n widgets · bold two-row"
   Cards & sources        "n of m on"
     Try it               Preview cards (every source's sample for two minutes)
     Calendar & travel    Calendar events, Leave by (+ buffer), Flights, Wallet passes, Parcels, Birthdays
@@ -83,8 +145,9 @@ Enhanced Glance (home)
   Cards API              Setup guide; Open posting, your key (tap to copy), new key, Trusted apps ▸;
                          Examples & testing (copy Home Assistant / Tasker, send a test card, clear)
   Launcher mode          Smartspacer steps; native API note
-  About & troubleshooting  Version, source code, latest build; Updates (installed build, Check for
-                         updates, Download and install with progress, daily check); Share debug report,
+  About & troubleshooting  Version, Run setup again, source code, latest build; Updates (installed
+                         build, Check for updates, Download and install with progress, What's new
+                         in this build, daily check); Share debug report,
                          Developer options (collapsed: F1 replay speeds, raw status)
 ```
 

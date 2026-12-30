@@ -37,6 +37,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: true
+          # Full history and tags, for the release notes (merged pull requests since the last nightly)
+          fetch-depth: 0
       - uses: actions/setup-java@v6
         with:
           distribution: 'zulu'
@@ -78,6 +80,46 @@ jobs:
             printf '%s' "$LINEAGE_B64" | base64 -d > "$KEYS/lineage.bin"
           fi
           echo "KEYS=$KEYS" >> "$GITHUB_ENV"
+
+      # What's new (shown once after an update and in Settings › About › Updates): the titles of the
+      # pull requests merged into main since the previous glance-nightly, bundled into the APK as
+      # assets/release_notes.txt and used as the nightly release's notes. A pull request build lists
+      # its own title first.
+      - name: Release notes
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          PREV="$(git rev-list -n 1 glance-nightly 2>/dev/null || true)"
+          if [ -n "$PREV" ] && git merge-base --is-ancestor "$PREV" HEAD; then
+            RANGE="$PREV..HEAD"
+          else
+            RANGE="HEAD"
+          fi
+          git log --first-parent --max-count=30 --format='%H%x1f%s%x1f%b%x1e' $RANGE > "$RUNNER_TEMP/log.txt"
+          python3 - "$RUNNER_TEMP/log.txt" > "$RUNNER_TEMP/release_notes.md" <<'PY'
+          import os, re, sys
+          entries = [e.strip("\n") for e in open(sys.argv[1], encoding="utf-8").read().split("\x1e") if e.strip()]
+          notes = []
+          title, number = os.environ.get("PR_TITLE", "").strip(), os.environ.get("PR_NUMBER", "").strip()
+          if title:
+              notes.append(f"- {title} (#{number})" if number else f"- {title}")
+          for e in entries:
+              sha, subject, body = (e.split("\x1f") + ["", ""])[:3]
+              m = re.match(r"Merge pull request #(\d+) from \S+", subject)
+              if not m:
+                  continue
+              lines = [l.strip() for l in body.splitlines() if l.strip()]
+              notes.append(f"- {lines[0] if lines else subject} (#{m.group(1)})")
+          if not notes and entries:
+              notes.append("- " + entries[0].split("\x1f")[1])
+          print("\n".join(dict.fromkeys(notes)))
+          PY
+          cp "$RUNNER_TEMP/release_notes.md" app/src/main/assets/release_notes.txt
+          mkdir -p notes && cp "$RUNNER_TEMP/release_notes.md" notes/release_notes.md
+          echo "Release notes:"; cat notes/release_notes.md
+          { echo "### Release notes"; cat notes/release_notes.md; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest
@@ -213,6 +255,11 @@ jobs:
           name: ${{ env.APK_NAME }}
           path: out/*.apk
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-notes-${{ github.run_number }}
+          path: notes/release_notes.md
+
   publish:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -230,6 +277,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view glance-nightly >/dev/null 2>&1 && gh release delete glance-nightly -y --cleanup-tag
+          {
+            echo "Build $((GITHUB_RUN_NUMBER + BUILD_NUMBER_OFFSET)) from ${GITHUB_SHA::7}. Download the APK on your phone and install it over the previous build."
+            echo
+            echo "## What's new"
+            cat out/release_notes.md 2>/dev/null || echo "- No notes"
+          } > "$RUNNER_TEMP/notes.md"
           gh release create glance-nightly out/*.apk --prerelease \
             --title "Enhanced Glance (latest build)" \
-            --notes "Build $((GITHUB_RUN_NUMBER + BUILD_NUMBER_OFFSET)) from ${GITHUB_SHA::7}. Download the APK on your phone and install it over the previous build."
+            --notes-file "$RUNNER_TEMP/notes.md"
