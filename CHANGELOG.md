@@ -3,6 +3,21 @@
 All notable changes to Enhanced Glance. Versions follow [Semantic Versioning](https://semver.org/);
 every build in between is on the rolling `glance-nightly` pre-release.
 
+## Unreleased
+
+On the `glance-nightly` build until tested; not in a stable release yet.
+
+### Fixes (1.0.1)
+- Formula 1: the settings page no longer fetches the standings while Formula 1 is off; tap
+  **Load the grid** to pick drivers and teams before turning it on.
+- Football with no team picked shows a **Pick a team** card that opens Add a team.
+- Faster widget updates and settings start on first use: a baseline profile is now installed
+  with the app.
+- **Share debug log** (About › Troubleshooting) bundles the app version, device, settings and
+  recent log in one file, with keys, tokens, accounts, addresses and places left out.
+- Phone timers now come from any clock app (and other apps' alarm, stopwatch or timer
+  notifications), not only Samsung, Google and AOSP Clock.
+
 ## 1.0.0 (30 December 2026)
 
 The first stable release: a Pixel-style At a Glance widget for any launcher, Samsung One UI

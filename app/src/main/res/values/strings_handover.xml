@@ -12,8 +12,8 @@
     <string name="glance_api_trusted_add_hint">Package name (com.example.app)</string>
 
     <string name="debug_heading">Troubleshooting</string>
-    <string name="debug_report_share">Share debug logs</string>
-    <string name="debug_report_share_description">Status, settings (no keys or tokens) and this app\'s recent log, as a text file</string>
+    <string name="debug_report_share">Share debug log</string>
+    <string name="debug_report_share_description">App version, device, settings and this app\'s recent log in one file. Keys, tokens, accounts, addresses and places are left out</string>
     <string name="debug_report_subject">Enhanced Glance debug logs</string>
     <string name="debug_report_failed">Couldn\'t write the debug report</string>
     <string name="debug_report_share_failed">Couldn\'t open the share sheet</string>

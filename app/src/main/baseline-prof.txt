@@ -1,0 +1,44 @@
+# Enhanced Glance baseline profile (1.0.1), hand-written: a generated one needs an emulator or a
+# device in CI. AGP compiles this file into the APK (assets/dexopt/baseline.prof, rewritten through
+# R8's mapping) and androidx.profileinstaller installs it on first launch, so these paths run
+# ahead-of-time compiled from the first widget update instead of interpreted / JIT-warmed.
+# Syntax: H(ot) S(tartup) P(ost-startup) flags, ** wildcards. See docs/PLAN.md "Baseline profile".
+
+# Widget render path: an update broadcast, the providers, the ranker, RemoteViews building.
+HSPLdev/dawnofwar911/enhancedglance/widget/**;->**(**)**
+Ldev/dawnofwar911/enhancedglance/widget/**;
+HSPLdev/dawnofwar911/enhancedglance/smartspace/provider/**;->**(**)**
+Ldev/dawnofwar911/enhancedglance/smartspace/provider/**;
+HSPLdev/dawnofwar911/enhancedglance/smartspace/model/**;->**(**)**
+Ldev/dawnofwar911/enhancedglance/smartspace/model/**;
+HSPLdev/dawnofwar911/enhancedglance/smartspace/glance/GlanceRanker**;->**(**)**
+HSPLdev/dawnofwar911/enhancedglance/smartspace/glance/GlanceCardCache**;->**(**)**
+HSPLdev/dawnofwar911/enhancedglance/smartspace/glance/GlanceBold**;->**(**)**
+HSPLdev/dawnofwar911/enhancedglance/smartspace/glance/GlanceTiming**;->**(**)**
+HSPLdev/dawnofwar911/enhancedglance/smartspace/glance/GlanceNet**;->**(**)**
+HSPLdev/dawnofwar911/enhancedglance/smartspace/glance/GlanceWeather**;->**(**)**
+HSPLdev/dawnofwar911/enhancedglance/smartspace/glance/GlanceTimers**;->**(**)**
+Ldev/dawnofwar911/enhancedglance/smartspace/glance/**;
+
+# App start and preferences (every update reads them).
+HSPLdev/dawnofwar911/enhancedglance/EnhancedGlanceApp;->**(**)**
+HSPLdev/dawnofwar911/enhancedglance/prefs/**;->**(**)**
+Ldev/dawnofwar911/enhancedglance/prefs/**;
+HSPLdev/dawnofwar911/enhancedglance/notify/**;->**(**)**
+Ldev/dawnofwar911/enhancedglance/notify/**;
+HSPLdev/dawnofwar911/enhancedglance/launcher/**;->**(**)**
+
+# Settings start: the activity, theme, colours, the home page and the shared components.
+HSPLdev/dawnofwar911/enhancedglance/SettingsActivity**;->**(**)**
+HSPLdev/dawnofwar911/enhancedglance/SettingsTheme**;->**(**)**
+HSPLdev/dawnofwar911/enhancedglance/SystemColorScheme**;->**(**)**
+HSPLdev/dawnofwar911/enhancedglance/SettingsComponents**;->**(**)**
+HSPLdev/dawnofwar911/enhancedglance/SettingsStack**;->**(**)**
+HSPLdev/dawnofwar911/enhancedglance/SettingsFrames**;->**(**)**
+HSPLdev/dawnofwar911/enhancedglance/SettingsMotion**;->**(**)**
+HSPLdev/dawnofwar911/enhancedglance/SettingsStatus**;->**(**)**
+HSPLdev/dawnofwar911/enhancedglance/SettingsHealth**;->**(**)**
+HSPLdev/dawnofwar911/enhancedglance/SettingsTree**;->**(**)**
+HSPLdev/dawnofwar911/enhancedglance/SettingsRoutes;->**(**)**
+PLdev/dawnofwar911/enhancedglance/SettingsPages**;->**(**)**
+Ldev/dawnofwar911/enhancedglance/SettingsActivity;
