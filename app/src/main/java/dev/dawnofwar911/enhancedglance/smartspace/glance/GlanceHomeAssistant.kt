@@ -114,6 +114,7 @@ object GlanceHomeAssistant {
             "\"friendly_name\": a.friendly_name | default(none), " +
             "\"media_title\": a.media_title | default(none), " +
             "\"media_artist\": a.media_artist | default(none), " +
+            "\"media_album_name\": a.media_album_name | default(none), " +
             "\"app_name\": a.app_name | default(none), " +
             "\"entity_picture\": a.entity_picture | default(none), " +
             "\"supported_features\": a.supported_features | default(0), " +
@@ -134,6 +135,8 @@ object GlanceHomeAssistant {
         val features: Int,
         val groupMembers: List<String>,
         val lastChanged: Long?,
+        /** media_album_name, when the player says. */
+        val album: String? = null,
     ) {
         val playing get() = state == "playing"
         val paused get() = state == "paused"
@@ -376,6 +379,7 @@ object GlanceHomeAssistant {
                 features = a.optInt("supported_features", 0),
                 groupMembers = members,
                 lastChanged = GlanceNet.parseInstant(o.optString("last_changed")),
+                album = a.text("media_album_name"),
             )
         }
         return out

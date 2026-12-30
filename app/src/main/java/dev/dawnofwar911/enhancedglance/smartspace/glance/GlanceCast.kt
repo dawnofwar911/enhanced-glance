@@ -123,6 +123,8 @@ object GlanceCast {
         /** Wall clock time it was first seen paused, while paused. */
         val pausedSince: Long?,
         val updatedAt: Long,
+        /** The album the media's metadata names, when it does. */
+        val album: String? = null,
     ) {
         val hasMedia get() = playerState != null
         val playing get() = playerState == "PLAYING" || playerState == "BUFFERING" || (!hasMedia && app != null)
@@ -408,6 +410,7 @@ object GlanceCast {
         var title: String? = null
         var artist: String? = null
         var imageUrl: String? = null
+        var album: String? = null
         var pausedSince: Long? = null
 
         fun clearMedia() {
@@ -417,6 +420,7 @@ object GlanceCast {
             title = null
             artist = null
             imageUrl = null
+            album = null
             pausedSince = null
         }
     }
@@ -510,6 +514,7 @@ object GlanceCast {
             state.title = null
             state.artist = null
             state.imageUrl = null
+            state.album = null
         }
         state.mediaSessionId = session
         val playerState = entry.optString("playerState").takeIf { it.isNotEmpty() } ?: state.playerState
@@ -524,6 +529,7 @@ object GlanceCast {
             state.title = title ?: series
             state.artist = meta.text("artist") ?: meta.text("albumArtist")
                 ?: series?.takeIf { title != null } ?: meta.text("subtitle") ?: meta.text("albumName")
+            state.album = meta.text("albumName")
             state.imageUrl = meta.optJSONArray("images")?.let { images ->
                 (0 until images.length()).firstNotNullOfOrNull { images.optJSONObject(it)?.text("url") }
             }
@@ -545,6 +551,7 @@ object GlanceCast {
                     title = state.title,
                     artist = state.artist,
                     imageUrl = state.imageUrl,
+                    album = state.album,
                     mediaSessionId = state.mediaSessionId,
                     transportId = state.transportId,
                     commands = state.commands,
