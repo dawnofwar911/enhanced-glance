@@ -36,6 +36,10 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   OpenTasks; tap the card to open the app. Each app asks for permission to read its tasks from the
   settings page. Off by default.
 
+- **Translations**: German, French, Spanish, Italian, Brazilian Portuguese, Dutch and Polish,
+  machine-made (corrections welcome, see the README). On Android 13+ pick the app's language on its
+  own in the phone's settings, or from Appearance › Language; otherwise it follows the phone.
+
 ### Fixes (1.0.1)
 - Settings: About › Updates › Update channel's Stable / Nightly buttons now sit below the row's
   summary instead of drawing over it.

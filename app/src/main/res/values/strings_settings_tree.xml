@@ -48,7 +48,7 @@
     <string name="settings_warnings_switch">Use Weather warnings</string>
     <string name="settings_warnings_source_auto_short">Automatic</string>
     <string name="settings_group_source">Source</string>
-    <string name="settings_group_meteoalarm">MeteoAlarm</string>
+    <string name="settings_group_meteoalarm" translatable="false">MeteoAlarm</string>
     <string name="settings_warnings_note">MeteoAlarm rows apply when the source is MeteoAlarm or you are outside the UK.</string>
     <string name="settings_uv_switch">Use UV index</string>
     <string name="settings_uv_summary">Shows from UV %1$d</string>

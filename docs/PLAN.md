@@ -741,6 +741,10 @@ on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested 
   Tasks.org and OpenTasks (OpenTasks content provider contract, read permission asked per app from
   the settings page); off by default; overdue toggle; Google Tasks unsupported (no on-device
   provider; Tasks.org syncs it) (`tasks/GlanceTasks`, tested). See docs/SETTINGS.md "Tasks & reminders".
+- [x] **Translations** (`translations`): machine-made de, fr, es, it, pt-BR, nl, pl for every
+  string (placeholders checked, brand names untranslatable), `locales_config.xml` for Android 13+
+  per-app language, Appearance › Language row opening that screen, README note asking for
+  corrections. See docs/SETTINGS.md "Language".
 
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download

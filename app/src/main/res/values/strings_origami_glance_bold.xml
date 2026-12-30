@@ -30,8 +30,8 @@
     <string name="glance_bold_paused">Paused</string>
     <string name="glance_bold_times_up">Time\'s up</string>
     <string name="glance_bold_running">Running</string>
-    <string name="glance_bold_sample_track">Midnight City</string>
-    <string name="glance_bold_sample_artist">M83 · Spotify</string>
+    <string name="glance_bold_sample_track" translatable="false">Midnight City</string>
+    <string name="glance_bold_sample_artist" translatable="false">M83 · Spotify</string>
     <!-- the preview's sample temperature and conditions -->
     <string name="glance_bold_sample_weather">9°C · Partly cloudy</string>
     <!-- Fold: opt-in plate behind the 2-row Glance (At a Glance settings) -->

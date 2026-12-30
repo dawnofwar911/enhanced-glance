@@ -3,7 +3,7 @@
 <resources>
     <string name="smartspace_travel">Travel mode</string>
     <!-- Card: "Spain · £1 = €1.20" -->
-    <string name="travel_title">%1$s</string>
+    <string name="travel_title" translatable="false">%1$s</string>
     <!-- Card eyebrow: "Travel · Spain" -->
     <string name="travel_eyebrow">Travel · %1$s</string>
     <!-- "£1 = €1.20": home symbol, local symbol, rate -->

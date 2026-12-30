@@ -59,6 +59,15 @@ Connections (Home Assistant, Google Home, your energy supplier), Cards API, Laun
 left. What each setting does, where it moved and what was removed
 in the redesign: [docs/SETTINGS.md](docs/SETTINGS.md).
 
+### Translations
+
+Besides English, the app is available in German, French, Spanish, Italian, Brazilian Portuguese,
+Dutch and Polish. Pick one for Enhanced Glance alone in the phone's settings (Android 13+: Settings ›
+System › Languages › App languages, or Appearance › Language in the app); otherwise it follows the
+phone. These translations are machine-made, so expect some odd wording: corrections are very welcome
+as issues or pull requests against `app/src/main/res/values-<language>/strings.xml`. Strings that
+aren't translated yet show in English.
+
 Licensed under the Apache License 2.0. Contains code derived from Origami and AOSP Launcher3; see
 [NOTICE](NOTICE).
 

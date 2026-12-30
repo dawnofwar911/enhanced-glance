@@ -21,7 +21,7 @@
     <!-- "NOR out" -->
     <string name="f1_field_retired">%1$s out</string>
     <!-- "(+3)" / "(−2)" -->
-    <string name="f1_field_gained">(%1$s)</string>
+    <string name="f1_field_gained" translatable="false">(%1$s)</string>
     <!-- "NOR +3" when followed positions are off -->
     <string name="f1_field_gained_alone">%1$s %2$s</string>
     <!-- "NOR in pit" -->
@@ -35,7 +35,7 @@
     <string name="f1_field_fastest_lap">FL %1$s %2$s</string>
     <string name="f1_track_safety_car">Safety car</string>
     <string name="f1_track_vsc">Virtual safety car</string>
-    <string name="f1_track_vsc_short">VSC</string>
+    <string name="f1_track_vsc_short" translatable="false">VSC</string>
     <string name="f1_track_vsc_ending">VSC ending</string>
     <string name="f1_track_red_flag">Red flag</string>
 
