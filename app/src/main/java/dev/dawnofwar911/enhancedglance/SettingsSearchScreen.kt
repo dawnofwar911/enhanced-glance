@@ -140,6 +140,7 @@ internal fun routeTitleRes(route: String): Int? = when (route) {
     SettingsRoutes.ABOUT -> R.string.settings_about
     SettingsRoutes.UPDATES -> R.string.update_heading
     SettingsRoutes.DEVELOPER -> R.string.developer_options
+    SettingsRoutes.BACKUP -> R.string.backup_title
     else -> null
 }
 
@@ -263,6 +264,9 @@ internal fun searchTitleRes(id: String): Int? = when (id) {
     "latest_release" -> R.string.update_latest_release
     "whats_new_after_update" -> R.string.whats_new_switch
     "update_auto" -> R.string.update_auto
+    "backup" -> R.string.backup_title
+    "backup_export" -> R.string.backup_export
+    "backup_import" -> R.string.backup_import
     "run_setup" -> R.string.setup_run_again
     "debug_report" -> R.string.debug_report_share
     "motion_log" -> R.string.settings_motion_log
