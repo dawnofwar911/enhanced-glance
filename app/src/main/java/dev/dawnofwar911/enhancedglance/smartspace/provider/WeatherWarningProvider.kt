@@ -27,6 +27,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
+import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
 import android.net.Uri
@@ -38,7 +39,11 @@ import androidx.core.content.edit
 import androidx.core.content.getSystemService
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBackoff
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceNet
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceMeteoAlarm
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWarnings
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
 import dev.dawnofwar911.enhancedglance.R
@@ -80,6 +85,16 @@ class WeatherWarningProvider(context: Context) :
     override suspend fun snapshot(env: Env): Snapshot {
         val now = System.currentTimeMillis()
         val setting = env.prefs[GlancePrefs.weatherWarningRegion]
+        // Enhanced Glance: the Met Office in the UK, MeteoAlarm elsewhere in Europe (or as chosen).
+        val here = lastLocation()?.let { it.latitude to it.longitude } ?: GlanceLocation.last(context, env.prefs)
+        val place = here?.let { (lat, lon) -> placeAt(lat, lon, env.network) }
+        val source = GlanceWarnings.chooseSource(env.prefs[GlancePrefs.weatherWarningSource], setting, place?.country, here?.first, here?.second)
+            ?: if (env.prefs[GlancePrefs.weatherWarningCountry] != GlanceWarnings.SOURCE_AUTO) {
+                GlanceWarnings.Source.METEOALARM
+            } else {
+                GlanceWarnings.Source.MET_OFFICE
+            }
+        if (source == GlanceWarnings.Source.METEOALARM) return meteoAlarm(env, place, now)
         val region = regionFor(setting, env)
             ?: return Snapshot(emptyList(), fetchAt = now + GlanceWarnings.REFRESH_MS)
         val online = env.network && now >= retryAt
@@ -93,17 +108,59 @@ class WeatherWarningProvider(context: Context) :
             if (online) retryAt = now + backoff.failure()
             emptyList()
         }
-        val live = GlanceWarnings.relevant(warnings, now)
+        return snapshotOf(GlanceWarnings.relevant(warnings, now), context.getString(regionName(region)), region.feedUrl, now)
+    }
+
+    private fun snapshotOf(live: List<GlanceWarnings.Warning>, area: String?, url: String, now: Long): Snapshot {
         val nextEnd = live.mapNotNull { it.until }.filter { it > now }.minOrNull()
         val nextStart = live.mapNotNull { it.from }.filter { it > now }.minOrNull()
         return Snapshot(
-            listOfNotNull(live.firstOrNull()?.let { toTarget(it, live.size - 1, region, now) }),
+            listOfNotNull(live.firstOrNull()?.let { toTarget(it, live.size - 1, area, now) }),
             redrawAt = listOfNotNull(nextEnd, nextStart).minOrNull()?.plus(50),
             fetchAt = maxOf(
-                (GlanceNet.fetchedAt(context, region.feedUrl) ?: 0L) + GlanceWarnings.REFRESH_MS,
+                (GlanceNet.fetchedAt(context, url) ?: 0L) + GlanceWarnings.REFRESH_MS,
                 retryAt,
             ),
         )
+    }
+
+    /** Enhanced Glance: MeteoAlarm's country feed, the user's area only. */
+    private suspend fun meteoAlarm(env: Env, place: Place?, now: Long): Snapshot {
+        val country = env.prefs[GlancePrefs.weatherWarningCountry].takeIf { it != GlanceWarnings.SOURCE_AUTO } ?: place?.country
+        val url = country?.let { GlanceMeteoAlarm.feedUrl(it) } ?: return Snapshot(emptyList(), fetchAt = now + GlanceWarnings.REFRESH_MS)
+        val typed = env.prefs[GlancePrefs.weatherWarningArea].split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        val names = typed.ifEmpty { place?.names.orEmpty() }
+        val online = env.network && now >= retryAt
+        val warnings = try {
+            GlanceMeteoAlarm.forArea(GlanceMeteoAlarm.parse(GlanceNet.get(context, url, GlanceWarnings.REFRESH_MS, network = online)), names)
+                .also { if (online) backoff.success() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (e !is GlanceNet.OfflineException) Log.d(TAG, "MeteoAlarm feed unavailable: ${e.javaClass.simpleName}")
+            if (online) retryAt = now + backoff.failure()
+            emptyList()
+        }
+        return snapshotOf(GlanceWarnings.relevant(warnings, now), typed.firstOrNull() ?: place?.names?.firstOrNull(), url, now)
+    }
+
+    /** Enhanced Glance: the country and area names around a location (Android's Geocoder, cached per ~1 km). */
+    private data class Place(val country: String?, val names: List<String>)
+
+    @Suppress("DEPRECATION") // the listener form is API 33+; refresh jobs run off the main thread
+    private suspend fun placeAt(lat: Double, lon: Double, network: Boolean): Place? = withContext(Dispatchers.IO) {
+        val key = String.format(Locale.ROOT, "%.2f,%.2f", lat, lon)
+        store.getString(KEY_PLACE, null)?.split('|')?.takeIf { it.size == 3 && it[0] == key }?.let { parts ->
+            return@withContext Place(parts[1].ifEmpty { null }, parts[2].split(';').filter { it.isNotEmpty() })
+        }
+        if (!network || !Geocoder.isPresent()) return@withContext null
+        val address = runCatching { Geocoder(context, Locale.ENGLISH).getFromLocation(lat, lon, 1)?.firstOrNull() }.getOrNull()
+            ?: return@withContext null
+        val names = listOfNotNull(address.subAdminArea, address.adminArea, address.locality, address.subLocality)
+            .map { it.replace("|", " ").replace(";", " ") }.distinct()
+        val place = Place(address.countryCode?.uppercase(Locale.ROOT), names)
+        store.edit { putString(KEY_PLACE, "$key|${place.country.orEmpty()}|${names.joinToString(";")}") }
+        place
     }
 
     /** A chosen region, else the one around the last known location, else the last one found. */
@@ -134,7 +191,7 @@ class WeatherWarningProvider(context: Context) :
         }
     }
 
-    private fun toTarget(w: GlanceWarnings.Warning, more: Int, region: GlanceWarnings.Region?, now: Long): SmartspaceTarget {
+    private fun toTarget(w: GlanceWarnings.Warning, more: Int, area: String?, now: Long): SmartspaceTarget {
         val level = context.getString(
             when (w.level) {
                 GlanceWarnings.Level.YELLOW -> R.string.smartspace_warning_yellow
@@ -148,7 +205,7 @@ class WeatherWarningProvider(context: Context) :
             else -> context.getString(R.string.smartspace_warning, level, w.type)
         }
         val subtitle = listOfNotNull(
-            region?.let { context.getString(regionName(it)) },
+            area,
             if (more > 0) context.resources.getQuantityString(R.plurals.smartspace_warning_more, more, more) else null,
         ).joinToString(" · ").ifBlank { null }
         return SmartspaceTarget(
@@ -180,15 +237,17 @@ class WeatherWarningProvider(context: Context) :
             until,
             null,
         )
-        return listOf(toTarget(warning, 0, GlanceWarnings.Region.LONDON_SOUTH_EAST, now))
+        return listOf(toTarget(warning, 0, context.getString(regionName(GlanceWarnings.Region.LONDON_SOUTH_EAST)), now))
     }
 
     private fun hasLocation() =
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     // Only "Automatic" needs location; a chosen region needs nothing.
+    // Enhanced Glance: nor does a chosen MeteoAlarm country with the area typed in.
     override fun requiresSetup(prefs: androidx.datastore.preferences.core.Preferences): Boolean =
-        prefs[GlancePrefs.weatherWarningRegion] == GlanceWarnings.REGION_AUTO && !hasLocation()
+        prefs[GlancePrefs.weatherWarningRegion] == GlanceWarnings.REGION_AUTO && !hasLocation() &&
+            !(prefs[GlancePrefs.weatherWarningCountry] != GlanceWarnings.SOURCE_AUTO && prefs[GlancePrefs.weatherWarningArea].isNotBlank())
 
     override val setupPermission: String = Manifest.permission.ACCESS_COARSE_LOCATION
 
@@ -196,6 +255,7 @@ class WeatherWarningProvider(context: Context) :
         private const val TAG = "WeatherWarnings"
         private const val STORE = "fold_glance_weather_warnings"
         private const val KEY_LAST_REGION = "last_region"
+        private const val KEY_PLACE = "place"
 
         fun regionName(region: GlanceWarnings.Region): Int = when (region) {
             GlanceWarnings.Region.ORKNEY_SHETLAND -> R.string.metoffice_region_os

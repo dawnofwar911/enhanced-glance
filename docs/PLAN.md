@@ -507,6 +507,22 @@ What is still shared (wire values and the launcher contract, not logic) is in [C
     hidden (and not offered in settings) outside GB.
   - Pure logic in `energy/` (`EnergyRates`, `OctopusParse`, `GridCarbon`, `TariffKind`) with JVM
     tests (`EnergyRatesTest`, `OctopusParseTest`, `GridCarbonTest`).
+- [x] **Weather warnings beyond the UK** (30 Dec 2026, `cards-warnings-air`): `GlanceWarnings.Source`
+  (Met Office, MeteoAlarm) and `chooseSource`: a chosen Met Office region means the Met Office;
+  otherwise the geocoder's country (GB: Met Office; elsewhere MeteoAlarm), else the UK's rough
+  outline. `GlanceMeteoAlarm` reads MeteoAlarm's free per-country Atom feeds (38 countries),
+  keeps the entries whose area matches the place's district / county / region / town from
+  Android's Geocoder (or the area typed in settings; whole-word, accent-insensitive), maps
+  yellow / orange / red onto the existing levels and drops green. Still only shown while a warning
+  is in force or coming up. Another country's service is one more `Source` and a parser.
+  JVM tests: `GlanceWarningsTest` (Met Office feed, source choice), `GlanceMeteoAlarmTest`.
+- [x] **Air & sky cards** (30 Dec 2026, `cards-warnings-air`; each off by default): UV index
+  (Open-Meteo air quality; shown from 06:00 on days it reaches the chosen index, WHO "high" = 6 by
+  default, until it drops below it), Pollen (Open-Meteo's CAMS forecast, Europe only; levels on the
+  US National Allergy Bureau scale per plant group; 06:00 to 21:00 on days a pollen reaches the
+  chosen level) and Golden hour (Open-Meteo sunset; from 30 min before the last hour before sunset
+  until sunset). The weather card itself shows no sunrise / sunset. `GlanceAirSky` (pure, tested
+  in `GlanceAirSkyTest`), sources in `AirSkyProviders.kt`.
 
 ## Ported from Origami (history)
 

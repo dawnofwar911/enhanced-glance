@@ -6,7 +6,7 @@
     <string name="smartspace_football">Football</string>
     <string name="smartspace_octopus">Energy</string>
     <string name="smartspace_birthdays">Birthdays</string>
-    <string name="smartspace_weather_warnings">Met Office weather warnings</string>
+    <string name="smartspace_weather_warnings">Weather warnings</string>
 
     <!-- Shared countdowns. "in 25 min" -->
     <string name="smartspace_glance_in_minutes">in %1$d min</string>

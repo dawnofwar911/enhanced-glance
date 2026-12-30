@@ -110,6 +110,19 @@ class GlancePrefs private constructor(context: Context) {
         val birthdays = Pref(booleanPreferencesKey("enable_smartspace_birthdays"), false)
         val weatherWarnings = Pref(booleanPreferencesKey("enable_smartspace_weather_warnings"), false)
         val weatherWarningRegion = Pref(stringPreferencesKey("smartspace_weather_warning_region"), "auto")
+        // Enhanced Glance only: warnings source ("auto": the Met Office in the UK, MeteoAlarm elsewhere;
+        // "metoffice"; "meteoalarm"), MeteoAlarm country (ISO code, "auto" = from the location) and
+        // area names, comma separated (blank = from the location)
+        val weatherWarningSource = Pref(stringPreferencesKey("weather_warning_source"), "auto")
+        val weatherWarningCountry = Pref(stringPreferencesKey("weather_warning_country"), "auto")
+        val weatherWarningArea = Pref(stringPreferencesKey("weather_warning_area"), "")
+        // Enhanced Glance only: air and sky cards (Open-Meteo), each off until turned on. UV from
+        // this index (WHO "high" = 6); pollen from this level (GlanceAirSky.Level key).
+        val uvIndex = Pref(booleanPreferencesKey("enable_smartspace_uv"), false)
+        val uvThreshold = Pref(intPreferencesKey("uv_threshold"), 6)
+        val pollen = Pref(booleanPreferencesKey("enable_smartspace_pollen"), false)
+        val pollenLevel = Pref(stringPreferencesKey("pollen_level"), "high")
+        val goldenHour = Pref(booleanPreferencesKey("enable_smartspace_golden_hour"), false)
         val leaveBy = Pref(booleanPreferencesKey("enable_smartspace_leave_by"), true)
         val leaveByBufferMinutes = Pref(intPreferencesKey("smartspace_leave_by_buffer_minutes"), 10)
         val onboarding = Pref(booleanPreferencesKey("enable_smartspace_onboarding"), true)

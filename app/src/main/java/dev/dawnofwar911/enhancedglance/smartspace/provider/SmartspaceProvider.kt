@@ -71,6 +71,10 @@ class SmartspaceProvider private constructor(private val context: Context) {
         EnergyCardProvider(context),
         BirthdayProvider(context),
         WeatherWarningProvider(context),
+        // Enhanced Glance: UV, pollen and golden hour (Open-Meteo)
+        UvIndexProvider(context),
+        PollenProvider(context),
+        GoldenHourProvider(context),
         RainProvider(context), // Fold: rain soon
         LeaveByProvider(context), // Fold: leave by
         OnboardingProvider(context),

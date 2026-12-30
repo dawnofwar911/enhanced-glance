@@ -63,7 +63,7 @@ object GlanceDebugReport {
     private const val FILE_NAME = "enhanced-glance-debug.txt"
 
     /** Settings never written to the report: where the phone was. */
-    internal val PRIVATE_KEYS = setOf("glance_last_location", "energy_postcode", "commute_work_address")
+    internal val PRIVATE_KEYS = setOf("glance_last_location", "energy_postcode", "commute_work_address", "weather_warning_area")
 
     suspend fun share(context: Context) {
         val report = withContext(Dispatchers.IO) {
