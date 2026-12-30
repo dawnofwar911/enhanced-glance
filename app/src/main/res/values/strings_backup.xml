@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: About & troubleshooting › Backup & restore -->
+<resources>
+    <string name="backup_title">Backup &amp; restore</string>
+    <string name="backup_summary">Save your settings to a file, or restore them</string>
+    <string name="backup_note">The file has every setting: cards, teams, F1 follows, countdowns, energy supplier and tariff, appearance. API keys, tokens and accounts are never included, so enter them again in Connections after restoring.</string>
+    <string name="backup_export">Export settings</string>
+    <string name="backup_export_description">Save a backup file anywhere your phone can (Downloads, a cloud drive)</string>
+    <string name="backup_import">Import settings</string>
+    <string name="backup_import_description">Pick a backup file; you\'ll see what\'s in it before anything changes</string>
+    <string name="backup_exported">Settings exported</string>
+    <string name="backup_export_failed">Couldn\'t write the backup file</string>
+    <string name="backup_preview_title">Restore this backup?</string>
+    <string name="backup_preview_from">Exported %1$s</string>
+    <plurals name="backup_preview_settings">
+        <item quantity="one">%1$d setting</item>
+        <item quantity="other">%1$d settings</item>
+    </plurals>
+    <plurals name="backup_preview_cards">
+        <item quantity="one">%1$d card turned on</item>
+        <item quantity="other">%1$d cards turned on</item>
+    </plurals>
+    <plurals name="backup_preview_teams">
+        <item quantity="one">%1$d football team</item>
+        <item quantity="other">%1$d football teams</item>
+    </plurals>
+    <plurals name="backup_preview_f1">
+        <item quantity="one">%1$d F1 driver or team followed</item>
+        <item quantity="other">%1$d F1 drivers and teams followed</item>
+    </plurals>
+    <plurals name="backup_preview_countdowns">
+        <item quantity="one">%1$d countdown</item>
+        <item quantity="other">%1$d countdowns</item>
+    </plurals>
+    <string name="backup_preview_energy">Energy supplier: %1$s</string>
+    <plurals name="backup_preview_skipped">
+        <item quantity="one">%1$d setting this version doesn\'t know will be skipped</item>
+        <item quantity="other">%1$d settings this version doesn\'t know will be skipped</item>
+    </plurals>
+    <string name="backup_preview_replace">Your current settings will be replaced.</string>
+    <string name="backup_preview_secrets">API keys, tokens and accounts aren\'t in backups: re-enter them in Connections.</string>
+    <string name="backup_restore">Restore</string>
+    <string name="backup_restored">Settings restored. Re-enter any API keys and accounts in Connections.</string>
+    <string name="backup_error_newer">This backup is from a newer version of Enhanced Glance. Update the app, then import it again.</string>
+    <string name="backup_error_not_backup">That file isn\'t an Enhanced Glance backup.</string>
+    <string name="backup_error_unreadable">Couldn\'t read that file.</string>
+</resources>

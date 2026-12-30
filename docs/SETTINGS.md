@@ -325,10 +325,12 @@ Enhanced Glance (home)                 [search]
     Trusted apps         list (Revoke), Add
   Launcher mode          Smartspacer steps; native API note
   About & troubleshooting  Enhanced Glance: Version, Source code; Updates ▸;
-                         Help: Run setup again; Troubleshooting: Share debug log, Developer options ▸
+                         Help: Backup & restore ▸, Run setup again; Troubleshooting: Share debug log,
+                         Developer options ▸
     Updates              Update channel (Stable / Nightly), Check for updates (Download and
                          install with progress), What's new, Latest release / Latest nightly build;
                          Automatic: What's new after updates, Check daily, Allow notifications
+    Backup & restore     Export settings (save a JSON file), Import settings (preview, then Restore)
     Developer options    Motion log; F1 live status, F1 replay speeds (Stop while running)
   Search                 every option, with its breadcrumb
 ```
@@ -384,6 +386,22 @@ went (the page tree above has the rest):
 Renamed: Cards & sources → Cards, Weather → Weather & sky, Phone & apps → Phone & devices, F1's
 Cards + When you tap the card → On the widget, the main switches "Show Formula 1" / "Show
 football" → "Use Formula 1" / "Use Football".
+
+## Backup & restore (`SettingsBackup.kt`, `backup/`)
+
+Export writes one JSON file through the Storage Access Framework (`CreateDocument`, suggested name
+`enhanced-glance-backup-<date>.json`): `{"format":"enhanced-glance-backup","schema":1,
+"exportedAt":…,"app":"<version> (<build>)","settings":{"<key>":{"t":"b|i|l|f|s|ss","v":…}}}`, every
+stored setting with its type. Left out: the app's own bookkeeping (last location, front card,
+preview end, onboarding, the F1 migration marker) and any key that looks like a secret; API keys,
+tokens and accounts (Home Assistant, Google Home, energy supplier) are in their own encrypted
+stores, never in the settings, so never in a backup; the page says so and the restore message asks
+to re-enter them in Connections. Import (`OpenDocument`) reads the file, refuses one that isn't a
+backup or is from a newer schema, keeps only keys this version has with the same type (others are
+listed as skipped), shows a preview (when exported, how many settings, cards on, football teams,
+F1 follows, countdowns, energy supplier, skipped) and on Restore replaces the stored settings in
+one DataStore edit. `GlancePrefs.ALL` lists every setting (`BackupCoverageTest` fails when a new
+one is missing); logic JVM-tested in `GlanceBackupTest`.
 
 ## Units & formats (`SettingsUnits.kt`, `units/UnitChoices.kt`, `units/GlanceUnits.kt`)
 

@@ -68,6 +68,7 @@ internal object SettingsRoutes {
     const val ABOUT = "about"
     const val UPDATES = "about/updates"
     const val DEVELOPER = "about/developer"
+    const val BACKUP = "about/backup"
 
     /** The home's categories, in the order it lists them. */
     val CATEGORIES = listOf(CARDS, APPEARANCE, CONNECTIONS, API, LAUNCHER, ABOUT)
@@ -82,7 +83,7 @@ internal object SettingsRoutes {
         CONNECTIONS, HOME_ASSISTANT, GOOGLE_HOME, ENERGY_ACCOUNT,
         API, API_TRUSTED,
         LAUNCHER,
-        ABOUT, UPDATES, DEVELOPER,
+        ABOUT, UPDATES, DEVELOPER, BACKUP,
     )
 
     fun isKnown(route: String?): Boolean = route != null && (route == HOME || route in ALL)
@@ -278,6 +279,9 @@ internal object SettingsSearch {
             o("whats_new_after_update", UPDATES, keywords = "release notes changelog after update automatic"),
             o("update_auto", UPDATES, keywords = "daily check notification"),
             o("run_setup", ABOUT, keywords = "first run welcome onboarding wizard"),
+            o("backup", ABOUT, keywords = "backup restore export import save settings file"),
+            o("backup_export", BACKUP, keywords = "backup export save settings file json"),
+            o("backup_import", BACKUP, keywords = "restore import load settings file json"),
             o("debug_report", ABOUT, keywords = "bug logs report troubleshooting"),
             o("motion_log", DEVELOPER, keywords = "animation frame debug developer"),
             o("f1_replay", DEVELOPER, keywords = "formula 1 replay speed developer status"),

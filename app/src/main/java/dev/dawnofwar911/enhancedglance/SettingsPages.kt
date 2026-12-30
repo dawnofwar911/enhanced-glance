@@ -72,6 +72,7 @@ import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.SettingsBackupRestore
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Straighten
@@ -1105,6 +1106,11 @@ internal fun AboutPage(onOpen: (String) -> Unit) {
             ) { onOpen(SettingsRoutes.UPDATES) }
         }
         PreferenceGroup(heading = stringResource(R.string.settings_group_help)) {
+            ClickablePreference(
+                label = stringResource(R.string.backup_title),
+                icon = Icons.Rounded.SettingsBackupRestore,
+                subtitle = stringResource(R.string.backup_summary),
+            ) { onOpen(SettingsRoutes.BACKUP) }
             val runSetup = LocalRunSetup.current
             ClickablePreference(
                 label = stringResource(R.string.setup_run_again),
