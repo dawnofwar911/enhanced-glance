@@ -76,12 +76,15 @@ object GlanceFootballTeams {
     /** The tracked teams from the stored JSON, or the old single-team settings when it was never set. */
     fun decode(json: String?, legacyTeamId: String?, legacyLeague: String?): List<Team> {
         val text = json?.trim().orEmpty()
-        if (text.isEmpty()) return listOf(migrate(legacyTeamId, legacyLeague))
+        // Enhanced Glance: no team until one is chosen (the old single-team setting defaulted to
+        // one club); a team id stored by that setting still carries over.
+        val legacy = if (legacyTeamId.isNullOrBlank()) emptyList() else listOf(migrate(legacyTeamId, legacyLeague))
+        if (text.isEmpty()) return legacy
         return runCatching {
             val array = JSONArray(text)
             (0 until array.length()).mapNotNull { array.optJSONObject(it)?.let(::teamFrom) }
                 .distinctBy { it.espnId }
-        }.getOrElse { listOf(migrate(legacyTeamId, legacyLeague)) }
+        }.getOrElse { legacy }
     }
 
     fun encode(teams: List<Team>): String = JSONArray().apply {

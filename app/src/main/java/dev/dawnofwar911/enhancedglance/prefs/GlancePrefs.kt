@@ -71,7 +71,7 @@ class GlancePrefs private constructor(context: Context) {
         val appCards = Pref(booleanPreferencesKey("enable_smartspace_app_cards"), true)
         val f1 = Pref(booleanPreferencesKey("enable_smartspace_f1"), false)
         val football = Pref(booleanPreferencesKey("enable_smartspace_football"), false)
-        val footballTeamId = Pref(stringPreferencesKey("smartspace_football_team_id"), "367")
+        val footballTeamId = Pref(stringPreferencesKey("smartspace_football_team_id"), "")
         val footballLeague = Pref(stringPreferencesKey("smartspace_football_league"), "all")
         val footballTeams = Pref(stringPreferencesKey("smartspace_football_teams"), "")
         val rain = Pref(booleanPreferencesKey("enable_smartspace_rain"), true)
@@ -90,6 +90,11 @@ class GlancePrefs private constructor(context: Context) {
         val walletPasses = Pref(booleanPreferencesKey("enable_smartspace_wallet_passes"), true)
         val parcels = Pref(booleanPreferencesKey("enable_smartspace_parcels"), true)
         val headphoneBattery = Pref(booleanPreferencesKey("enable_smartspace_headphone_battery"), false)
+        // Enhanced Glance only: the earbuds card also covers watches, and nudges while a device's
+        // battery is at or under this percentage
+        val deviceBatteryWatch = Pref(booleanPreferencesKey("device_battery_watch"), true)
+        val deviceBatteryLowNudge = Pref(booleanPreferencesKey("device_battery_low_nudge"), true)
+        val deviceBatteryLow = Pref(intPreferencesKey("device_battery_low"), 20)
         // The Energy card (was Origami's Octopus card; same key, so it stays on for those who had it)
         val energy = Pref(booleanPreferencesKey("enable_smartspace_octopus"), false)
         /** The Energy card's switch under its old name. */
@@ -125,6 +130,12 @@ class GlancePrefs private constructor(context: Context) {
         val goldenHour = Pref(booleanPreferencesKey("enable_smartspace_golden_hour"), false)
         val leaveBy = Pref(booleanPreferencesKey("enable_smartspace_leave_by"), true)
         val leaveByBufferMinutes = Pref(intPreferencesKey("smartspace_leave_by_buffer_minutes"), 10)
+        // Enhanced Glance only: the morning commute card (off; no work address until the user sets
+        // one), the ISO weekdays it runs on (Monday 1 … Sunday 7) and the arrival time in minutes
+        val commute = Pref(booleanPreferencesKey("enable_smartspace_commute"), false)
+        val commuteWorkAddress = Pref(stringPreferencesKey("commute_work_address"), "")
+        val commuteDays = Pref(stringSetPreferencesKey("commute_days"), setOf("1", "2", "3", "4", "5"))
+        val commuteArriveMinutes = Pref(intPreferencesKey("commute_arrive_minutes"), 9 * 60)
         val onboarding = Pref(booleanPreferencesKey("enable_smartspace_onboarding"), true)
         // Enhanced Glance: when "Preview cards" ends (Origami keeps this in memory), epoch millis
         val previewUntil = Pref(longPreferencesKey("glance_preview_until"), 0L)
