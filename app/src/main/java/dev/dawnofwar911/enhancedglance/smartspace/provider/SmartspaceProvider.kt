@@ -68,7 +68,7 @@ class SmartspaceProvider private constructor(private val context: Context) {
         // Fold: F1, football, Octopus Energy, birthdays, Met Office warnings
         F1Provider(context),
         FootballProvider(context),
-        OctopusEnergyProvider(context),
+        EnergyCardProvider(context),
         BirthdayProvider(context),
         WeatherWarningProvider(context),
         RainProvider(context), // Fold: rain soon

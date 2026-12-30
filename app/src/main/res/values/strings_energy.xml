@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: the Energy card (supplier prices and events, GB grid carbon) and its settings -->
+<resources>
+    <!-- Suppliers -->
+    <string name="energy_supplier_none">None / other supplier</string>
+    <string name="energy_supplier_none_summary">Grid carbon only</string>
+    <string name="energy_supplier_octopus">Octopus Energy</string>
+    <string name="energy_octopus_account_help">octopus.energy → Personal details → API access</string>
+
+    <!-- Tariff kinds -->
+    <string name="energy_tariff_auto">Detect from my account</string>
+    <string name="energy_tariff_agile">Agile</string>
+    <string name="energy_tariff_tracker">Tracker</string>
+    <string name="energy_tariff_go">Go</string>
+    <string name="energy_tariff_intelligent_go">Intelligent Go</string>
+    <string name="energy_tariff_cosy">Cosy</string>
+    <string name="energy_tariff_flexible">Flexible</string>
+    <string name="energy_tariff_other">Other</string>
+
+    <!-- Cards. "Cheapest 02:00–04:00 · 8.1p avg" -->
+    <string name="energy_cheapest">Cheapest %1$s–%2$s · %3$sp avg</string>
+    <string name="energy_cheapest_now">Cheapest now · %1$sp avg until %2$s</string>
+    <string name="energy_bold_cheapest">Cheapest power</string>
+    <string name="energy_bold_avg">%1$sp/kWh average</string>
+    <!-- "Off-peak 23:30–05:30 · 7p" -->
+    <string name="energy_off_peak">Off-peak %1$s–%2$s · %3$sp</string>
+    <string name="energy_off_peak_now">Off-peak now · %1$sp until %2$s</string>
+    <string name="energy_bold_off_peak">Off-peak</string>
+    <!-- "Tracker 23.4p today · 21.9p tomorrow" -->
+    <string name="energy_daily">Today %1$sp/kWh</string>
+    <string name="energy_daily_tomorrow">Today %1$sp · tomorrow %2$sp</string>
+    <string name="energy_bold_daily">Today\'s price</string>
+    <string name="energy_bold_tomorrow">Tomorrow %1$sp/kWh</string>
+    <!-- "Greenest time 13:00–15:00" -->
+    <string name="energy_greenest">Greenest time %1$s–%2$s</string>
+    <string name="energy_greenest_now">Greenest time now · until %1$s</string>
+    <string name="energy_bold_greenest">Greenest time</string>
+    <string name="energy_grams">%1$d g CO₂/kWh</string>
+    <string name="energy_carbon_high">Grid carbon high now</string>
+    <string name="energy_carbon_greener_from">Greener from %1$s</string>
+    <string name="energy_bold_carbon_high">Grid carbon high</string>
+    <string name="energy_usage_today">Used today · %1$s kWh</string>
+    <string name="energy_usage_yesterday">Used yesterday · %1$s kWh</string>
+    <string name="energy_bold_usage">Electricity used</string>
+    <string name="energy_today">Today</string>
+    <string name="energy_yesterday">Yesterday</string>
+    <string name="energy_sample_region">Your region</string>
+
+    <!-- Settings -->
+    <string name="settings_group_energy">Energy</string>
+    <string name="energy_card_description">Cheapest times, off-peak, supplier events and greener grid times</string>
+    <string name="energy_supplier">Supplier</string>
+    <string name="energy_supplier_more">More suppliers can be added later; with any other supplier, choose None for grid carbon times.</string>
+    <string name="energy_tariff">Tariff</string>
+    <string name="energy_tariff_needs_account">Add your API key and account number below to detect it</string>
+    <string name="energy_tariff_needs_postcode">Without an account, prices come from your postcode\'s region</string>
+    <string name="energy_api_key">API key</string>
+    <string name="energy_account">Account number</string>
+    <string name="energy_not_set">Not set · %1$s</string>
+    <string name="energy_forget">Forget account details</string>
+    <string name="energy_forget_confirm">Remove your %1$s API key and account number from this phone?</string>
+    <string name="energy_postcode">Postcode area</string>
+    <string name="energy_postcode_auto">From your location</string>
+    <string name="energy_postcode_hint">The first part is enough (e.g. SW1A); only that part is kept</string>
+    <string name="energy_carbon">Grid carbon (Great Britain)</string>
+    <string name="energy_carbon_auto">Automatic · when the tariff has no prices to show</string>
+    <string name="energy_carbon_on">Always</string>
+    <string name="energy_carbon_off">Off</string>
+    <string name="energy_window">Cheapest / greenest window</string>
+    <string name="energy_hours">%1$s h</string>
+    <string name="energy_usage">Electricity used</string>
+    <string name="energy_usage_description">From your smart meter, usually a day behind</string>
+    <string name="energy_cheap_threshold">Cheap power below</string>
+    <string name="energy_peak_threshold">Peak price from</string>
+    <string name="energy_needs_setup">Choose a supplier and tariff</string>
+</resources>

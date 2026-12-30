@@ -13,7 +13,10 @@ Status: in development. See [docs/PLAN.md](docs/PLAN.md).
 - Calendar countdowns, next alarm (Sleep as Android, Google and Samsung Clock), weather and rain soon
 - Phone and Google Home speaker timers, now playing (phone, Cast and Home Assistant, with buttons)
 - Flights, Wallet passes, parcels, earbuds battery, torch, battery
-- Football teams (live scores), Octopus Energy prices, birthdays, Met Office warnings, leave-by
+- Football teams (live scores), birthdays, Met Office warnings, leave-by
+- **Energy**: Great Britain's greenest grid times and high-carbon warnings (free Carbon Intensity
+  API, no account), and optionally your supplier: Octopus Energy (your own API key) for Agile
+  cheapest slots, Tracker prices, Go / Intelligent Go off-peak windows, Saving Sessions and usage
 - **F1 live tracker**: a countdown to the sessions you choose, a live card during them (leader and
   gap, your drivers' positions and gaps, lap, safety car / VSC / red flag, fastest lap, places
   gained, pit stops, race control; you pick), a results card afterwards, alerts (session start,
@@ -36,9 +39,9 @@ https://github.com/dawnofwar911/enhanced-glance/releases/tag/glance-nightly
 
 **Settings** look like Origami's: the home shows what still needs a permission (one tap to allow)
 and whether the widget is on your home screen, then the categories: Cards & sources (every card's
-switch, grouped: Calendar & travel, Timers & alarms, Sport, Media, Home, Weather, Phone & apps),
+switch, grouped: Calendar & travel, Timers & alarms, Sport, Media, Energy, Weather, Phone & apps),
 Appearance (plate, text colour, paging, rotation, date and time), Formula 1, Football, Connections
-(Home Assistant, Google Home, Octopus Energy), Cards API, Launcher mode and About & troubleshooting.
+(Home Assistant, Google Home, your energy supplier), Cards API, Launcher mode and About & troubleshooting.
 On the unfolded Fold the categories stay on the left. What each setting does and what was removed
 in the redesign: [docs/SETTINGS.md](docs/SETTINGS.md).
 
