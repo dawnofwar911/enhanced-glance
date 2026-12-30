@@ -26,6 +26,7 @@ import android.graphics.RectF
 import android.util.LruCache
 import android.view.View
 import android.widget.RemoteViews
+import androidx.core.graphics.createBitmap
 import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.widget.GlanceRenderer
 import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWideChartModel.Tone
@@ -207,7 +208,7 @@ internal object GlanceWideCharts {
         val size = GlanceWideViews.dp(context, 72).coerceIn(32, RING_MAX_PX)
         val key = "$size|$percent"
         ringCache.get(key)?.let { return it }
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ALPHA_8)
+        val bitmap = createBitmap(size, size, Bitmap.Config.ALPHA_8)
         val stroke = size / 9f
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
