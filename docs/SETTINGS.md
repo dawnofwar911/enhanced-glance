@@ -203,6 +203,27 @@ When no widget is placed but the home app holds `READ_GLANCE`, the line says "Sh
 A fix that opens a page (`SettingsStatus.fixRoute`, tested) opens it with the pages above it in
 between, so back walks up the tree.
 
+## Update channel (`update/`)
+
+About › Updates › **Update channel** (a choice sheet; in search as "Update channel", keywords stable,
+nightly, release, beta, channel) picks where the in-app updater looks:
+
+| Channel | Source | Asset |
+| --- | --- | --- |
+| **Stable** (default) | GitHub's latest release that is not a pre-release or draft, tag `v*` (`/releases/latest`) | `EnhancedGlance-<version>.apk`; its build number (versionCode) and commit are in a hidden `<!-- build: N sha: abc1234 -->` line in the release notes |
+| **Nightly** | the rolling `glance-nightly` pre-release (every merge to main) | `EnhancedGlance-main-<build>-<sha>.apk` |
+
+Stored as `update_channel` (`stable` / `nightly`) in the `app_updates` preferences; no stored value
+(a fresh install, or an install from before channels) means Stable. Switching drops what the old
+channel found (and a downloaded but uninstalled APK) and checks again at once. Builds are compared
+by build number (versionCode), never offering a downgrade: on Stable, a later build is offered, the
+same build is up to date, and an installed build later than the stable release (a newer nightly)
+shows "You're ahead of the latest stable release" and offers nothing until a stable release with a
+higher build number is out. Nightly keeps the nightly rule (a later build of a different commit).
+The installer also refuses a downloaded APK whose versionCode isn't above the installed one. A stable
+release without the build line is never offered. Logic in `UpdateVersion` (`Channel`, `verdict`,
+`parseStable`, `installAllowed`), JVM-tested in `UpdateVersionTest`.
+
 ## What's new (`WhatsNew.kt`)
 
 After an update (versionCode above the last one seen), a bottom sheet shows that build's release
@@ -281,8 +302,8 @@ Enhanced Glance (home)                 [search]
   Launcher mode          Smartspacer steps; native API note
   About & troubleshooting  Enhanced Glance: Version, Source code, Latest build; Updates ▸;
                          Help: Run setup again; Troubleshooting: Share debug logs, Developer options ▸
-    Updates              Check for updates (Download and install with progress), What's new in
-                         this build, Check for updates daily
+    Updates              Update channel (Stable / Nightly), Check for updates (Download and
+                         install with progress), What's new in this build, Check for updates daily
     Developer options    Motion log; F1 live status, F1 replay speeds (Stop while running)
   Search                 every option, with its breadcrumb
 ```

@@ -22,13 +22,14 @@ package dev.dawnofwar911.enhancedglance.update
  * that one is newer. No Android calls, so it runs in JVM unit tests (UpdateVersionTest).
  *
  * CI names each APK `EnhancedGlance-<branch>-<build number>-<short sha>.apk` (build number = run number + BUILD_NUMBER_OFFSET) and bakes the same run
- * number into versionCode and the short sha into versionName ("0.1.0-<sha>"). A local build has
- * versionCode 1 and versionName "0.1.0-local", which counts as "unknown", so any nightly is offered.
+ * number into versionCode and the short sha into versionName ("1.0.0-<sha>"; the 0.1.0 builds before it read the same). A local build has
+ * versionCode 1 and versionName "1.0.0-local", which counts as "unknown", so any nightly is offered.
  */
 object UpdateVersion {
     /** A build: the CI run number (0 = unknown, a local build) and its short commit sha ("" = unknown). */
-    data class BuildId(val build: Int, val sha: String) {
+    data class BuildId(val build: Int, val sha: String, val version: String = "") {
         val label: String get() = when {
+            version.isNotEmpty() && build > 0 -> "$version · $build"
             build > 0 && sha.isNotEmpty() -> "$build · $sha"
             build > 0 -> "$build"
             else -> "local"
@@ -72,6 +73,75 @@ object UpdateVersion {
         if (sameCommit) return false
         return installed.build == 0 || latest.build > installed.build
     }
+
+    /** Where updates come from (Settings › About › Updates › Update channel). */
+    enum class Channel(val key: String) {
+        /** The latest v* GitHub release that isn't a pre-release (GitHub's releases/latest). */
+        STABLE("stable"),
+
+        /** The rolling glance-nightly pre-release: a build of every merge to main. */
+        NIGHTLY("nightly"),
+        ;
+
+        companion object {
+            /** A stored choice; none yet (a fresh install, or one from before channels) is Stable. */
+            fun fromKey(key: String?): Channel = entries.firstOrNull { it.key == key } ?: STABLE
+        }
+    }
+
+    /** What a check found, compared with the installed build. */
+    enum class Verdict { NEWER, UP_TO_DATE, AHEAD_OF_STABLE }
+
+    private val STABLE_TAG_RE = Regex("""^v\d+(\.\d+)*$""")
+    private val STABLE_ASSET_RE = Regex("""^EnhancedGlance-(\d+(?:\.\d+)*)\.apk$""")
+    private val BUILD_MARKER_RE = Regex("""<!--\s*build:\s*(\d+)\s+sha:\s*([0-9a-fA-F]{7,40})\s*-->""")
+
+    /** A stable release: a v1.2.3 tag, published, not a pre-release (the rolling nightly is one). */
+    fun isStableRelease(tag: String, prerelease: Boolean, draft: Boolean): Boolean =
+        !prerelease && !draft && STABLE_TAG_RE.matches(tag.trim())
+
+    /** The stable release's APK, `EnhancedGlance-<version>.apk`. */
+    fun pickStableAsset(names: List<String>): String? = names.firstOrNull { STABLE_ASSET_RE.matches(it.trim()) }
+
+    /**
+     * A stable release's build: the APK's name carries only the version, so its build number
+     * (versionCode) and commit come from the hidden marker in the release notes,
+     * `<!-- build: 246 sha: 1a2b3c4 -->` ([buildMarker]). Null without one: a stable release whose
+     * build can't be compared is never offered.
+     */
+    fun parseStable(tag: String, assetName: String, body: String?): BuildId? {
+        val m = BUILD_MARKER_RE.find(body.orEmpty()) ?: return null
+        val build = m.groupValues[1].toIntOrNull()?.takeIf { it > 0 } ?: return null
+        val version = STABLE_ASSET_RE.matchEntire(assetName.trim())?.groupValues?.get(1)
+            ?: tag.trim().removePrefix("v")
+        return BuildId(build, m.groupValues[2].lowercase(), version)
+    }
+
+    /** The hidden line a stable release's notes carry for [parseStable]. */
+    fun buildMarker(build: Int, sha: String): String = "<!-- build: $build sha: ${sha.lowercase()} -->"
+
+    /** Release notes without the build marker (What's new shows them). */
+    fun stripBuildMarker(body: String?): String = BUILD_MARKER_RE.replace(body.orEmpty(), "").trim()
+
+    /**
+     * Compares by build number (versionCode) and never offers a downgrade. Stable: a later build is
+     * newer, the same build is up to date, and an installed build later than the stable release (a
+     * newer nightly) is ahead of it, so nothing is offered until a stable release passes it.
+     * Nightly: [isNewer]. An unknown (local) installed build is offered either channel's build.
+     */
+    fun verdict(channel: Channel, latest: BuildId, installed: BuildId): Verdict = when (channel) {
+        Channel.NIGHTLY -> if (isNewer(latest, installed)) Verdict.NEWER else Verdict.UP_TO_DATE
+        Channel.STABLE -> when {
+            latest.build <= 0 -> Verdict.UP_TO_DATE
+            installed.build == 0 || latest.build > installed.build -> Verdict.NEWER
+            latest.build == installed.build -> Verdict.UP_TO_DATE
+            else -> Verdict.AHEAD_OF_STABLE
+        }
+    }
+
+    /** The downloaded APK's versionCode must be above the installed build's (never a downgrade). */
+    fun installAllowed(apkVersionCode: Long, installed: BuildId): Boolean =
+        installed.build == 0 || apkVersionCode > installed.build
 
     /** "sha256:abc…" (GitHub's release asset digest) to the lowercase hex, or null. */
     fun sha256FromDigest(digest: String?): String? {
