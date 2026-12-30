@@ -27,12 +27,13 @@ Origami's design language, copied from Origami's Compose preference components
 - **Navigation** (`SettingsActivity`, `SettingsStack`): the same as Enhanced Feed's settings, so the
   two apps feel identical (`ui/settings/SettingsApp.kt` there). An own back stack shown through
   `AnimatedContent`, no Navigation Compose:
-  - *Between pages*: Material's shared axis X with an overlapping fade: the pages slide 30 dp over
-    300 ms, and the new page fades in over the old one in the first 150 ms while the old page stays
-    opaque underneath, so every frame shows a page. (Until build 133 it was a sequential fade
-    through, the old page gone in 90 ms before the new one appeared: the frames in between showed
-    almost only the background, which read as a dark flash, and the new page's text showed before
-    its group cards, whose colour was the same as the floor under the fading page.)
+  - *Between pages*: Material's shared axis X: the content of both pages slides 30 dp over 300 ms
+    while the new page fades in over the old one, opaque within 90 ms, after which the old page
+    isn't drawn. Each page's opaque background stays full screen; only its content slides. (Until
+    build 138 the background slid with the content, so the 30 dp strip beside the arriving page
+    showed the page being left until the slide ended, and the old page showed through the new
+    page's cards for 150 ms; until build 133 it was a sequential fade through with near-empty
+    frames between the pages.)
   - *Predictive back* (`PredictiveBackHandler`, `enableOnBackInvokedCallback`): true predictive
     back, like the system settings. While you drag, the page back returns to is drawn, still and
     full size, behind the open page, which follows the finger: it shrinks to 90%, its corners round
@@ -45,21 +46,27 @@ Origami's design language, copied from Origami's Compose preference components
     key), the settings play the shrink themselves on release, so back looks the same either way.
     The header's back button uses the shared-axis slide. On the home (and from a category in two panes) back is the system's own
     back-to-home animation, since the settings close. See "Motion spec".
-  - *Opaque*: every page is drawn on its own opaque surface over an opaque floor of the same colour,
-    so nothing shows through a page mid-transition.
+  - *Opaque*: every page is drawn on its own opaque, full-size background over an opaque floor of
+    the same colour, so nothing shows through a page mid-transition and a sliding page never
+    uncovers another.
   - Each page keeps its scroll position and collapsed title while a page is open on top of it, and
     starts at the top when opened again after leaving it.
   - Edge-to-edge.
-- **Motion spec** (`SettingsMotion.kt`; the same in Enhanced Feed's settings, so both apps move alike):
+- **Motion spec** (`SettingsFrames.kt`, pure and frame-tested in `SettingsFramesTest`;
+  `SettingsMotion.kt` turns it into Compose units. The same file in Enhanced Feed's settings, so
+  both apps move alike):
 
   | Motion | Spec |
   |---|---|
-  | Between pages | Material shared axis X, overlapping fade: both pages slide 30 dp over 300 ms (fast-out-slow-in); the new page, on top, fades in over the first 150 ms (linear-out-slow-in) while the old page stays opaque under it, so no frame is without a page; the floor under both is the pages' own `background` colour |
+  | Between pages | Material shared axis X: content of both pages slides 30 dp over 300 ms (fast-out-slow-in), the old page out against the direction of travel, the new one in from +30 dp (from the left going back or in RTL); the new page (background and content as one layer) fades in over the old one, linear, opaque at 90 ms, and the old page is not drawn after that. Each page's opaque background stays full screen (full pane) and does not slide, so the strip a sliding page's content leaves is its own background, never the other page |
   | Predictive back, during the gesture | previous page drawn behind from the first progress event, still, at full size; open page scale 1 → 90%, corners 0 → 28 dp, translation 0 → 24 dp toward the swipe edge, all linear in the gesture's progress. The progress is the system's; if it stays 0, the finger's travel from where the gesture started over 240 dp (at most half the window) |
   | Predictive back, commit | from where the finger left it (scale and corners kept): a further 48 dp along the same direction and alpha → 0, over 200 ms with Material's emphasized-accelerate curve (0.3, 0, 0.8, 0.15); then the pop shows with no transition, in the same frame as the gesture ends, and the page shown is the very page that was drawn behind (each page keyed by its route, `SettingsPageLayers`), so nothing is composed afresh and no frame is empty |
   | Predictive back, cancel | spring back to 1 (default spring) |
-  | Back with no progress (the back key, or a gesture whose progress never moves) | the same motion played by the app: previous page drawn behind, the open page shrinks to 90% / 28 dp / 24 dp over 100 ms (fast-out-slow-in), then the commit above (200 ms): 300 ms in all |
+  | Back with no progress (the back key, or a gesture whose progress never moves) | the same motion played by the app as one timeline (`SettingsFrames.played`): previous page drawn behind, the open page shrinks to 90% / 28 dp / 24 dp over 100 ms (fast-out-slow-in), then the commit above (200 ms): 300 ms in all |
   | Header back button | the shared-axis slide back |
+  | Setup ↔ settings | the arriving screen, opaque, fades in over the other in 90 ms (linear); the other stays opaque under it |
+  | Two panes | the pages are clipped to the right pane, so nothing slides or shrinks over the home |
+  | Opening the settings | the window's background (`Theme.App.Settings`) is the page colour, so the first frame matches |
 
   The gesture's progress reaches the app only if the window's attributes are applied after the
   window attaches: `enableEdgeToEdge()` changes them before, so the settings activity re-applies
@@ -68,6 +75,30 @@ Origami's design language, copied from Origami's Compose preference components
   a Fold8 Ultra (build 133): progress still stayed at 0, hence the finger-travel progress and the
   played shrink above. The settings themselves are
   read once for all pages, so a page composed mid-gesture draws in its first frame.
+- **Transition audit** (after build 138; every navigation transition in the settings, checked against
+  five faults: (a) part of another page showing outside the moving page, (b) see-through
+  surfaces, (c) empty or dark frames, (d) surfaces drawing late, (e) position jumps at the start
+  or end. Where the motion is ours it is checked frame by frame in `SettingsFramesTest`, which
+  steps every millisecond, composites the layers on a model screen and asserts that the bare floor
+  never shows, the page being left shows only through the arriving page's fade and evenly (never
+  as a band), the arriving page is opaque by 90 ms, content is offset only on a background that
+  covers the screen, and each step is small with no change at the hand-overs):
+
+  | Transition | Before | Now |
+  |---|---|---|
+  | Forward into any page (home > Cards & sources, a category > its sub-page, every route) | (a) the page's background slid with its content, so a 30 dp strip of the page being left (its title, row text) showed beside the arriving page until the slide ended; (b) the old page showed through the new page's cards for 150 ms | fixed: backgrounds stay full screen, only content slides; opaque in 90 ms, old page not drawn after |
+  | Back with the header arrow (shared axis, reversed) | (a), (b) as above, mirrored (strip at the right edge) | fixed, same as forward |
+  | System back gesture with progress | pass: the page back returns to is drawn still and full size behind the shrinking page from the first event (the page around the card is the designed predictive back look); commit continues from where the finger left it; the pop shows that same page, no change on screen | pass (frame-tested: no floor, no third page, smooth commit, identical hand-over) |
+  | System back gesture without progress (Fold8 Ultra) and the back key (played shrink) | pass in principle, but shrink and commit were two separate animations, untested | one timeline (`SettingsFrames.played`), frame-tested: starts still, shrinks, commits, no jumps |
+  | Cancelled gesture | pass: springs back to the still page | pass |
+  | Two panes (unfolded): page changes and predictive back in the right pane | (a) the leaving page's content (and the committed page, up to 72 dp) drew over the home pane on the left | fixed: the pages are clipped to their pane |
+  | Opening the settings (launcher icon, a launcher's settings link, deep link into a page) | (c) the window's background was Theme.Material's fixed grey, so a grey frame (in light mode a dark one) showed before the first frame | fixed: `Theme.App.Settings`, the page colour in light and dark (Material You neutral) |
+  | Deep link into a page (`startRoute`) | pass: opens straight on the page, no in-app transition; back from it closes the settings | pass |
+  | First-run setup > settings, and About > run setup again | (b), (c) a crossfade of both screens: each showed through the other and both dimmed halfway | fixed: the arriving screen, opaque, fades in over the one it replaces in 90 ms |
+  | Setup step swipes (pager) | pass: adjacent steps move together, nothing between them | pass |
+  | Setup > football teams page and back | pass: an instant swap to an opaque page, no in-between frame | pass |
+  | What's new sheet, option sheets | pass: Material bottom sheet over a scrim, opaque sheet | pass |
+  | Leaving the settings (back from the home) | pass: the system's own back-to-home animation | pass |
 - **Accessibility**: page titles, step titles and group headings are headings for TalkBack;
   decorative row icons have no description, icon-only buttons do; buttons keep the 48 dp touch
   target (the football team buttons were 36 dp); toggles give Android's toggle on / off haptic and

@@ -64,17 +64,4 @@ class SettingsPageLayersTest {
             SettingsPageLayers.layers("appearance", behind = "home", outgoing = "home"),
         )
     }
-
-    @Test
-    fun sharedAxis_theLeavingPageStaysOpaqueUnderTheArrivingOne_noEmptyFrame() {
-        // The old page is never faded out, the new one fades in over it in the first 150 ms: in
-        // every frame at least one page is fully drawn (no dip to the bare background).
-        for (ms in 0..300 step 10) {
-            assertEquals(1f, SettingsPageLayers.outgoingAlpha(ms.toFloat()), 1e-4f)
-        }
-        assertEquals(0f, SettingsPageLayers.incomingFraction(0f, 150), 1e-4f)
-        assertEquals(0.5f, SettingsPageLayers.incomingFraction(75f, 150), 1e-4f)
-        assertEquals(1f, SettingsPageLayers.incomingFraction(150f, 150), 1e-4f)
-        assertEquals(1f, SettingsPageLayers.incomingFraction(300f, 150), 1e-4f)
-    }
 }
