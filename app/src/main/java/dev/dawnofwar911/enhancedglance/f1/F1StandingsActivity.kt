@@ -51,7 +51,7 @@ import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.f1.core.F1DriverStanding
 import dev.dawnofwar911.enhancedglance.f1.core.F1Follow
 import dev.dawnofwar911.enhancedglance.f1.core.F1Live
-import dev.dawnofwar911.enhancedglance.rememberSystemColorScheme
+import dev.dawnofwar911.enhancedglance.rememberGlanceColorScheme
 import dev.dawnofwar911.enhancedglance.f1.core.F1TeamStanding
 
 /**
@@ -63,7 +63,7 @@ class F1StandingsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setTitle(R.string.f1_standings_title)
         setContent {
-            val scheme = rememberSystemColorScheme(isSystemInDarkTheme())
+            val scheme = rememberGlanceColorScheme(isSystemInDarkTheme())
             MaterialTheme(colorScheme = scheme) {
                 Surface(Modifier.fillMaxSize()) { StandingsScreen() }
             }
