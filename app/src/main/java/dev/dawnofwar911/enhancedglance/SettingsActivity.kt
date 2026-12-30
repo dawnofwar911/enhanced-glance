@@ -601,6 +601,7 @@ private fun SettingsPageFor(route: String, nav: SettingsNav) {
         SettingsRoutes.ABOUT -> TopLevel { AboutPage(onOpen = open) }
         SettingsRoutes.UPDATES -> UpdatesPage()
         SettingsRoutes.DEVELOPER -> DeveloperPage()
+        SettingsRoutes.BACKUP -> BackupPage()
         else -> SettingsHome(selected = null) { nav.openTop(it) }
     }
 }
