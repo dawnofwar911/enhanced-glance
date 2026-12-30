@@ -83,9 +83,11 @@ internal object FirstRun {
     fun parseNotes(text: String): List<String> = text.lineSequence()
         .map { it.trim() }
         .filter { it.isNotEmpty() && !it.startsWith("#") }
-        .map { it.removePrefix("- ").removePrefix("* ").trim() }
+        .map { it.replace(BULLET, "").trim() }
         .filter { it.isNotEmpty() }
         .toList()
+
+    private val BULLET = Regex("""^[-*](\s+|$)""")
 
     /** Whether the home app asks for our launcher API permission (it can show the cards itself). */
     fun homeSupportsLauncherApi(requestedPermissions: Collection<String>?, readGlancePermission: String): Boolean =
