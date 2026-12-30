@@ -33,9 +33,9 @@ Origami's design language, copied from Origami's Compose preference components
   - *Predictive back* (`PredictiveBackHandler`, `enableOnBackInvokedCallback`): true predictive
     back, like the system settings. While you drag, the page back returns to is drawn, still and
     full size, behind the open page, which follows the finger: it shrinks to 90%, its corners round
-    to 28 dp, it moves 24 dp toward the edge the swipe started from and casts a 6 dp shadow. Letting
+    to 28 dp, and it moves 24 dp toward the edge the swipe started from, uncovering the previous page around it. Letting
     go finishes from the shrunk state (the page leaves over the previous page, below), then the stack
-    pops with no second transition; cancelling springs back. A back press (no gesture) uses the
+    pops with no second transition; cancelling springs back and removes the page behind. A back press (no gesture) uses the
     shared-axis slide. On the home (and from a category in two panes) back is the system's own
     back-to-home animation, since the settings close. See "Motion spec".
   - *Opaque*: every page is drawn on its own opaque surface over an opaque `surfaceContainer` floor,
@@ -47,9 +47,9 @@ Origami's design language, copied from Origami's Compose preference components
 
   | Motion | Spec |
   |---|---|
-  | Between pages | Material shared axis X: 300 ms, 30 dp slide; the old page fades out over the first 90 ms, the new one fades in over the remaining 210 ms (linear-out tween) |
-  | Predictive back, during the gesture | previous page drawn behind, still, at full size; open page scale 1 → 90%, corners 0 → 28 dp, translation 0 → 24 dp toward the swipe edge, all linear in the gesture's progress; 6 dp shadow |
-  | Predictive back, commit | from where the finger left it: scale → 90%, corners → 28 dp, a further 30 dp along the same direction and alpha → 0, over 300 ms with Material's emphasized-accelerate curve (0.3, 0, 0.8, 0.15); then the pop shows with no transition |
+  | Between pages | Material shared axis X: both pages slide 30 dp over 300 ms (fast-out-slow-in); the old page fades out over the first 90 ms, the new one fades in over the remaining 210 ms (linear-out-slow-in) |
+  | Predictive back, during the gesture | previous page drawn behind, still, at full size; open page scale 1 → 90%, corners 0 → 28 dp, translation 0 → 24 dp toward the swipe edge, all linear in the gesture's progress |
+  | Predictive back, commit | from where the finger left it (scale and corners kept): a further 48 dp along the same direction and alpha → 0, over 200 ms with Material's emphasized-accelerate curve (0.3, 0, 0.8, 0.15); then the pop shows with no transition, in the same frame as the gesture ends |
   | Predictive back, cancel | spring back to 1 (default spring) |
   | Back press without a gesture | the shared-axis slide back |
 - **Accessibility**: page titles, step titles and group headings are headings for TalkBack;
