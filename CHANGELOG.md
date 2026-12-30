@@ -31,6 +31,11 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   home currency (European Central Bank rates via Frankfurter, free, checked daily) and the local
   weather. Home is detected on first use and can be changed. On by default; nothing shows at home.
 
+- **Tasks & reminders** (Cards › Calendar & travel › Tasks & reminders): tasks due today, and
+  overdue ones (can be turned off), from Tasks.org (which can also sync Google Tasks) and
+  OpenTasks; tap the card to open the app. Each app asks for permission to read its tasks from the
+  settings page. Off by default.
+
 ### Fixes (1.0.1)
 - Settings: About › Updates › Update channel's Stable / Nightly buttons now sit below the row's
   summary instead of drawing over it.

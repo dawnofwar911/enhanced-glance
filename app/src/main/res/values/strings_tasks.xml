@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: Tasks & reminders (Cards › Calendar &amp; travel › Tasks &amp; reminders) -->
+<resources>
+    <string name="smartspace_tasks">Tasks &amp; reminders</string>
+    <plurals name="tasks_overdue">
+        <item quantity="one">%1$d overdue</item>
+        <item quantity="other">%1$d overdue</item>
+    </plurals>
+    <plurals name="tasks_today">
+        <item quantity="one">%1$d task today</item>
+        <item quantity="other">%1$d tasks today</item>
+    </plurals>
+    <string name="tasks_untitled">Untitled task</string>
+    <string name="tasks_sample">Buy milk</string>
+
+    <!-- Settings -->
+    <string name="tasks_switch">Use Tasks &amp; reminders</string>
+    <string name="tasks_description">Tasks due today, and overdue ones, from the task apps on your phone. Tap the card to open the app.</string>
+    <string name="tasks_group_apps">Task apps</string>
+    <string name="tasks_apps_note">Tasks.org (which can also sync Google Tasks) and OpenTasks share their tasks with other apps. Google Tasks on its own can\'t be read without a Google Cloud sign-in, so it isn\'t supported.</string>
+    <string name="tasks_app_not_installed">Not installed</string>
+    <string name="tasks_app_reading">Reading its tasks</string>
+    <string name="tasks_app_allow">Tap to allow reading its tasks</string>
+    <string name="tasks_overdue_switch">Include overdue tasks</string>
+    <string name="tasks_overdue_description">Tasks whose due time has passed and aren\'t done</string>
+    <string name="tasks_summary_none">No task app connected</string>
+</resources>
