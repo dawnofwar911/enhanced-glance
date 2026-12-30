@@ -144,7 +144,7 @@ internal fun SettingsPage(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-            val back = LocalSettingsBackButton.current ?: { dispatcher?.onBackPressed() }
+            val back: () -> Unit = LocalSettingsBackButton.current ?: { dispatcher?.onBackPressed() }
             val navigationIcon: @Composable () -> Unit = {
                 if (backArrowVisible) {
                     Box(Modifier.padding(horizontal = 4.dp)) {
