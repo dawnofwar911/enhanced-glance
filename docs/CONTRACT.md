@@ -12,7 +12,7 @@ Only the surfaces below are shared. Origami's side of the same contract is
 ## origami-core (wire values)
 
 [origami-core](https://github.com/dawnofwar911/origami-core), the `core/` git submodule built as
-`:core-protocol`, pinned to a tag (`v0.1.2`, `1d5930d`). A value in it changes only by a tag bump,
+`:core-protocol`, pinned to a tag (`v0.2.1`, `61fa2c1`). A value in it changes only by a tag bump,
 in a normal PR, together with the other apps' bumps.
 
 | Surface | In core | Used by Enhanced Glance |

@@ -5,8 +5,9 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// CI writes keystore.properties (CI key decoded from Actions secrets). Local builds and builds
-// without it fall back to the debug key.
+// An optional keystore.properties (gitignored) signs local release builds. CI doesn't write one: it
+// builds with the debug key and re-signs the APK with the release key (v3 only, signing/README.md).
+// Builds without it fall back to the debug key.
 val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }
