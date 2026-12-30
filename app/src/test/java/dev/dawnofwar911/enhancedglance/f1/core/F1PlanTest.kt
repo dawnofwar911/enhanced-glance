@@ -123,4 +123,11 @@ class F1PlanTest {
         val relevant = F1Plan.relevant(season, race.start - F1Settings.DAY)
         assertEquals(listOf("2026-23"), relevant.map { it.id })
     }
+
+    @Test
+    fun followPickersFetchOnlyWhileOnOrAsked() {
+        assertTrue(F1Settings.followNetwork(f1On = true, loadAsked = false))
+        assertTrue(F1Settings.followNetwork(f1On = false, loadAsked = true))
+        assertTrue(!F1Settings.followNetwork(f1On = false, loadAsked = false))
+    }
 }

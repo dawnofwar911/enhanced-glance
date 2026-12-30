@@ -17,6 +17,7 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
@@ -25,6 +26,8 @@ import android.text.format.DateFormat
 import android.text.format.DateUtils
 import android.util.Log
 import dev.dawnofwar911.enhancedglance.R
+import dev.dawnofwar911.enhancedglance.SettingsActivity
+import dev.dawnofwar911.enhancedglance.SettingsRoutes
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
@@ -88,9 +91,35 @@ class FootballProvider(context: Context) :
         lastTeams = teams
         if (teams.isEmpty()) {
             FootballLive.onPass(context, live = false, summary = null)
-            return Snapshot(emptyList())
+            // 1.0.1: Football on with no team picked gets a one-tap "Pick a team" card (Cards ›
+            // Sport › Football › Add a team) instead of leaving its slot empty.
+            return Snapshot(listOf(pickTeamTarget()))
         }
         return pass(teams, env.now, env.network, env.network || env.liveNetwork)
+    }
+
+    /** "Pick a team · Tap to choose who Football follows", opening Football › Add a team. */
+    private fun pickTeamTarget(): SmartspaceTarget {
+        val open = PendingIntent.getActivity(
+            context,
+            REQUEST_PICK_TEAM,
+            Intent(context, SettingsActivity::class.java)
+                .putExtra(SettingsActivity.EXTRA_ROUTE, SettingsRoutes.FOOTBALL_ADD)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        return SmartspaceTarget(
+            id = PICK_TEAM_ID,
+            headerAction = SmartspaceAction(
+                id = "$PICK_TEAM_ID-action",
+                icon = icon,
+                title = context.getString(R.string.football_pick_team),
+                subtitle = context.getString(R.string.football_pick_team_subtitle),
+                pendingIntent = open,
+            ),
+            score = PICK_TEAM_SCORE,
+            featureType = SmartspaceTarget.FeatureType.FEATURE_TIPS,
+        )
     }
 
     /**
@@ -412,6 +441,10 @@ class FootballProvider(context: Context) :
         const val HOUR = 60 * MINUTE
         const val DAY = 24 * HOUR
         const val PRIORITY_STEP = 0.02f
+        const val PICK_TEAM_ID = "football-pick-team"
+        const val REQUEST_PICK_TEAM = 0x5F00
+        // Above the date card, below anything happening now: a setup prompt, not news.
+        const val PICK_TEAM_SCORE = 0.5f
         const val STATE_FILE = "glance_football"
         const val KEY_SEEN = "seen"
     }

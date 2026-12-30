@@ -86,6 +86,12 @@ data class F1Settings(
         }
 
         val COUNTDOWN_KEYS = listOf("off", "1h", "1d", "1w")
+
+        /**
+         * Whether the Formula 1 page may fetch this season's standings for the follow pickers:
+         * only while F1 is on, or once the user asks for them (1.0.1); otherwise the cache only.
+         */
+        fun followNetwork(f1On: Boolean, loadAsked: Boolean): Boolean = f1On || loadAsked
         val RESULTS_HOURS = listOf(0, 1, 3, 12)
     }
 }

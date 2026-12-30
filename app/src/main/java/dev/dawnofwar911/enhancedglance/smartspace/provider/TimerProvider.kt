@@ -34,6 +34,7 @@ import dev.dawnofwar911.enhancedglance.notify.GlanceNotifications
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTimers
+import dev.dawnofwar911.enhancedglance.smartspace.glance.TimerSources
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +47,10 @@ import kotlinx.coroutines.withContext
  * Understands:
  * - any notification with a counting-down chronometer (EXTRA_SHOW_CHRONOMETER + EXTRA_CHRONOMETER_COUNT_DOWN, `when` = end),
  * - clock apps that draw their own chronometer in a custom view (Google Clock), by inflating it,
- * - as a last resort for known clock apps, a "4:32" in the notification text.
+ * - as a last resort for clock apps, a "4:32" in the notification text.
+ *
+ * 1.0.1: beyond the three built-in clocks, any clock app and any app's alarm / stopwatch /
+ * timer-like ongoing notification ([TimerSources]); Samsung's and Google's formats are unchanged.
  *
  * Enhanced Glance: reads the app's own notification listener (GlanceNotificationListener) instead
  * of the launcher's. The widget doesn't redraw every second: the time left is a Chronometer the
@@ -117,11 +121,12 @@ class TimerProvider(context: Context) :
     private fun parse(sbn: StatusBarNotification): PhoneTimer? {
         val n = sbn.notification ?: return null
         val extras = n.extras
-        val isClockApp = sbn.packageName in CLOCK_PACKAGES
+        // 1.0.1: any clock app (or app named like one) and any app's alarm / stopwatch / timer-like
+        // ongoing notification, not just the three built-in clocks (TimerSources).
+        val isClockApp = TimerSources.isClockApp(sbn.packageName)
         val category = n.category
-        val isTimerCategory = category == Notification.CATEGORY_ALARM ||
-            category == CATEGORY_STOPWATCH ||
-            category == Notification.CATEGORY_PROGRESS && isClockApp
+        val ongoing = (n.flags and Notification.FLAG_ONGOING_EVENT) != 0
+        val timerWording = mentionsTimer(n)
         val label = labelOf(n)
         val key = "${sbn.packageName}:${sbn.key}"
         val paused = looksPaused(n)
@@ -135,7 +140,7 @@ class TimerProvider(context: Context) :
         ) {
             return PhoneTimer(GlanceTimers.Timer(key, label, n.`when`), n.contentIntent)
         }
-        if (!isClockApp && !isTimerCategory) return null
+        if (!TimerSources.mayDrawTimer(sbn.packageName, category, ongoing, timerWording)) return null
 
         // 2. A custom view with its own chronometer (Google Clock draws one this way).
         val now = System.currentTimeMillis()
@@ -148,10 +153,9 @@ class TimerProvider(context: Context) :
             return PhoneTimer(timer, n.contentIntent)
         }
 
-        // 3. Known clock apps only: a remaining time written in an ongoing timer's text.
+        // 3. Clock apps only: a remaining time written in an ongoing timer's text.
         // Kept narrow so an alarm ("7:00") or a stopwatch never reads as a timer.
-        if (!isClockApp || category == CATEGORY_STOPWATCH) return null
-        if ((n.flags and Notification.FLAG_ONGOING_EVENT) == 0 || !mentionsTimer(n)) return null
+        if (!isClockApp || !TimerSources.mayWriteTimer(sbn.packageName, category, ongoing, timerWording)) return null
         val remaining = textRemaining(n)
         if (remaining == null && sbn.packageName == SAMSUNG_CLOCK && !paused) {
             // Fallback when the chip can't be inflated: "15 m / 7:58 am" carries the end clock time.
@@ -275,9 +279,9 @@ class TimerProvider(context: Context) :
     private fun mentionsTimer(n: Notification): Boolean {
         val extras = n.extras
         val text = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_SUB_TEXT)
-            .mapNotNull { extras.getCharSequence(it)?.toString()?.lowercase() }
+            .mapNotNull { extras.getCharSequence(it)?.toString() }
             .joinToString(" ")
-        return text.contains("timer") && !text.contains("alarm")
+        return TimerSources.mentionsTimer(text)
     }
 
     private fun labelOf(n: Notification): String? {
@@ -370,22 +374,16 @@ class TimerProvider(context: Context) :
         // Fold Launcher: shows why a clock notification wasn't read. Turn off once timers work.
         private const val MAX_LABEL = 30
 
-        // Notification.CATEGORY_STOPWATCH is API 36; the value is stable.
-        private const val CATEGORY_STOPWATCH = "stopwatch"
-
         private const val EXTRA_METRICS = "android.metrics"
         private const val EXTRA_METRICS_CRITICAL = "android.metrics.criticalIndex"
         private const val METRIC_TYPE_TIME_DIFFERENCE = 1
-        private const val SAMSUNG_CLOCK = "com.sec.android.app.clockpackage"
+        private const val SAMSUNG_CLOCK = TimerSources.SAMSUNG_CLOCK
         private const val EXTRA_SAMSUNG_CHRONOMETER = "ongoingActivityNoti.chronometerRemoteView"
         private const val EXTRA_SAMSUNG_SECONDARY = "ongoingActivityNoti.secondaryInfo"
         private val SAMSUNG_END_TIME = Regex("""(\d{1,2})[:.](\d{2})\s*([AaPp]\.?\s*[Mm]\.?)?""")
 
-        val CLOCK_PACKAGES = setOf(
-            "com.sec.android.app.clockpackage",
-            "com.google.android.deskclock",
-            "com.android.deskclock",
-        )
+        /** The built-in clock apps (others are recognised by [TimerSources.isClockApp]). */
+        val CLOCK_PACKAGES = TimerSources.KNOWN_CLOCKS
 
         private val TIME_PATTERN = Regex("""\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b""")
         private val GENERIC_TITLES = listOf("Timer", "Timers", "Clock")

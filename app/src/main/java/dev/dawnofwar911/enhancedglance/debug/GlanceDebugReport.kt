@@ -48,7 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Settings > Share debug logs (gap #12): Origami's FoldDebugReport for Enhanced Glance, the same
+ * Settings > About & troubleshooting > Share debug log (gap #12; 1.0.1 redaction in [DebugRedaction]): Origami's FoldDebugReport for Enhanced Glance, the same
  * shape as Enhanced Feed's FeedDebugReport. A status header (version, permissions, settings,
  * which credentials are set but never their values, launcher clients, posted cards, the last
  * import) and this process's logcat (every Glance tag: sources, ranker, launcher feed, trust
@@ -62,8 +62,8 @@ object GlanceDebugReport {
     private const val DIR = "debug_reports"
     private const val FILE_NAME = "enhanced-glance-debug.txt"
 
-    /** Settings never written to the report: where the phone was. */
-    internal val PRIVATE_KEYS = setOf("glance_last_location", "energy_postcode", "commute_work_address", "weather_warning_area")
+    /** Settings never written to the report (see [DebugRedaction]). */
+    internal val PRIVATE_KEYS get() = DebugRedaction.PRIVATE_KEYS
 
     suspend fun share(context: Context) {
         val report = withContext(Dispatchers.IO) {
@@ -74,8 +74,8 @@ object GlanceDebugReport {
                 val file = File(dir, FILE_NAME)
                 file.bufferedWriter().use { w ->
                     w.write(header)
-                    w.write("\n---- logcat (this app) ----\n")
-                    w.write(ownLogcat())
+                    w.write("\n---- logcat (this app, scrubbed) ----\n")
+                    w.write(DebugRedaction.scrubAll(ownLogcat()))
                 }
                 summary(header) to file
             }
@@ -112,6 +112,7 @@ object GlanceDebugReport {
         appendLine("time: ${stamp(now)}")
         appendLine("version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), package ${context.packageName}")
         appendLine("device: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+        appendLine("redacted: keys, tokens, accounts, addresses, places and coordinates (settings and log lines)")
 
         appendLine()
         appendLine("== Permissions ==")
@@ -168,7 +169,7 @@ object GlanceDebugReport {
     /** One "key = value" line per stored setting, sorted, with [PRIVATE_KEYS] redacted. */
     internal fun settingsLines(prefs: Map<String, Any?>): List<String> = prefs.toSortedMap().map { (key, value) ->
         val shown = when {
-            key in PRIVATE_KEYS -> "(set, hidden)"
+            DebugRedaction.isPrivateKey(key) -> DebugRedaction.HIDDEN
             value is Set<*> -> value.map { it.toString() }.sorted().joinToString(", ", "[", "]")
             else -> value.toString()
         }

@@ -74,6 +74,9 @@
     <string name="f1_follow_teams">Teams</string>
     <string name="f1_follow_none">Nobody</string>
     <string name="f1_follow_loading">Loading the grid…</string>
+    <string name="f1_follow_off">Formula 1 is off, so the grid isn\'t loaded</string>
+    <string name="f1_follow_load">Load the grid</string>
+    <string name="f1_follow_load_description">Fetch this season\'s drivers and teams now, to pick who to follow before turning Formula 1 on</string>
     <string name="f1_follow_unavailable">Couldn\'t load the grid. Check the connection and try again.</string>
     <string name="f1_sessions_heading">Sessions</string>
     <string name="f1_session_race">Races</string>

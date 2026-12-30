@@ -667,6 +667,32 @@ Glance behaviour on its own.
 - [ ] Rolling digits: a `Chronometer` changes its text, it can't animate it.
 - [ ] Crest contrast (darkening a crest against the wallpaper): needs the launcher's view and wallpaper colours per pixel.
 
+## After 1.0.0 (nightly only until Alex tests and tags)
+
+Agreed roadmap (30 Dec 2026): 1.0.1 fixes, then 1.1 features. Every item merges to main and ships
+on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested it on device.
+
+- [x] **1.0.1 fixes** (`fixes-1.0.1`):
+  - Formula 1 page: the follow pickers fetch this season's standings only while Formula 1 is on,
+    or when **Load the grid** is tapped; otherwise they show what is cached
+    (`F1Settings.followNetwork`, tested). Nothing in the background fetches F1 while it is off
+    (the provider and the live alarm were already gated on the switch).
+  - Football with no team: a **Pick a team** card ("Tap to choose who Football follows") opens
+    Cards › Sport › Football › Add a team (deep link with the pages above it), instead of no card.
+  - **Baseline profile**: hand-written `app/src/main/baseline-prof.txt` (widget render path,
+    providers, prefs, notification listener, settings start) installed by
+    `androidx.profileinstaller` on sideloaded builds. Not generated: the Macrobenchmark generator
+    needs an emulator or device CI doesn't have; no workflow change.
+  - **Share debug log** (About › Troubleshooting): app version, device and Android version, status,
+    settings and this process's logcat in one file through the FileProvider share sheet; settings
+    whose names mark secrets, keys, tokens, accounts, addresses, places or countdowns are hidden and
+    every log line is scrubbed (emails, bearer tokens, `key=` / `token=` values, long keys,
+    coordinates, UK postcodes) by `debug/DebugRedaction` (tested).
+  - **Phone timers from any clock app**: beyond Samsung / Google / AOSP Clock, any app named like a
+    clock (clock / timer / alarm in its package name) and any app's ongoing alarm, stopwatch or
+    timer-like notification with a counting-down chronometer (`TimerSources`, tested); Samsung's and
+    Google's parsing unchanged. A stopwatch counting up is never shown as a timer.
+
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download
    `EnhancedGlance-1.0.0.apk`; for every build as it lands, use **glance-nightly** instead (or point
