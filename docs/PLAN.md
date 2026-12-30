@@ -652,16 +652,26 @@ Glance behaviour on its own.
 ### Not possible in a widget
 - [ ] Placement (top of first page, every page), overlay and built-in widget mode: launcher features.
 - [ ] Wavy progress track: RemoteViews has only the plain `ProgressBar`.
+- [x] **1.0.0** (30 Dec 2026, `release-1.0.0`): versionName `1.0.0-<sha>` (versionCode stays the CI
+  run number plus `BUILD_NUMBER_OFFSET`), CHANGELOG.md, an **Update channel** in About › Updates
+  (Stable, the default, reads the latest `v*` release; Nightly the rolling `glance-nightly`;
+  compared by versionCode, never a downgrade, "ahead of the latest stable release" on a newer
+  nightly; docs/SETTINGS.md "Update channel"). The v1.0.0 tag and release carry the signed APK
+  built by main's CI for the merge commit (`EnhancedGlance-1.0.0.apk`, the same build as that
+  nightly); the release workflow is unchanged and `glance-nightly` stays a pre-release.
+
 - [ ] Rolling digits: a `Chronometer` changes its text, it can't animate it.
 - [ ] Crest contrast (darkening a crest against the wallpaper): needs the launcher's view and wallpaper colours per pixel.
 
 ## Install / sideload
-1. On the phone, open the repo's **Releases → glance-nightly** and download the APK (or point
+1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download
+   `EnhancedGlance-1.0.0.apk`; for every build as it lands, use **glance-nightly** instead (or point
    Obtainium at the repo; it's public, no token needed).
 2. Install it (allow installs from the browser/Obtainium once).
 3. Long-press the home screen → Widgets → Enhanced Glance, or open the app and tap "Add to home screen".
-4. Later builds: Settings › About › Updates (in-app updater: GitHub's public releases API for
-   `glance-nightly`, compares the run number in versionCode and the sha in versionName with the asset name
+4. Later builds: Settings › About › Updates (in-app updater: an Update channel, Stable by default
+   (the latest non-pre-release `v*` release, compared by the versionCode in its notes' build line,
+   never a downgrade) or Nightly (GitHub's public releases API for `glance-nightly`); Nightly compares the run number in versionCode and the sha in versionName with the asset name
    `EnhancedGlance-main-<run>-<sha>.apk`, downloads, verifies the SHA-256 digest and the signing
    certificate (`hasSigningCertificate`, or the pinned release cert), installs with a PackageInstaller
    session; daily JobScheduler check with a notification, switchable). Allow "Install unknown apps"

@@ -110,7 +110,13 @@ class UpdateCheckJob : JobService() {
                     NOTIFICATION_ID,
                     NotificationCompat.Builder(context, CHANNEL_ID)
                         .setSmallIcon(R.drawable.ic_update_notification)
-                        .setContentTitle(context.getString(R.string.update_notification_title, update.latest.build))
+                        .setContentTitle(
+                            if (update.latest.version.isNotEmpty()) {
+                                context.getString(R.string.update_available_version, update.latest.version)
+                            } else {
+                                context.getString(R.string.update_notification_title, update.latest.build)
+                            },
+                        )
                         .setContentText(context.getString(R.string.update_notification_text))
                         .setContentIntent(pending)
                         .setAutoCancel(true)
@@ -127,6 +133,7 @@ object UpdatePrefs {
     private const val FILE = "app_updates"
     private const val KEY_AUTO = "auto_check"
     private const val KEY_NOTIFIED = "notified_sha"
+    private const val KEY_CHANNEL = "update_channel"
 
     private fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -136,6 +143,12 @@ object UpdatePrefs {
         prefs(context).edit().putBoolean(KEY_AUTO, on).apply()
         UpdateCheckJob.sync(context)
     }
+
+    /** Stable or Nightly; no stored choice (a fresh install, or one from before channels) is Stable. */
+    fun channel(context: Context): UpdateVersion.Channel = UpdateVersion.Channel.fromKey(prefs(context).getString(KEY_CHANNEL, null))
+
+    fun setChannel(context: Context, channel: UpdateVersion.Channel) =
+        prefs(context).edit().putString(KEY_CHANNEL, channel.key).apply()
 
     fun notifiedSha(context: Context): String? = prefs(context).getString(KEY_NOTIFIED, null)
 

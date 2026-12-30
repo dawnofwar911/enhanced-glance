@@ -6,7 +6,8 @@ home-screen widget, one row or the bold two-row style when you make it taller. I
 Glance provider for the Origami launcher, and the single source of truth for Glance behaviour; what it
 shares with launchers is in [docs/CONTRACT.md](docs/CONTRACT.md).
 
-Status: in development. See [docs/PLAN.md](docs/PLAN.md).
+Status: **1.0.0**, the first stable release (30 Dec 2026). What changed: [CHANGELOG.md](CHANGELOG.md);
+how it is built: [docs/PLAN.md](docs/PLAN.md).
 
 ## Features
 
@@ -30,15 +31,23 @@ Status: in development. See [docs/PLAN.md](docs/PLAN.md).
 - Cards posted by other apps (GLANCE_POST, with this app's own key; see
   [docs/GLANCE_API.md](docs/GLANCE_API.md)), and launcher mode (native API, Smartspacer)
 
-**Install**: download the APK from the `glance-nightly` release, install it, then add the widget from
-your launcher's widget list.
+**Install**: download `EnhancedGlance-1.0.0.apk` from the
+[v1.0.0 release](https://github.com/dawnofwar911/enhanced-glance/releases/tag/v1.0.0) (or the
+[latest release](https://github.com/dawnofwar911/enhanced-glance/releases/latest)) on your phone,
+allow your browser or file manager to "Install unknown apps" when Android asks, install it, then add
+the widget from your launcher's widget list (Android 12 or later). It installs over any earlier
+Enhanced Glance build, nightlies included.
 
-**Updates**: Settings › About & troubleshooting › Updates checks the public `glance-nightly` release (no account or token
-needed), shows the installed and latest build, and **Download and install** fetches the APK, checks
-its SHA-256 and that it is signed with this app's key, then Android asks you to confirm the update.
-The first time, allow Enhanced Glance to "Install unknown apps" when Android asks. A daily check (on by
-default, switch in the same place) posts a notification when a new build is out. Direct link:
-https://github.com/dawnofwar911/enhanced-glance/releases/tag/glance-nightly
+**Updates**: Settings › About & troubleshooting › Updates. **Update channel** picks where updates come
+from: **Stable** (the default; the latest `v*` release, like v1.0.0) or **Nightly** (the rolling
+[`glance-nightly`](https://github.com/dawnofwar911/enhanced-glance/releases/tag/glance-nightly)
+pre-release, a build of every change merged to main). Builds are compared by build number and a
+downgrade is never offered: on a nightly newer than the latest stable release, Stable says you're
+ahead of it and offers nothing until a later stable release is out. **Download and install**
+fetches the APK from GitHub (no account or token needed), checks its SHA-256 and that it is signed
+with this app's key, then Android asks you to confirm the update. The first time, allow Enhanced
+Glance to "Install unknown apps" when Android asks. A daily check (on by default, switch in the same
+place) posts a notification when a new build is out on your channel.
 
 **Settings** look like Origami's: the home shows what still needs a permission (one tap to allow)
 and whether the widget is on your home screen, a search over every option, then the categories:

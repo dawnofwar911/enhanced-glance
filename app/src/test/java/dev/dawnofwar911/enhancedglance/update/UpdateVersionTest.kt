@@ -80,4 +80,73 @@ class UpdateVersionTest {
         assertEquals("1 KB", UpdateVersion.sizeLabel(1000))
         assertEquals("7.5 MB", UpdateVersion.sizeLabel(7_864_320))
     }
+
+    @Test
+    fun channelDefaultsToStable() {
+        // No stored choice: a fresh install, or an install from before channels existed.
+        assertEquals(UpdateVersion.Channel.STABLE, UpdateVersion.Channel.fromKey(null))
+        assertEquals(UpdateVersion.Channel.STABLE, UpdateVersion.Channel.fromKey("something-else"))
+        assertEquals(UpdateVersion.Channel.STABLE, UpdateVersion.Channel.fromKey("stable"))
+        assertEquals(UpdateVersion.Channel.NIGHTLY, UpdateVersion.Channel.fromKey("nightly"))
+        for (c in UpdateVersion.Channel.entries) assertEquals(c, UpdateVersion.Channel.fromKey(c.key))
+    }
+
+    @Test
+    fun recognisesStableReleases() {
+        assertTrue(UpdateVersion.isStableRelease("v1.0.0", prerelease = false, draft = false))
+        assertTrue(UpdateVersion.isStableRelease("v1.2", prerelease = false, draft = false))
+        assertFalse(UpdateVersion.isStableRelease("v1.0.0", prerelease = true, draft = false))
+        assertFalse(UpdateVersion.isStableRelease("v1.0.0", prerelease = false, draft = true))
+        assertFalse(UpdateVersion.isStableRelease("glance-nightly", prerelease = false, draft = false))
+        assertFalse(UpdateVersion.isStableRelease("1.0.0", prerelease = false, draft = false))
+    }
+
+    @Test
+    fun readsTheStableAssetAndItsBuildMarker() {
+        val names = listOf("notes.txt", "EnhancedGlance-main-246-abcdef1.apk", "EnhancedGlance-1.0.0.apk")
+        assertEquals("EnhancedGlance-1.0.0.apk", UpdateVersion.pickStableAsset(names))
+        assertNull(UpdateVersion.pickStableAsset(listOf("EnhancedGlance-main-246-abcdef1.apk")))
+        val body = "Intro\n\n" + UpdateVersion.buildMarker(246, "ABCDEF1") + "\n## Highlights"
+        val stable = UpdateVersion.parseStable("v1.0.0", "EnhancedGlance-1.0.0.apk", body)
+        assertEquals(BuildId(246, "abcdef1", "1.0.0"), stable)
+        assertEquals("1.0.0 · 246", stable!!.label)
+        // No marker: the build can't be compared, so it is never offered.
+        assertNull(UpdateVersion.parseStable("v1.0.0", "EnhancedGlance-1.0.0.apk", "Intro"))
+        assertNull(UpdateVersion.parseStable("v1.0.0", "EnhancedGlance-1.0.0.apk", null))
+        assertEquals("Intro\n\n\n## Highlights", UpdateVersion.stripBuildMarker(body))
+    }
+
+    @Test
+    fun stableComparesByVersionCodeAndNeverOffersADowngrade() {
+        val stable = BuildId(246, "abcdef1", "1.0.0")
+        val stableCh = UpdateVersion.Channel.STABLE
+        // An older build installed: the stable release is offered.
+        assertEquals(UpdateVersion.Verdict.NEWER, UpdateVersion.verdict(stableCh, stable, BuildId(146, "1234567")))
+        // The same build (the stable release is that main build): up to date.
+        assertEquals(UpdateVersion.Verdict.UP_TO_DATE, UpdateVersion.verdict(stableCh, stable, BuildId(246, "abcdef1")))
+        // A newer nightly installed: ahead of stable, nothing offered.
+        assertEquals(UpdateVersion.Verdict.AHEAD_OF_STABLE, UpdateVersion.verdict(stableCh, stable, BuildId(250, "fedcba9")))
+        // ...until a stable release passes it.
+        assertEquals(UpdateVersion.Verdict.NEWER, UpdateVersion.verdict(stableCh, BuildId(260, "0a0a0a0", "1.1.0"), BuildId(250, "fedcba9")))
+        // A local build takes any stable release.
+        assertEquals(UpdateVersion.Verdict.NEWER, UpdateVersion.verdict(stableCh, stable, BuildId(0, "")))
+    }
+
+    @Test
+    fun nightlyChannelKeepsTheNightlyRules() {
+        val nightly = UpdateVersion.Channel.NIGHTLY
+        assertEquals(UpdateVersion.Verdict.NEWER, UpdateVersion.verdict(nightly, BuildId(250, "fedcba9"), BuildId(246, "abcdef1")))
+        assertEquals(UpdateVersion.Verdict.UP_TO_DATE, UpdateVersion.verdict(nightly, BuildId(246, "abcdef1"), BuildId(246, "abcdef1")))
+        // Never a downgrade, and never "ahead of stable" on Nightly.
+        assertEquals(UpdateVersion.Verdict.UP_TO_DATE, UpdateVersion.verdict(nightly, BuildId(240, "1111111"), BuildId(246, "abcdef1")))
+    }
+
+    @Test
+    fun theDownloadedApkMustBeNewer() {
+        val installed = BuildId(246, "abcdef1")
+        assertTrue(UpdateVersion.installAllowed(247, installed))
+        assertFalse(UpdateVersion.installAllowed(246, installed))
+        assertFalse(UpdateVersion.installAllowed(200, installed))
+        assertTrue(UpdateVersion.installAllowed(2, BuildId(0, "")))
+    }
 }

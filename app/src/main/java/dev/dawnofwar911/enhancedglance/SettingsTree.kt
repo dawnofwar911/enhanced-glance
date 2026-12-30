@@ -264,6 +264,7 @@ internal object SettingsSearch {
             o("version", ABOUT, keywords = "build about"),
             o("source", ABOUT, keywords = "github code"),
             o("nightly", ABOUT, keywords = "github release download"),
+            o("update_channel", UPDATES, keywords = "stable nightly release beta channel"),
             o("update_check", UPDATES, keywords = "update install download"),
             o("whats_new", UPDATES, keywords = "release notes changelog"),
             o("update_auto", UPDATES, keywords = "daily check notification"),
