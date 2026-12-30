@@ -873,11 +873,11 @@ private fun WideLayoutGroup(prefs: Preferences, followsFront: Boolean) {
                 val sources = remember {
                     SmartspaceProvider.get(context).dataSources
                         .filter { it !is OnboardingProvider }
-                        .map { it.javaClass.simpleName to context.getString(it.providerName) }
+                        .map { it.javaClass.simpleName to it.providerName }
                 }
                 MultiChoicePreference(
                     label = stringResource(R.string.settings_wide_pinned),
-                    options = sources,
+                    options = sources.map { (key, name) -> key to stringResource(name) },
                     selected = prefs[GlancePrefs.widePinned],
                     none = stringResource(R.string.settings_wide_pinned_none),
                     icon = Icons.Rounded.PushPin,

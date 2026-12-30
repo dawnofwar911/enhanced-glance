@@ -65,8 +65,9 @@
     <string name="wide_f1_lap">Giro %d</string>
     <string name="wide_f1_drivers_standings">Classifica piloti</string>
     <plurals name="wide_days">
-        <item quantity="one">giorno</item>
-        <item quantity="other">giorni</item>
+        <item quantity="one">%d giorno</item>
+        <item quantity="many">%d giorni</item>
+        <item quantity="other">%d giorni</item>
     </plurals>
     <string name="wide_sample_anniversary">Anniversario</string>
     <string name="wide_sample_race">Mezza maratona</string>

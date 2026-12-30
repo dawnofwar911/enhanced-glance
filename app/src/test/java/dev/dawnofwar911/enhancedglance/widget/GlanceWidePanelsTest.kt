@@ -81,7 +81,7 @@ class GlanceWidePanelsTest {
         val countdowns = GlanceWidePanels.countdownStats(
             listOf("Race" to 45, "Holiday" to 12, "Gone" to -1, "Anniversary" to 27, "Later" to 90),
             3,
-        ) { if (it == 1) "day" else "days" }
+        ) { if (it == 1) "$it day" else "$it days" }
         assertEquals(listOf("12 days", "27 days", "45 days"), countdowns.map { it.value })
         assertEquals(listOf("Holiday", "Anniversary", "Race"), countdowns.map { it.sub })
     }

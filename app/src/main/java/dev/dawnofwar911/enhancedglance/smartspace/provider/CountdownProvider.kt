@@ -75,7 +75,7 @@ class CountdownProvider(context: Context) :
         if (all.size < 2) return null
         return GlanceWide.Detail.Stats(
             GlanceWidePanels.countdownStats(all.map { it.countdown.label to it.days.toInt() }, PANEL_COUNT) { days ->
-                context.resources.getQuantityString(R.plurals.wide_days, days)
+                context.resources.getQuantityString(R.plurals.wide_days, days, days)
             },
             boxed = true,
         )

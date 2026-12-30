@@ -62,12 +62,12 @@ object GlanceWidePanels {
         levels.map { (name, level) -> GlanceWide.Stat(value = "$level%", sub = name, accent = level <= low) }
 
     /**
-     * The soonest [count] of [items] (label to days away), as boxed figures: the days, "days" (or
-     * "day") beside it and the label under it. [dayWord] picks the word for a count.
+     * The soonest [count] of [items] (label to days away), as boxed figures: "12 days" ([daysText]
+     * writes a count) with the label under it.
      */
-    fun countdownStats(items: List<Pair<String, Int>>, count: Int, dayWord: (Int) -> String): List<GlanceWide.Stat> =
+    fun countdownStats(items: List<Pair<String, Int>>, count: Int, daysText: (Int) -> String): List<GlanceWide.Stat> =
         items.filter { it.second >= 0 }.sortedBy { it.second }.take(count)
-            .map { (label, days) -> GlanceWide.Stat(value = "$days ${dayWord(days)}", sub = label) }
+            .map { (label, days) -> GlanceWide.Stat(value = daysText(days), sub = label) }
 
     const val PASS_GATE = "gate"
     const val PASS_SEAT = "seat"

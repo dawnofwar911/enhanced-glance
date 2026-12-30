@@ -65,8 +65,9 @@
     <string name="wide_f1_lap">Volta %d</string>
     <string name="wide_f1_drivers_standings">Classificação de pilotos</string>
     <plurals name="wide_days">
-        <item quantity="one">dia</item>
-        <item quantity="other">dias</item>
+        <item quantity="one">%d dia</item>
+        <item quantity="many">%d dias</item>
+        <item quantity="other">%d dias</item>
     </plurals>
     <string name="wide_sample_anniversary">Aniversário de casamento</string>
     <string name="wide_sample_race">Meia maratona</string>

@@ -65,8 +65,8 @@
     <string name="wide_f1_lap">Ronde %d</string>
     <string name="wide_f1_drivers_standings">Coureursklassement</string>
     <plurals name="wide_days">
-        <item quantity="one">dag</item>
-        <item quantity="other">dagen</item>
+        <item quantity="one">%d dag</item>
+        <item quantity="other">%d dagen</item>
     </plurals>
     <string name="wide_sample_anniversary">Trouwdag</string>
     <string name="wide_sample_race">Halve marathon</string>

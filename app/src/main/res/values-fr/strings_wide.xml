@@ -65,8 +65,9 @@
     <string name="wide_f1_lap">Tour %d</string>
     <string name="wide_f1_drivers_standings">Classement des pilotes</string>
     <plurals name="wide_days">
-        <item quantity="one">jour</item>
-        <item quantity="other">jours</item>
+        <item quantity="one">%d jour</item>
+        <item quantity="many">%d jours</item>
+        <item quantity="other">%d jours</item>
     </plurals>
     <string name="wide_sample_anniversary">Anniversaire de mariage</string>
     <string name="wide_sample_race">Semi-marathon</string>
