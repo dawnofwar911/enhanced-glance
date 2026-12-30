@@ -26,10 +26,7 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -43,7 +40,7 @@ import androidx.compose.ui.unit.sp
  * The settings' look, Origami's (lawnchair/ui/theme: Theme.kt, Shape.kt, Type.kt and
  * GoogleSansFlex.kt): Material 3 Expressive with the expressive motion scheme, the wallpaper's
  * dynamic colours, Origami's corner radii and Google Sans Flex (variable, SIL OFL 1.1) at each
- * role's optical size.
+ * role's optical size. Colours: Origami's own scheme (SystemColorScheme.kt), not androidx's.
  */
 
 /** Origami's Shapes (lawnchair/ui/theme/Shape.kt). */
@@ -92,11 +89,10 @@ private val SettingsTypography = Typography(
     labelSmall = base.labelSmall.copy(fontFamily = flex(FontWeight.Medium, 11.sp)),
 )
 
-/** Origami's theme for the settings: dynamic colours, expressive motion, its shapes and type. */
+/** Origami's theme for the settings: Origami's system-palette colours, expressive motion, its shapes and type. */
 @Composable
 internal fun SettingsTheme(content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val scheme = if (isSystemInDarkTheme()) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    val scheme = rememberSystemColorScheme(isSystemInDarkTheme())
     MaterialExpressiveTheme(
         colorScheme = scheme,
         typography = SettingsTypography,

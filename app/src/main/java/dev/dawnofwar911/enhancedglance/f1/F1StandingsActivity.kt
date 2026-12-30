@@ -33,8 +33,6 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -53,6 +51,7 @@ import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.f1.core.F1DriverStanding
 import dev.dawnofwar911.enhancedglance.f1.core.F1Follow
 import dev.dawnofwar911.enhancedglance.f1.core.F1Live
+import dev.dawnofwar911.enhancedglance.rememberSystemColorScheme
 import dev.dawnofwar911.enhancedglance.f1.core.F1TeamStanding
 
 /**
@@ -64,8 +63,7 @@ class F1StandingsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setTitle(R.string.f1_standings_title)
         setContent {
-            val ctx = LocalContext.current
-            val scheme = if (isSystemInDarkTheme()) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+            val scheme = rememberSystemColorScheme(isSystemInDarkTheme())
             MaterialTheme(colorScheme = scheme) {
                 Surface(Modifier.fillMaxSize()) { StandingsScreen() }
             }
