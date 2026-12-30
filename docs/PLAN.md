@@ -516,6 +516,13 @@ Glance behaviour on its own.
   first" (always on now), the leave-by travel mode (driving only, unread) and the per-widget id
   list; `SettingsCleanupMigration` drops the two removed keys once. Accounts (Home Assistant, Google
   Home, Octopus) moved to Connections.
+- [x] **Settings motion** (30 Dec 2026, `eg-settings-motion`): navigation rebuilt like Enhanced
+  Feed's settings so both apps feel the same: own back stack (`SettingsStack`, unit tested) through
+  `AnimatedContent`, Material shared axis X with fade-through (300 ms, no overlapping text),
+  predictive back that shrinks the open page to 90% with rounded corners toward the swipe edge,
+  opaque page surfaces, scroll kept per page; two panes move only the right pane. Replaces the
+  Navigation Compose graph (dependency removed), whose transitions ghosted mid-fade and whose
+  predictive back floated a 70% see-through page over the list.
 
 ### Adapted (a widget can't do it a launcher's way)
 - [x] Notification sources read the app's own NotificationListenerService (Origami: the launcher's,

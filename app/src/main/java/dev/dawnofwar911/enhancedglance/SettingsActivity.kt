@@ -24,6 +24,30 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.fadeIn
@@ -61,7 +85,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -70,11 +93,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.Preferences
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
 import dev.dawnofwar911.enhancedglance.launcher.GlanceSmartspacer
 import dev.dawnofwar911.enhancedglance.notify.GlanceNotifications
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
@@ -99,7 +117,7 @@ import kotlinx.coroutines.runBlocking
  * The settings (docs/SETTINGS.md), in Origami's design language: a home with a status card (what
  * still needs a permission, whether the widget is placed) over a list of categories, each its own
  * page. On the unfolded Fold the home stays on the left and the page opens on the right, as in
- * Origami. Pages slide with predictive back.
+ * Origami. Pages move with Material's shared axis X and follow predictive back, as in Enhanced Feed.
  */
 class SettingsActivity : ComponentActivity() {
 
@@ -115,7 +133,7 @@ class SettingsActivity : ComponentActivity() {
             SettingsTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     val tick by resumed.collectAsState()
-                    CompositionLocalProvider(LocalResumeTick provides tick) { SettingsRoot() }
+                    CompositionLocalProvider(LocalResumeTick provides tick) { SettingsRoot(onExit = ::finish) }
                 }
             }
         }
@@ -163,64 +181,150 @@ internal object SettingsRoutes {
 }
 
 /**
- * Origami's Preferences(): one nav graph; on a large screen (the unfolded Fold, landscape
- * tablets) two panes with the home on the left, a page always open on the right.
+ * Origami's Preferences(), navigated the way Enhanced Feed's settings are (so both apps feel the
+ * same): an own back stack shown through AnimatedContent with Material's shared-axis X, and
+ * in-app predictive back (the page shrinks to 90% with rounded corners and moves toward the
+ * swipe edge while you drag; letting go goes back, cancelling springs back). On a large screen
+ * (the unfolded Fold, landscape tablets) two panes, the home on the left and a page always open
+ * on the right; predictive back then moves only the right pane.
  */
 @Composable
-private fun SettingsRoot() {
-    val nav = rememberNavController()
-    val navHost = remember { movableContentOf { SettingsNavHost(nav) } }
+private fun SettingsRoot(onExit: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val expanded = maxWidth >= 840.dp && maxHeight >= 480.dp
-        CompositionLocalProvider(LocalIsExpandedScreen provides expanded) {
-            if (expanded) {
-                val entry by nav.currentBackStackEntryAsState()
-                val current = SettingsRoutes.topOf(entry?.destination?.route)
-                LaunchedEffect(current) {
-                    if (current == null || current == SettingsRoutes.HOME) runCatching { nav.openTop(SettingsRoutes.CARDS) }
+        val twoPane = maxWidth >= 840.dp && maxHeight >= 480.dp
+        var stack by rememberSaveable(stateSaver = stackSaver) { mutableStateOf(SettingsStack.INITIAL) }
+        // Two panes always show the home on the left, so the right shows a page from the start.
+        LaunchedEffect(twoPane, stack) {
+            if (twoPane && stack == SettingsStack.INITIAL) stack = SettingsStack.openTop(stack, SettingsRoutes.CARDS)
+        }
+        var forward by remember { mutableStateOf(true) }
+        val scope = rememberCoroutineScope()
+        val backProgress = remember { Animatable(0f) }
+        var swipeEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+        // Each page keeps its scroll and collapsed title while a page is open on top of it (as the
+        // NavHost did); a page that is left behind starts at the top next time.
+        val pageStates = rememberSaveableStateHolder()
+
+        fun go(next: List<String>, isForward: Boolean) {
+            (stack - next.toSet()).forEach { pageStates.removeState(it) }
+            forward = isForward
+            stack = next
+        }
+        val nav = remember {
+            SettingsNav(
+                open = { go(SettingsStack.push(stack, it), true) },
+                openTop = { go(SettingsStack.openTop(stack, it), true) },
+            )
+        }
+        val canGoBack = SettingsStack.pop(stack, twoPane) != null
+
+        PredictiveBackHandler(enabled = canGoBack) { events ->
+            try {
+                events.collect { e ->
+                    swipeEdge = e.swipeEdge
+                    backProgress.snapTo(e.progress)
                 }
-                Row(Modifier.fillMaxSize()) {
-                    Box(Modifier.width(420.dp).fillMaxHeight()) {
-                        SettingsHome(selected = current) { nav.openTop(it) }
+                SettingsStack.pop(stack, twoPane)?.let { go(it, false) } ?: onExit()
+                backProgress.snapTo(0f)
+            } catch (e: CancellationException) {
+                scope.launch { backProgress.animateTo(0f, spring()) }
+                throw e
+            }
+        }
+
+        CompositionLocalProvider(LocalIsExpandedScreen provides twoPane) {
+            // An opaque floor under the pages: nothing ever shows through a page mid-transition.
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
+                if (twoPane) {
+                    val shown = SettingsStack.detail(stack)
+                    Row(Modifier.fillMaxSize()) {
+                        Box(Modifier.width(420.dp).fillMaxHeight()) {
+                            SettingsHome(selected = SettingsRoutes.topOf(shown)) { nav.openTop(it) }
+                        }
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                            Pages(shown, forward, backProgress.value, swipeEdge, nav, pageStates)
+                        }
                     }
-                    Box(Modifier.weight(1f).fillMaxHeight()) { navHost() }
+                } else {
+                    Pages(stack.last(), forward, backProgress.value, swipeEdge, nav, pageStates)
                 }
-            } else {
-                navHost()
             }
         }
     }
 }
 
-/** From the two-pane home: the page replaces whatever was open, so back leaves the settings. */
-private fun NavHostController.openTop(route: String) {
-    navigate(route) {
-        popUpTo(graph.id)
-        launchSingleTop = true
+/** Moves between pages: [open] from inside a page, [openTop] for a category on the home. */
+private class SettingsNav(val open: (String) -> Unit, val openTop: (String) -> Unit)
+
+private val stackSaver = Saver<List<String>, String>(
+    save = { SettingsStack.save(it) },
+    restore = { SettingsStack.restore(it) },
+)
+
+/** Enhanced Feed's Pages(): the shared-axis switch, plus the predictive-back shrink of the open page. */
+@Composable
+private fun Pages(
+    route: String,
+    forward: Boolean,
+    progress: Float,
+    edge: Int,
+    nav: SettingsNav,
+    states: SaveableStateHolder,
+) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val slide = with(LocalDensity.current) { 30.dp.roundToPx() }
+    val shift = with(LocalDensity.current) { 24.dp.toPx() }
+    AnimatedContent(
+        targetState = route,
+        transitionSpec = { sharedAxisX(forward = forward != rtl, slide) },
+        label = "settings page",
+    ) { page ->
+        // Predictive back: the page shrinks to 90% and slides toward the edge the swipe started from.
+        val p = if (page == route) progress else 0f
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val scale = 1f - 0.1f * p
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = (if (edge == BackEventCompat.EDGE_LEFT) 1f else -1f) * shift * p
+                }
+                .clip(RoundedCornerShape((28 * p).dp)),
+        ) {
+            // Every page is drawn on an opaque surface, so two pages never show through each other.
+            Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+                states.SaveableStateProvider(page) { SettingsPageFor(page, nav) }
+            }
+        }
     }
 }
 
+/**
+ * Material's shared axis X (Origami's materialSharedAxisXIn/Out, as in Enhanced Feed): slide 30 dp
+ * over 300 ms while fading through, the old page gone in the first 90 ms before the new one fades
+ * in, so the two pages' text never overlaps.
+ */
+private fun sharedAxisX(forward: Boolean, slide: Int): ContentTransform {
+    val sign = if (forward) 1 else -1
+    return (slideInHorizontally(tween(300)) { sign * slide } + fadeIn(tween(210, delayMillis = 90)))
+        .togetherWith(slideOutHorizontally(tween(300)) { -sign * slide } + fadeOut(tween(90)))
+}
+
 @Composable
-private fun SettingsNavHost(nav: NavHostController) {
-    // Origami's shared-axis X: a short slide with a fade, reversed on back (and predictive back).
-    NavHost(
-        navController = nav,
-        startDestination = SettingsRoutes.HOME,
-        enterTransition = { slideInHorizontally(initialOffsetX = { it / 10 }) + fadeIn() },
-        exitTransition = { slideOutHorizontally(targetOffsetX = { -it / 10 }) + fadeOut() },
-        popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 10 }) + fadeIn() },
-        popExitTransition = { slideOutHorizontally(targetOffsetX = { it / 10 }) + fadeOut() },
-    ) {
-        composable(SettingsRoutes.HOME) { SettingsHome(selected = null) { nav.navigate(it) } }
-        composable(SettingsRoutes.CARDS) { TopLevel { CardsPage(onOpen = { nav.navigate(it) }) } }
-        composable(SettingsRoutes.APPEARANCE) { TopLevel { AppearancePage() } }
-        composable(SettingsRoutes.F1) { TopLevel { F1SettingsScreen() } }
-        composable(SettingsRoutes.FOOTBALL) { TopLevel { FootballTeamsScreen() } }
-        composable(SettingsRoutes.CONNECTIONS) { TopLevel { ConnectionsPage() } }
-        composable(SettingsRoutes.API) { TopLevel { ApiPage(onTrustedApps = { nav.navigate(SettingsRoutes.API_TRUSTED) }) } }
-        composable(SettingsRoutes.API_TRUSTED) { TrustedAppsScreen() }
-        composable(SettingsRoutes.LAUNCHER) { TopLevel { LauncherPage() } }
-        composable(SettingsRoutes.ABOUT) { TopLevel { AboutPage() } }
+private fun SettingsPageFor(route: String, nav: SettingsNav) {
+    when (route) {
+        SettingsRoutes.HOME -> SettingsHome(selected = null) { nav.openTop(it) }
+        SettingsRoutes.CARDS -> TopLevel { CardsPage(onOpen = { nav.open(it) }) }
+        SettingsRoutes.APPEARANCE -> TopLevel { AppearancePage() }
+        SettingsRoutes.F1 -> TopLevel { F1SettingsScreen() }
+        SettingsRoutes.FOOTBALL -> TopLevel { FootballTeamsScreen() }
+        SettingsRoutes.CONNECTIONS -> TopLevel { ConnectionsPage() }
+        SettingsRoutes.API -> TopLevel { ApiPage(onTrustedApps = { nav.open(SettingsRoutes.API_TRUSTED) }) }
+        SettingsRoutes.API_TRUSTED -> TrustedAppsScreen()
+        SettingsRoutes.LAUNCHER -> TopLevel { LauncherPage() }
+        SettingsRoutes.ABOUT -> TopLevel { AboutPage() }
+        else -> SettingsHome(selected = null) { nav.openTop(it) }
     }
 }
 
