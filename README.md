@@ -13,10 +13,12 @@ Status: in development. See [docs/PLAN.md](docs/PLAN.md).
 - Calendar countdowns, next alarm (Sleep as Android, Google and Samsung Clock), weather and rain soon
 - Phone and Google Home speaker timers, now playing (phone, Cast and Home Assistant, with buttons)
 - Flights, Wallet passes, parcels, earbuds battery, torch, battery
-- Football teams (live scores), birthdays, Met Office warnings, leave-by
+- Football teams (live scores), birthdays, leave-by
 - **Energy**: Great Britain's greenest grid times and high-carbon warnings (free Carbon Intensity
   API, no account), and optionally your supplier: Octopus Energy (your own API key) for Agile
   cheapest slots, Tracker prices, Go / Intelligent Go off-peak windows, Saving Sessions and usage
+- Weather warnings (Met Office in the UK, MeteoAlarm across Europe), UV index and pollen on the days
+  they're high, golden hour before sunset (Open-Meteo)
 - **F1 live tracker**: a countdown to the sessions you choose, a live card during them (leader and
   gap, your drivers' positions and gaps, lap, safety car / VSC / red flag, fastest lap, places
   gained, pit stops, race control; you pick), a results card afterwards, alerts (session start,

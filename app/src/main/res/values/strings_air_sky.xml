@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: UV, pollen and golden hour cards (Open-Meteo), and warnings from MeteoAlarm -->
+<resources>
+    <string name="smartspace_uv">UV index</string>
+    <string name="smartspace_pollen">Pollen</string>
+    <string name="smartspace_golden_hour">Golden hour</string>
+
+    <!-- "UV 7 (high) today · peaks 13:00" -->
+    <string name="uv_today">UV %1$d (%2$s) today · peaks %3$s</string>
+    <string name="uv_now">UV %1$d (%2$s) now · until %3$s</string>
+    <string name="uv_advice">Sun cream, shade and a hat</string>
+    <string name="uv_eyebrow">UV index · %1$s</string>
+    <string name="uv_peaks">Peaks %1$s</string>
+    <string name="uv_low">low</string>
+    <string name="uv_moderate">moderate</string>
+    <string name="uv_high">high</string>
+    <string name="uv_very_high">very high</string>
+    <string name="uv_extreme">extreme</string>
+
+    <!-- "Grass pollen high today" -->
+    <string name="pollen_today">%1$s pollen %2$s today</string>
+    <string name="pollen_other">%1$s %2$s</string>
+    <string name="pollen_eyebrow">Pollen today</string>
+    <string name="pollen_support_today">Today</string>
+    <string name="pollen_headline">%1$s · %2$s</string>
+    <string name="pollen_alder">Alder</string>
+    <string name="pollen_birch">Birch</string>
+    <string name="pollen_olive">Olive</string>
+    <string name="pollen_grass">Grass</string>
+    <string name="pollen_mugwort">Mugwort</string>
+    <string name="pollen_ragweed">Ragweed</string>
+    <string name="pollen_level_low">low</string>
+    <string name="pollen_level_moderate">moderate</string>
+    <string name="pollen_level_high">high</string>
+    <string name="pollen_level_very_high">very high</string>
+
+    <!-- "Golden hour from 15:12 · sunset 15:58" -->
+    <string name="golden_hour">Golden hour</string>
+    <string name="golden_hour_from">Golden hour from %1$s · sunset %2$s</string>
+    <string name="golden_hour_now">Golden hour now · sunset %1$s</string>
+    <string name="golden_hour_sunset">Sunset %1$s</string>
+
+    <!-- Settings -->
+    <string name="settings_uv_threshold">Show from UV</string>
+    <string name="settings_uv_description">Only on days it reaches this (6 is "high")</string>
+    <string name="settings_pollen_level">Show from</string>
+    <string name="settings_pollen_description">Europe only; only on days a pollen reaches this</string>
+    <string name="settings_golden_hour_description">The last hour before sunset</string>
+    <string name="warnings_source">Warnings from</string>
+    <string name="warnings_source_auto">Automatic · Met Office in the UK, MeteoAlarm elsewhere in Europe</string>
+    <string name="warnings_source_metoffice">Met Office (UK)</string>
+    <string name="warnings_source_meteoalarm">MeteoAlarm (Europe)</string>
+    <string name="warnings_country">Country</string>
+    <string name="warnings_country_auto">From your location</string>
+    <string name="warnings_area">Area</string>
+    <string name="warnings_area_auto">From your location</string>
+    <string name="warnings_description">Only shown while a warning is in force or coming up</string>
+</resources>

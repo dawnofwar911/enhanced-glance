@@ -261,20 +261,19 @@ internal fun CardsPage(onOpen: (String) -> Unit) {
         PreferenceGroup(heading = stringResource(R.string.settings_group_weather)) {
             PrefSwitch(GlancePrefs.weather, prefs, stringResource(R.string.smartspace_weather), Icons.Rounded.WbSunny)
             PrefSwitch(GlancePrefs.rain, prefs, stringResource(R.string.smartspace_rain), Icons.Rounded.Umbrella)
-            PrefSwitch(GlancePrefs.weatherWarnings, prefs, stringResource(R.string.smartspace_weather_warnings), Icons.Rounded.Warning)
-            if (prefs[GlancePrefs.weatherWarnings]) {
-                ListPreference(
-                    label = stringResource(R.string.metoffice_region),
-                    options = listOf(GlanceWarnings.REGION_AUTO to stringResource(R.string.metoffice_region_auto)) +
-                        GlanceWarnings.Region.values().map { it.code to stringResource(WeatherWarningProvider.regionName(it)) },
-                    selected = prefs[GlancePrefs.weatherWarningRegion],
-                    icon = Icons.Rounded.Map,
-                ) { setPref(context, GlancePrefs.weatherWarningRegion, it) }
-            }
+            PrefSwitch(
+                GlancePrefs.weatherWarnings,
+                prefs,
+                stringResource(R.string.smartspace_weather_warnings),
+                Icons.Rounded.Warning,
+                description = stringResource(R.string.warnings_description),
+            )
+            if (prefs[GlancePrefs.weatherWarnings]) WarningSourceRows(prefs)
+            AirSkyRows(prefs)
             // Optional: rain and weather follow you while the app is closed.
             val location = remember(tick) { granted(context, Manifest.permission.ACCESS_COARSE_LOCATION) }
             val background = remember(tick) { granted(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) }
-            if (location && !background && (prefs[GlancePrefs.weather] || prefs[GlancePrefs.rain])) {
+            if (location && !background && (prefs[GlancePrefs.weather] || prefs[GlancePrefs.rain] || prefs[GlancePrefs.uvIndex] || prefs[GlancePrefs.pollen] || prefs[GlancePrefs.goldenHour])) {
                 ClickablePreference(
                     label = stringResource(R.string.settings_permission_background_title),
                     icon = Icons.Rounded.LocationOn,
