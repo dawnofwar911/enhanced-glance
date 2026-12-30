@@ -27,15 +27,14 @@ import kotlin.math.sqrt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
  * Fold Launcher: "Leave by 08:20 for Dentist". When to set off for the next calendar event that
  * has a place, from a driving time (OSRM, no traffic) plus 15% and the user's buffer.
  *
- * The timing part is pure Kotlin so it can be unit tested; the JSON helpers read OSRM and
- * Nominatim responses.
+ * The timing part is pure Kotlin so it can be unit tested; the JSON helper reads OSRM
+ * responses; places come from [GlancePlaceLookup].
  */
 object GlanceLeaveBy {
     /** Events starting within this window are considered. */
@@ -71,6 +70,15 @@ object GlanceLeaveBy {
         val lon: Double,
         val driveMinutes: Long,
         val leaveAt: Long,
+        /**
+         * Only an area matched the location ([place] is the area): no drive time or leave time;
+         * the card says "Near <area>" and opens Maps with the raw location text.
+         */
+        val vague: Boolean = false,
+        /** Only a small area matched ([place] is the area): the leave time and drive are marked "~". */
+        val approximate: Boolean = false,
+        /** The calendar location text, for Maps when [vague] or [approximate]. */
+        val location: String = "",
     ) {
         val key get() = key(eventId, begin)
     }
@@ -83,12 +91,28 @@ object GlanceLeaveBy {
     fun leaveAt(begin: Long, driveMinutes: Long, bufferMinutes: Int): Long =
         begin - (driveMinutes + bufferMinutes.coerceAtLeast(0)) * MINUTE
 
-    /** Whether the card is due: from [SHOW_BEFORE_MS] before the leave time until the event starts. */
-    fun showing(plan: Plan, now: Long): Boolean = now >= plan.leaveAt - SHOW_BEFORE_MS && now < plan.begin
+    /** A vague plan (no drive time) shows this long before the event. */
+    const val VAGUE_SHOW_BEFORE_MS = 2 * 60 * 60_000L
 
-    fun leaveNow(plan: Plan, now: Long): Boolean = now >= plan.leaveAt
+    /**
+     * Whether the card is due: from [SHOW_BEFORE_MS] before the leave time until the event starts
+     * ([VAGUE_SHOW_BEFORE_MS] before the event for a vague plan).
+     */
+    fun showing(plan: Plan, now: Long): Boolean =
+        if (plan.vague) {
+            now >= plan.begin - VAGUE_SHOW_BEFORE_MS && now < plan.begin
+        } else {
+            now >= plan.leaveAt - SHOW_BEFORE_MS && now < plan.begin
+        }
+
+    /** A vague plan, whose drive isn't known: the event and roughly where. */
+    fun vaguePlan(eventId: Long, begin: Long, title: String, area: String?, location: String): Plan =
+        Plan(eventId, begin, title, area ?: GlancePlaceLookup.label(location, null), Double.NaN, Double.NaN, 0, begin, vague = true, location = location)
+
+    fun leaveNow(plan: Plan, now: Long): Boolean = !plan.vague && now >= plan.leaveAt
 
     fun score(plan: Plan, now: Long): Float {
+        if (plan.vague) return MIN_SCORE
         val untilLeave = plan.leaveAt - now
         return when {
             untilLeave <= 0 -> MAX_SCORE
@@ -106,10 +130,6 @@ object GlanceLeaveBy {
         return 2 * r * asin(sqrt(a))
     }
 
-    /** "Dentist, 12 High St, Oxford OX1 1AA" -> a short place name for the subtitle. */
-    fun shortPlace(location: String, locality: String?): String =
-        locality?.takeIf { it.isNotBlank() } ?: location.split(',').map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: location
-
     private fun fmt(v: Double) = "%.5f".format(Locale.ROOT, v)
 
     /** Public OSRM demo server, driving profile. Origin rounded to ~100 m so a still phone reuses the cache. */
@@ -124,24 +144,6 @@ object GlanceLeaveBy {
         if (root.optString("code") != "Ok") return null
         val route = root.optJSONArray("routes")?.optJSONObject(0) ?: return null
         return route.optDouble("duration").takeIf { !it.isNaN() && it > 0 }
-    }
-
-    fun geocodeUrl(query: String): String =
-        "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&q=" +
-            java.net.URLEncoder.encode(query, "UTF-8")
-
-    data class Place(val lat: Double, val lon: Double, val locality: String?)
-
-    /** First hit of a Nominatim search response. */
-    fun parseNominatim(json: String): Place? {
-        val hit = JSONArray(json).optJSONObject(0) ?: return null
-        val lat = hit.optString("lat").toDoubleOrNull() ?: return null
-        val lon = hit.optString("lon").toDoubleOrNull() ?: return null
-        val address = hit.optJSONObject("address")
-        val locality = address?.let { a ->
-            listOf("town", "city", "village", "suburb", "hamlet").firstNotNullOfOrNull { k -> a.optString(k).takeIf { it.isNotBlank() } }
-        }
-        return Place(lat, lon, locality)
     }
 
     private val _shown = MutableStateFlow<Set<String>>(emptySet())
