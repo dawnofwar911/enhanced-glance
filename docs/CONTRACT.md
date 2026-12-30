@@ -12,14 +12,15 @@ Only the surfaces below are shared. Origami's side of the same contract is
 ## origami-core (wire values)
 
 [origami-core](https://github.com/dawnofwar911/origami-core), the `core/` git submodule built as
-`:core-protocol`, pinned to a tag (`v0.1.0`, `dc3b866`). A value in it changes only by a tag bump,
+`:core-protocol`, pinned to a tag (`v0.1.2`, `1d5930d`). A value in it changes only by a tag bump,
 in a normal PR, together with the other apps' bumps.
 
 | Surface | In core | Used by Enhanced Glance |
 | --- | --- | --- |
 | Launcher API AIDL (`IGlanceProvider`, `IGlanceListener`) and constants (`LauncherApi`) | `core-protocol/src/main/aidl/.../api/`, `LauncherApi` | `launcher/GlanceProviderService.kt` |
 | GLANCE_POST / GLANCE_REMOVE action names | `GlancePost` | `smartspace/glance/GlanceApi.kt` |
-| Host key (`HostKey`), Packages (`Packages`), Signing pins (`SigningPins`), Glass keys (`GlassKeys`) | `HostKey`, `Packages`, `SigningPins`, `GlassKeys` | Not used here. `set_host_key` is removed (no launcher key is accepted, so no Origami pin is needed); `GlassKeys` is Enhanced Feed's feed overlay protocol. The constants stay in core for the other apps until a core tag removes them. |
+| Additive header action keys `titleFormat`, `countdownEndsAt`, `emphasis` | `GlanceBundles` (v0.1.2) | `launcher/GlanceBundles.kt` aliases them (values unchanged) |
+| Packages (`Packages`), Signing pins (`SigningPins`), Glass keys (`GlassKeys`) | `Packages`, `SigningPins`, `GlassKeys` | Not used here. No launcher key is accepted and nothing is signature-checked against Origami, so Origami's key rotation to `origami-release-2` (`56:D4:D1:B3:…:B4:97`, v0.1.2) needs no change. `GlassKeys` is Enhanced Feed's feed overlay protocol. `HostKey` was removed from core in v0.1.1. |
 
 `core/fixtures/` is not run by Enhanced Glance. Its own regression cases for Wallet / parcel
 notices and Now Playing matching are `app/src/test/resources/cases/` (`RegressionCasesTest`),

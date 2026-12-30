@@ -583,6 +583,13 @@ Additive, no AIDL change; v1 clients are unaffected.
   its default unless `overwrite`; reports per key through a `ResultReceiver`; Origami (by signing
   certificate) only. Removed since (section 12).
 
+### Header keys in origami-core, Origami key rotated again (2026-12-30)
+
+No API change. `titleFormat`, `countdownEndsAt` and `emphasis` are now also constants in
+origami-core v0.1.2 (`GlanceBundles`), with the same values. Origami's release certificate is now
+`origami-release-2` (`56:D4:D1:B3:…:B4:97`); Enhanced Glance does not check Origami's certificate
+for anything (binding needs `READ_GLANCE`), so nothing changes for launchers.
+
 ### set_host_key trusts Origami's rotated key (2026-12-29)
 
 No API change. `set_host_key` now trusts Origami's new release certificate
