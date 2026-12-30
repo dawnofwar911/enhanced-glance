@@ -66,6 +66,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Settings entry point for launchers (Origami #42): a launcher opens this home with
+                 Intent(ACTION_APPLICATION_PREFERENCES).setPackage("dev.dawnofwar911.enhancedglance").
+                 See docs/LAUNCHER_API.md section 6. -->
+            <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <activity

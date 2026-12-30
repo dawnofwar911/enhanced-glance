@@ -290,7 +290,22 @@ at all. A launcher:
   page or rotate through them in order;
 - should hide or disable its own ranking settings (card priorities, front-card rules, per-source
   toggles that decide order) while Enhanced Glance is the provider. Those settings live in
-  Enhanced Glance's own settings screen; link to it (its launch intent) instead.
+  Enhanced Glance's own settings screen; link to it instead.
+
+**Opening Enhanced Glance's settings.** `SettingsActivity` (the settings home, also the app's
+launcher icon) is exported and answers `android.intent.action.APPLICATION_PREFERENCES` with
+category `DEFAULT`. A launcher opens it with:
+
+```kotlin
+startActivity(
+    Intent(Intent.ACTION_APPLICATION_PREFERENCES)
+        .setPackage("dev.dawnofwar911.enhancedglance")
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+)
+```
+
+No permission is needed. Origami uses this since its PR #42 (`cfcb107`). The plain launch intent
+(`getLaunchIntentForPackage`) opens the same screen.
 
 If a pager insists on sorting by `score`, a stable descending sort keeps the order, because scores
 never rise down the list.
@@ -528,6 +543,11 @@ unknown `"__host__"` action does, and nothing is read or written. A caller that 
 receiving process can't unparcel.)
 
 ## Changelog
+
+### Settings entry point (2026-12-30)
+
+- `SettingsActivity` answers `ACTION_APPLICATION_PREFERENCES` (category `DEFAULT`, package-scoped),
+  so a launcher can open Enhanced Glance's settings home (section 6). Additive; no AIDL change.
 
 ### set_host_key removed (2026-12-29)
 
