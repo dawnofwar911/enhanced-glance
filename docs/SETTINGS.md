@@ -75,7 +75,8 @@ Enhanced Glance (home)
   Cards API              Setup guide; Open posting, your key (tap to copy), new key, Trusted apps ▸;
                          Examples & testing (copy Home Assistant / Tasker, send a test card, clear)
   Launcher mode          Smartspacer steps; native API note
-  About & troubleshooting  Version, source code, latest build; Share debug report,
+  About & troubleshooting  Version, source code, latest build; Updates (installed build, Check for
+                         updates, Download and install with progress, daily check); Share debug report,
                          Developer options (collapsed: F1 replay speeds, raw status)
 ```
 
