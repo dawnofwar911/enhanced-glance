@@ -15,6 +15,8 @@
  */
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWidePanels
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -64,7 +66,19 @@ class CountdownProvider(context: Context) :
         val today = LocalDate.now(zone)
         val due = Countdowns.due(list, today, env.prefs[GlancePrefs.countdownLeadDays])
         val midnight = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() + 50
-        return Snapshot(due.map { target(it, today) }, redrawAt = midnight)
+        val panel = panel(Countdowns.due(list, today, PANEL_LEAD_DAYS))
+        return Snapshot(due.map { target(it, today).copy(wide = panel) }, redrawAt = midnight)
+    }
+
+    /** Enhanced Glance: the wide card's panel: your soonest countdowns, the days to each on a tonal box. */
+    private fun panel(all: List<Countdowns.Due>): GlanceWide.Detail? {
+        if (all.size < 2) return null
+        return GlanceWide.Detail.Stats(
+            GlanceWidePanels.countdownStats(all.map { it.countdown.label to it.days.toInt() }, PANEL_COUNT) { days ->
+                context.resources.getQuantityString(R.plurals.wide_days, days)
+            },
+            boxed = true,
+        )
     }
 
     private fun target(due: Countdowns.Due, today: LocalDate): SmartspaceTarget {
@@ -101,11 +115,19 @@ class CountdownProvider(context: Context) :
     override fun sample(now: Long): List<SmartspaceTarget> {
         val today = LocalDate.now()
         val c = Countdowns.Countdown("sample", context.getString(R.string.countdown_sample_name), today.plusDays(12), emoji = "🏖️")
-        return listOf(target(Countdowns.Due(c, c.date, 12), today))
+        val more = listOf(
+            Countdowns.Due(c, c.date, 12),
+            Countdowns.Due(Countdowns.Countdown("sample2", context.getString(R.string.wide_sample_anniversary), today.plusDays(27)), today.plusDays(27), 27),
+            Countdowns.Due(Countdowns.Countdown("sample3", context.getString(R.string.wide_sample_race), today.plusDays(45)), today.plusDays(45), 45),
+        )
+        return listOf(target(Countdowns.Due(c, c.date, 12), today).copy(wide = panel(more)))
     }
 
     private companion object {
         const val REQUEST_SETTINGS = 0x5C00
+        /** The wide panel shows countdowns this far off and the soonest [PANEL_COUNT] of them. */
+        const val PANEL_LEAD_DAYS = 3650
+        const val PANEL_COUNT = 3
         /** On the day like a birthday (5); further off, a little lower each week, never above the calendar. */
         fun score(days: Long): Float = when {
             days == 0L -> 5f

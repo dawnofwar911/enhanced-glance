@@ -17,6 +17,8 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.units.GlanceUnits
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
@@ -66,7 +68,18 @@ class GlanceApiProvider(context: Context) :
         score = card.score,
         featureType = SmartspaceTarget.FeatureType.FEATURE_REMINDER,
         glanceButtons = card.buttons,
+        // Enhanced Glance: the wide card's panel: when it was posted and when it goes
+        wide = GlanceWide.Detail.Note(
+            title = context.getString(R.string.wide_api_posted, timeOrDay(card.postedAt)),
+            body = card.expiresAt?.let { context.getString(R.string.wide_api_expires, timeOrDay(it)) } ?: context.getString(R.string.wide_api_stays),
+        ),
     )
+
+    /** "21:30" today, else "Tue 21:30". */
+    private fun timeOrDay(t: Long): String {
+        val time = GlanceUnits.timeFormat(context).format(java.util.Date(t))
+        return if (android.text.format.DateUtils.isToday(t)) time else "${android.text.format.DateFormat.format("EEE", t)} $time"
+    }
 
     override fun sample(now: Long): List<SmartspaceTarget> = listOf(
         toTarget(

@@ -17,6 +17,7 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.glance
 
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.content.Context
 import android.graphics.drawable.Icon
 import android.text.SpannableString
@@ -262,6 +263,26 @@ object GlanceBold {
     }
 
     private const val MAX_TIMERS = 16
+
+    /**
+     * Enhanced Glance: a timer as one row of the wide card's timer list: its name, where it runs
+     * ([where], a speaker; else "This phone"), and the time left ticking (or "Paused 4:32", "Time's
+     * up"). SmartspaceProvider puts every timer's row on each timer card.
+     */
+    fun timerRow(context: Context, timer: GlanceTimers.Timer, state: GlanceTimers.State, where: String?): GlanceWide.Row {
+        val trailing = when (state) {
+            is GlanceTimers.State.Running -> GlanceTimers.formatRemaining(state.remainingMs)
+            is GlanceTimers.State.Paused -> context.getString(R.string.wide_timer_paused, GlanceTimers.formatRemaining(state.remainingMs))
+            GlanceTimers.State.Ringing -> context.getString(R.string.glance_bold_times_up)
+        }
+        return GlanceWide.Row(
+            title = timer.label ?: context.getString(R.string.glance_bold_timer),
+            sub = where ?: context.getString(R.string.wide_this_phone),
+            trailing = trailing,
+            endsAt = if (state is GlanceTimers.State.Running) timer.endsAt else null,
+            trailingAccent = state == GlanceTimers.State.Ringing,
+        )
+    }
 
 
     private val SCORE = Regex("""(?<![\d:])\d{1,2}\s?[–-]\s?\d{1,2}(?![\d:])""")

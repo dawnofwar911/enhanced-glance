@@ -17,6 +17,8 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.units.GlanceUnits
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -71,7 +73,42 @@ class BatteryStatusProvider(context: Context) :
                     intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
                 ).toInt()
             val wattage = if (showBatteryChargingSpeedsFlag && charging) getChargingWattage(intent) else 0f
-            return getSmartspaceTarget(charging, full, level, wattage)
+            return getSmartspaceTarget(charging, full, level, wattage)?.let { it.copy(wide = wideInfo(intent, charging, level)) }
+    }
+
+    /**
+     * Enhanced Glance: the wide card's panel: the level, when it'll be full (charging), what it's
+     * charging from and the battery's temperature.
+     */
+    private fun wideInfo(intent: Intent, charging: Boolean, level: Int): GlanceWide.Detail {
+        val remaining = if (charging) computeChargeTimeRemaining() else -1L
+        val plugged = when (intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)) {
+            BatteryManager.BATTERY_PLUGGED_AC -> R.string.wide_battery_mains
+            BatteryManager.BATTERY_PLUGGED_USB -> R.string.wide_battery_usb
+            BatteryManager.BATTERY_PLUGGED_WIRELESS -> R.string.wide_battery_wireless
+            BatteryManager.BATTERY_PLUGGED_DOCK -> R.string.wide_battery_dock
+            else -> null
+        }
+        val tenths = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
+        return GlanceWide.Detail.Stats(
+            listOfNotNull(
+                GlanceWide.Stat(value = context.getString(R.string.n_percent, level), label = context.getString(R.string.wide_battery_level), accent = level <= 15),
+                if (remaining > 0) {
+                    GlanceWide.Stat(
+                        value = GlanceUnits.timeFormat(context).format(java.util.Date(System.currentTimeMillis() + remaining)),
+                        label = context.getString(R.string.wide_battery_full_at),
+                    )
+                } else {
+                    null
+                },
+                plugged?.let { GlanceWide.Stat(value = context.getString(it), label = context.getString(R.string.wide_battery_charger)) },
+                if (tenths != Int.MIN_VALUE) {
+                    GlanceWide.Stat(value = GlanceUnits.temperature(tenths / 10.0), label = context.getString(R.string.wide_battery_temperature))
+                } else {
+                    null
+                },
+            ),
+        )
     }
 
     private fun getSmartspaceTarget(charging: Boolean, full: Boolean, level: Int, wattage: Float): SmartspaceTarget? {

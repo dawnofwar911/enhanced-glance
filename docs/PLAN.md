@@ -162,6 +162,28 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
 - **Background plate**: optional rounded plate drawable with adjustable alpha; text colour follows the
   wallpaper's light/dark hint by default.
 
+### Rendering: wide layouts (`widget/wide/`)
+
+- **Breakpoints** (`GlanceWide.breakpoints`): the map always carries the 1-row (180×40) and 2-row
+  (180×100) layouts; when a size the launcher reports is at least 600 dp wide (or none is known yet)
+  it adds 600×100 (the chosen wide layout, Dashboard falling back to Card + tiles) and, with
+  Dashboard chosen, 600×250. Every layout in the map is sent with every update, so the wide ones are
+  left out for widgets that are never wide. Stack swipe draws one layout per reported size and picks
+  the kind with `GlanceWide.kindFor`.
+- **Layouts**: Wide card = `glance_wide_card.xml` (the bold card added on the left, the panel on the
+  right) inside the usual roots. Card + tiles / Dashboard = `glance_widget_wide_{tiles,dash}_{pager,
+  flip,stack}.xml`: the card side includes `glance_wide_hero_*` (the same plate, zones, page slots or
+  stack host as the narrow roots, so `paged`, `flipper` and `stack` fill them unchanged) and the
+  tiles are `tile_0..3` slots filled with `glance_wide_tile.xml`. In Stack swipe the stack's cards are
+  sized to the card side (`GlanceWide.heroSize`, layout weights 3:2 and 5:3).
+- **Panels** (`GlanceWide.Detail`): Rows, Stats, Hourly, Steps, Note and Chart, plain data on
+  `SmartspaceTarget.wide`, set by each source (timers and Now Playing are merged across cards in
+  `SmartspaceProvider.mergeWideRows`). `GlanceWideViews` draws them with nested RemoteViews (rows,
+  figures, hours, steps), cut to what fits (`ROOM_FULL` / `ROOM_COMPACT`). Timers tick in rows with a
+  `Chronometer`. Tiles reuse the cards' 1-row text (B) or the 2-row eyebrow, headline and support (C).
+- **Cost**: a wide widget's update carries three or four layouts of up to eight cards; panels are a
+  few small text views each and tiles are one small layout each.
+
 ### Swipe test: Remote Compose (removed)
 
 A second widget, "Enhanced Glance (swipe test)" (`GlanceSwipeWidgetProvider`, `GlanceSwipeRenderer`,
@@ -745,6 +767,15 @@ on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested 
   string (placeholders checked, brand names untranslatable), `locales_config.xml` for Android 13+
   per-app language, Appearance › Language row opening that screen, README note asking for
   corrections. See docs/SETTINGS.md "Language".
+
+- [x] **Wide layouts** (`eg-wide-layouts`): Appearance › Wide screens, three layouts from 600 dp
+  wide (Wide card, Card + tiles (default), Dashboard from 250 dp tall; maxResizeHeight 400 dp),
+  tiles of the next or pinned cards, soft tile plates while the plate is off; responsive
+  breakpoints only when a reported size is wide (`widget/wide/GlanceWide`, tested); text detail
+  panels for every card type (`SmartspaceTarget.wide`, drawn by `GlanceWideViews`; data such as
+  the hourly forecast, the rest of today's agenda, every timer, the F1 standings and the price
+  series comes from what the sources already fetch). Charts are text until the chart PR. See
+  "Rendering: wide layouts" and docs/SETTINGS.md "Wide screens".
 
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download

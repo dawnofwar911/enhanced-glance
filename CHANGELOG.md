@@ -8,6 +8,25 @@ every build in between is on the rolling `glance-nightly` pre-release.
 On the `glance-nightly` build until tested; not in a stable release yet.
 
 ### New
+- **Wide layouts** (Appearance › Wide screens): from 600 dp wide, such as an unfolded Fold's inner
+  screen or a tablet, the widget uses the extra width. **Wide card** shows one card at a time
+  with a detail panel beside it; **Card + tiles** (the default) shows the card with a compact panel
+  and the next three cards as tiles; **Dashboard** shows the wide card over four tiles once the
+  widget is about 3 rows tall (the widget can now be stretched to 400 dp). Tiles show the next
+  cards or the cards you pin first; tapping a tile opens that card. Folding and unfolding switch
+  layouts at once with the same card in front, and narrow widgets and the cover screen don't change.
+  The tiles get a soft plate of their own while the plate is off (**Tile plates**, on by default).
+  With Stack swipe or automatic rotation the tiles show the cards after the front card.
+
+- **Detail panels** on the wide card: the next hours of the forecast, the rest of today's agenda,
+  every running timer, drive and arrival times, flight times and gate, a pass's gate, seat and
+  boarding time, a parcel's progress, battery, earbuds and watch levels, energy prices and grid
+  carbon (now, the cheapest or greenest window), weather warning times, the heaviest rain, UV and
+  pollen levels, golden hour, the F1 weekend's sessions, live top five and standings, football
+  fixtures and scores, upcoming birthdays, your countdowns, travel money, time and weather, your
+  tasks, other players at home and when a posted card goes. The golden hour card no longer draws
+  as the date card.
+
 - **Countdowns** (Cards › Calendar & travel › Countdowns): add your own named dates, once or
   every year, with an optional emoji; the card shows "12 days to Holiday" from a lead time you
   choose (30 days by default) and "Holiday is today" on the day. Off until you add the first one.

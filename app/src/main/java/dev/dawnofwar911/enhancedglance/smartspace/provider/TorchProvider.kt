@@ -17,6 +17,8 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.units.GlanceUnits
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.content.Context
 import android.graphics.drawable.Icon
 import android.hardware.camera2.CameraAccessException
@@ -68,6 +70,7 @@ class TorchProvider(context: Context) :
             if (id !in flashCameraIds) return
             val before = enabledCameraIds.isNotEmpty()
             if (enabled) enabledCameraIds.add(id) else enabledCameraIds.remove(id)
+            if (!before && enabledCameraIds.isNotEmpty()) onSince = System.currentTimeMillis()
             if (before != enabledCameraIds.isNotEmpty()) GlanceWidgetProvider.requestUpdate(context)
         }
 
@@ -102,6 +105,9 @@ class TorchProvider(context: Context) :
         return Snapshot(listOfNotNull(if (enabledCameraIds.isNotEmpty()) getSmartspaceTarget() else null))
     }
 
+    /** Enhanced Glance: when the torch came on (for the wide card's panel), 0 when not seen. */
+    @Volatile private var onSince = 0L
+
     private fun getSmartspaceTarget(): SmartspaceTarget {
         return SmartspaceTarget(
             id = "torchStatus",
@@ -114,6 +120,13 @@ class TorchProvider(context: Context) :
             ),
             score = SmartspaceScores.SCORE_FLASHLIGHT,
             featureType = SmartspaceTarget.FeatureType.FEATURE_FLASHLIGHT,
+            // Enhanced Glance: the wide card's panel: since when, and that a tap turns it off
+            wide = GlanceWide.Detail.Note(
+                title = onSince.takeIf { it > 0 }?.let {
+                    context.getString(R.string.wide_torch_on_since, GlanceUnits.timeFormat(context).format(java.util.Date(it)))
+                },
+                body = context.getString(R.string.wide_torch_tap),
+            ),
         )
     }
 

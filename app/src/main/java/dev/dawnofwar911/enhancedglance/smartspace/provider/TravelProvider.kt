@@ -16,6 +16,8 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWidePanels
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -81,13 +83,16 @@ class TravelProvider(context: Context) :
         val placeName = here?.let { Locale("", it).getDisplayCountry(Locale.getDefault()) }?.takeIf { it.isNotBlank() }
             ?: TimeZone.getDefault().getDisplayName(false, TimeZone.LONG, Locale.getDefault())
 
-        val rate = if (prefs[GlancePrefs.travelShowRate]) rateText(homeCountry, here, env.network) else null
-        val time = if (prefs[GlancePrefs.travelShowTime] && TravelMode.timeDiffers(homeZone, zone, env.now)) {
-            homeTimeText(TravelMode.homeOffsetHours(homeZone, zone, env.now))
+        val money = if (prefs[GlancePrefs.travelShowRate]) rateOf(homeCountry, here, env.network) else null
+        val rate = money?.let { context.getString(R.string.travel_rate, symbol(it.from), symbol(it.to), TravelMode.formatRate(it.rate)) }
+        val offset = if (prefs[GlancePrefs.travelShowTime] && TravelMode.timeDiffers(homeZone, zone, env.now)) {
+            TravelMode.homeOffsetHours(homeZone, zone, env.now)
         } else {
             null
         }
-        val weather = if (prefs[GlancePrefs.travelShowWeather]) weatherText(env) else null
+        val time = offset?.let { homeTimeText(it) }
+        val current = if (prefs[GlancePrefs.travelShowWeather]) weatherNow(env) else null
+        val weather = current?.let { "${it.text} ${context.getString(conditionFor(it.kind))}" }
 
         val title = listOfNotNull(placeName, rate).joinToString(GlanceBold.SEPARATOR)
         val support = listOfNotNull(time, weather).joinToString(GlanceBold.SEPARATOR).ifBlank { null }
@@ -107,12 +112,41 @@ class TravelProvider(context: Context) :
                 headline = rate ?: time ?: placeName,
                 support = listOfNotNull(if (rate != null) time else null, weather).joinToString(GlanceBold.SEPARATOR).ifBlank { null },
             ),
+            wide = widePanel(money, offset, current, weather),
         )
         return Snapshot(listOf(target), fetchAt = if (rate == null && prefs[GlancePrefs.travelShowRate]) env.now + HOUR else null)
     }
 
-    /** "£1 = €1.20", or null when there is no rate to show (same currency, not published, offline). */
-    private suspend fun rateText(homeCountry: String?, here: String?, network: Boolean): String? {
+    /** A rate from home's currency to the local one. */
+    private data class Money(val from: String, val to: String, val rate: Double)
+
+    /**
+     * Enhanced Glance: the wide card's panel: money (10 of home's currency in the local one and
+     * back), time (how far home is ahead or behind) and the weather here with today's range.
+     */
+    private fun widePanel(money: Money?, offset: Double?, current: GlanceWeather.Current?, weather: String?): GlanceWide.Detail? {
+        val stats = listOfNotNull(
+            money?.let { m ->
+                GlanceWide.Stat(
+                    value = "${symbol(m.from)}10 = ${symbol(m.to)}${GlanceWidePanels.money(10 * m.rate)}",
+                    label = context.getString(R.string.wide_money),
+                    sub = "${symbol(m.to)}10 = ${symbol(m.from)}${GlanceWidePanels.money(10 / m.rate)}",
+                )
+            },
+            offset?.let { GlanceWide.Stat(value = TravelMode.offsetLabel(it), label = context.getString(R.string.wide_time_at_home), sub = homeTimeText(it)) },
+            weather?.let {
+                GlanceWide.Stat(
+                    value = it,
+                    label = context.getString(R.string.wide_weather),
+                    sub = current?.high?.let { h -> current.low?.let { l -> context.getString(R.string.wide_high_low, Math.round(h).toInt(), Math.round(l).toInt()) } },
+                )
+            },
+        )
+        return if (stats.isEmpty()) null else GlanceWide.Detail.Stats(stats)
+    }
+
+    /** Home's currency to the local one, or null when there is no rate to show (same currency, not published, offline). */
+    private suspend fun rateOf(homeCountry: String?, here: String?, network: Boolean): Money? {
         val from = TravelMode.currencyOf(homeCountry)
         val to = TravelMode.currencyOf(here)
         if (!TravelMode.rateAvailable(from, to)) return null
@@ -125,7 +159,7 @@ class TravelProvider(context: Context) :
             if (e !is GlanceNet.OfflineException) Log.d(TAG, "Rate unavailable: ${e.javaClass.simpleName}")
             null
         } ?: return null
-        return context.getString(R.string.travel_rate, symbol(from), symbol(to), TravelMode.formatRate(rate))
+        return Money(from, to, rate)
     }
 
     private fun symbol(code: String): String = runCatching { Currency.getInstance(code).getSymbol(Locale.getDefault()) }.getOrDefault(code)
@@ -136,8 +170,8 @@ class TravelProvider(context: Context) :
         return context.getString(if (hours < 0) R.string.travel_home_behind else R.string.travel_home_ahead, label)
     }
 
-    /** "22°C Sunny" from the weather card's cached answer (fetched in refresh jobs only). */
-    private suspend fun weatherText(env: Env): String? {
+    /** The weather card's cached answer (fetched in refresh jobs only), for "22°C Sunny". */
+    private suspend fun weatherNow(env: Env): GlanceWeather.Current? {
         val location = GlanceLocation.last(context, env.prefs) ?: return null
         val fahrenheit = GlanceUnits.fahrenheit()
         val url = GlanceWeather.url(location.first, location.second, fahrenheit)
@@ -150,7 +184,7 @@ class TravelProvider(context: Context) :
         } ?: return null
         val fetchedAt = GlanceNet.fetchedAt(context, url) ?: 0L
         if (env.now - fetchedAt > GlanceWeather.STALE_MS) return null
-        return "${current.text} ${context.getString(conditionFor(current.kind))}"
+        return current
     }
 
     private fun conditionFor(kind: GlanceWeather.Kind): Int = when (kind) {
@@ -179,6 +213,7 @@ class TravelProvider(context: Context) :
                 headline = context.getString(R.string.travel_sample_rate),
                 support = context.getString(R.string.travel_sample_support),
             ),
+            wide = widePanel(Money("GBP", "EUR", 1.2), -1.0, null, null),
         ),
     )
 

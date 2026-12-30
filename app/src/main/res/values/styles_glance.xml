@@ -71,4 +71,39 @@
     <style name="GlanceStackTheme" parent="">
         <item name="android:stackViewStyle">@style/GlanceStackViewStyle</item>
     </style>
+    <!-- Wide layouts (GlanceWide): the detail panel's rows and figures, and the tiles -->
+    <style name="GlanceWideRowTitle" parent="GlanceText">
+        <item name="android:textSize">@dimen/glance_wide_row_title</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="GlanceWideRowSub" parent="GlanceText">
+        <item name="android:textSize">@dimen/glance_wide_row_sub</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+
+    <style name="GlanceWideLead" parent="GlanceWideRowTitle">
+        <item name="android:fontFeatureSettings">tnum</item>
+    </style>
+
+    <style name="GlanceWideStatValue" parent="GlanceText">
+        <item name="android:textSize">@dimen/glance_wide_stat_value</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+    </style>
+
+    <style name="GlanceWideStatLabel" parent="GlanceText">
+        <item name="android:textSize">@dimen/glance_wide_stat_label</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+
+    <style name="GlanceWideTileTitle" parent="GlanceText">
+        <item name="android:textSize">@dimen/glance_wide_tile_title</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="GlanceWideTileSub" parent="GlanceText">
+        <item name="android:textSize">@dimen/glance_wide_tile_sub</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
 </resources>

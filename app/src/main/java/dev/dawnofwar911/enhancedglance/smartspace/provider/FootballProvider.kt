@@ -17,6 +17,7 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.app.PendingIntent
 import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import android.content.Context
@@ -120,6 +121,7 @@ class FootballProvider(context: Context) :
             ),
             score = PICK_TEAM_SCORE,
             featureType = SmartspaceTarget.FeatureType.FEATURE_TIPS,
+            wide = GlanceWide.Detail.Note(title = null, body = context.getString(R.string.wide_football_no_team)),
         )
     }
 
@@ -361,6 +363,30 @@ class FootballProvider(context: Context) :
             score = GlanceFootball.score(phase) - PRIORITY_STEP * priority.coerceAtMost(GlanceFootballTeams.MAX_TEAMS),
             featureType = SmartspaceTarget.FeatureType.FEATURE_SPORTS,
             bold = boldInfo(phase, home, away, teams, now), // Fold
+            wide = widePanel(phase, home, away, now),
+        )
+    }
+
+    /**
+     * Enhanced Glance: the wide card's panel: home, the kick-off (and day) or the score (and the
+     * clock), away, side by side.
+     */
+    private fun widePanel(phase: GlanceFootball.Phase, home: String, away: String, now: Long): GlanceWide.Detail {
+        val m = phase.match
+        val middle = when (phase) {
+            is GlanceFootball.Phase.Upcoming -> GlanceWide.Stat(
+                value = GlanceUnits.timeFormat(context).format(Date(m.kickOff)),
+                sub = if (DateUtils.isToday(m.kickOff)) context.getString(R.string.wide_today) else DateFormat.format("EEEE", m.kickOff).toString(),
+            )
+            is GlanceFootball.Phase.Live -> GlanceWide.Stat(value = "${m.home.score ?: "0"}–${m.away.score ?: "0"}", sub = clockText(m, now), accent = true)
+            is GlanceFootball.Phase.FullTime -> GlanceWide.Stat(value = "${m.home.score ?: "0"}–${m.away.score ?: "0"}", sub = context.getString(R.string.glance_bold_full_time))
+        }
+        return GlanceWide.Detail.Stats(
+            listOf(
+                GlanceWide.Stat(value = home, sub = context.getString(R.string.wide_home)),
+                middle,
+                GlanceWide.Stat(value = away, sub = context.getString(R.string.wide_away)),
+            ),
         )
     }
 

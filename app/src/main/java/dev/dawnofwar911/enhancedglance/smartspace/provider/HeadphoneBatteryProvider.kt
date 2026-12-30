@@ -17,6 +17,8 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWidePanels
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.Manifest
 import android.bluetooth.BluetoothA2dp
 import android.bluetooth.BluetoothDevice
@@ -137,7 +139,10 @@ class HeadphoneBatteryProvider(context: Context) :
         val now = env.now
         val all = devices.values
         val cards = GlanceDevices.cards(all, now, lowThreshold(env), watches = env.prefs[GlancePrefs.deviceBatteryWatch])
-        return Snapshot(cards.map { buildTarget(it) }, redrawAt = GlanceDevices.nextChange(all, now)?.plus(50))
+        // Enhanced Glance: each card's wide panel shows every connected device's level.
+        val levels = all.filter { it.level >= 0 }.sortedBy { it.connectedAt }.map { it.name to it.level }
+        val low = lowThreshold(env)
+        return Snapshot(cards.map { buildTarget(it, levels, low) }, redrawAt = GlanceDevices.nextChange(all, now)?.plus(50))
     }
 
     private fun lowThreshold(env: Env): Int =
@@ -173,7 +178,7 @@ class HeadphoneBatteryProvider(context: Context) :
         GlanceDevices.kindOf(null, null, audioProfile)
     }
 
-    private fun buildTarget(card: GlanceDevices.Card): SmartspaceTarget {
+    private fun buildTarget(card: GlanceDevices.Card, levels: List<Pair<String, Int>> = emptyList(), lowAt: Int = 0): SmartspaceTarget {
         val d = card.device
         val low = card.reason == GlanceDevices.Reason.LOW
         val percent = if (d.level >= 0) context.getString(R.string.n_percent, d.level) else null
@@ -202,12 +207,21 @@ class HeadphoneBatteryProvider(context: Context) :
                 progress = d.level.takeIf { it >= 0 }?.let { it / 100f },
                 numeric = d.level >= 0,
             ),
+            wide = levels.takeIf { it.size >= 2 }?.let { GlanceWide.Detail.Stats(GlanceWidePanels.levelStats(it, lowAt)) },
         )
     }
 
     override fun sample(now: Long): List<SmartspaceTarget> = listOf(
-        buildTarget(GlanceDevices.Card(GlanceDevices.Device("sample", context.getString(R.string.smartspace_sample_buds), GlanceDevices.Kind.EARBUDS, now, 80), GlanceDevices.Reason.CONNECTED)),
-        buildTarget(GlanceDevices.Card(GlanceDevices.Device("sample-watch", context.getString(R.string.device_sample_watch), GlanceDevices.Kind.WATCH, 0, 15), GlanceDevices.Reason.LOW)),
+        buildTarget(
+            GlanceDevices.Card(GlanceDevices.Device("sample", context.getString(R.string.smartspace_sample_buds), GlanceDevices.Kind.EARBUDS, now, 80), GlanceDevices.Reason.CONNECTED),
+            listOf(context.getString(R.string.smartspace_sample_buds) to 80, context.getString(R.string.device_sample_watch) to 15),
+            20,
+        ),
+        buildTarget(
+            GlanceDevices.Card(GlanceDevices.Device("sample-watch", context.getString(R.string.device_sample_watch), GlanceDevices.Kind.WATCH, 0, 15), GlanceDevices.Reason.LOW),
+            listOf(context.getString(R.string.smartspace_sample_buds) to 80, context.getString(R.string.device_sample_watch) to 15),
+            20,
+        ),
     )
 
     private fun nameOf(device: BluetoothDevice, kind: GlanceDevices.Kind): String {
