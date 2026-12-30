@@ -19,7 +19,7 @@
     <string name="settings_status_notifications_description">Timers, now playing, Wallet passes and parcels come from notifications</string>
 
     <!-- Categories -->
-    <string name="settings_cards">Cards &amp; sources</string>
+    <string name="settings_cards">Cards</string>
     <string name="settings_cards_summary">%1$d of %2$d on</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_f1">Formula 1</string>
@@ -47,8 +47,8 @@
     <string name="settings_group_sport">Sport</string>
     <string name="settings_group_media">Media</string>
     <string name="settings_group_home">Home</string>
-    <string name="settings_group_weather">Weather</string>
-    <string name="settings_group_phone">Phone &amp; apps</string>
+    <string name="settings_group_weather">Weather &amp; sky</string>
+    <string name="settings_group_phone">Phone &amp; devices</string>
     <string name="settings_group_preview">Try it</string>
     <string name="settings_google_home_needs_sign_in">Sign in to Google Home in Connections first</string>
     <string name="settings_octopus_needs_key">Add your Octopus API key in Connections</string>
@@ -64,8 +64,8 @@
 
     <!-- Football page -->
     <string name="glance_football_add_heading">Add a team</string>
-    <string name="settings_football_switch">Show football</string>
-    <string name="settings_f1_switch">Show Formula 1</string>
+    <string name="settings_football_switch">Use Football</string>
+    <string name="settings_f1_switch">Use Formula 1</string>
 
     <string name="settings_group_examples">Examples &amp; testing</string>
 

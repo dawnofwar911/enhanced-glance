@@ -20,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Co2
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Key
@@ -29,6 +28,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Receipt
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Store
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,9 +49,10 @@ import dev.dawnofwar911.enhancedglance.smartspace.provider.EnergyCardProvider
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 
 /*
- * Cards & sources > Energy: the Energy card's switch, then supplier and tariff, the supplier's
- * account (only for a supplier that reads one), the postcode area, grid carbon and the price
- * thresholds. Everything here comes from the EnergyProvider registry, so a new supplier needs no
+ * Cards › Energy (the Energy card's page: main switch, supplier and tariff, a link to the
+ * supplier's account in Connections, the postcode area and grid carbon, electricity used),
+ * Cards › Energy › Prices & window, and Connections › the supplier's account (API key, account
+ * number, forget). Everything comes from the EnergyProvider registry, so a new supplier needs no
  * settings code.
  */
 
@@ -65,109 +66,121 @@ internal fun tariffLabel(kind: TariffKind): Int = when (kind) {
     TariffKind.OTHER -> R.string.energy_tariff_other
 }
 
+private fun pence(v: Float, decimals: Int = 1) = "%.${decimals}f".format(v).removeSuffix(".0")
+
+/** The card's summary on the Cards page: "Octopus Energy · Agile", grid carbon only, or Off. */
 @Composable
-internal fun EnergyGroup(prefs: Preferences) {
+internal fun energySummary(prefs: Preferences): String {
+    if (!prefs[GlancePrefs.energy]) return stringResource(R.string.settings_off)
     val context = LocalContext.current
+    val supplier = EnergySuppliers.resolve(context, prefs[GlancePrefs.energySupplier])
+        ?: return stringResource(R.string.energy_supplier_none_summary)
+    val tariff = EnergySuppliers.tariff(supplier, prefs[GlancePrefs.energyTariff])
+    return stringResource(supplier.nameRes) + " · " + stringResource(tariff?.let { tariffLabel(it) } ?: R.string.energy_tariff_auto)
+}
+
+/** Cards › Energy. */
+@Composable
+internal fun EnergyPage(onOpen: (String) -> Unit) {
+    val context = LocalContext.current
+    val prefs = prefsState() ?: return
     val supplier = EnergySuppliers.resolve(context, prefs[GlancePrefs.energySupplier])
     val credentials = remember(supplier?.id) { supplier?.credentials(context) }
     val config = credentials?.config?.collectAsState()?.value
     val hasAccount = config != null && config.apiKey.isNotEmpty() && config.account.isNotEmpty()
     val outward = GridCarbon.outwardCode(prefs[GlancePrefs.energyPostcode])
     val gb = remember { EnergyCardProvider.inGb(context) } || outward != null
-    val on = prefs[GlancePrefs.energy]
 
-    PreferenceGroup(
-        heading = stringResource(R.string.settings_group_energy),
-        description = if (on) stringResource(R.string.energy_supplier_more) else null,
-    ) {
-        SwitchPreference(
-            label = stringResource(R.string.smartspace_octopus),
-            checked = on,
-            onCheckedChange = { setPref(context, GlancePrefs.energy, it) },
-            icon = Icons.Rounded.Bolt,
+    SettingsPage(label = stringResource(R.string.smartspace_octopus)) {
+        PrefMainSwitch(
+            GlancePrefs.energy,
+            prefs,
+            stringResource(R.string.settings_energy_switch),
             description = stringResource(R.string.energy_card_description),
-        )
-        if (on) {
-
-            val noneLabel = stringResource(R.string.energy_supplier_none)
-            ListPreference(
-                label = stringResource(R.string.energy_supplier),
-                options = listOf(EnergySuppliers.NONE to noneLabel) + EnergySuppliers.all.map { it.id to stringResource(it.nameRes) },
-                selected = supplier?.id ?: EnergySuppliers.NONE,
-                icon = Icons.Rounded.Store,
-                description = if (supplier == null) stringResource(R.string.energy_supplier_none_summary) else null,
-            ) { setPref(context, GlancePrefs.energySupplier, it) }
-
-            if (supplier != null) {
-                val auto = stringResource(R.string.energy_tariff_auto)
-                val picked = EnergySuppliers.tariff(supplier, prefs[GlancePrefs.energyTariff])
+        ) {
+            PreferenceGroup(
+                heading = stringResource(R.string.settings_group_supplier),
+                description = stringResource(R.string.energy_supplier_more),
+            ) {
+                val noneLabel = stringResource(R.string.energy_supplier_none)
                 ListPreference(
-                    label = stringResource(R.string.energy_tariff),
-                    options = (if (supplier.canDetectTariff) listOf(TariffKind.AUTO to auto) else emptyList()) +
-                        supplier.tariffs.map { it.key to stringResource(tariffLabel(it)) },
-                    selected = picked?.key ?: TariffKind.AUTO,
-                    icon = Icons.Rounded.Receipt,
-                    description = when {
-                        picked == null && credentials != null && !hasAccount -> stringResource(R.string.energy_tariff_needs_account)
-                        picked != null && credentials != null && !hasAccount && picked.hasPriceCards ->
-                            stringResource(R.string.energy_tariff_needs_postcode)
-                        else -> null
-                    },
-                ) { setPref(context, GlancePrefs.energyTariff, it) }
-                if (credentials != null) EnergyAccountRows(supplier, credentials)
-            }
+                    label = stringResource(R.string.energy_supplier),
+                    options = listOf(EnergySuppliers.NONE to noneLabel) + EnergySuppliers.all.map { it.id to stringResource(it.nameRes) },
+                    selected = supplier?.id ?: EnergySuppliers.NONE,
+                    icon = Icons.Rounded.Store,
+                    description = if (supplier == null) stringResource(R.string.energy_supplier_none_summary) else null,
+                ) { setPref(context, GlancePrefs.energySupplier, it) }
 
-            if (gb || supplier != null) {
-                TextFieldPreference(
-                    label = stringResource(R.string.energy_postcode),
-                    summary = outward ?: stringResource(R.string.energy_postcode_auto),
-                    initial = outward.orEmpty(),
-                    icon = Icons.Rounded.LocationOn,
-                ) { typed ->
-                    setPref(context, GlancePrefs.energyPostcode, GridCarbon.outwardCode(typed).orEmpty())
+                if (supplier != null) {
+                    val auto = stringResource(R.string.energy_tariff_auto)
+                    val picked = EnergySuppliers.tariff(supplier, prefs[GlancePrefs.energyTariff])
+                    ListPreference(
+                        label = stringResource(R.string.energy_tariff),
+                        options = (if (supplier.canDetectTariff) listOf(TariffKind.AUTO to auto) else emptyList()) +
+                            supplier.tariffs.map { it.key to stringResource(tariffLabel(it)) },
+                        selected = picked?.key ?: TariffKind.AUTO,
+                        icon = Icons.Rounded.Receipt,
+                        description = when {
+                            picked == null && credentials != null && !hasAccount -> stringResource(R.string.settings_energy_tariff_needs_account)
+                            picked != null && credentials != null && !hasAccount && picked.hasPriceCards ->
+                                stringResource(R.string.energy_tariff_needs_postcode)
+                            else -> null
+                        },
+                    ) { setPref(context, GlancePrefs.energyTariff, it) }
+                    // The account itself lives in Connections; this row says whether it is set and goes there.
+                    if (credentials != null) {
+                        ClickablePreference(
+                            label = stringResource(R.string.settings_energy_account),
+                            icon = Icons.Rounded.Key,
+                            subtitle = stringResource(
+                                if (hasAccount) R.string.settings_energy_account_connected else R.string.settings_energy_account_missing,
+                            ),
+                        ) { onOpen(SettingsRoutes.ENERGY_ACCOUNT) }
+                    }
                 }
             }
 
-            if (gb) {
-                ListPreference(
-                    label = stringResource(R.string.energy_carbon),
-                    options = listOf(
-                        EnergyCardProvider.CARBON_AUTO to stringResource(R.string.energy_carbon_auto),
-                        EnergyCardProvider.CARBON_ON to stringResource(R.string.energy_carbon_on),
-                        EnergyCardProvider.CARBON_OFF to stringResource(R.string.energy_carbon_off),
-                    ),
-                    selected = prefs[GlancePrefs.energyCarbon],
-                    icon = Icons.Rounded.Co2,
-                ) { setPref(context, GlancePrefs.energyCarbon, it) }
+            if (gb || supplier != null) {
+                PreferenceGroup(heading = stringResource(R.string.settings_group_where_you_are)) {
+                    TextFieldPreference(
+                        label = stringResource(R.string.energy_postcode),
+                        summary = outward ?: stringResource(R.string.energy_postcode_auto),
+                        initial = outward.orEmpty(),
+                        icon = Icons.Rounded.LocationOn,
+                    ) { typed ->
+                        setPref(context, GlancePrefs.energyPostcode, GridCarbon.outwardCode(typed).orEmpty())
+                    }
+                    if (gb) {
+                        ListPreference(
+                            label = stringResource(R.string.energy_carbon),
+                            options = listOf(
+                                EnergyCardProvider.CARBON_AUTO to stringResource(R.string.energy_carbon_auto),
+                                EnergyCardProvider.CARBON_ON to stringResource(R.string.energy_carbon_on),
+                                EnergyCardProvider.CARBON_OFF to stringResource(R.string.energy_carbon_off),
+                            ),
+                            selected = prefs[GlancePrefs.energyCarbon],
+                            icon = Icons.Rounded.Co2,
+                        ) { setPref(context, GlancePrefs.energyCarbon, it) }
+                    }
+                }
             }
 
-            SliderPreference(
-                label = stringResource(R.string.energy_window),
-                value = prefs[GlancePrefs.energyWindowHours],
-                valueRange = 0.5f..4f,
-                step = 0.5f,
-                valueText = { context.getString(R.string.energy_hours, "%.1f".format(it).removeSuffix(".0")) },
-                icon = Icons.Rounded.Schedule,
-            ) { setPref(context, GlancePrefs.energyWindowHours, it) }
-
-            if (supplier != null) {
-                SliderPreference(
-                    label = stringResource(R.string.energy_cheap_threshold),
-                    value = prefs[GlancePrefs.octopusCheapPence],
-                    valueRange = 0f..30f,
-                    step = 0.5f,
-                    valueText = { "${"%.1f".format(it).removeSuffix(".0")}p" },
-                    icon = Icons.Rounded.ArrowDownward,
-                ) { setPref(context, GlancePrefs.octopusCheapPence, it) }
-                SliderPreference(
-                    label = stringResource(R.string.energy_peak_threshold),
-                    value = prefs[GlancePrefs.octopusPeakPence],
-                    valueRange = 15f..60f,
-                    step = 1f,
-                    valueText = { "${"%.0f".format(it)}p" },
-                    icon = Icons.Rounded.ArrowUpward,
-                ) { setPref(context, GlancePrefs.octopusPeakPence, it) }
-                if (credentials != null) {
+            PreferenceGroup(heading = stringResource(R.string.settings_group_on_the_card)) {
+                ClickablePreference(
+                    label = stringResource(R.string.settings_energy_prices),
+                    icon = Icons.Rounded.Tune,
+                    subtitle = if (supplier != null) {
+                        stringResource(
+                            R.string.settings_energy_prices_summary,
+                            pence(prefs[GlancePrefs.energyWindowHours]),
+                            pence(prefs[GlancePrefs.octopusCheapPence]),
+                            pence(prefs[GlancePrefs.octopusPeakPence], 0),
+                        )
+                    } else {
+                        stringResource(R.string.settings_energy_prices_summary_window, pence(prefs[GlancePrefs.energyWindowHours]))
+                    },
+                ) { onOpen(SettingsRoutes.ENERGY_PRICES) }
+                if (supplier != null && credentials != null) {
                     SwitchPreference(
                         label = stringResource(R.string.energy_usage),
                         checked = prefs[GlancePrefs.energyUsage],
@@ -177,6 +190,50 @@ internal fun EnergyGroup(prefs: Preferences) {
                     )
                 }
             }
+        }
+    }
+}
+
+/** Cards › Energy › Prices & window: the cheapest / greenest window, and the price levels. */
+@Composable
+internal fun EnergyPricesPage() {
+    val context = LocalContext.current
+    val prefs = prefsState() ?: return
+    val supplier = EnergySuppliers.resolve(context, prefs[GlancePrefs.energySupplier])
+    SettingsPage(label = stringResource(R.string.settings_energy_prices)) {
+        PreferenceGroup(heading = stringResource(R.string.settings_group_cheapest_window)) {
+            SliderPreference(
+                label = stringResource(R.string.energy_window),
+                value = prefs[GlancePrefs.energyWindowHours],
+                valueRange = 0.5f..4f,
+                step = 0.5f,
+                valueText = { context.getString(R.string.energy_hours, pence(it)) },
+                icon = Icons.Rounded.Schedule,
+            ) { setPref(context, GlancePrefs.energyWindowHours, it) }
+        }
+        // Price levels only mean something for a supplier with prices.
+        PreferenceGroup(
+            heading = stringResource(R.string.settings_group_price_levels),
+            description = stringResource(R.string.settings_energy_prices_note),
+        ) {
+            SliderPreference(
+                label = stringResource(R.string.energy_cheap_threshold),
+                value = prefs[GlancePrefs.octopusCheapPence],
+                valueRange = 0f..30f,
+                step = 0.5f,
+                valueText = { "${pence(it)}p" },
+                icon = Icons.Rounded.ArrowDownward,
+                enabled = supplier != null,
+            ) { setPref(context, GlancePrefs.octopusCheapPence, it) }
+            SliderPreference(
+                label = stringResource(R.string.energy_peak_threshold),
+                value = prefs[GlancePrefs.octopusPeakPence],
+                valueRange = 15f..60f,
+                step = 1f,
+                valueText = { "${pence(it, 0)}p" },
+                icon = Icons.Rounded.ArrowUpward,
+                enabled = supplier != null,
+            ) { setPref(context, GlancePrefs.octopusPeakPence, it) }
         }
     }
 }
@@ -205,26 +262,51 @@ internal fun EnergyAccountRows(supplier: EnergyProvider, credentials: EnergyCred
         credentials.save(apiKey = null, account = it)
         GlanceWidgetProvider.requestRefresh(context)
     }
+}
+
+/** The chosen supplier, when it reads an account (for Connections). */
+@Composable
+internal fun accountSupplier(prefs: Preferences): Pair<EnergyProvider, EnergyCredentials>? {
+    val context = LocalContext.current
+    val supplier = EnergySuppliers.resolve(context, prefs[GlancePrefs.energySupplier]) ?: return null
+    val credentials = remember(supplier.id) { supplier.credentials(context) } ?: return null
+    return supplier to credentials
+}
+
+/** Connections › the supplier's account (Octopus Energy): API key, account number, forget. */
+@Composable
+internal fun EnergyAccountPage() {
+    val prefs = prefsState() ?: return
+    val account = accountSupplier(prefs)
+    SettingsPage(label = account?.let { stringResource(it.first.nameRes) } ?: stringResource(R.string.settings_energy_account_title)) {
+        if (account == null) {
+            PreferenceGroupDescription(stringResource(R.string.settings_energy_account_none))
+        } else {
+            EnergyAccountContent(account.first, account.second)
+        }
+    }
+}
+
+@Composable
+private fun EnergyAccountContent(supplier: EnergyProvider, credentials: EnergyCredentials) {
+    val context = LocalContext.current
+    val config by credentials.config.collectAsState()
+    PreferenceGroup(
+        heading = stringResource(R.string.settings_group_account),
+        description = stringResource(R.string.settings_energy_account_note),
+    ) {
+        EnergyAccountRows(supplier, credentials)
+    }
     if (config != null) {
         var confirm by remember { mutableStateOf(false) }
-        ClickablePreference(label = stringResource(R.string.energy_forget), icon = Icons.Rounded.Delete) { confirm = true }
+        PreferenceGroup {
+            ClickablePreference(label = stringResource(R.string.energy_forget), icon = Icons.Rounded.Delete) { confirm = true }
+        }
         if (confirm) {
             ConfirmDialog(stringResource(R.string.energy_forget_confirm, stringResource(supplier.nameRes)), { confirm = false }) {
                 credentials.clear()
                 GlanceWidgetProvider.requestRefresh(context)
             }
         }
-    }
-}
-
-/** Connections: the chosen supplier's account, when it reads one (the same rows as under the Energy card). */
-@Composable
-internal fun EnergyConnectionGroup() {
-    val context = LocalContext.current
-    val prefs = prefsState() ?: return
-    val supplier = EnergySuppliers.resolve(context, prefs[GlancePrefs.energySupplier]) ?: return
-    val credentials = remember(supplier.id) { supplier.credentials(context) } ?: return
-    PreferenceGroup(heading = stringResource(supplier.nameRes)) {
-        EnergyAccountRows(supplier, credentials)
     }
 }

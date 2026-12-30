@@ -42,9 +42,7 @@
 
     <!-- Settings -->
     <string name="settings_uv_threshold">Show from UV</string>
-    <string name="settings_uv_description">Only on days it reaches this (6 is "high")</string>
     <string name="settings_pollen_level">Show from</string>
-    <string name="settings_pollen_description">Europe only; only on days a pollen reaches this</string>
     <string name="settings_golden_hour_description">The last hour before sunset</string>
     <string name="warnings_source">Warnings from</string>
     <string name="warnings_source_auto">Automatic · Met Office in the UK, MeteoAlarm elsewhere in Europe</string>

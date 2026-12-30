@@ -49,6 +49,18 @@ internal object SettingsStatus {
         NO_WIDGET,
     }
 
+    /**
+     * The settings page an issue's fix opens, or null when the fix is outside the settings (a
+     * permission dialog, Android's app info, pinning the widget). Pages in their new places
+     * (docs/SETTINGS.md, "Structure"); tested against the page tree.
+     */
+    fun fixRoute(issue: Issue): String? = when (issue) {
+        Issue.FOOTBALL_TEAMS -> SettingsRoutes.FOOTBALL
+        Issue.GOOGLE_HOME_SIGN_IN -> SettingsRoutes.GOOGLE_HOME
+        Issue.OCTOPUS_KEY -> SettingsRoutes.ENERGY_ACCOUNT
+        else -> null
+    }
+
     /** Which permissions are granted, and which sources that need them are on. */
     data class Needs(
         val notificationsGranted: Boolean,

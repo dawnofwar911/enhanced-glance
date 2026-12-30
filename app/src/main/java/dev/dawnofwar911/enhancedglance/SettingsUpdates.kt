@@ -39,6 +39,31 @@ import dev.dawnofwar911.enhancedglance.update.UpdatePrefs
 import dev.dawnofwar911.enhancedglance.update.UpdateState
 import dev.dawnofwar911.enhancedglance.update.UpdateVersion
 
+/** About & troubleshooting › Updates, as its own page (the update notification opens it). */
+@Composable
+internal fun UpdatesPage() {
+    SettingsPage(label = stringResource(R.string.update_heading)) {
+        UpdatesGroup()
+    }
+}
+
+/** The Updates row's summary on About: the installed build, and whether it checks daily. */
+@Composable
+internal fun updatesSummary(): String {
+    val context = LocalContext.current
+    val updater = remember { AppUpdater.get(context) }
+    val state by updater.state.collectAsState()
+    val now = when (val s = state) {
+        is UpdateState.Available -> stringResource(R.string.update_available, s.latest.build)
+        is UpdateState.Downloading -> stringResource(R.string.update_available, s.latest.build)
+        is UpdateState.ReadyToInstall -> stringResource(R.string.update_available, s.latest.build)
+        else -> stringResource(R.string.update_installed, updater.installed.label)
+    }
+    val tick = LocalResumeTick.current
+    val auto = remember(tick) { UpdatePrefs.autoCheck(context) }
+    return if (auto) "$now · " + stringResource(R.string.settings_updates_daily) else now
+}
+
 /**
  * Settings › About › Updates (Origami's in-app updater): the installed build, Check for updates,
  * Download and install with progress (then Android's install prompt), What's new (this build's
@@ -55,7 +80,6 @@ internal fun UpdatesGroup() {
     val installed = updater.installed
 
     PreferenceGroup(
-        heading = stringResource(R.string.update_heading),
         description = stringResource(R.string.update_unknown_apps_note, stringResource(R.string.app_name)),
     ) {
         ClickablePreference(

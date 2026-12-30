@@ -119,7 +119,7 @@ import kotlinx.coroutines.launch
 /**
  * The first-run setup (docs/SETTINGS.md): swipeable steps in the settings' own style. Welcome;
  * permissions, each with why, Allow and its live state; which cards to show (the same switches
- * as Cards & sources); the follow-ups (football teams, F1 drivers) while those cards are on; and
+ * as Cards); the follow-ups (football teams, F1 drivers) while those cards are on; and
  * adding the widget, or connecting the home app when it supports the launcher API. Skip works
  * on every step; [onFinish] runs for Done, Skip and back from the first step.
  */
@@ -141,10 +141,19 @@ internal fun FirstRunSetup(onFinish: () -> Unit) {
         }
     }
 
+    var footballAdd by rememberSaveable { mutableStateOf(false) }
     if (footballPicker) {
-        // The full football page, over the setup; its back arrow and back return here.
-        BackHandler { footballPicker = false }
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { FootballTeamsScreen() }
+        // The full football page, over the setup; its back arrow and back return here. Its Add a
+        // team page opens over it the same way, and back from there returns to the football page.
+        if (footballAdd) {
+            BackHandler { footballAdd = false }
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { FootballAddTeamScreen() }
+        } else {
+            BackHandler { footballPicker = false }
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                FootballTeamsScreen(onAddTeam = { footballAdd = true })
+            }
+        }
         return
     }
 
@@ -364,7 +373,7 @@ private fun PermissionRow(permission: AppPermission, state: Map<AppPermission, B
     )
 }
 
-/** A card's switch in the setup: its setting, name and icon, as in Cards & sources. */
+/** A card's switch in the setup: its setting, name and icon, as in Cards. */
 private class CardSwitch(val pref: GlancePrefs.Pref<Boolean>, @StringRes val label: Int, val icon: ImageVector)
 
 private val CARD_GROUPS: List<Pair<Int, List<CardSwitch>>> = listOf(
