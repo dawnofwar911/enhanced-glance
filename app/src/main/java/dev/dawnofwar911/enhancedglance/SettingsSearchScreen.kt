@@ -274,6 +274,7 @@ internal fun searchTitleRes(id: String): Int? = when (id) {
     "update_auto" -> R.string.update_auto
     "backup" -> R.string.backup_title
     "backup_export" -> R.string.backup_export
+    "backup_include_secrets" -> R.string.backup_include_secrets
     "backup_import" -> R.string.backup_import
     "run_setup" -> R.string.setup_run_again
     "debug_report" -> R.string.debug_report_share
