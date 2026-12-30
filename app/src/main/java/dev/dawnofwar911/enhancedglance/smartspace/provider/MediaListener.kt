@@ -22,6 +22,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadata
+import android.media.VolumeProvider
 import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
@@ -202,6 +203,20 @@ class MediaListener(private val context: Context, private val onChange: (MediaLi
         val isRemote: Boolean
             get() = try {
                 controller.playbackInfo?.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE
+            } catch (e: RuntimeException) {
+                false
+            }
+
+        /**
+         * Enhanced Glance: the session takes volume from its controls (remote playback whose
+         * volume isn't fixed), for picking the card with the most control (NowPlayingDedupe).
+         */
+        val volumeAdjustable: Boolean
+            get() = try {
+                controller.playbackInfo?.let {
+                    it.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE &&
+                        it.volumeControl != VolumeProvider.VOLUME_CONTROL_FIXED
+                } ?: false
             } catch (e: RuntimeException) {
                 false
             }
