@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The settings window's background before the first frame: the pages' background (neutral
+         tone 94 in light). See Theme.App.Settings. -->
+    <color name="settings_window_background">@android:color/system_neutral1_50</color>
+</resources>
