@@ -21,26 +21,64 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The progress predictive back follows: the system's, else the finger's travel, else none (fallback). */
+/** The progress predictive back follows: the system's, else the finger's travel, else none (played on release). */
 class SettingsBackProgressTest {
 
+    /** Feeds events until the shown value settles (it moves at most MAX_STEP per event). */
+    private fun SettingsBackProgress.settle(progress: Float, touchX: Float): Float {
+        repeat(20) { onEvent(progress, touchX) }
+        return value
+    }
+
     @Test
-    fun systemProgress_isFollowedAsIs() {
+    fun startEvent_neverMovesThePage() {
         val p = SettingsBackProgress(rangePx = 600f)
-        assertEquals(0f, p.onEvent(0f, 1000f), 1e-4f)
-        assertEquals(0.3f, p.onEvent(0.3f, 900f), 1e-4f)
-        assertEquals(0.6f, p.onEvent(0.6f, 800f), 1e-4f)
+        assertEquals(0f, p.onEvent(0.3f, 1000f), 0f)
+        assertFalse(p.followingSystem)
+        assertFalse(p.tracked)
+    }
+
+    @Test
+    fun systemProgress_followedOnceItArrivesTwice_neverFasterThanTheCap() {
+        val p = SettingsBackProgress(rangePx = 600f)
+        p.onEvent(0f, 1000f)
+        assertEquals(0f, p.onEvent(0.05f, 1000f), 1e-4f) // one event: not yet the system's
+        assertEquals(0.06f, p.onEvent(0.06f, 1000f), 1e-4f)
+        assertTrue(p.followingSystem)
+        assertEquals(0.16f, p.onEvent(0.6f, 800f), 1e-4f) // capped step
+        assertEquals(0.6f, p.settle(0.6f, 800f), 1e-4f)
         assertTrue(p.tracked)
     }
 
     @Test
-    fun progressStuckAtZero_followsTheFinger() {
-        // One UI sending events with progress 0: the finger's travel from the first event counts.
-        val p = SettingsBackProgress(rangePx = 600f)
-        assertEquals(0f, p.onEvent(0f, 1060f), 1e-4f)
-        assertEquals(0.5f, p.onEvent(0f, 760f), 1e-4f)
-        assertEquals(1f, p.onEvent(0f, 100f), 1e-4f)
+    fun progressStuckAtZero_followsTheFinger_pastTheSlop() {
+        val p = SettingsBackProgress(rangePx = 600f, slopPx = 20f)
+        p.onEvent(0f, 1060f)
+        assertEquals(0f, p.onEvent(0f, 1050f), 1e-4f) // inside the slop
+        assertEquals(0.5f, p.settle(0f, 740f), 1e-4f) // 320 px - 20 px slop over 600
+        assertEquals(1f, p.settle(0f, 100f), 1e-4f)
         assertTrue(p.tracked)
+        assertFalse(p.followingSystem)
+    }
+
+    @Test
+    fun fold8Recording_aStrayFirstValueThenZeros_followsTheFinger() {
+        val p = SettingsBackProgress(rangePx = 600f)
+        assertEquals(0f, p.onEvent(0.07f, 10f), 0f)
+        assertEquals(0.5f, p.settle(0f, 310f), 1e-4f)
+        assertFalse(p.followingSystem)
+    }
+
+    @Test
+    fun systemProgressThatStops_handsBackToTheFinger() {
+        val p = SettingsBackProgress(rangePx = 600f)
+        p.onEvent(0f, 0f)
+        p.onEvent(0.1f, 60f)
+        p.onEvent(0.1f, 60f)
+        assertTrue(p.followingSystem)
+        repeat(SettingsBackProgress.ZERO_STREAK) { p.onEvent(0f, 300f) }
+        assertFalse(p.followingSystem)
+        assertEquals(0.5f, p.settle(0f, 300f), 1e-4f)
     }
 
     @Test
@@ -57,15 +95,16 @@ class SettingsBackProgressTest {
     fun theFingerComingBack_stillCountsAsTracked() {
         val p = SettingsBackProgress(rangePx = 600f)
         p.onEvent(0f, 0f)
-        p.onEvent(0f, 300f)
-        assertEquals(0f, p.onEvent(0f, 0f), 1e-4f)
+        p.settle(0f, 300f)
+        assertEquals(0f, p.settle(0f, 0f), 1e-4f)
         assertTrue(p.tracked)
     }
 
     @Test
-    fun nanTouch_isIgnored() {
+    fun nanValues_areIgnored() {
         val p = SettingsBackProgress(rangePx = 600f)
         assertEquals(0f, p.onEvent(0f, Float.NaN), 1e-4f)
+        assertEquals(0f, p.onEvent(Float.NaN, Float.NaN), 1e-4f)
         assertFalse(p.tracked)
     }
 }

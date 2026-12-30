@@ -24,47 +24,50 @@ import kotlin.math.abs
  * (SettingsFramesTest) can step through it a millisecond at a time and check what is on screen.
  * The same file, apart from its package, in Enhanced Glance and Enhanced Feed.
  *
- * A page is drawn as two parts ([PageFrame]): its opaque background, full screen (or full pane),
- * which moves only with the predictive back gesture, and its content, which also takes the
- * shared-axis slide. So a sliding page never uncovers anything: the strip its content leaves is
- * still its own background (the bug this replaced: page and background slid together, and the
- * 30 dp strip beside the arriving page showed the page being left, text and all, until the slide
- * ended).
+ * Every page has the same opaque background colour as the floor under all pages, so what moves
+ * and fades is, to the eye, only a page's content. Two pages' content is never visible at the same
+ * time: page changes are Material's shared axis X with its fade-through timing (the page being
+ * left fades out over the first 35% while it slides 30 dp away; only then does the arriving page
+ * fade in, sliding in from 30 dp), and predictive back mirrors it (the open page shrinks away and
+ * fades out first, then the page back returns to fades in). Each timeline is driven by one value,
+ * the milliseconds since it started ([elapsedMs], from the frame clock), so the slide, the fade and
+ * the shrink can never drift apart, whatever the frame rate or dropped frames.
  */
 internal object SettingsFrames {
-    /** Shared axis X between pages: the content slides [SLIDE_DP] over this. */
+    /** Shared axis X between pages: the content slides [SLIDE_DP] over this, fast-out-slow-in. */
     const val SHARED_AXIS_MS = 300
 
     /**
-     * The arriving page (background and content as one layer) fades in over the leaving one in
-     * this time, linearly; after it the leaving page is not drawn at all.
+     * The page being left fades out over the first 35% of [SHARED_AXIS_MS], linearly; the arriving
+     * page fades in over the rest, linearly. Never both at once.
      */
-    const val FADE_IN_MS = 90
+    const val FADE_OUT_MS = 105
     const val SLIDE_DP = 30f
+
+    /** Setup <-> settings: the arriving screen, opaque, fades in over the other in this time. */
+    const val SCREEN_FADE_MS = 90
 
     const val GESTURE_SCALE = 0.9f
     const val GESTURE_CORNER_DP = 28f
     const val GESTURE_SHIFT_DP = 24f
-    const val COMMIT_SHIFT_DP = 48f
-    const val COMMIT_MS = 200
 
-    /** A back with no gesture progress (the back key, or a gesture whose progress never moves). */
-    const val FALLBACK_SHRINK_MS = 100
+    /** Predictive back's commit (and the back key): the shared axis mirrored, as long. */
+    const val COMMIT_MS = SHARED_AXIS_MS
 
-    /** When the system's progress stays at 0, the finger's travel over this (at most half the window) is the progress. */
+    /** When the system's progress never moves, the finger's travel over this (at most half the window) is the progress. */
     const val TOUCH_RANGE_DP = 240f
 
-    /** Material's standard curve, for the slide and the played shrink. */
+    /** The finger's travel that doesn't count yet (touch slop), so a resting finger shows nothing. */
+    const val TOUCH_SLOP_DP = 8f
+
+    /** Material's standard curve, for every slide and the shrink. */
     val FAST_OUT_SLOW_IN = CubicBezier(0.4f, 0f, 0.2f, 1f)
 
-    /** Material's emphasized-accelerate curve, for the commit exit. */
-    val EMPHASIZED_ACCELERATE = CubicBezier(0.3f, 0f, 0.8f, 0.15f)
-
     /**
-     * One page in one frame. [backgroundX] and [scale] place the page's opaque, full-size
-     * background (and clip, with [cornerDp]); [contentX] is where its content is drawn (it equals
-     * [backgroundX] plus the shared-axis slide). [alpha] applies to background and content
-     * together, as one layer.
+     * One page in one frame. [backgroundX], [scale] and [cornerDp] place the page (its opaque,
+     * full-size background, clipped to the rounded corners); [contentX] is where its content is
+     * drawn ([backgroundX] plus the shared-axis slide). [alpha] applies to background and content
+     * together, as one layer: 0 draws nothing.
      */
     data class PageFrame(
         val backgroundX: Float,
@@ -79,80 +82,113 @@ internal object SettingsFrames {
 
     val STILL = PageFrame(0f, 0f, 1f, 1f, 0f)
 
-    /** The arriving page's alpha [ms] into the shared-axis switch: 0 to 1 over [FADE_IN_MS], linear. */
-    fun incomingAlpha(ms: Float): Float = (ms / FADE_IN_MS).coerceIn(0f, 1f)
-
-    /** The page being left is drawn only until the arriving page is opaque over it. */
-    fun outgoingDrawn(ms: Float): Boolean = incomingAlpha(ms) < 1f
-
-    private fun slideFraction(ms: Float): Float = FAST_OUT_SLOW_IN.transform((ms / SHARED_AXIS_MS).coerceIn(0f, 1f))
+    // ---- Clock -----------------------------------------------------------------------------------
 
     /**
-     * The page being left, [ms] into the switch: still on its full-screen background, opaque, its
-     * content moving [slidePx] away against [sign] (+1 forward in left-to-right, -1 back or RTL).
+     * Milliseconds into a timeline of [totalMs] that started at frame time [startNanos], at frame
+     * time [frameNanos], with the system's animator duration scale [durationScale] (Developer
+     * options / One UI's animation speed; 0 = animations off, which ends the timeline at once).
      */
-    fun outgoing(ms: Float, sign: Float, slidePx: Float): PageFrame =
-        PageFrame(0f, -sign * slidePx * slideFraction(ms) + 0f, 1f, 1f, 0f)
+    fun elapsedMs(startNanos: Long, frameNanos: Long, durationScale: Float, totalMs: Int): Float {
+        if (durationScale <= 0f) return totalMs.toFloat()
+        val ms = (frameNanos - startNanos) / 1_000_000f / durationScale
+        return ms.coerceIn(0f, totalMs.toFloat())
+    }
+
+    // ---- Shared axis X ---------------------------------------------------------------------------
+
+    /** The slide's fraction [ms] into a shared-axis switch (or a commit): 0 to 1, fast-out-slow-in. */
+    fun slideFraction(ms: Float): Float = FAST_OUT_SLOW_IN.transform((ms / SHARED_AXIS_MS).coerceIn(0f, 1f))
+
+    /** The page being left: 1 to 0 over [FADE_OUT_MS], linear. */
+    fun outgoingAlpha(ms: Float): Float = 1f - (ms / FADE_OUT_MS).coerceIn(0f, 1f)
+
+    /** The arriving page: 0 until [FADE_OUT_MS], then up to 1 at [SHARED_AXIS_MS], linear. */
+    fun incomingAlpha(ms: Float): Float =
+        ((ms - FADE_OUT_MS) / (SHARED_AXIS_MS - FADE_OUT_MS)).coerceIn(0f, 1f)
+
+    /** The page being left is drawn until its alpha reaches 0 (and not after: it would draw nothing). */
+    fun outgoingDrawn(ms: Float): Boolean = ms < FADE_OUT_MS
+
+    /**
+     * The page being left, [ms] into the switch: full size, its content moving [slidePx] away
+     * against [sign] (+1 forward in left-to-right, -1 back or RTL) while it fades out. [startAlpha]
+     * is how opaque it was when the switch began (below 1 only when a page change interrupts one).
+     */
+    fun outgoing(ms: Float, sign: Float, slidePx: Float, startAlpha: Float = 1f): PageFrame =
+        PageFrame(0f, -sign * slidePx * slideFraction(ms) + 0f, 1f, startAlpha.coerceIn(0f, 1f) * outgoingAlpha(ms), 0f)
 
     /**
      * The open page: arriving in the shared-axis switch ([ms], [sign], [slidePx]; [ms] at or past
-     * [SHARED_AXIS_MS] once it has arrived) and following predictive back ([progress] 0..1 of the
-     * gesture, [exit] 0..1 of the commit, [toward] +1 when the swipe started at the left edge,
-     * [shiftPx] = 24 dp, [exitShiftPx] = 48 dp). Its background stays full size and in place except
-     * for the gesture, which moves, shrinks and rounds the whole page.
+     * [SHARED_AXIS_MS] once it has arrived) and following the predictive back gesture ([progress]
+     * 0..1, [toward] +1 when the swipe started at the left edge, [shiftPx] = 24 dp): the gesture
+     * moves, shrinks and rounds the whole page; the switch slides only its content.
      */
     fun current(
         ms: Float,
         sign: Float,
         slidePx: Float,
         progress: Float = 0f,
-        exit: Float = 0f,
         toward: Float = 1f,
         shiftPx: Float = 0f,
-        exitShiftPx: Float = 0f,
     ): PageFrame {
         val p = progress.coerceIn(0f, 1f)
-        val e = exit.coerceIn(0f, 1f)
         // (+ 0f: a still page is at 0, not -0, so frames compare equal.)
-        val gestureX = toward * (shiftPx * p + exitShiftPx * e) + 0f
+        val gestureX = toward * shiftPx * p + 0f
         return PageFrame(
             backgroundX = gestureX,
             contentX = gestureX + sign * slidePx * (1f - slideFraction(ms)) + 0f,
             scale = scale(p),
-            alpha = incomingAlpha(ms) * (1f - e),
+            alpha = incomingAlpha(ms),
             cornerDp = cornerDp(p),
         )
     }
 
-    /** The page back returns to, drawn behind the open page while the gesture runs: still, full size, opaque. */
-    fun behind(): PageFrame = STILL
-
-    /** The open page's scale with the gesture: 1 down to 90%, kept through the commit. */
+    /** The open page's scale with the gesture: 1 down to 90%. */
     fun scale(progress: Float): Float = 1f - (1f - GESTURE_SCALE) * progress.coerceIn(0f, 1f)
 
-    /** The open page's corner radius in dp with the gesture: 0 to 28, kept through the commit. */
+    /** The open page's corner radius in dp with the gesture: 0 to 28. */
     fun cornerDp(progress: Float): Float = GESTURE_CORNER_DP * progress.coerceIn(0f, 1f)
 
-    /** The commit's exit [ms] into it: 0 to 1 over [COMMIT_MS], emphasized-accelerate. */
-    fun commitExit(ms: Float): Float = EMPHASIZED_ACCELERATE.transform((ms / COMMIT_MS).coerceIn(0f, 1f))
+    // ---- Predictive back: commit (also the back key, and a gesture without progress) -------------
 
-    /** A back without progress, played by the app: total length of [played]. */
-    const val PLAYED_BACK_MS = FALLBACK_SHRINK_MS + COMMIT_MS
+    /** The gesture's progress [ms] into the commit, from [from] (where the finger left it) to 1 over [FADE_OUT_MS]. */
+    fun commitProgress(ms: Float, from: Float): Float {
+        val start = from.coerceIn(0f, 1f)
+        val f = FAST_OUT_SLOW_IN.transform((ms / FADE_OUT_MS).coerceIn(0f, 1f))
+        return start + (1f - start) * f
+    }
 
     /**
-     * A back without progress, [ms] into it, starting from the gesture's [from] progress (usually
-     * 0): the shrink to full progress over [FALLBACK_SHRINK_MS], then the commit. Returns
-     * (progress, exit).
+     * The open page [ms] into the commit, released at progress [from]: it carries on shrinking to
+     * 90% (corners to 28 dp, 24 dp toward the swipe edge) while it fades out over [FADE_OUT_MS], and
+     * slides on [slidePx] in the same direction over [COMMIT_MS] like a page left in the shared
+     * axis. With [from] = 0 (the back key, or a gesture whose progress never reached the app) this
+     * is the whole played shrink, one continuous motion from the still page.
      */
-    fun played(ms: Float, from: Float = 0f): Pair<Float, Float> {
-        val start = from.coerceIn(0f, 1f)
-        return if (ms < FALLBACK_SHRINK_MS) {
-            val f = FAST_OUT_SLOW_IN.transform((ms / FALLBACK_SHRINK_MS).coerceIn(0f, 1f))
-            (start + (1f - start) * f) to 0f
-        } else {
-            1f to commitExit(ms - FALLBACK_SHRINK_MS)
-        }
+    fun committing(ms: Float, from: Float, toward: Float, shiftPx: Float, slidePx: Float, startAlpha: Float = 1f): PageFrame {
+        val p = commitProgress(ms, from)
+        val x = toward * (shiftPx * p + slidePx * slideFraction(ms)) + 0f
+        return PageFrame(x, x, scale(p), startAlpha.coerceIn(0f, 1f) * outgoingAlpha(ms), cornerDp(p))
     }
+
+    /** The open page is drawn in the commit until it has faded out. */
+    fun committingDrawn(ms: Float): Boolean = ms < FADE_OUT_MS
+
+    /**
+     * The page back returns to. While the gesture runs ([commitMs] null) it is composed, still and
+     * full size, but not drawn (alpha 0): around the shrinking page there is only the page colour,
+     * never a second page's text. [commitMs] into the commit it arrives as in the shared axis going
+     * back: once the open page has faded out it fades in, its content sliding in from [slidePx]
+     * on the side away from [toward]. At the end it is the still page, so the pop changes nothing.
+     */
+    fun behind(commitMs: Float?, toward: Float, slidePx: Float): PageFrame {
+        if (commitMs == null) return HIDDEN
+        return PageFrame(0f, -toward * slidePx * (1f - slideFraction(commitMs)) + 0f, 1f, incomingAlpha(commitMs), 0f)
+    }
+
+    /** A page that is composed but draws nothing. */
+    val HIDDEN = PageFrame(0f, 0f, 1f, 0f, 0f)
 
     /** A CSS-style cubic Bézier easing from (0, 0) to (1, 1), the same curves as Compose's. */
     class CubicBezier(private val x1: Float, private val y1: Float, private val x2: Float, private val y2: Float) {
