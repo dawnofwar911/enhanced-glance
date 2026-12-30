@@ -433,11 +433,15 @@ What is still shared (wire values and the launcher contract, not logic) is in [C
   - [x] Origami: an "Enhanced Glance" At a Glance mode that binds the native API (Origami PR #31,
     `1514705`, on `main`)
 - [x] **Shared constants from origami-core**: `core/` is the origami-core submodule pinned to
-  `v0.1.0` (`dc3b866`), built as `:core-protocol`. EG's own `IGlanceProvider` / `IGlanceListener` AIDL
+  `v0.1.2` (`1d5930d`; was `v0.1.0` `dc3b866` until 2026-12-30), built as `:core-protocol`. EG's own `IGlanceProvider` / `IGlanceListener` AIDL
   is deleted (byte-identical to core's, same package). `GlanceProviderService`'s ACTION / PERMISSION /
   alias `LauncherApi`, `GlanceApi.ACTION_POST` / `ACTION_REMOVE` alias `GlancePost` (values checked
   byte-identical). `HostKey` and `Packages` were used for `set_host_key` and are no longer referenced
-  since its removal (they stay in core, unchanged).
+  since its removal; core v0.1.1 deleted `HostKey`. v0.1.2 (`core-v0.1.2`, 2026-12-30): the launcher
+  header keys `KEY_TITLE_FORMAT` / `KEY_COUNTDOWN_ENDS_AT` / `KEY_EMPHASIS` alias core's `GlanceBundles`
+  (identical values), and `SigningPins.ORIGAMI_CERT_SHA256` is Origami's rotated `origami-release-2`
+  (`56:D4:D1:B3:…:B4:97`, lineage fold-ci → origami-release `71:16:…` → origami-release-2). Enhanced
+  Glance pins no Origami certificate, so the rotation needs nothing here.
   Bump the pin in a normal PR: `git -C core fetch --tags && git -C core checkout vX.Y.Z && git add core`,
   together with Origami's and Enhanced Feed's bumps. CI checks out with `submodules: true`.
 - [x] **Built-in Glance hand-over: done** (December 2026). Origami removed its built-in At a Glance

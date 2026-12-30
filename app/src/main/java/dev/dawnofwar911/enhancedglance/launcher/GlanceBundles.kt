@@ -20,6 +20,7 @@ import android.content.Context
 import dev.dawnofwar911.enhancedglance.widget.GlanceButtonActivity
 import android.graphics.drawable.Icon
 import android.os.Bundle
+import dev.dawnofwar911.core.protocol.GlanceBundles as CoreGlanceBundles
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButton
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTimers
@@ -31,6 +32,8 @@ import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
  * Launcher mode, native API: the cards as plain Bundles, field for field Origami's
  * SmartspaceTarget / SmartspaceAction / GlanceBold.Info / GlanceButton, so a launcher needs none
  * of this app's classes. The schema is docs/LAUNCHER_API.md; keys are only ever added.
+ * The additive header keys (titleFormat, countdownEndsAt, emphasis) alias origami-core's
+ * GlanceBundles (v0.1.2), so launchers read the same constants.
  */
 object GlanceBundles {
     const val API_VERSION = 1
@@ -62,7 +65,7 @@ object GlanceBundles {
      * java.util.Formatter / Chronometer format, literal "%" doubled), sent with
      * [KEY_COUNTDOWN_ENDS_AT] while a timer runs, so a 1-row card can tick the title itself.
      */
-    const val KEY_TITLE_FORMAT = "titleFormat"
+    const val KEY_TITLE_FORMAT = CoreGlanceBundles.KEY_TITLE_FORMAT
 
     /**
      * Header action (additive, 2026-12-29): ArrayList<String> of substrings of the title,
@@ -70,7 +73,7 @@ object GlanceBundles {
      * podium, "NOR"). The CharSequences also carry them as bold StyleSpans; this key is for a
      * launcher that draws plain text. Absent when there is nothing to emphasise.
      */
-    const val KEY_EMPHASIS = "emphasis"
+    const val KEY_EMPHASIS = CoreGlanceBundles.KEY_EMPHASIS
 
     /** SmartspaceAction.extras key a source fills for [KEY_EMPHASIS]. */
     const val EXTRA_EMPHASIS = "dev.dawnofwar911.enhancedglance.EMPHASIS"
@@ -83,7 +86,7 @@ object GlanceBundles {
     const val KEY_VISUALS = "visuals"
     const val KEY_VISUAL_STYLE = "visualStyle"
     const val KEY_NUMERIC = "numeric"
-    const val KEY_COUNTDOWN_ENDS_AT = "countdownEndsAt"
+    const val KEY_COUNTDOWN_ENDS_AT = CoreGlanceBundles.KEY_COUNTDOWN_ENDS_AT
     const val KEY_PROGRESS_START_AT = "progressStartAt"
     const val KEY_PROGRESS_END_AT = "progressEndAt"
 
