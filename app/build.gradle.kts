@@ -25,7 +25,8 @@ android {
         applicationId = "dev.dawnofwar911.enhancedglance"
         minSdk = 31
         targetSdk = 37
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        // CI run number plus BUILD_NUMBER_OFFSET (build.yml): the repo was recreated, run numbers restarted.
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt() + (System.getenv("BUILD_NUMBER_OFFSET") ?: "0").toInt()
         versionName = "0.1.0-" + (System.getenv("GITHUB_SHA")?.take(7) ?: "local")
     }
 
