@@ -23,6 +23,8 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   accounts are never in the file; re-enter them in Connections after restoring.
 
 ### Fixes (1.0.1)
+- Settings: About › Updates › Update channel's Stable / Nightly buttons now sit below the row's
+  summary instead of drawing over it.
 - Formula 1: the settings page no longer fetches the standings while Formula 1 is off; tap
   **Load the grid** to pick drivers and teams before turning it on.
 - Football with no team picked shows a **Pick a team** card that opens Add a team.

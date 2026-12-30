@@ -862,17 +862,21 @@ internal fun SegmentedPreference(
         title = { Text(label) },
         enabled = enabled,
         highlighted = isHighlighted(label),
+        // A Column, as Enhanced Feed's: the list item's supporting slot overlays its children, so
+        // without it the buttons drew on top of the summary (Updates › Update channel).
         description = {
-            if (description != null) Text(description)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
-                options.forEachIndexed { index, (value, text) ->
-                    SegmentedButton(
-                        selected = value == selected,
-                        onClick = { onSelect(value) },
-                        enabled = enabled,
-                        shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                        label = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    )
+            Column {
+                if (description != null) Text(description)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
+                    options.forEachIndexed { index, (value, text) ->
+                        SegmentedButton(
+                            selected = value == selected,
+                            onClick = { onSelect(value) },
+                            enabled = enabled,
+                            shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                            label = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        )
+                    }
                 }
             }
         },
