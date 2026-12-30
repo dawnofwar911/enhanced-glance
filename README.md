@@ -33,7 +33,7 @@ Status: in development. See [docs/PLAN.md](docs/PLAN.md).
 **Install**: download the APK from the `glance-nightly` release, install it, then add the widget from
 your launcher's widget list.
 
-**Updates**: Settings › About › Updates checks the public `glance-nightly` release (no account or token
+**Updates**: Settings › About & troubleshooting › Updates checks the public `glance-nightly` release (no account or token
 needed), shows the installed and latest build, and **Download and install** fetches the APK, checks
 its SHA-256 and that it is signed with this app's key, then Android asks you to confirm the update.
 The first time, allow Enhanced Glance to "Install unknown apps" when Android asks. A daily check (on by
@@ -41,11 +41,13 @@ default, switch in the same place) posts a notification when a new build is out.
 https://github.com/dawnofwar911/enhanced-glance/releases/tag/glance-nightly
 
 **Settings** look like Origami's: the home shows what still needs a permission (one tap to allow)
-and whether the widget is on your home screen, then the categories: Cards & sources (every card's
-switch, grouped: Calendar & travel, Timers & alarms, Sport, Media, Energy, Weather, Phone & apps),
-Appearance (plate, text colour, paging, rotation, date and time), Formula 1, Football, Connections
-(Home Assistant, Google Home, your energy supplier), Cards API, Launcher mode and About & troubleshooting.
-On the unfolded Fold the categories stay on the left. What each setting does and what was removed
+and whether the widget is on your home screen, a search over every option, then the categories:
+Cards (a page per category: Calendar & travel, Weather & sky, Timers & alarms, Sport with Formula 1
+and Football, Now playing, Energy, Phone & devices; a page per card with options, each with its own
+main switch), Appearance (colours, plate, text colour, paging, rotation, date and time),
+Connections (Home Assistant, Google Home, your energy supplier), Cards API, Launcher mode and About
+& troubleshooting (updates, developer options). On the unfolded Fold the categories stay on the
+left. What each setting does, where it moved and what was removed
 in the redesign: [docs/SETTINGS.md](docs/SETTINGS.md).
 
 Licensed under the Apache License 2.0. Contains code derived from Origami and AOSP Launcher3; see

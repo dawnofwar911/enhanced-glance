@@ -2,11 +2,8 @@
 <!-- Fold Launcher: football teams picker for At a Glance (several clubs and national teams) -->
 <resources>
     <string name="glance_football_teams">Football teams</string>
-    <string name="glance_football_no_teams">No teams yet. Search below or browse a league to add one.</string>
-    <string name="glance_football_your_teams">Your teams (top = shown first)</string>
     <string name="glance_football_search">Search clubs and national teams</string>
     <string name="glance_football_clear">Clear search</string>
-    <string name="glance_football_browse">Or browse</string>
     <string name="glance_football_error">Couldn\'t reach ESPN. Check your connection.</string>
     <string name="glance_football_retry">Retry</string>
     <string name="glance_football_no_results">No football teams found</string>

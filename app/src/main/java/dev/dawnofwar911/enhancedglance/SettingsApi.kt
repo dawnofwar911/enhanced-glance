@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceApi
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCardStore
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
@@ -116,7 +117,10 @@ internal fun ApiPage(onTrustedApps: () -> Unit) {
         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, value))
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
     }
+    val prefs = prefsState() ?: return
     SettingsPage(label = stringResource(R.string.settings_cards_api)) {
+        // The same setting as Cards › From other apps › Cards from other apps.
+        PrefMainSwitch(GlancePrefs.appCards, prefs, stringResource(R.string.settings_api_switch)) {}
         PreferenceGroup {
             ClickablePreference(
                 label = stringResource(R.string.glance_api_guide),

@@ -25,17 +25,21 @@ internal object SettingsStack {
 
     val INITIAL = listOf(SettingsRoutes.HOME)
 
-    /** A page opened from inside another page (Cards & sources > Football): it goes on top. */
+    /** A page opened from inside another page (Cards › Sport › Football, a search result): it goes on top. */
     fun push(stack: List<String>, route: String): List<String> = when {
         stack.lastOrNull() == route -> stack
         route == SettingsRoutes.HOME -> INITIAL
         else -> stack + route
     }
 
-    /** A category picked on the home: it replaces whatever was open below the home. */
+    /**
+     * A category picked on the home, or a page opened from outside its own category (a health
+     * check fix, a deep link): it replaces whatever was open below the home, with the pages above
+     * it in between, so back walks up the tree (Connections › Google Home goes back to Connections).
+     */
     @Suppress("UNUSED_PARAMETER")
     fun openTop(stack: List<String>, route: String): List<String> =
-        if (route == SettingsRoutes.HOME) INITIAL else listOf(SettingsRoutes.HOME, route)
+        if (route == SettingsRoutes.HOME) INITIAL else INITIAL + SettingsRoutes.pathOf(route)
 
     /**
      * The stack after back, or null when back leaves the settings. With [twoPane] the home is
@@ -48,7 +52,7 @@ internal object SettingsStack {
         return next
     }
 
-    /** What the second pane shows: the open page, or Cards & sources while only the home is open. */
+    /** What the second pane shows: the open page, or Cards while only the home is open. */
     fun detail(stack: List<String>): String =
         stack.lastOrNull()?.takeIf { it != SettingsRoutes.HOME } ?: SettingsRoutes.CARDS
 

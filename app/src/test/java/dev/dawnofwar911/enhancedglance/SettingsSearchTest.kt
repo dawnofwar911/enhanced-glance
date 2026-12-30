@@ -1,0 +1,96 @@
+/*
+ * Copyright (C) 2026 dawnofwar911
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package dev.dawnofwar911.enhancedglance
+
+import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Settings search: the index covers every option and stored setting, and the filter. */
+class SettingsSearchTest {
+
+    private val options = SettingsSearch.OPTIONS
+
+    @Test
+    fun `every option has a unique id, a known page and a name`() {
+        assertEquals(options.size, options.map { it.id }.toSet().size)
+        options.forEach { o ->
+            assertTrue("${o.id} is on unknown page ${o.route}", o.route in SettingsRoutes.ALL)
+            assertTrue("${o.id} has no name", searchTitleRes(o.id) != null)
+        }
+    }
+
+    @Test
+    fun `every stored setting is found by search`() {
+        // Every GlancePrefs setting, read off the class, so a new one fails here until it is indexed.
+        val keys = GlancePrefs.Companion::class.java.methods
+            .filter { it.parameterCount == 0 && it.returnType == GlancePrefs.Pref::class.java }
+            .map { (it.invoke(GlancePrefs.Companion) as GlancePrefs.Pref<*>).key.name }
+            .toSet()
+        assertTrue("found no settings", keys.size > 40)
+        val indexed = options.flatMap { it.keys }.toSet()
+        val missing = keys - indexed - NOT_SETTINGS
+        assertTrue("not in search: $missing", missing.isEmpty())
+        // Nothing indexed under a key that doesn't exist.
+        val unknown = indexed - keys
+        assertTrue("indexed keys that aren't settings: $unknown", unknown.isEmpty())
+    }
+
+    @Test
+    fun `every page with options has something to find`() {
+        val pages = options.map { it.route }.toSet()
+        // Search itself, the trusted apps list (a list, its row is on Cards API) and the pages
+        // whose rows are indexed on their cards' own pages (Sport, Connections, F1 Sessions).
+        val exempt = setOf(
+            SettingsRoutes.SEARCH, SettingsRoutes.API_TRUSTED, SettingsRoutes.SPORT, SettingsRoutes.CONNECTIONS, SettingsRoutes.F1_SESSIONS,
+        )
+        val empty = SettingsRoutes.ALL - pages - exempt
+        assertTrue("pages search never reaches: $empty", empty.isEmpty())
+    }
+
+    private fun entry(id: String, title: String, crumb: String) =
+        SettingsSearch.Entry(options.first { it.id == id }, title, crumb)
+
+    @Test
+    fun `every word has to match, and names that start with the query come first`() {
+        val entries = listOf(
+            entry("commute", "Morning commute", "Cards › Calendar & travel"),
+            entry("leave_by_buffer", "Extra time before leaving", "Cards › Calendar & travel › Leave by"),
+            entry("leave_by", "Leave by", "Cards › Calendar & travel"),
+            entry("weather", "Weather", "Cards › Weather & sky"),
+        )
+        val results = SettingsSearch.filter(entries, "leave")
+        assertEquals("Leave by", results.first().title)
+        assertTrue(results.any { it.option.id == "leave_by_buffer" })
+        // By keyword: the commute is found by "leave" too.
+        assertTrue(results.any { it.option.id == "commute" })
+        assertTrue(results.none { it.option.id == "weather" })
+        assertEquals(listOf("weather"), SettingsSearch.filter(entries, "weather sky").map { it.option.id })
+        assertTrue(SettingsSearch.filter(entries, "  ").isEmpty())
+    }
+
+    companion object {
+        /** Stored values that aren't settings: kept by the app itself. */
+        val NOT_SETTINGS = setOf(
+            "enable_smartspace_onboarding",
+            "pref_hasOpenedSettings",
+            "glance_last_location",
+            "glance_front_card_id",
+        )
+    }
+}
