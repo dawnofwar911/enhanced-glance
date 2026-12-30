@@ -45,41 +45,35 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
 
-      # The signing keys are not in git: they come from Actions secrets (base64), decoded into
-      # $RUNNER_TEMP at build time (see signing/README.md). Gradle signs v2 with the retired CI key
-      # so existing installs keep accepting the APK; "Rotate signing key" adds the v3 rotation.
-      # Without the secrets (fork PRs) Gradle falls back to the debug key and rotation is skipped.
-      # ci.p12 is re-wrapped under a random password, so no secret value matches the package name
-      # (GitHub masks secret values in logs).
+      # Signing (see signing/README.md). No key is in git: the glance-release-2 keystore, its password
+      # and the v3 rotation lineage come from Actions secrets, are decoded into $RUNNER_TEMP and
+      # deleted when the job ends. Gradle signs with the debug key; "Sign APK" replaces that with a
+      # v3-only signature by glance-release-2 carrying the lineage ci -> glance-release -> glance-release-2.
+      # Anything but a pull request (a push to main, a tag, a manual run) fails right here when the
+      # secrets are missing. Pull requests from forks get no secrets: their APK stays debug-signed and
+      # will not install over Enhanced Glance.
       - name: Decode signing keys
         env:
-          CI_KEYSTORE_B64: ${{ secrets.GLANCE_CI_KEYSTORE_B64 }}
-          CI_KEY_PASSWORD: ${{ secrets.GLANCE_CI_KEY_PASSWORD }}
-          RELEASE_KEYSTORE_B64: ${{ secrets.GLANCE_RELEASE_KEYSTORE_B64 }}
-          LINEAGE_B64: ${{ secrets.GLANCE_LINEAGE_B64 }}
+          KEYSTORE_B64: ${{ secrets.GLANCE_RELEASE2_KEYSTORE_B64 }}
+          KEY_PASSWORD: ${{ secrets.GLANCE_RELEASE2_KEY_PASSWORD }}
+          LINEAGE_B64: ${{ secrets.GLANCE_LINEAGE2_B64 }}
         run: |
           set -euo pipefail
           umask 077
           KEYS="$RUNNER_TEMP/signing"
           mkdir -p "$KEYS"
-          if [ -n "${CI_KEYSTORE_B64:-}" ] && [ -n "${CI_KEY_PASSWORD:-}" ]; then
-            printf '%s' "$CI_KEYSTORE_B64" | base64 -d > "$KEYS/ci.p12"
-            {
-              echo "storePassword=$CI_KEY_PASSWORD"
-              echo "keyAlias=glance"
-              echo "keyPassword=$CI_KEY_PASSWORD"
-              echo "storeFile=$KEYS/ci.p12"
-            } > keystore.properties
-            echo "CI_SIGNED=true" >> "$GITHUB_ENV"
-          else
-            echo "::warning title=Debug-signed::Signing secrets are not available (fork PR?). This APK is signed with the debug key and will NOT install over an Enhanced Glance build."
-            echo "CI_SIGNED=false" >> "$GITHUB_ENV"
-          fi
-          if [ -n "${RELEASE_KEYSTORE_B64:-}" ] && [ -n "${LINEAGE_B64:-}" ]; then
-            printf '%s' "$RELEASE_KEYSTORE_B64" | base64 -d > "$KEYS/glance-release.p12"
-            printf '%s' "$LINEAGE_B64" | base64 -d > "$KEYS/lineage.bin"
-          fi
           echo "KEYS=$KEYS" >> "$GITHUB_ENV"
+          if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${KEY_PASSWORD:-}" ] && [ -n "${LINEAGE_B64:-}" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYS/release.p12"
+            printf '%s' "$LINEAGE_B64" | base64 -d > "$KEYS/lineage.bin"
+            echo "RELEASE_SIGNED=true" >> "$GITHUB_ENV"
+          elif [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "::warning title=Debug-signed::Signing secrets are not available (fork PR?). This APK is signed with the debug key and will NOT install over Enhanced Glance."
+            echo "RELEASE_SIGNED=false" >> "$GITHUB_ENV"
+          else
+            echo "::error title=Signing secrets missing::A push to main, a tag or a manual run must be release-signed: GLANCE_RELEASE2_KEYSTORE_B64, GLANCE_RELEASE2_KEY_PASSWORD and GLANCE_LINEAGE2_B64 are required."
+            exit 1
+          fi
 
       # What's new (shown once after an update and in Settings › About › Updates): the titles of the
       # pull requests merged into main since the previous glance-nightly, bundled into the APK as
@@ -163,92 +157,82 @@ jobs:
           cp app/build/outputs/apk/release/*.apk "out/$APK_NAME"
           echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
 
-      # APK Signature Scheme v3 key rotation (see signing/README.md).
-      # ci.p12 is retired (it was committed until Dec 2026): Gradle still signs v2 with it (existing
-      # installs keep updating in place) and this step adds a v3 signature by the private
-      # glance-release key, carrying the proof-of-rotation lineage (ci -> glance-release, rollback
-      # disabled on ci), so an APK signed only with ci.p12 can no longer update a rotated install.
-      # All three files come from Actions secrets (Decode signing keys).
-      - name: Rotate signing key (v3 lineage)
+      # Release signing: v3 only, signer glance-release-2, carrying the proof-of-rotation lineage
+      # ci -> glance-release -> glance-release-2 with rollback disabled on both retired keys (their
+      # private keys were once committed to this public repo), so the APK installs in place over every
+      # build already on a phone while an APK signed with a retired key can no longer update it.
+      # v1/v2 are off: apksigner would sign them with the OLDEST key of the lineage (ci). minSdk is 31,
+      # so every supported device reads v3.
+      - name: Sign APK (v3, glance-release-2 with lineage)
         env:
-          NEW_KEY_PASSWORD: ${{ secrets.GLANCE_KEY_PASSWORD }}
-          OLD_KEY_PASSWORD: ${{ secrets.GLANCE_CI_KEY_PASSWORD }}
-          OLD_SHA256: a5f43ea9ca9c32417d216631b33fb3a805ecf52f2b55f497e97f70dd2adaa144
-          NEW_SHA256: 0848d53c242e5ff239a28b881acd2451c39067e4ca694bb87cfa41a282c016d7
+          KEY_PASSWORD: ${{ secrets.GLANCE_RELEASE2_KEY_PASSWORD }}
+          KEY_ALIAS: glance-release-2
+          # Certificate SHA-256 digests (public): retired ci, retired glance-release, current signer
+          CI_SHA256: a5f43ea9ca9c32417d216631b33fb3a805ecf52f2b55f497e97f70dd2adaa144
+          RELEASE1_SHA256: 0848d53c242e5ff239a28b881acd2451c39067e4ca694bb87cfa41a282c016d7
+          SIGNER_SHA256: 1d3ee5878424f6c7d0fd7292b7da20a054e0f94e9b7e28ef9c71805fce38da40
         run: |
           set -euo pipefail
           APK="out/$APK_NAME"
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           echo "Using build-tools $(basename "$BT")"
           APKSIGNER="$BT/apksigner"
-          OLD=(--ks "$KEYS/ci.p12" --ks-type PKCS12 --ks-key-alias glance --ks-pass env:OLD_KEY_PASSWORD --key-pass env:OLD_KEY_PASSWORD)
-          NEW=(--ks "$KEYS/glance-release.p12" --ks-type PKCS12 --ks-key-alias glance-release --ks-pass env:NEW_KEY_PASSWORD --key-pass env:NEW_KEY_PASSWORD)
           fmt() { echo "$1" | tr 'a-f' 'A-F' | sed 's/../&:/g;s/:$//'; }
+          fail() { echo "::error title=Signing check failed::$1"; exit 1; }
 
-          if [ "$CI_SIGNED" != "true" ] || [ -z "${NEW_KEY_PASSWORD:-}" ] || [ ! -s "$KEYS/glance-release.p12" ] || [ ! -s "$KEYS/lineage.bin" ]; then
-            # main must never publish an unrotated APK: it would not install over the installed build
-            if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then
-              echo "::error title=Signing secrets missing::A push to main needs GLANCE_CI_KEYSTORE_B64, GLANCE_CI_KEY_PASSWORD, GLANCE_RELEASE_KEYSTORE_B64, GLANCE_LINEAGE_B64 and GLANCE_KEY_PASSWORD."
-              exit 1
-            fi
-            echo "::warning title=Not rotated::Signing secrets are not available (fork PR?). This APK will NOT install over a rotated Enhanced Glance build."
+          if [ "${RELEASE_SIGNED:-}" != "true" ]; then
+            [ "$GITHUB_EVENT_NAME" = "pull_request" ] || fail "not release-signed outside a pull request"
             "$APKSIGNER" verify -v --print-certs "$APK" | grep -E "Verified using|Signer.*SHA-256" || true
             {
-              echo "### Signing: NOT rotated (signing secrets missing)"
-              if [ "$CI_SIGNED" = "true" ]; then echo "- v2: retired ci.p12 only \`$(fmt "$OLD_SHA256")\`"; else echo "- Debug key"; fi
-              echo "- This APK will not install over a rotated Enhanced Glance build."
+              echo "### Signing: debug key (signing secrets not available)"
+              echo "- This APK will not install over Enhanced Glance."
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          [ -n "${KEY_PASSWORD:-}" ] || fail "GLANCE_RELEASE2_KEY_PASSWORD is missing"
 
-          # The committed lineage must be ci -> glance-release with ci's rollback disabled
-          "$APKSIGNER" lineage --in "$KEYS/lineage.bin" --print-certs -v > "$RUNNER_TEMP/lineage-committed.txt"
-          grep -qi "Signer #1 in lineage certificate SHA-256 digest: $OLD_SHA256" "$RUNNER_TEMP/lineage-committed.txt" || { echo "::error::GLANCE_LINEAGE_B64 does not start from ci.p12"; exit 1; }
-          grep -qi "Signer #2 in lineage certificate SHA-256 digest: $NEW_SHA256" "$RUNNER_TEMP/lineage-committed.txt" || { echo "::error::GLANCE_LINEAGE_B64 does not hand over to glance-release"; exit 1; }
-
-          "$APKSIGNER" sign "${OLD[@]}" \
-            --next-signer "${NEW[@]}" \
+          "$APKSIGNER" sign --ks "$KEYS/release.p12" --ks-type PKCS12 --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEY_PASSWORD --key-pass env:KEY_PASSWORD \
             --lineage "$KEYS/lineage.bin" \
-            --rotation-min-sdk-version 28 \
-            --out "$RUNNER_TEMP/rotated.apk" "$APK"
-          mv "$RUNNER_TEMP/rotated.apk" "$APK"
-          rm -f "$APK.idsig"
+            --min-sdk-version 31 --rotation-min-sdk-version 28 \
+            --v1-signing-enabled false --v2-signing-enabled false \
+            --v3-signing-enabled true --v4-signing-enabled false \
+            --out "$KEYS/signed.apk" "$APK"
+          mv "$KEYS/signed.apk" "$APK"
 
           echo "::group::apksigner verify --print-certs"
-          "$APKSIGNER" verify -v --print-certs "$APK" | tee "$RUNNER_TEMP/verify.txt"
-          echo "::endgroup::"
-          # Android 8.x (API 26-27) has no v3, so this shows the v2 signer
-          echo "::group::apksigner verify --print-certs (v2 signer, API 26-27)"
-          "$APKSIGNER" verify -v --print-certs --min-sdk-version 26 --max-sdk-version 27 "$APK" | tee "$RUNNER_TEMP/verify-v2.txt"
+          "$APKSIGNER" verify -v --print-certs --min-sdk-version 31 "$APK" | tee "$RUNNER_TEMP/verify.txt"
           echo "::endgroup::"
           echo "::group::apksigner lineage --print-certs"
           "$APKSIGNER" lineage --in "$APK" --print-certs -v | tee "$RUNNER_TEMP/lineage.txt"
           echo "::endgroup::"
 
-          fail() { echo "::error title=Key rotation check failed::$1"; exit 1; }
-          # minSdk is 31, so the default verify only reports v3 (Android 9+ never reads v2 when v3 is
-          # present); the v2 signature is checked in the API 26-27 pass.
-          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" "$RUNNER_TEMP/verify-v2.txt" || fail "v2 signature missing"
           grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" "$RUNNER_TEMP/verify.txt" || fail "v3 signature missing"
-          # Origami's minSdk prints "V3.0 Signer: ..."; with minSdk 31 apksigner prints "Signer #1 ..."
-          grep -qiE "(V3.0 Signer:|Signer #1) certificate SHA-256 digest: $NEW_SHA256" "$RUNNER_TEMP/verify.txt" || fail "v3 signer is not glance-release"
-          grep -qi "certificate SHA-256 digest: $OLD_SHA256" "$RUNNER_TEMP/verify-v2.txt" || fail "v2 signer is not ci.p12"
-          grep -qi "Signer #1 in lineage certificate SHA-256 digest: $OLD_SHA256" "$RUNNER_TEMP/lineage.txt" || fail "lineage does not start from ci.p12"
-          grep -qi "Signer #2 in lineage certificate SHA-256 digest: $NEW_SHA256" "$RUNNER_TEMP/lineage.txt" || fail "lineage does not hand over to glance-release"
-          # ci.p12 must have lost rollback, so ci-only APKs can't update a rotated install
-          awk '/Signer #1 in lineage/{f=1} /Signer #2 in lineage/{f=0} f' "$RUNNER_TEMP/lineage.txt" | grep -q "Has rollback capability *: false" || fail "ci.p12 still has rollback capability"
-          echo "Rotation verified: v2 = ci.p12, v3 = glance-release with lineage from ci.p12"
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): false" "$RUNNER_TEMP/verify.txt" || fail "unexpected v2 signature (it would carry the retired ci key)"
+          grep -q "^Number of signers: 1$" "$RUNNER_TEMP/verify.txt" || fail "expected exactly one signer"
+          grep -qiE "^(Signer #1|V3\.0 Signer:) certificate SHA-256 digest: $SIGNER_SHA256" "$RUNNER_TEMP/verify.txt" || fail "APK signer is not glance-release-2"
+          grep -qi "Signer #1 in lineage certificate SHA-256 digest: $CI_SHA256" "$RUNNER_TEMP/lineage.txt" || fail "lineage does not start from ci"
+          grep -qi "Signer #2 in lineage certificate SHA-256 digest: $RELEASE1_SHA256" "$RUNNER_TEMP/lineage.txt" || fail "lineage entry 2 is not glance-release"
+          grep -qi "Signer #3 in lineage certificate SHA-256 digest: $SIGNER_SHA256" "$RUNNER_TEMP/lineage.txt" || fail "lineage does not hand over to glance-release-2"
+          ! grep -q "Signer #4 in lineage" "$RUNNER_TEMP/lineage.txt" || fail "unexpected extra lineage entry"
+          # Both retired keys must have lost rollback, so an APK signed with either can't update the app
+          awk '/Signer #1 in lineage/{f=1} /Signer #2 in lineage/{f=0} f' "$RUNNER_TEMP/lineage.txt" | grep -q "Has rollback capability *: false" || fail "ci still has rollback capability"
+          awk '/Signer #2 in lineage/{f=1} /Signer #3 in lineage/{f=0} f' "$RUNNER_TEMP/lineage.txt" | grep -q "Has rollback capability *: false" || fail "glance-release still has rollback capability"
+          # Installs over the current build: the previous signer must keep installed-data
+          awk '/Signer #2 in lineage/{f=1} /Signer #3 in lineage/{f=0} f' "$RUNNER_TEMP/lineage.txt" | grep -q "Has installed data capability: true" || fail "glance-release lost installed-data (would not update in place)"
+          echo "Signing verified: v3 = glance-release-2, lineage ci -> glance-release -> glance-release-2"
           {
-            echo "### Signing: v3 key rotation verified"
-            echo "| Scheme | Key | Certificate SHA-256 |"
+            echo "### Signing: v3 glance-release-2, lineage verified"
+            echo "| Lineage | Key | Certificate SHA-256 |"
             echo "|---|---|---|"
-            echo "| v2 (and lineage signer #1) | ci.p12 (retired) | \`$(fmt "$OLD_SHA256")\` |"
-            echo "| v3 (lineage signer #2) | glance-release | \`$(fmt "$NEW_SHA256")\` |"
+            echo "| #1 (retired, no rollback) | ci | \`$(fmt "$CI_SHA256")\` |"
+            echo "| #2 (retired, no rollback) | glance-release | \`$(fmt "$RELEASE1_SHA256")\` |"
+            echo "| #3 (v3 signer) | glance-release-2 | \`$(fmt "$SIGNER_SHA256")\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove decoded signing keys
         if: always()
-        run: rm -rf "${KEYS:-$RUNNER_TEMP/signing}" keystore.properties
+        run: rm -rf "${KEYS:-$RUNNER_TEMP/signing}"
 
       - uses: actions/upload-artifact@v7
         with:

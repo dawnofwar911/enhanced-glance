@@ -241,6 +241,9 @@ private fun RestoreDialog(parsed: GlanceBackup.Parsed, onDone: () -> Unit) {
     if (preview.skipped > 0) lines += pluralStringResource(R.plurals.backup_preview_skipped, preview.skipped, preview.skipped)
 
     fun restore(secrets: BackupSecrets?) {
+        // Every restore button (with or without secrets) is disabled from the first tap, so a double
+        // tap can't run two restores
+        busy = true
         scope.launch {
             BackupIO.restore(context, parsed, secrets)
             Toast.makeText(context, if (secrets != null) R.string.backup_restored_with_secrets else R.string.backup_restored, Toast.LENGTH_LONG).show()
