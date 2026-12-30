@@ -173,10 +173,11 @@ object GlanceHomeAssistant {
     data class Settings(
         val config: HomeAssistantCredentials.Config?,
         val include: Boolean,
-        val ignored: Set<String>,
+        val ignored: NowPlayingIgnore.Rule,
         val allowed: Set<String>,
     ) {
-        fun isIgnored(p: Player): Boolean = p.entityId in ignored || (isYoto(p) && p.entityId !in allowed)
+        /** By entity id, or by name when the same speaker was ignored through Cast or shared controls. */
+        fun isIgnored(p: Player): Boolean = ignored.ignores(p.entityId, p.name) || (isYoto(p) && p.entityId !in allowed)
     }
 
     /** A child's Yoto and any other Yoto player are left out until the user un-ignores them. */
@@ -201,7 +202,7 @@ object GlanceHomeAssistant {
             credentials.config,
             prefs.flow(GlancePrefs.houseNowPlaying),
             prefs.flow(GlancePrefs.houseHomeAssistant),
-            prefs.flow(GlancePrefs.houseIgnored),
+            combine(prefs.flow(GlancePrefs.houseIgnored), prefs.flow(GlancePrefs.houseIgnoredNames)) { ids, names -> NowPlayingIgnore.Rule(ids, names) },
             prefs.flow(GlancePrefs.houseAllowed),
         ) { config, include, source, ignored, allowed -> Settings(config, include && source, ignored, allowed) }
             .distinctUntilChanged()

@@ -476,8 +476,10 @@
     <string name="glance_ha_url_hint">np. https://xxxx.ui.nabu.casa</string>
     <string name="glance_house_done">Zrobione</string>
     <string name="glance_house_ignore">Urządzenia do ignorowania</string>
-    <string name="glance_house_ignore_empty">Nie znaleziono jeszcze żadnych urządzeń Cast ani odtwarzaczy multimedialnych Home Assistant</string>
+    <string name="glance_house_ignore_empty">Nie znaleziono jeszcze żadnych urządzeń Cast, odtwarzaczy multimedialnych Home Assistant ani głośników ze wspólnym sterowaniem</string>
     <string name="glance_house_ignore_none">Nic</string>
+    <string name="glance_house_ignore_description">Ukrywa te głośniki wszędzie, także we wspólnym sterowaniu</string>
+    <string name="glance_house_source_label_shared">Wspólne sterowanie</string>
     <string name="glance_house_include">Dodaj inne urządzenia w domu</string>
     <string name="glance_house_include_description">Telewizory i głośniki grają w domu, pod tym co gra ten telefon</string>
     <string name="glance_house_permission_description">Aby zobaczyć urządzenia przesyłające dane w sieci Wi-Fi, system Android potrzebuje tego uprawnienia</string>
