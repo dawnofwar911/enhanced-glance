@@ -25,6 +25,9 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Birthdays (Origami's BirthdayProvider): off until turned on -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Tasks & reminders: read tasks from Tasks.org and OpenTasks (each asks on first use) -->
+    <uses-permission android:name="org.tasks.permission.READ_TASKS" />
+    <uses-permission android:name="org.dmfs.permission.READ_TASKS" />
     <!-- Google Home speaker timers and Cast now playing on the home Wi-Fi -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
@@ -50,6 +53,11 @@
         <package android:name="com.kieronquinn.app.smartspacer" />
         <!-- "Use launcher's colours": Origami's published colour scheme (origami-core LauncherColors) -->
         <provider android:authorities="dev.dawnofwar911.foldlauncher.colors" />
+        <!-- Tasks & reminders: the task apps' OpenTasks providers -->
+        <package android:name="org.tasks" />
+        <package android:name="org.dmfs.tasks" />
+        <provider android:authorities="org.tasks.opentasks" />
+        <provider android:authorities="org.dmfs.tasks" />
         <!-- Setup and health check: the default home app, and whether it uses the launcher API -->
         <intent>
             <action android:name="android.intent.action.MAIN" />
