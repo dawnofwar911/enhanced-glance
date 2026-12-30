@@ -855,6 +855,7 @@ internal fun SegmentedPreference(
     options: List<Pair<String, String>>,
     selected: String,
     enabled: Boolean = true,
+    description: String? = null,
     onSelect: (String) -> Unit,
 ) {
     PreferenceTemplate(
@@ -862,6 +863,7 @@ internal fun SegmentedPreference(
         enabled = enabled,
         highlighted = isHighlighted(label),
         description = {
+            if (description != null) Text(description)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
                 options.forEachIndexed { index, (value, text) ->
                     SegmentedButton(
