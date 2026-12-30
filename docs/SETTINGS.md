@@ -4,9 +4,17 @@ The settings app (`SettingsActivity`) after the redesign of 29 Dec 2026 (`eg-set
 Origami's design language, copied from Origami's Compose preference components
 (`lawnchair/ui/preferences/components`) and theme (`lawnchair/ui/theme`):
 
-- **Theme**: `MaterialExpressiveTheme` with the expressive motion scheme, the wallpaper's dynamic
-  colours, Origami's corner radii and Google Sans Flex at each role's optical size
-  (`SettingsTheme.kt`).
+- **Theme**: `MaterialExpressiveTheme` with the expressive motion scheme, Origami's colours,
+  Origami's corner radii and Google Sans Flex at each role's optical size (`SettingsTheme.kt`).
+- **Colours** (`SystemColorScheme.kt`, also used by the F1 standings): the same scheme as
+  Origami's default accent ("System", Tonal spot style). The system's Monet tonal palettes
+  (`android:color/system_accent1..3_*`, `system_neutral1..2_*`) are read from the window's context
+  and mapped onto Material roles exactly as Origami's `toComposeColorScheme` does (surfaces from
+  neutral tone 40 re-lit to their L*). They are read again on every configuration change
+  (fold/unfold, wallpaper or theme change), so the colours follow the screen in use. androidx's
+  `dynamicDark/LightColorScheme` is only the fallback when the palettes can't be read: on API 34+
+  it reads the newer role resources (`system_primary_dark`, ...), which One UI can fill from
+  another source (grey on a Fold whose cover and inner wallpapers differ, while Origami is orange).
 - **Layout** (`SettingsComponents.kt`): every page is a `Scaffold` with Origami's large collapsing
   title (a pinned small one on a large screen) and a round tonal back button; rows are Material 3
   segmented list items on `surfaceContainer`, grouped into rounded cards (16 dp corners, 2 dp gaps)
