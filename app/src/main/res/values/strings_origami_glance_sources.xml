@@ -6,7 +6,7 @@
     <string name="smartspace_wallet_passes">Boarding passes and tickets</string>
     <string name="smartspace_parcels">Parcels</string>
     <string name="smartspace_next_alarm">Next alarm</string>
-    <string name="smartspace_headphone_battery">Earbud battery</string>
+    <string name="smartspace_headphone_battery">Earbuds &amp; watch battery</string>
     <string name="smartspace_app_cards">Cards from other apps</string>
 
     <!-- Flights. "BA 117 to New York" -->
