@@ -1,0 +1,52 @@
+# Changelog
+
+All notable changes to Enhanced Glance. Versions follow [Semantic Versioning](https://semver.org/);
+every build in between is on the rolling `glance-nightly` pre-release.
+
+## 1.0.0 (30 December 2026)
+
+The first stable release: a Pixel-style At a Glance widget for any launcher, Samsung One UI
+included, and the At a Glance provider for the Origami launcher.
+
+### Widget
+- Swipeable cards: one row, or the bold two-row style when the widget is taller; page through up to
+  eight cards by tapping either side or a dot; optional auto-rotate; background plate and text
+  colour that follow the wallpaper.
+- Colours: the system palette by default, or the launcher's colours while Origami is the home app.
+
+### Cards
+- **Calendar & travel**: event countdowns, leave-by times with free place lookup and OSRM driving
+  routes, a morning commute card to your work address, flights, Wallet passes and parcels.
+- **Weather & sky**: weather on the date card, rain soon, weather warnings (Met Office in the UK,
+  MeteoAlarm across Europe), and UV index, pollen and golden hour on the days they matter.
+- **Timers & alarms**: next alarm (Sleep as Android, Google and Samsung Clock), phone and Google Home
+  speaker timers.
+- **Energy**: Great Britain's greenest grid times and high-carbon warnings, plus Octopus Energy
+  (Agile, Tracker, Go / Intelligent Go, Saving Sessions, usage) with your own API key.
+- **Sport**: the F1 live tracker (countdowns, a live card, results, alerts, standings, and a
+  Preview a race replay) and football teams with live scores.
+- **Now playing** on the phone, Cast devices and Home Assistant, with media buttons.
+- **Phone & devices**: earbuds and watch battery with a low-battery nudge, torch, phone battery,
+  birthdays.
+- Cards posted by other apps through the Cards API (GLANCE_POST), and launcher mode (native
+  launcher API, Smartspacer).
+
+### Settings
+- First-run setup and a health check on the settings home with one-tap fixes.
+- Settings reorganised: a page per category and per card, each card with its own main switch,
+  search over every option with breadcrumbs, two panes on an unfolded Fold, predictive back.
+- In-app updates (About › Updates) with an **Update channel**: Stable (the default; `v*` releases)
+  or Nightly (`glance-nightly`), compared by build number and never offering a downgrade; a daily
+  check with a notification, and What's new after each update.
+
+### Install
+- Sideload `EnhancedGlance-1.0.0.apk` from the v1.0.0 release (Android 12 or later; allow "Install
+  unknown apps" once). It is signed with APK Signature Scheme v3 key rotation to the
+  `glance-release` key and installs over earlier builds, nightlies included.
+
+### Known limitations
+- The F1 live card hasn't been tested during a live session yet; that waits for the 2027 season
+  (Preview a race replays a real race through it).
+- Pollen covers Europe only; weather warnings cover the UK and the MeteoAlarm countries.
+- Many Wear OS watches report their battery only to their companion app, so they show no level.
+- A widget can't animate rolling digits or darken a crest against the wallpaper.

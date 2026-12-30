@@ -250,6 +250,7 @@ internal fun searchTitleRes(id: String): Int? = when (id) {
     "version" -> R.string.settings_about_version
     "source" -> R.string.settings_about_source
     "nightly" -> R.string.settings_about_nightly
+    "update_channel" -> R.string.update_source
     "update_check" -> R.string.update_check
     "whats_new" -> R.string.whats_new_row
     "update_auto" -> R.string.update_auto
