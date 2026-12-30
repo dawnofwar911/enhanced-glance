@@ -115,13 +115,40 @@ object NowPlayingIgnore {
 
 /**
  * One Now Playing card per playback, whichever sources report it: cards for the same device (by
- * name), or showing the same track (title and artist agree), are one playback, and the richest
- * card stands for them (one with Play/Pause buttons first, then Cast, then Home Assistant, then the
- * phone's own session), keeping the order the cards came in. Pure logic, unit tested.
+ * name), or showing the same track (title and artist agree), are one playback.
+ *
+ * The card that gives the most control stands for them ([Controls.score]: Play/Pause counts more
+ * than every other control together, then Next, Previous, seek, volume, Stop, choosing the output
+ * and opening an app count one each); a tie goes to the card with more to show ([Card.richness]:
+ * title, artist, artwork, album, device, progress), then to the old source order (Cast, then Home
+ * Assistant, then the phone's own session). What the winner lacks (artwork, album, the device it
+ * plays on, progress) is taken from the others ([Group.fill]), best first; its own controls stay.
+ * Cards keep the order they came in. Pure logic, unit tested.
  */
 object NowPlayingDedupe {
 
     enum class Source(val rank: Int) { PHONE(0), HOME_ASSISTANT(1), CAST(2) }
+
+    /** Play/Pause outweighs every other control together. */
+    const val PLAY_PAUSE_WEIGHT = 8
+
+    /** What a card's source lets you do with the playback. */
+    data class Controls(
+        val playPause: Boolean = false,
+        val next: Boolean = false,
+        val previous: Boolean = false,
+        val seek: Boolean = false,
+        val volume: Boolean = false,
+        val stop: Boolean = false,
+        /** Choosing where it plays (an input, a speaker group). */
+        val output: Boolean = false,
+        /** A tap opens the app or page that controls it. */
+        val openApp: Boolean = false,
+    ) {
+        val score: Int =
+            (if (playPause) PLAY_PAUSE_WEIGHT else 0) +
+                listOf(next, previous, seek, volume, stop, output, openApp).count { it }
+    }
 
     data class Card(
         val source: Source,
@@ -129,8 +156,16 @@ object NowPlayingDedupe {
         val device: String?,
         val title: String?,
         val artist: String?,
-        val buttons: Boolean,
-    )
+        val controls: Controls = Controls(),
+        val hasArt: Boolean = false,
+        val album: String? = null,
+        val hasProgress: Boolean = false,
+    ) {
+        /** How much the card has to show, for a tie on controls. */
+        val richness: Int =
+            listOf(title, artist, album, device).count { !it.isNullOrBlank() } +
+                (if (hasArt) 1 else 0) + (if (hasProgress) 1 else 0)
+    }
 
     fun samePlayback(a: Card, b: Card): Boolean {
         val da = NowPlayingIgnore.key(a.device)
@@ -141,23 +176,143 @@ object NowPlayingDedupe {
         return NowPlayingMatch.sameTrack(a.title, a.artist, b.title, b.artist)
     }
 
-    private val richer = compareBy<Card> { it.buttons }.thenBy { it.source.rank }
+    /** Two named devices that differ: never one playback, unless the caller linked them. */
+    private fun differentDevices(a: Card, b: Card): Boolean {
+        val da = NowPlayingIgnore.key(a.device)
+        val db = NowPlayingIgnore.key(b.device)
+        return da.isNotEmpty() && db.isNotEmpty() && da != db
+    }
+
+    /** More control first, then more to show, then the source order. */
+    val better: Comparator<Card> =
+        compareBy<Card> { it.controls.score }.thenBy { it.richness }.thenBy { it.source.rank }
+
+    /**
+     * One playback: [winner] stands for [members] (the winner included, in the order they came).
+     * [linked] are the members the caller said are the first card's playback.
+     */
+    data class Group(val winner: Int, val members: List<Int>, val linked: Set<Int> = emptySet()) {
+        /** The others, best first: where missing details are taken from. */
+        fun donors(cards: List<Card>): List<Int> =
+            members.filter { it != winner }.sortedWith { a, b -> better.compare(cards[b], cards[a]) }
+
+        /** Which other card gives the winner each detail it lacks (null: its own, or none has it). */
+        fun fill(cards: List<Card>): Fill {
+            val w = cards[winner]
+            val donors = donors(cards)
+            fun from(has: (Card) -> Boolean, pool: List<Int> = donors): Int? =
+                if (has(w)) null else pool.firstOrNull { has(cards[it]) }
+            return Fill(
+                art = from({ it.hasArt }),
+                album = from({ !it.album.isNullOrBlank() }),
+                // A device only from a card known to be this playback (the phone's own session and
+                // the speaker it casts to), never from one that just plays the same track.
+                device = from({ !it.device.isNullOrBlank() }, donors.filter { it in linked }),
+                progress = from({ it.hasProgress }),
+            )
+        }
+    }
+
+    /** The card indexes the winner takes each missing detail from. */
+    data class Fill(val art: Int? = null, val album: Int? = null, val device: Int? = null, val progress: Int? = null) {
+        val isEmpty: Boolean get() = art == null && album == null && device == null && progress == null
+    }
+
+    /**
+     * The playbacks in [cards], ordered by their winner's place. [linkedToFirst] are cards the
+     * caller knows are the same playback as cards[0] (the phone's session and the speakers it
+     * casts to, a group and its member both included); they join it whatever they're named.
+     * Every other card joins the first playback it matches a card of, as long as no card there is
+     * a different named device; otherwise it starts its own.
+     */
+    fun groups(cards: List<Card>, linkedToFirst: Set<Int> = emptySet()): List<Group> {
+        val members = mutableListOf<MutableList<Int>>()
+        val linked = linkedToFirst.filter { it in 1 until cards.size }.toSet()
+        if (cards.isNotEmpty()) members += (listOf(0) + linked.sorted()).toMutableList()
+        for (i in cards.indices) {
+            if (i == 0 || i in linked) continue
+            val group = members.firstOrNull { g ->
+                g.any { samePlayback(cards[it], cards[i]) } && g.none { differentDevices(cards[it], cards[i]) }
+            }
+            if (group != null) group += i else members += mutableListOf(i)
+        }
+        return members.map { g ->
+            val sorted = g.sorted()
+            val winner = sorted.reduce { best, i -> if (better.compare(cards[i], cards[best]) > 0) i else best }
+            Group(winner, sorted, if (0 in sorted) linked else emptySet())
+        }.sortedBy { it.winner }
+    }
 
     /** The indexes of [cards] to keep, in order. */
-    fun keep(cards: List<Card>): List<Int> {
-        val dropped = BooleanArray(cards.size)
-        for (i in cards.indices) {
-            if (dropped[i]) continue
-            for (j in i + 1 until cards.size) {
-                if (dropped[j] || !samePlayback(cards[i], cards[j])) continue
-                if (richer.compare(cards[j], cards[i]) > 0) {
-                    dropped[i] = true
-                    break
-                } else {
-                    dropped[j] = true
-                }
-            }
-        }
-        return cards.indices.filterNot { dropped[it] }
-    }
+    fun keep(cards: List<Card>, linkedToFirst: Set<Int> = emptySet()): List<Int> =
+        groups(cards, linkedToFirst).map { it.winner }
+
+    // --- each source's controls ---
+
+    /** Cast MEDIA_STATUS supportedMediaCommands bits. */
+    private const val CAST_SEEK = 2L
+    private const val CAST_STREAM_VOLUME = 4L
+    private const val CAST_STREAM_MUTE = 8L
+    private const val CAST_QUEUE_NEXT = 64L
+    private const val CAST_QUEUE_PREV = 128L
+    private const val CAST_SKIP_FORWARD = 16L
+    private const val CAST_SKIP_BACKWARD = 32L
+
+    /** A Cast receiver: a media session takes Play/Pause and Stop; the rest as its commands say. */
+    fun castControls(session: Boolean, canPlayPause: Boolean, commands: Long, opensApp: Boolean) = Controls(
+        playPause = canPlayPause,
+        next = session && commands and (CAST_QUEUE_NEXT or CAST_SKIP_FORWARD) != 0L,
+        previous = session && commands and (CAST_QUEUE_PREV or CAST_SKIP_BACKWARD) != 0L,
+        seek = session && commands and CAST_SEEK != 0L,
+        volume = session && commands and (CAST_STREAM_VOLUME or CAST_STREAM_MUTE) != 0L,
+        stop = session,
+        openApp = opensApp,
+    )
+
+    /** Home Assistant media_player supported_features bits (MediaPlayerEntityFeature). */
+    private const val HA_PAUSE = 1
+    private const val HA_SEEK = 2
+    private const val HA_VOLUME_SET = 4
+    private const val HA_VOLUME_MUTE = 8
+    private const val HA_PREVIOUS = 16
+    private const val HA_NEXT = 32
+    private const val HA_VOLUME_STEP = 1024
+    private const val HA_SELECT_SOURCE = 2048
+    private const val HA_STOP = 4096
+    private const val HA_PLAY = 16384
+    private const val HA_GROUPING = 524288
+
+    fun homeAssistantControls(features: Int, opensApp: Boolean) = Controls(
+        playPause = features and (HA_PAUSE or HA_PLAY) != 0,
+        next = features and HA_NEXT != 0,
+        previous = features and HA_PREVIOUS != 0,
+        seek = features and HA_SEEK != 0,
+        volume = features and (HA_VOLUME_SET or HA_VOLUME_MUTE or HA_VOLUME_STEP) != 0,
+        stop = features and HA_STOP != 0,
+        output = features and (HA_SELECT_SOURCE or HA_GROUPING) != 0,
+        openApp = opensApp,
+    )
+
+    /** android.media.session.PlaybackState action bits. */
+    private const val PHONE_STOP = 1L
+    private const val PHONE_REWIND = 1L shl 3
+    private const val PHONE_PREVIOUS = 1L shl 4
+    private const val PHONE_NEXT = 1L shl 5
+    private const val PHONE_FAST_FORWARD = 1L shl 6
+    private const val PHONE_SEEK_TO = 1L shl 8
+
+    /**
+     * The phone's own session: Play/Pause as its card offers it ([canPlayPause]: sessions that
+     * declare no actions are assumed to), the rest as its actions say; [volume] when the session
+     * takes volume (a remote session whose volume isn't fixed).
+     */
+    fun phoneControls(actions: Long, canPlayPause: Boolean, volume: Boolean, opensApp: Boolean) = Controls(
+        playPause = canPlayPause,
+        next = actions and PHONE_NEXT != 0L,
+        previous = actions and PHONE_PREVIOUS != 0L,
+        seek = actions and (PHONE_SEEK_TO or PHONE_FAST_FORWARD or PHONE_REWIND) != 0L,
+        volume = volume,
+        stop = actions and PHONE_STOP != 0L,
+        openApp = opensApp,
+    )
 }
