@@ -560,5 +560,5 @@ Glance behaviour on its own.
 2. Install it (allow installs from the browser/Obtainium once).
 3. Long-press the home screen → Widgets → Enhanced Glance, or open the app and tap "Add to home screen".
 
-Every build is signed by CI (`signing/`: v2 with the retired CI key, v3 with the private `glance-release` key through APK Signature Scheme v3 rotation, certificate SHA-256 `08:48:D5:3C:24:2E:5F:F2:39:A2:8B:88:1A:CD:24:51:C3:90:67:E4:CA:69:4B:B8:7C:FA:41:A2:82:C0:16:D7`), so updates install over each other.
+Every build is signed by CI (keys decoded from Actions secrets, none in git; `signing/README.md`: v2 with the retired CI key, v3 with the private `glance-release` key through APK Signature Scheme v3 rotation, certificate SHA-256 `08:48:D5:3C:24:2E:5F:F2:39:A2:8B:88:1A:CD:24:51:C3:90:67:E4:CA:69:4B:B8:7C:FA:41:A2:82:C0:16:D7`), so updates install over each other.
 Each PR also attaches its APK to the workflow run.
