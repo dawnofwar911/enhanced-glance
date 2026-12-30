@@ -2,4 +2,12 @@
 <resources>
     <style name="Theme.App" parent="android:Theme.Material.NoActionBar">
     </style>
+
+    <!-- The settings (SettingsActivity): the window's own background, shown while the activity
+         opens and before Compose's first frame, is the settings' page colour in light and dark
+         (Material You neutral, as SettingsTheme's background), not Theme.Material's fixed grey, so
+         opening the settings has no grey (or, in light mode, dark) frame before the page. -->
+    <style name="Theme.App.Settings">
+        <item name="android:windowBackground">@color/settings_window_background</item>
+    </style>
 </resources>
