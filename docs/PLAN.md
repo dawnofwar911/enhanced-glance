@@ -482,6 +482,31 @@ What is still shared (wire values and the launcher contract, not logic) is in [C
   (motion spec shared with Enhanced Feed in docs/SETTINGS.md); headings, 48 dp targets, toggle
   haptics, widget dot descriptions. New launcher icon in Origami's style (folded paper on Origami's
   deep indigo, matching Enhanced Feed's).
+- [x] **Energy card** (30 Dec 2026, `cards-energy`; was Origami's Octopus card, same switch key):
+  - `energy/EnergyProvider` is the supplier interface (id, name, tariffs offered, whether it can
+    detect the tariff, its account store, what it calls its events, `load()`), registered in
+    `EnergySuppliers.all`; adding a supplier is one implementation plus one registry entry, and
+    the settings (supplier and tariff pickers, account rows) and cards follow from it. Octopus
+    Energy (`OctopusEnergy`) is the first; "None / other supplier" uses grid carbon only.
+  - Accounts: `EnergyCredentials`, AES-GCM with a Keystore key, one file and alias per supplier
+    (Octopus keeps Origami's `octopus/credentials.bin` and alias, so entered details stay).
+  - Tariff (`TariffKind`): detected from the account's agreement, or picked. A picked tariff
+    without an account reads public prices: the newest product of that kind from Octopus'
+    public product list, in the region of the postcode area (`industry/grid-supply-points`).
+  - What the card shows: Agile: today's cheapest window of the chosen length (after 18:00 up to
+    tomorrow evening), cheap power now, peak; Tracker: today's and tomorrow's price; Go,
+    Intelligent Go, Cosy: the off-peak window from 2 h before it opens and while it lasts;
+    Flexible: Saving Sessions only (Saving Sessions show on every Octopus tariff); other
+    time-of-use tariffs: Origami's cheap / peak thresholds; optional electricity used today
+    (or yesterday; smart meter data is usually a day behind). Intelligent Go's extra smart-charge
+    slots are not read.
+  - Grid carbon (Great Britain only): the free Carbon Intensity API, regional by postcode outward
+    code (typed, or from the location through Android's Geocoder, cached per ~1 km), national
+    otherwise; the greenest window today and a warning while the grid is in its "high" / "very
+    high" band. "Automatic" shows it when there is no supplier or the tariff has no price cards;
+    hidden (and not offered in settings) outside GB.
+  - Pure logic in `energy/` (`EnergyRates`, `OctopusParse`, `GridCarbon`, `TariffKind`) with JVM
+    tests (`EnergyRatesTest`, `OctopusParseTest`, `GridCarbonTest`).
 
 ## Ported from Origami (history)
 
@@ -493,7 +518,7 @@ Glance behaviour on its own.
 ### Ported
 - [x] Every source, in Origami's order and with its scores: date + weather, battery, torch, now playing
   (phone + house), calendar, phone timers, Google Home speaker timers, flights, Wallet passes, parcels,
-  next alarm, earbuds, cards from other apps, F1, football, Octopus Energy, birthdays, Met Office
+  next alarm, earbuds, cards from other apps, F1, football, Octopus Energy (now the Energy card), birthdays, Met Office
   warnings, rain soon, leave-by, onboarding
 - [x] Ranking (GlanceRanker, front card hysteresis), cold-start card cache, timer de-duplication
   (phone vs speaker), calendar leaving flight and leave-by events to their own cards

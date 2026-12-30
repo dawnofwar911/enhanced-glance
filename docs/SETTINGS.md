@@ -145,7 +145,12 @@ Enhanced Glance (home)
                          Next alarm (+ alarm app)
     Sport                Formula 1 ▸, Football ▸ (switch + page)
     Media                Now playing (+ speakers at home: include, Cast, Home Assistant, ignored devices)
-    Home                 Octopus Energy (+ cheap / peak thresholds)
+    Energy               Energy card; Supplier (None / other supplier = grid carbon only, Octopus
+                         Energy); Tariff (Detect from my account, Agile, Tracker, Go, Intelligent Go,
+                         Cosy, Flexible); the supplier's API key, account number, forget (only for a
+                         supplier that reads an account); Postcode area (GB); Grid carbon (Automatic /
+                         Always / Off, GB only); Cheapest / greenest window; Cheap below, Peak from;
+                         Electricity used
     Weather              Weather, Rain soon, Met Office warnings (+ region),
                          Location all the time (offered when missing)
     Phone & apps         Battery, Earbuds battery, Torch, Cards from other apps
@@ -159,7 +164,8 @@ Enhanced Glance (home)
                          When you tap the card
   Football               main switch; your teams (order, short name, remove); search and browse
   Connections            Home Assistant (URL, token, status, forget), Google Home (sign in / out),
-                         Octopus Energy (API key, account, forget)
+                         the Energy supplier's account (API key, account,
+                         forget; only when the chosen supplier reads one)
   Cards API              Setup guide; Open posting, your key (tap to copy), new key, Trusted apps ▸;
                          Examples & testing (copy Home Assistant / Tasker, send a test card, clear)
   Launcher mode          Smartspacer steps; native API note
@@ -190,7 +196,8 @@ unchanged.
 | Google Home sign-in | **Move** to Connections | An account, not a card; the timers switch says to sign in there when signed out |
 | Home Assistant URL, token, status, forget | **Move** to Connections | |
 | Octopus API key, account, forget | **Move** to Connections; always shown | Was only visible while the Octopus card was on |
-| Octopus cheap / peak thresholds | **Keep** under the Octopus switch | Card behaviour, not the account |
+| Octopus cheap / peak thresholds | **Keep** under the Energy switch | Card behaviour, not the account |
+| Octopus switch (`enable_smartspace_octopus`) | **Became** the Energy card switch (30 Dec 2026, `cards-energy`) | Same key, so it stays on; supplier and tariff pickers added (`energy_supplier`, `energy_tariff`, `energy_postcode`, `energy_carbon`, `energy_window_hours`, `energy_usage`) |
 | Met Office region | **Keep** under the warnings switch | |
 | Preview cards (`glance_preview_until`) | **Keep**, top of Cards & sources | |
 | Plate (`pref_foldGlanceBoldPlate`), plate opacity | **Keep** in Appearance > Widget | |
