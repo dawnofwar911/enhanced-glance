@@ -49,7 +49,7 @@ Action: `dev.dawnofwar911.enhancedglance.action.GLANCE_POST`
 | `priority` | string | no | `low`, `normal` (default) or `high`. See below. |
 | `expires_in_s` | number or string | no | Seconds until the card goes by itself (1 s to 7 days). Without it the card stays until removed. |
 | `tap_uri` | string | no | A link opened on tap (`https://…`, `geo:…`, `homeassistant://navigate/…`). `intent:`, `content:`, `file:` links, and links into Enhanced Glance itself, are ignored. |
-| `key` | string | see below | Your key from settings, for apps without the permission. |
+| `key` | string | see below | Your key from Settings → Cards API, for apps without the permission. |
 | `action1_label` | string | no | Text of a small button on the card ("Arm"). Up to 20 characters. See [Buttons](#buttons). |
 | `action1_url` | string | with a label | `https://` url Enhanced Glance POSTs to when the button is pressed. Other schemes are ignored. |
 | `action1_confirm` | boolean or string | no | `true` (or `"true"`, `"1"`) asks "Arm?" before sending. Default false. |
@@ -107,9 +107,9 @@ Two receivers take these broadcasts; a broadcast is accepted when either lets it
    Glance, reinstall it so Android knows the permission exists.
 
 2. **Apps sending your key**, once **Allow apps to post to At a Glance** is on
-   (Enhanced Glance → Cards from other apps). Copy the key from the same screen and add it
+   (Enhanced Glance → Settings → Cards API). Copy the key from the same screen and add it
    as the `key` extra. Make a new key there at any time; the old one stops working at once.
-   On Android 14+ you can also list trusted apps (Cards from other apps → **Trusted apps**, where
+   On Android 14+ you can also list trusted apps (Settings → Cards API → **Trusted apps**, where
    each can be revoked); a broadcast from one of them is
    accepted without the key, but only if that app shares its identity with the broadcast
    (`BroadcastOptions.setShareIdentityEnabled(true)`), which most apps, including Tasker and

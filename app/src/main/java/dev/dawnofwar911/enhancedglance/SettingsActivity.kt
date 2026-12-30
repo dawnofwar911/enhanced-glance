@@ -19,85 +19,87 @@ package dev.dawnofwar911.enhancedglance
 
 import android.Manifest
 import android.appwidget.AppWidgetManager
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Api
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Contacts
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.SportsMotorsports
+import androidx.compose.material.icons.rounded.SportsSoccer
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import dev.dawnofwar911.enhancedglance.debug.GlanceDebugReport
 import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.Preferences
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import dev.dawnofwar911.enhancedglance.launcher.GlanceSmartspacer
 import dev.dawnofwar911.enhancedglance.notify.GlanceNotifications
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.prefs.get
-import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceApi
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCardStore
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceFootballTeams
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceLocation
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWarnings
+import dev.dawnofwar911.enhancedglance.smartspace.glance.HomeAssistantCredentials
 import dev.dawnofwar911.enhancedglance.smartspace.glance.LauncherVisibility
+import dev.dawnofwar911.enhancedglance.smartspace.glance.OctopusCredentials
 import dev.dawnofwar911.enhancedglance.smartspace.glance.PermissionRequestActivity
-import dev.dawnofwar911.enhancedglance.smartspace.provider.NextAlarmProvider
-import dev.dawnofwar911.enhancedglance.smartspace.provider.NowPlayingProvider
+import dev.dawnofwar911.enhancedglance.smartspace.glance.googlehome.GoogleHomeCredentials
 import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import dev.dawnofwar911.enhancedglance.widget.GlanceRenderer
 import dev.dawnofwar911.enhancedglance.widget.GlanceUpdater
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
- * At a Glance settings, mirroring Origami's (SmartspacePreferences / LawnchairSmartspaceSettings)
- * for the sources ported so far, plus what a widget needs: permissions, rotation, text colour.
+ * The settings (docs/SETTINGS.md), in Origami's design language: a home with a status card (what
+ * still needs a permission, whether the widget is placed) over a list of categories, each its own
+ * page. On the unfolded Fold the home stays on the left and the page opens on the right, as in
+ * Origami. Pages slide with predictive back.
  */
 class SettingsActivity : ComponentActivity() {
 
@@ -105,29 +107,15 @@ class SettingsActivity : ComponentActivity() {
     private val resumed = MutableStateFlow(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // Origami's onboarding card goes once the settings have been opened.
         runBlocking { GlancePrefs.get(this@SettingsActivity).set(GlancePrefs.hasOpenedSettings, true) }
         setContent {
-            val ctx = LocalContext.current
-            val scheme = if (isSystemInDarkTheme()) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-            MaterialTheme(colorScheme = scheme) {
-                Surface(Modifier.fillMaxSize()) {
+            SettingsTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     val tick by resumed.collectAsState()
-                    var page by remember { mutableStateOf(Page.MAIN) }
-                    BackHandler(enabled = page != Page.MAIN) { page = Page.MAIN }
-                    when (page) {
-                        Page.MAIN -> MainScreen(
-                            tick,
-                            onPinWidget = ::pinWidget,
-                            onFootballTeams = { page = Page.FOOTBALL },
-                            onTrustedApps = { page = Page.TRUSTED },
-                            onF1 = { page = Page.F1 },
-                        )
-                        Page.FOOTBALL -> FootballTeamsScreen()
-                        Page.TRUSTED -> TrustedAppsScreen()
-                        Page.F1 -> F1SettingsScreen(tick)
-                    }
+                    CompositionLocalProvider(LocalResumeTick provides tick) { SettingsRoot() }
                 }
             }
         }
@@ -149,18 +137,97 @@ class SettingsActivity : ComponentActivity() {
         super.onPause()
     }
 
-    private fun pinWidget() {
-        val manager = getSystemService(AppWidgetManager::class.java) ?: return
-        if (manager.isRequestPinAppWidgetSupported) {
-            manager.requestPinAppWidget(ComponentName(this, GlanceWidgetProvider::class.java), null, null)
-        }
-    }
-
-    private enum class Page { MAIN, FOOTBALL, TRUSTED, F1 }
-
     companion object {
         const val EXTRA_PERMISSIONS = "permissions"
     }
+}
+
+/** Bumped on every resume, so rows that read permissions or installed apps read them again. */
+internal val LocalResumeTick = compositionLocalOf { 0 }
+
+/** The pages, by route. Sub-pages keep their parent's prefix ("api/…") so the home marks the parent. */
+internal object SettingsRoutes {
+    const val HOME = "home"
+    const val CARDS = "cards"
+    const val APPEARANCE = "appearance"
+    const val F1 = "f1"
+    const val FOOTBALL = "football"
+    const val CONNECTIONS = "connections"
+    const val API = "api"
+    const val API_TRUSTED = "api/trusted"
+    const val LAUNCHER = "launcher"
+    const val ABOUT = "about"
+
+    /** The top-level page a route belongs to. */
+    fun topOf(route: String?): String? = route?.substringBefore('/')
+}
+
+/**
+ * Origami's Preferences(): one nav graph; on a large screen (the unfolded Fold, landscape
+ * tablets) two panes with the home on the left, a page always open on the right.
+ */
+@Composable
+private fun SettingsRoot() {
+    val nav = rememberNavController()
+    val navHost = remember { movableContentOf { SettingsNavHost(nav) } }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val expanded = maxWidth >= 840.dp && maxHeight >= 480.dp
+        CompositionLocalProvider(LocalIsExpandedScreen provides expanded) {
+            if (expanded) {
+                val entry by nav.currentBackStackEntryAsState()
+                val current = SettingsRoutes.topOf(entry?.destination?.route)
+                LaunchedEffect(current) {
+                    if (current == null || current == SettingsRoutes.HOME) runCatching { nav.openTop(SettingsRoutes.CARDS) }
+                }
+                Row(Modifier.fillMaxSize()) {
+                    Box(Modifier.width(420.dp).fillMaxHeight()) {
+                        SettingsHome(selected = current) { nav.openTop(it) }
+                    }
+                    Box(Modifier.weight(1f).fillMaxHeight()) { navHost() }
+                }
+            } else {
+                navHost()
+            }
+        }
+    }
+}
+
+/** From the two-pane home: the page replaces whatever was open, so back leaves the settings. */
+private fun NavHostController.openTop(route: String) {
+    navigate(route) {
+        popUpTo(graph.id)
+        launchSingleTop = true
+    }
+}
+
+@Composable
+private fun SettingsNavHost(nav: NavHostController) {
+    // Origami's shared-axis X: a short slide with a fade, reversed on back (and predictive back).
+    NavHost(
+        navController = nav,
+        startDestination = SettingsRoutes.HOME,
+        enterTransition = { slideInHorizontally(initialOffsetX = { it / 10 }) + fadeIn() },
+        exitTransition = { slideOutHorizontally(targetOffsetX = { -it / 10 }) + fadeOut() },
+        popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 10 }) + fadeIn() },
+        popExitTransition = { slideOutHorizontally(targetOffsetX = { it / 10 }) + fadeOut() },
+    ) {
+        composable(SettingsRoutes.HOME) { SettingsHome(selected = null) { nav.navigate(it) } }
+        composable(SettingsRoutes.CARDS) { TopLevel { CardsPage(onOpen = { nav.navigate(it) }) } }
+        composable(SettingsRoutes.APPEARANCE) { TopLevel { AppearancePage() } }
+        composable(SettingsRoutes.F1) { TopLevel { F1SettingsScreen() } }
+        composable(SettingsRoutes.FOOTBALL) { TopLevel { FootballTeamsScreen() } }
+        composable(SettingsRoutes.CONNECTIONS) { TopLevel { ConnectionsPage() } }
+        composable(SettingsRoutes.API) { TopLevel { ApiPage(onTrustedApps = { nav.navigate(SettingsRoutes.API_TRUSTED) }) } }
+        composable(SettingsRoutes.API_TRUSTED) { TrustedAppsScreen() }
+        composable(SettingsRoutes.LAUNCHER) { TopLevel { LauncherPage() } }
+        composable(SettingsRoutes.ABOUT) { TopLevel { AboutPage() } }
+    }
+}
+
+/** A top-level page: in two-pane mode it has no back arrow (the home is beside it). */
+@Composable
+private fun TopLevel(page: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalHideBackArrow provides LocalIsExpandedScreen.current) { page() }
 }
 
 @Composable
@@ -175,507 +242,234 @@ internal fun <T> setPref(context: Context, pref: GlancePrefs.Pref<T>, value: T) 
     GlanceWidgetProvider.requestRefresh(context)
 }
 
+internal fun granted(context: Context, permission: String) =
+    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+internal fun pinWidget(context: Context) {
+    val manager = context.getSystemService(AppWidgetManager::class.java) ?: return
+    if (manager.isRequestPinAppWidgetSupported) {
+        manager.requestPinAppWidget(ComponentName(context, GlanceWidgetProvider::class.java), null, null)
+    }
+}
+
+/** The tallest size of each placed Enhanced Glance widget, in dp. */
+internal fun widgetHeights(context: Context): List<Float> {
+    val manager = context.getSystemService(AppWidgetManager::class.java) ?: return emptyList()
+    val ids = runCatching { manager.getAppWidgetIds(ComponentName(context, GlanceWidgetProvider::class.java)) }.getOrNull() ?: IntArray(0)
+    return ids.map { id -> runCatching { GlanceUpdater.sizesOf(manager, id) }.getOrNull()?.maxOfOrNull { it.height } ?: 0f }
+}
+
+/**
+ * The settings home (Origami's PreferencesDashboard): the status card, then the categories with
+ * a summary of each. [selected] marks the open page in two-pane mode.
+ */
 @Composable
-private fun MainScreen(tick: Int, onPinWidget: () -> Unit, onFootballTeams: () -> Unit, onTrustedApps: () -> Unit, onF1: () -> Unit) {
+private fun SettingsHome(selected: String?, onNavigate: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = prefsState() ?: return
-    val sources = remember { SmartspaceProvider.get(context).dataSources }
-    Column(
-        Modifier
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 16.dp),
-    ) {
-        Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
-            Text(stringResource(R.string.settings_intro))
-            Button(onClick = onPinWidget) { Text(stringResource(R.string.settings_add_widget)) }
-        }
+    val tick = LocalResumeTick.current
+    SettingsPage(label = stringResource(R.string.app_name), backArrowVisible = false) {
+        StatusCard(prefs, tick)
 
-        PermissionsSection(tick, headphones = prefs[GlancePrefs.headphoneBattery], birthdays = prefs[GlancePrefs.birthdays])
+        val sources = remember { SmartspaceProvider.get(context).dataSources }
+        val (on, total) = SettingsStatus.sourcesOn(cardSources(sources).map { prefs[it.enabledPref] })
+        val teams = GlanceFootballTeams.decode(prefs[GlancePrefs.footballTeams], prefs[GlancePrefs.footballTeamId], prefs[GlancePrefs.footballLeague])
+        val ha by remember { HomeAssistantCredentials.get(context) }.config.collectAsState()
+        val google by remember { GoogleHomeCredentials.get(context) }.signedIn.collectAsState()
+        val octopus by remember { OctopusCredentials.get(context) }.config.collectAsState()
+        val smartspacer = remember(tick) { GlanceSmartspacer.isInstalled(context) }
 
-        Heading(stringResource(R.string.what_to_show))
-        sources.filter { it.isAvailable }.forEach { source ->
-            SwitchRow(stringResource(source.providerName), checked = prefs[source.enabledPref]) {
-                setPref(context, source.enabledPref, it)
-            }
-            if (source is NextAlarmProvider && prefs[GlancePrefs.nextAlarm]) AlarmAppRow(prefs)
-            if (source is NowPlayingProvider && prefs[GlancePrefs.nowPlaying]) HouseNowPlayingSection(prefs, tick)
-            // Enhanced Glance: the F1 live tracker's settings (followed drivers, sessions, cards, alerts)
-            if (source.enabledPref === GlancePrefs.f1 && prefs[GlancePrefs.f1]) {
-                ClickRow(stringResource(R.string.f1_settings), stringResource(R.string.f1_settings_description), onClick = onF1)
-            }
-            if (source.enabledPref === GlancePrefs.football && prefs[GlancePrefs.football]) {
-                val teams = GlanceFootballTeams.decode(
-                    prefs[GlancePrefs.footballTeams],
-                    prefs[GlancePrefs.footballTeamId],
-                    prefs[GlancePrefs.footballLeague],
-                )
-                ClickRow(
-                    stringResource(R.string.glance_football_teams),
-                    teams.joinToString(", ") { it.label }.ifEmpty { stringResource(R.string.glance_football_teams_none) },
-                    onClick = onFootballTeams,
-                )
-            }
-        }
-        SwitchRow(
-            stringResource(R.string.smartspace_single_line),
-            stringResource(R.string.smartspace_single_line_description),
-            checked = prefs[GlancePrefs.singleLine],
-        ) { setPref(context, GlancePrefs.singleLine, it) }
-
-        GoogleHomeSection()
-        HomeAssistantSection() // Fold: Home Assistant URL + token (house Now Playing)
-        PreviewSection(prefs) // Fold: sample of every source for two minutes
-        Sources2Section(prefs) // Fold: Octopus Energy key, Met Office region
-        LeaveBySection(prefs) // Fold: leave-by buffer and travel mode
-        DateAndTimeSection(prefs)
-        LookSection(prefs, tick)
-        LauncherSection(tick)
-        ApiSection(onTrustedApps)
-        TroubleshootingSection()
-        Spacer(Modifier.height(24.dp))
-    }
-}
-
-@Composable
-private fun PermissionsSection(@Suppress("UNUSED_PARAMETER") tick: Int, headphones: Boolean, birthdays: Boolean) {
-    val context = LocalContext.current
-    fun granted(permission: String) =
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-    val calendar = granted(Manifest.permission.READ_CALENDAR)
-    val location = granted(Manifest.permission.ACCESS_COARSE_LOCATION)
-    val background = granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-    val notifications = GlanceNotifications.isAccessGranted(context)
-    Heading(stringResource(R.string.settings_permissions))
-    // Origami reads the launcher's notification listener; here the app has its own.
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.title_missing_notification_access)) },
-        supportingContent = {
-            Text(
-                if (notifications) {
-                    stringResource(R.string.settings_permission_granted)
-                } else {
-                    stringResource(R.string.settings_permission_notifications)
+        PreferenceGroup {
+            PreferenceCategory(
+                label = stringResource(R.string.settings_cards),
+                icon = Icons.Rounded.Dashboard,
+                description = stringResource(R.string.settings_cards_summary, on, total),
+                isSelected = selected == SettingsRoutes.CARDS,
+            ) { onNavigate(SettingsRoutes.CARDS) }
+            PreferenceCategory(
+                label = stringResource(R.string.settings_appearance),
+                icon = Icons.Rounded.Palette,
+                description = appearanceSummary(prefs),
+                isSelected = selected == SettingsRoutes.APPEARANCE,
+            ) { onNavigate(SettingsRoutes.APPEARANCE) }
+            PreferenceCategory(
+                label = stringResource(R.string.settings_f1),
+                icon = Icons.Rounded.SportsMotorsports,
+                description = f1Summary(prefs),
+                isSelected = selected == SettingsRoutes.F1,
+            ) { onNavigate(SettingsRoutes.F1) }
+            PreferenceCategory(
+                label = stringResource(R.string.settings_football),
+                icon = Icons.Rounded.SportsSoccer,
+                description = when {
+                    !prefs[GlancePrefs.football] -> stringResource(R.string.settings_off)
+                    teams.isEmpty() -> stringResource(R.string.settings_football_summary_none)
+                    else -> teams.joinToString(", ") { it.label }
                 },
+                isSelected = selected == SettingsRoutes.FOOTBALL,
+            ) { onNavigate(SettingsRoutes.FOOTBALL) }
+        }
+        PreferenceGroup {
+            val connected = listOfNotNull(
+                stringResource(R.string.settings_connections_ha).takeIf { ha?.complete == true },
+                stringResource(R.string.settings_connections_google_home).takeIf { google },
+                stringResource(R.string.settings_connections_octopus).takeIf { !octopus?.apiKey.isNullOrEmpty() },
             )
-        },
-        trailingContent = {
-            if (!notifications) {
-                FilledTonalButton(onClick = { runCatching { context.startActivity(GlanceNotifications.accessIntent(context)) } }) {
-                    Text(stringResource(R.string.settings_permission_allow))
-                }
-            }
-        },
-    )
-    PermissionRow(
-        stringResource(R.string.smartspace_calendar_permission_title),
-        stringResource(R.string.settings_permission_calendar),
-        calendar,
-        Manifest.permission.READ_CALENDAR,
-    )
-    PermissionRow(
-        stringResource(R.string.settings_permission_location_title),
-        stringResource(R.string.settings_permission_location),
-        location,
-        Manifest.permission.ACCESS_COARSE_LOCATION,
-    )
-    if (birthdays) {
-        PermissionRow(
-            stringResource(R.string.settings_permission_contacts_title),
-            stringResource(R.string.settings_permission_contacts),
-            granted(Manifest.permission.READ_CONTACTS),
-            Manifest.permission.READ_CONTACTS,
-        )
-    }
-    if (headphones) {
-        PermissionRow(
-            stringResource(R.string.settings_permission_nearby_title),
-            stringResource(R.string.settings_permission_nearby),
-            granted(Manifest.permission.BLUETOOTH_CONNECT),
-            Manifest.permission.BLUETOOTH_CONNECT,
-        )
-    }
-    if (location) {
-        PermissionRow(
-            stringResource(R.string.settings_permission_background_title),
-            stringResource(R.string.settings_permission_background),
-            background,
-            Manifest.permission.ACCESS_BACKGROUND_LOCATION,
-        )
-    }
-}
-
-@Composable
-private fun PermissionRow(title: String, description: String, granted: Boolean, permission: String) {
-    val context = LocalContext.current
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = { Text(if (granted) stringResource(R.string.settings_permission_granted) else description) },
-        trailingContent = {
-            if (!granted) {
-                FilledTonalButton(onClick = { context.startActivity(PermissionRequestActivity.intent(context, permission)) }) {
-                    Text(stringResource(R.string.settings_permission_allow))
-                }
-            }
-        },
-    )
-}
-
-@Composable
-private fun AlarmAppRow(prefs: Preferences) {
-    val context = LocalContext.current
-    var open by remember { mutableStateOf(false) }
-    val current = prefs[GlancePrefs.alarmApp]
-    val label = NextAlarmProvider.APPS.firstOrNull { it.first == current }?.second ?: R.string.glance_alarm_app_any
-    ClickRow(stringResource(R.string.glance_alarm_app), stringResource(label), indent = true) { open = true }
-    if (open) {
-        ChoiceDialog(
-            title = stringResource(R.string.glance_alarm_app),
-            options = NextAlarmProvider.APPS.map { it.first to stringResource(it.second) },
-            selected = current,
-            onDismiss = { open = false },
-        ) {
-            setPref(context, GlancePrefs.alarmApp, it)
-            open = false
+            PreferenceCategory(
+                label = stringResource(R.string.settings_connections),
+                icon = Icons.Rounded.Hub,
+                description = if (connected.isEmpty()) {
+                    stringResource(R.string.settings_connections_none)
+                } else {
+                    stringResource(R.string.settings_connections_connected, connected.joinToString(", "))
+                },
+                isSelected = selected == SettingsRoutes.CONNECTIONS,
+            ) { onNavigate(SettingsRoutes.CONNECTIONS) }
+            PreferenceCategory(
+                label = stringResource(R.string.settings_cards_api),
+                icon = Icons.Rounded.Api,
+                description = stringResource(R.string.settings_cards_api_summary),
+                isSelected = selected == SettingsRoutes.API,
+            ) { onNavigate(SettingsRoutes.API) }
+            PreferenceCategory(
+                label = stringResource(R.string.settings_launcher),
+                icon = Icons.Rounded.Widgets,
+                description = stringResource(if (smartspacer) R.string.settings_launcher_installed else R.string.settings_launcher_summary),
+                isSelected = selected == SettingsRoutes.LAUNCHER,
+            ) { onNavigate(SettingsRoutes.LAUNCHER) }
+            PreferenceCategory(
+                label = stringResource(R.string.settings_about),
+                icon = Icons.Rounded.Info,
+                description = BuildConfig.VERSION_NAME,
+                isSelected = selected == SettingsRoutes.ABOUT,
+            ) { onNavigate(SettingsRoutes.ABOUT) }
         }
     }
 }
 
 @Composable
-private fun LookSection(prefs: Preferences, tick: Int) {
-    val context = LocalContext.current
-    Heading(stringResource(R.string.settings_look))
-    SwitchRow(
-        stringResource(R.string.glance_bold_plate),
-        stringResource(R.string.glance_bold_plate_description),
-        checked = prefs[GlancePrefs.boldPlate],
-    ) { setPref(context, GlancePrefs.boldPlate, it) }
-    // The plate (2-row) is the same in every paging mode, Stack swipe included.
-    if (prefs[GlancePrefs.boldPlate]) {
-        SliderRow(
-            stringResource(R.string.settings_plate_opacity),
-            prefs[GlancePrefs.plateOpacity],
-            10..90,
-            { "$it%" },
-        ) { setPref(context, GlancePrefs.plateOpacity, it) }
+private fun appearanceSummary(prefs: Preferences): String {
+    val paging = if (prefs[GlancePrefs.widgetPaging] == GlanceRenderer.PAGING_STACK) {
+        stringResource(R.string.settings_paging_stack)
+    } else if (prefs[GlancePrefs.autoRotate]) {
+        stringResource(R.string.settings_appearance_summary_rotate, prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30))
+    } else {
+        stringResource(R.string.settings_paging_taps)
     }
-    SwitchRow(
-        stringResource(R.string.settings_rotate),
-        stringResource(R.string.settings_rotate_description),
-        checked = prefs[GlancePrefs.autoRotate],
-    ) { setPref(context, GlancePrefs.autoRotate, it) }
-    if (prefs[GlancePrefs.autoRotate]) {
-        SliderRow(
-            stringResource(R.string.settings_rotate_interval),
-            prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30),
-            3..30,
-            { context.getString(R.string.settings_rotate_seconds, it) },
-        ) { setPref(context, GlancePrefs.rotateSeconds, it) }
-    }
-    WidgetPagingRows(prefs)
-    HomeWidgetsRow(prefs, tick)
-    var colourOpen by remember { mutableStateOf(false) }
-    val colours = listOf(
-        "auto" to stringResource(R.string.settings_text_auto),
-        "light" to stringResource(R.string.settings_text_light),
-        "dark" to stringResource(R.string.settings_text_dark),
-    )
-    val colour = prefs[GlancePrefs.textColor]
-    ClickRow(stringResource(R.string.settings_text_colour), colours.firstOrNull { it.first == colour }?.second ?: colours[0].second) {
-        colourOpen = true
-    }
-    if (colourOpen) {
-        ChoiceDialog(stringResource(R.string.settings_text_colour), colours, colour, { colourOpen = false }) {
-            setPref(context, GlancePrefs.textColor, it)
-            colourOpen = false
-        }
-    }
+    val plate = stringResource(if (prefs[GlancePrefs.boldPlate]) R.string.settings_appearance_summary_plate else R.string.settings_appearance_summary_no_plate)
+    return "$paging · $plate"
 }
 
-/** Origami's GlanceApiPreferences, without the setup guide and copied examples. */
-/** Launcher mode: Smartspacer setup, and a note on launchers that read the native API. */
-/** Widget paging: Taps, the default, or Stack swipe (docs/PLAN.md, Rendering). */
 @Composable
-private fun WidgetPagingRows(prefs: Preferences) {
-    val context = LocalContext.current
-    var open by remember { mutableStateOf(false) }
-    val options = listOf(
-        GlanceRenderer.PAGING_TAPS to stringResource(R.string.settings_paging_taps),
-        GlanceRenderer.PAGING_STACK to stringResource(R.string.settings_paging_stack),
-    )
-    val paging = prefs[GlancePrefs.widgetPaging]
-    ClickRow(
-        stringResource(R.string.settings_widget_paging),
-        options.firstOrNull { it.first == paging }?.second ?: options[0].second,
-    ) { open = true }
-    if (open) {
-        ChoiceDialog(stringResource(R.string.settings_widget_paging), options, paging, { open = false }) {
-            setPref(context, GlancePrefs.widgetPaging, it)
-            open = false
-        }
-    }
-    if (paging == GlanceRenderer.PAGING_STACK) {
-        Text(
-            stringResource(R.string.settings_paging_stack_note),
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        )
-    }
+private fun f1Summary(prefs: Preferences): String {
+    if (!prefs[GlancePrefs.f1]) return stringResource(R.string.settings_off)
+    val followed = prefs[GlancePrefs.f1FollowDrivers].sorted() + prefs[GlancePrefs.f1FollowTeams].sorted()
+    return if (followed.isEmpty()) stringResource(R.string.settings_f1_summary_on) else followed.joinToString(", ")
 }
 
 /**
- * "Widgets on your home screen": every Enhanced Glance widget the launcher has, by id, with the
- * mode it is drawn in. Read again on every resume ([tick]) and when a setting changes.
+ * The status card: one row per missing permission that a source which is on needs, each with
+ * Allow; then the widget (Add when none is placed, otherwise how many and how tall).
  */
 @Composable
-private fun HomeWidgetsRow(prefs: Preferences, tick: Int) {
+private fun StatusCard(prefs: Preferences, tick: Int) {
     val context = LocalContext.current
-    val lines = remember(tick, prefs) { homeWidgetLines(context, prefs) }
-    ClickRow(
-        stringResource(R.string.settings_home_widgets),
-        if (lines.isEmpty()) stringResource(R.string.settings_home_widgets_none) else lines.joinToString("\n"),
-    ) {}
-}
-
-private fun homeWidgetLines(context: Context, prefs: Preferences): List<String> {
-    val manager = context.getSystemService(AppWidgetManager::class.java) ?: return emptyList()
-    fun ids(provider: Class<*>): IntArray = runCatching {
-        manager.getAppWidgetIds(ComponentName(context, provider))
-    }.getOrNull() ?: IntArray(0)
-    fun rows(id: Int): String {
-        val height = runCatching { GlanceUpdater.sizesOf(manager, id) }.getOrNull()?.maxOfOrNull { it.height } ?: 0f
-        return context.getString(
-            if (height >= GlanceRenderer.BOLD_MIN_HEIGHT_DP) R.string.settings_home_widgets_two_row else R.string.settings_home_widgets_one_row,
-        )
-    }
-    val mainMode = when {
-        prefs[GlancePrefs.widgetPaging] == GlanceRenderer.PAGING_STACK -> context.getString(R.string.settings_paging_stack)
-        prefs[GlancePrefs.autoRotate] -> context.getString(R.string.settings_home_widgets_rotate, prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30))
-        else -> context.getString(R.string.settings_paging_taps)
-    }
-    return ids(GlanceWidgetProvider::class.java).sorted().map { id ->
-        context.getString(R.string.settings_home_widgets_line, id, context.getString(R.string.widget_name), mainMode, rows(id))
-    }
-}
-
-@Composable
-private fun LauncherSection(tick: Int) {
-    val context = LocalContext.current
-    val installed = remember(tick) { GlanceSmartspacer.isInstalled(context) }
-    Heading(stringResource(R.string.launcher_heading))
-    Text(
-        stringResource(R.string.launcher_intro),
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-    )
-    if (installed) {
-        ClickRow(stringResource(R.string.launcher_step_open), stringResource(R.string.launcher_step_open_description)) {
-            GlanceSmartspacer.launchIntent(context)?.let { runCatching { context.startActivity(it) } }
-        }
-    } else {
-        ClickRow(stringResource(R.string.launcher_step_install), stringResource(R.string.launcher_step_install_description)) {
-            runCatching {
-                context.startActivity(
-                    Intent(Intent.ACTION_VIEW, Uri.parse(GlanceSmartspacer.RELEASES_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
-            }
-        }
-    }
-    ClickRow(stringResource(R.string.launcher_step_target), stringResource(R.string.launcher_step_target_description)) {
-        if (installed) GlanceSmartspacer.launchIntent(context)?.let { runCatching { context.startActivity(it) } }
-    }
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.launcher_step_launcher)) },
-        supportingContent = { Text(stringResource(R.string.launcher_step_launcher_description)) },
-    )
-    Text(
-        stringResource(R.string.launcher_native_note),
-        style = MaterialTheme.typography.bodySmall,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-    )
-}
-
-@Composable
-private fun ApiSection(onTrustedApps: () -> Unit) {
-    val context = LocalContext.current
-    val store = remember { GlanceCardStore.get(context) }
-    val allow by store.allowOpen.collectAsState()
-    val key by store.key.collectAsState()
-    val cards by store.cards.collectAsState()
-    val trusted by store.trustedPackages.collectAsState()
-    var confirmNewKey by remember { mutableStateOf(false) }
-    val copied = stringResource(R.string.glance_api_key_copied)
-    // Tap a key to copy it; Android 13+ shows its own clipboard confirmation.
-    val copy = { label: String, value: String ->
-        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, value))
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
-    }
-    Heading(stringResource(R.string.glance_api_heading))
-    ClickRow(stringResource(R.string.glance_api_guide), stringResource(R.string.glance_api_guide_description)) {
-        openGlanceApiGuide(context)
-    }
-    SwitchRow(stringResource(R.string.glance_api_allow), stringResource(R.string.glance_api_allow_description), allow) {
-        store.setAllowOpen(it)
-    }
-    val keyTitle = stringResource(R.string.glance_api_key)
-    ClickRow(keyTitle, stringResource(R.string.glance_api_key_description, key)) { copy(keyTitle, key) }
-    // Origami's copy-example rows, aimed at this app with this app's own key.
-    val exampleKey = key
-    val haLabel = stringResource(R.string.glance_api_copy_ha)
-    ClickRow(haLabel, stringResource(R.string.glance_api_copy_ha_description)) {
-        copyGlanceApiExample(context, haLabel, GlanceApiExamples.homeAssistant(context.packageName, exampleKey))
-    }
-    val taskerLabel = stringResource(R.string.glance_api_copy_tasker)
-    ClickRow(taskerLabel, stringResource(R.string.glance_api_copy_tasker_description)) {
-        copyGlanceApiExample(context, taskerLabel, GlanceApiExamples.tasker(context.packageName, exampleKey))
-    }
-    ClickRow(stringResource(R.string.glance_api_new_key), stringResource(R.string.glance_api_new_key_description)) {
-        confirmNewKey = true
-    }
-    val trustedCount = store.trustedSet(trusted).size
-    ClickRow(
-        stringResource(R.string.glance_api_trusted_screen),
-        context.resources.getQuantityString(R.plurals.glance_api_trusted_count, trustedCount, trustedCount),
-        onClick = onTrustedApps,
-    )
-    ClickRow(stringResource(R.string.glance_api_test), stringResource(R.string.glance_api_test_description)) {
-        val now = System.currentTimeMillis()
-        store.post(
-            GlanceApi.Card(
-                id = "test",
-                title = context.getString(R.string.glance_api_test_title),
-                subtitle = context.getString(R.string.glance_api_test_subtitle),
-                icon = "info",
-                score = GlanceApi.SCORE_HIGH,
-                expiresAt = now + 60_000L,
-                tapUri = null,
-                postedAt = now,
+    val issues = remember(tick, prefs) {
+        SettingsStatus.issues(
+            SettingsStatus.Needs(
+                notificationsGranted = GlanceNotifications.isAccessGranted(context),
+                notificationsUsed = prefs[GlancePrefs.nowPlaying] || prefs[GlancePrefs.phoneTimers] ||
+                    prefs[GlancePrefs.walletPasses] || prefs[GlancePrefs.parcels] || prefs[GlancePrefs.flights],
+                calendarGranted = granted(context, Manifest.permission.READ_CALENDAR),
+                calendarUsed = prefs[GlancePrefs.calendarEvents] || prefs[GlancePrefs.leaveBy],
+                locationGranted = granted(context, Manifest.permission.ACCESS_COARSE_LOCATION),
+                locationUsed = prefs[GlancePrefs.weather] || prefs[GlancePrefs.rain] ||
+                    (prefs[GlancePrefs.weatherWarnings] && prefs[GlancePrefs.weatherWarningRegion] == GlanceWarnings.REGION_AUTO),
+                contactsGranted = granted(context, Manifest.permission.READ_CONTACTS),
+                birthdaysOn = prefs[GlancePrefs.birthdays],
+                nearbyGranted = granted(context, Manifest.permission.BLUETOOTH_CONNECT),
+                headphonesOn = prefs[GlancePrefs.headphoneBattery],
             ),
         )
-        GlanceWidgetProvider.requestUpdate(context)
     }
-    ClickRow(
-        stringResource(R.string.glance_api_clear),
-        context.resources.getQuantityString(R.plurals.glance_api_clear_description, cards.size, cards.size),
-    ) {
-        store.clear()
-        GlanceWidgetProvider.requestUpdate(context)
-    }
-    Text(
-        stringResource(R.string.settings_api_actions),
-        style = MaterialTheme.typography.bodySmall,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-    )
-    if (confirmNewKey) {
-        AlertDialog(
-            onDismissRequest = { confirmNewKey = false },
-            text = { Text(stringResource(R.string.glance_api_new_key_confirm)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    store.regenerateKey()
-                    confirmNewKey = false
-                }) { Text(stringResource(R.string.glance_api_new_key)) }
-            },
-            dismissButton = { TextButton(onClick = { confirmNewKey = false }) { Text(stringResource(android.R.string.cancel)) } },
-        )
+    val heights = remember(tick) { widgetHeights(context) }
+    val height = SettingsStatus.height(heights, GlanceRenderer.BOLD_MIN_HEIGHT_DP)
+    PreferenceGroup(heading = if (issues.isNotEmpty()) stringResource(R.string.settings_status_needs) else null) {
+        issues.forEach { issue -> IssueRow(issue) }
+        if (height == SettingsStatus.Height.NONE) {
+            ClickablePreference(
+                label = stringResource(R.string.settings_status_no_widget),
+                icon = Icons.Rounded.Widgets,
+                subtitle = stringResource(R.string.settings_status_no_widget_description),
+                endWidget = {
+                    FilledTonalButton(onClick = { pinWidget(context) }) { Text(stringResource(R.string.settings_status_add)) }
+                },
+            ) { pinWidget(context) }
+        } else {
+            val size = stringResource(
+                when (height) {
+                    SettingsStatus.Height.TWO_ROW -> R.string.settings_status_two_row
+                    SettingsStatus.Height.MIXED -> R.string.settings_status_mixed
+                    else -> R.string.settings_status_one_row
+                },
+            )
+            ClickablePreference(
+                label = stringResource(if (issues.isEmpty()) R.string.settings_status_all_set else R.string.widget_name),
+                icon = Icons.Rounded.CheckCircle,
+                subtitle = pluralStringResource(R.plurals.settings_status_widgets, heights.size, heights.size, size),
+                onClick = null,
+            )
+        }
     }
 }
 
-/**
- * Troubleshooting: the shareable debug report (logs and state), and Developer options, collapsed
- * until tapped, which hold the testing tools (the F1 replay at a chosen speed, raw status).
- */
 @Composable
-private fun TroubleshootingSection() {
+private fun IssueRow(issue: SettingsStatus.Issue) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var developer by rememberSaveable { mutableStateOf(false) }
-    Heading(stringResource(R.string.debug_heading))
-    ClickRow(stringResource(R.string.debug_report_share), stringResource(R.string.debug_report_share_description)) {
-        scope.launch { GlanceDebugReport.share(context) }
-    }
-    ClickRow(
-        stringResource(R.string.developer_options),
-        stringResource(if (developer) R.string.developer_options_hide else R.string.developer_options_show),
-    ) { developer = !developer }
-    if (developer) F1DeveloperRows()
-}
-
-@Composable
-internal fun Heading(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
-    )
-}
-
-@Composable
-internal fun SwitchRow(title: String, description: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = if (description != null) { { Text(description) } } else null,
-        trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
-        modifier = Modifier.clickable { onChange(!checked) },
-    )
-}
-
-@Composable
-internal fun ClickRow(title: String, description: String? = null, indent: Boolean = false, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = if (description != null) { { Text(description) } } else null,
-        modifier = Modifier
-            .clickable(onClick = onClick)
-            .padding(start = if (indent) 16.dp else 0.dp),
-    )
-}
-
-@Composable
-internal fun SliderRow(title: String, value: Int, range: IntRange, label: (Int) -> String, onChange: (Int) -> Unit) {
-    var current by remember(value) { mutableStateOf(value.toFloat()) }
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
-        Text(label(current.toInt()), style = MaterialTheme.typography.bodyMedium)
-        Slider(
-            value = current,
-            onValueChange = { current = it },
-            onValueChangeFinished = { onChange(current.toInt()) },
-            valueRange = range.first.toFloat()..range.last.toFloat(),
-            steps = (range.last - range.first - 1).coerceAtLeast(0),
+    val (title, description, icon) = when (issue) {
+        SettingsStatus.Issue.NOTIFICATIONS -> Triple(
+            stringResource(R.string.title_missing_notification_access),
+            stringResource(R.string.settings_status_notifications_description),
+            Icons.Rounded.Notifications,
+        )
+        SettingsStatus.Issue.CALENDAR -> Triple(
+            stringResource(R.string.smartspace_calendar_permission_title),
+            stringResource(R.string.settings_permission_calendar),
+            Icons.Rounded.CalendarToday,
+        )
+        SettingsStatus.Issue.LOCATION -> Triple(
+            stringResource(R.string.settings_permission_location_title),
+            stringResource(R.string.settings_permission_location),
+            Icons.Rounded.LocationOn,
+        )
+        SettingsStatus.Issue.CONTACTS -> Triple(
+            stringResource(R.string.settings_permission_contacts_title),
+            stringResource(R.string.settings_permission_contacts),
+            Icons.Rounded.Contacts,
+        )
+        SettingsStatus.Issue.NEARBY -> Triple(
+            stringResource(R.string.settings_permission_nearby_title),
+            stringResource(R.string.settings_permission_nearby),
+            Icons.Rounded.Headphones,
         )
     }
-}
-
-@Composable
-internal fun ChoiceDialog(
-    title: String,
-    options: List<Pair<String, String>>,
-    selected: String,
-    onDismiss: () -> Unit,
-    onSelect: (String) -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column {
-                options.forEach { (value, label) ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .selectable(selected = value == selected, onClick = { onSelect(value) })
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = value == selected, onClick = { onSelect(value) })
-                        Text(label)
-                    }
-                }
+    val fix = {
+        runCatching {
+            when (issue) {
+                SettingsStatus.Issue.NOTIFICATIONS -> context.startActivity(GlanceNotifications.accessIntent(context))
+                SettingsStatus.Issue.CALENDAR -> context.startActivity(PermissionRequestActivity.intent(context, Manifest.permission.READ_CALENDAR))
+                SettingsStatus.Issue.LOCATION -> context.startActivity(PermissionRequestActivity.intent(context, Manifest.permission.ACCESS_COARSE_LOCATION))
+                SettingsStatus.Issue.CONTACTS -> context.startActivity(PermissionRequestActivity.intent(context, Manifest.permission.READ_CONTACTS))
+                SettingsStatus.Issue.NEARBY -> context.startActivity(PermissionRequestActivity.intent(context, Manifest.permission.BLUETOOTH_CONNECT))
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+        }
+        Unit
+    }
+    ClickablePreference(
+        label = title,
+        icon = icon,
+        subtitle = description,
+        endWidget = { FilledTonalButton(onClick = fix) { Text(stringResource(R.string.settings_permission_allow)) } },
+        onClick = fix,
     )
 }

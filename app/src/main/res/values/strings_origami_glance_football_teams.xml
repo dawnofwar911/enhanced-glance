@@ -2,7 +2,6 @@
 <!-- Fold Launcher: football teams picker for At a Glance (several clubs and national teams) -->
 <resources>
     <string name="glance_football_teams">Football teams</string>
-    <string name="glance_football_teams_none">No teams yet</string>
     <string name="glance_football_no_teams">No teams yet. Search below or browse a league to add one.</string>
     <string name="glance_football_your_teams">Your teams (top = shown first)</string>
     <string name="glance_football_search">Search clubs and national teams</string>
