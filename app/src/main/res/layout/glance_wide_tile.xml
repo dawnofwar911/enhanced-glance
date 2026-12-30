@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: a tile of the wide layouts (B beside the card, C under it): an optional
+     plate, the card's icon on the left (B) or an eyebrow over the text (C), a title (or the
+     live date, or a ticking countdown) and a line under it. The whole tile opens the card. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tile_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/tile_plate"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/glance_tile_plate"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="@dimen/glance_wide_tile_padding">
+
+        <ImageView
+            android:id="@+id/tile_icon"
+            android:layout_width="@dimen/glance_wide_tile_icon"
+            android:layout_height="@dimen/glance_wide_tile_icon"
+            android:layout_marginEnd="12dp"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/tile_eyebrow_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+                <ImageView
+                    android:id="@+id/tile_eyebrow_icon"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_marginEnd="6dp"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone" />
+                <TextView
+                    android:id="@+id/tile_eyebrow"
+                    style="@style/GlanceBoldEyebrow"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tile_title"
+                style="@style/GlanceWideTileTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <TextClock
+                android:id="@+id/tile_date"
+                style="@style/GlanceWideTileTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:visibility="gone" />
+
+            <Chronometer
+                android:id="@+id/tile_chrono"
+                style="@style/GlanceWideTileTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:countDown="true"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tile_sub"
+                style="@style/GlanceWideTileSub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

@@ -17,6 +17,7 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
@@ -354,6 +355,7 @@ class TimerProvider(context: Context) :
             score = GlanceTimers.SCORE,
             featureType = SmartspaceTarget.FeatureType.FEATURE_TIMER,
             bold = GlanceBold.timerInfo(context, timer, state, null, now), // Fold
+            wide = GlanceWide.Detail.Rows(listOf(GlanceBold.timerRow(context, timer, state, null))),
         )
     }
 

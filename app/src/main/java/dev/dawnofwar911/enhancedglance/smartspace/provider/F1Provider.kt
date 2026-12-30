@@ -17,6 +17,9 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.f1.core.F1DriverStanding
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWidePanels
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.content.Context
 import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import android.graphics.drawable.Icon
@@ -107,7 +110,12 @@ class F1Provider(context: Context) :
                     ?.takeIf { it.season == card.weekend.season && it.round == card.weekend.round }
                     ?.let { card.session.kind to it }
             }.toMap()
-        val targets = cards.map { card -> toTarget(card, live?.takeIf { it.isAbout(card.session) }, settings, now, results[card.session.kind]) }
+        // Enhanced Glance: the drivers' standings for the wide panels (Jolpica, as the standings screen reads them).
+        val standings = if (cards.isNotEmpty()) runCatching { F1Repository.driverStandings(context, env.network) }.getOrDefault(emptyList()) else emptyList()
+        val targets = cards.map { card ->
+            val cardLive = live?.takeIf { it.isAbout(card.session) }
+            toTarget(card, cardLive, settings, now, results[card.session.kind]).copy(wide = widePanel(card, cardLive, settings, standings, results[card.session.kind]))
+        }
         return Snapshot(
             targets = targets,
             redrawAt = F1Plan.nextChange(weekends, cards, now, settings),
@@ -167,6 +175,7 @@ class F1Provider(context: Context) :
             F1Card.Live(weekend, session)
         }
         val target = toTarget(card, live, settings.copy(liveCard = true), now, replay = true)
+            .copy(wide = widePanel(card, live, settings, emptyList(), null))
         // The hub redraws as the replay moves; this is only the floor.
         return Snapshot(listOf(target.copy(id = target.id + "-replay")), redrawAt = now + 5_000L)
     }
@@ -267,6 +276,67 @@ class F1Provider(context: Context) :
         )
     }
 
+    /**
+     * Enhanced Glance: the wide card's panel. A countdown lists the weekend's sessions still to come
+     * and the championship leader; live, the top five with their team colours and gaps, and the lap
+     * or latest race control message; a result, the drivers' standings (else the result's top four).
+     */
+    private fun widePanel(card: F1Card, live: F1Live?, settings: F1Settings, standings: List<F1DriverStanding>, results: F1Results?): GlanceWide.Detail? {
+        return when (card) {
+            is F1Card.Countdown -> {
+                val sessions = card.weekend.sessions.filter { it.end > card.session.start - 1 }.sortedBy { it.start }.take(3)
+                val leader = standings.firstOrNull()
+                GlanceWide.Detail.Rows(
+                    sessions.map { s ->
+                        GlanceWide.Row(title = F1Text.sessionName(context, s.kind), trailing = dayAndTime(s.start), accent = s == card.session, trailingAccent = s == card.session)
+                    } + listOfNotNull(
+                        leader?.let { GlanceWide.Row(title = context.getString(R.string.wide_f1_standings), trailing = context.getString(R.string.wide_f1_leader, it.code, it.points)) },
+                    ),
+                )
+            }
+            is F1Card.Live -> {
+                val cars = live?.order?.take(5).orEmpty()
+                if (cars.isEmpty()) return null
+                val lapText = live?.lap?.let { lap -> live.totalLaps?.let { context.getString(R.string.wide_f1_lap_of, lap, it) } ?: context.getString(R.string.wide_f1_lap, lap) }
+                GlanceWide.Detail.Rows(
+                    cars.mapIndexed { i, car ->
+                        GlanceWide.Row(
+                            lead = (car.position ?: (i + 1)).toString(),
+                            title = car.code,
+                            stripe = GlanceWidePanels.hexColour(car.teamColour),
+                            trailing = if (i == 0) context.getString(R.string.wide_f1_leader_short) else car.gapToLeader ?: car.interval,
+                            accent = car.followed,
+                        )
+                    },
+                    caption = listOfNotNull(lapText, live?.latestMessage?.message?.take(80)).joinToString(" · ").ifEmpty { null },
+                )
+            }
+            is F1Card.Results -> {
+                if (standings.isNotEmpty()) {
+                    GlanceWide.Detail.Rows(
+                        standings.take(4).map { d ->
+                            GlanceWide.Row(
+                                lead = d.position.toString(),
+                                title = d.code,
+                                trailing = d.points,
+                                accent = settings.follow.matches(d.code, d.number, d.team),
+                            )
+                        },
+                        caption = context.getString(R.string.wide_f1_drivers_standings),
+                    )
+                } else {
+                    val rows = results?.rows?.take(4).orEmpty()
+                    if (rows.isEmpty()) return null
+                    GlanceWide.Detail.Rows(
+                        rows.mapIndexed { i, r ->
+                            GlanceWide.Row(lead = (r.position ?: (i + 1)).toString(), title = r.code, trailing = r.time ?: r.status, accent = settings.follow.matches(r.code, null, r.team))
+                        },
+                    )
+                }
+            }
+        }
+    }
+
     /** The podium and your drivers: from live timing when it followed the session, else Jolpica's results. */
     private fun resultText(live: F1Live?, results: F1Results?, settings: F1Settings): CharSequence {
         if (live != null && (live.phase.isOver || live.phase == SessionPhase.STOPPED) && live.order.isNotEmpty()) {
@@ -326,9 +396,16 @@ class F1Provider(context: Context) :
         val race = F1Session(F1Kind.RACE, now - 40 * MINUTE)
         val weekend = F1Weekend("sample", "0", "Abu Dhabi Grand Prix", listOf(quali, race))
         val settings = F1Settings()
+        val sampleStandings = listOf(
+            F1DriverStanding(1, "230", 6, "NOR", "", "", null, null),
+            F1DriverStanding(2, "224", 7, "VER", "", "", null, null),
+            F1DriverStanding(3, "219", 4, "PIA", "", "", null, null),
+        )
+        val countdown = F1Card.Countdown(weekend, quali, 135)
+        val live = F1Card.Live(weekend, race)
         return listOf(
-            toTarget(F1Card.Countdown(weekend, quali, 135), null, settings, now),
-            toTarget(F1Card.Live(weekend, race), null, settings, now),
+            toTarget(countdown, null, settings, now).copy(wide = widePanel(countdown, null, settings, sampleStandings, null)),
+            toTarget(live, null, settings, now),
         )
     }
 

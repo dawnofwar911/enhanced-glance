@@ -17,6 +17,7 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -65,6 +66,7 @@ class OnboardingProvider(context: Context) :
                     ),
                     score = SmartspaceScores.SCORE_ONBOARDING,
                     featureType = SmartspaceTarget.FeatureType.FEATURE_ONBOARDING,
+                    wide = GlanceWide.Detail.Note(title = null, body = context.getString(R.string.wide_onboarding)),
                 ),
             ),
         )

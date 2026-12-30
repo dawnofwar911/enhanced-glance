@@ -17,6 +17,7 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import dev.dawnofwar911.enhancedglance.prefs.get
@@ -356,6 +357,25 @@ class LeaveByProvider(context: Context) :
             ),
             score = GlanceLeaveBy.score(plan, now),
             featureType = SmartspaceTarget.FeatureType.FEATURE_TIME_TO_LEAVE,
+            wide = planDetail(plan, drive),
+        )
+    }
+
+    /**
+     * Enhanced Glance: the wide card's panel for a leave-by or commute [plan]: the drive, when to
+     * leave and when it starts (or when to arrive), and the place under them. Null for a vague one.
+     */
+    internal fun planDetail(plan: GlanceLeaveBy.Plan, drive: String): GlanceWide.Detail? {
+        if (plan.vague) return null
+        val time = GlanceUnits.timeFormat(context)
+        val approx = if (plan.approximate) "~" else ""
+        return GlanceWide.Detail.Stats(
+            stats = listOf(
+                GlanceWide.Stat(value = approx + drive, label = context.getString(R.string.wide_drive)),
+                GlanceWide.Stat(value = approx + time.format(Date(plan.leaveAt)), label = context.getString(R.string.wide_leave), accent = true),
+                GlanceWide.Stat(value = time.format(Date(plan.begin)), label = context.getString(R.string.wide_arrive)),
+            ),
+            caption = plan.place,
         )
     }
 

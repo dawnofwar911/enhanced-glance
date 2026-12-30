@@ -17,6 +17,8 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWidePanels
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.app.Notification
 import android.content.Context
 import android.graphics.drawable.Icon
@@ -98,7 +100,7 @@ class WalletPassProvider(context: Context) :
             .joinToString(" · ")
             .take(MAX_SUBTITLE)
             .ifEmpty { null }
-        return passTarget(sbn.key, kind, appName, headline, subtitle, score, n.contentIntent)
+        return passTarget(sbn.key, kind, appName, headline, subtitle, score, n.contentIntent, details = all)
     }
 
     /** The notification's title as the pass's name; the body's first part when there's no title; the kind only as a last resort. */
@@ -135,6 +137,7 @@ class WalletPassProvider(context: Context) :
             context.getString(R.string.smartspace_sample_boarding_details),
             GlanceNotices.SCORE_BOARDING_PASS,
             null,
+            details = context.getString(R.string.smartspace_sample_boarding_details),
         ),
     )
 
@@ -146,6 +149,7 @@ class WalletPassProvider(context: Context) :
         subtitle: String?,
         score: Float,
         contentIntent: android.app.PendingIntent?,
+        details: String? = null,
     ): SmartspaceTarget {
         return SmartspaceTarget(
             id = "walletPass-$key",
@@ -164,6 +168,28 @@ class WalletPassProvider(context: Context) :
             },
             // The 2-row Glance: which Wallet it came from above, the pass's name, its details under it.
             bold = GlanceBold.Info(eyebrow = appName, headline = cardTitle, support = subtitle),
+            wide = wideInfo(appName, details ?: subtitle),
+        )
+    }
+
+    /**
+     * Enhanced Glance: the wide card's panel: the gate, seat and boarding time read from the pass's
+     * notification, on tonal boxes, with "Tap to open in Google Wallet" under them; or its words.
+     */
+    private fun wideInfo(appName: String, text: String?): GlanceWide.Detail? {
+        text ?: return null
+        val open = context.getString(R.string.wide_open_in, appName)
+        val fields = GlanceWidePanels.passFields(text)
+        if (fields.isEmpty()) return GlanceWide.Detail.Note(title = null, body = text.take(MAX_SUBTITLE * 2), chips = emptyList())
+        val labels = mapOf(
+            GlanceWidePanels.PASS_GATE to R.string.wide_gate,
+            GlanceWidePanels.PASS_SEAT to R.string.wide_seat,
+            GlanceWidePanels.PASS_BOARDS to R.string.wide_boards,
+        )
+        return GlanceWide.Detail.Stats(
+            stats = fields.map { (key, value) -> GlanceWide.Stat(value = value, label = context.getString(labels.getValue(key))) },
+            caption = open,
+            boxed = true,
         )
     }
 

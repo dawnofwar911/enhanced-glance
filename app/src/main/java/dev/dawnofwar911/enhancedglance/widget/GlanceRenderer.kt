@@ -45,6 +45,8 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCrestContrast
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTimers
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWideViews
 import java.util.Locale
 
 /**
@@ -116,13 +118,22 @@ object GlanceRenderer {
         dateFormats = dateFormats(context, prefs, System.currentTimeMillis())
         val pages: List<SmartspaceTarget?> = targets.take(MAX_PAGES).ifEmpty { listOf(null) } // nothing: the date
         val colors = colors(context, prefs[GlancePrefs.textColor])
-        if (pages.size == 1) return responsive { bold -> single(context, pages[0], bold, colors, prefs) }
+        // Enhanced Glance: the wide layouts (GlanceWide) join the 1-row and 2-row sizes when the widget is wide.
+        val layout = GlanceWide.layoutOf(prefs[GlancePrefs.wideLayout])
+        val points = GlanceWide.breakpoints(layout, sizes.map { it.width to it.height })
+        fun responsive(make: (GlanceWide.Kind) -> RemoteViews) =
+            RemoteViews(points.associate { SizeF(it.width, it.height) to make(it.kind) })
+        if (pages.size == 1) return responsive { kind -> single(context, pages[0], kind, colors, prefs) }
         if (prefs[GlancePrefs.widgetPaging] == PAGING_STACK) {
-            return RemoteViews(stackSizes(context, sizes).associateWith { size -> stack(context, pages, size, colors, prefs) })
+            return RemoteViews(
+                stackSizes(context, sizes).associateWith { size ->
+                    stack(context, pages, size, GlanceWide.kindFor(size.width, size.height, layout), colors, prefs)
+                },
+            )
         }
         if (prefs[GlancePrefs.autoRotate]) {
             val seconds = prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30)
-            return responsive { bold -> flipper(context, pages, bold, seconds, colors, prefs) }
+            return responsive { kind -> flipper(context, pages, kind, seconds, colors, prefs) }
         }
         val ids = pages.map { it?.id ?: DATE_ID }
         val now = System.currentTimeMillis()
@@ -131,7 +142,7 @@ object GlanceRenderer {
             val page = s.page ?: Math.floorMod(current + s.delta, pages.size)
             page.coerceIn(0, pages.size - 1).also { GlancePager.set(context, widgetId, ids[it], now) }
         }
-        return responsive { bold -> paged(context, pages, bold, widgetId, moved ?: current, moved != null, colors, prefs) }
+        return responsive { kind -> paged(context, pages, kind, widgetId, moved ?: current, moved != null, colors, prefs) }
     }
 
     /**
@@ -154,6 +165,7 @@ object GlanceRenderer {
         val config = context.resources.configuration
         return buildString {
             append(dev.dawnofwar911.enhancedglance.launcher.LauncherFeed.signature(context, pages)).append('#')
+            append(pages.map { it.wide }).append('#')
             append(progress).append('#')
             append(prefs.asMap().entries.map { "${it.key.name}=${it.value}" }.sorted()).append('#')
             append(sizes.map { "${Math.round(it.width)}x${Math.round(it.height)}" }).append('#')
@@ -164,37 +176,38 @@ object GlanceRenderer {
         }
     }
 
-    /** The classic two buckets: the launcher picks 1-row or bold 2-row as the widget is resized. */
-    private fun responsive(make: (bold: Boolean) -> RemoteViews) = RemoteViews(
-        mapOf(
-            SizeF(MIN_WIDTH_DP, ONE_ROW_MIN_HEIGHT_DP) to make(false),
-            SizeF(MIN_WIDTH_DP, BOLD_MIN_HEIGHT_DP) to make(true),
-        ),
-    )
-
-    private fun single(context: Context, target: SmartspaceTarget?, bold: Boolean, colors: Colors, prefs: Preferences): RemoteViews {
+    private fun single(context: Context, target: SmartspaceTarget?, kind: GlanceWide.Kind, colors: Colors, prefs: Preferences): RemoteViews {
         val root = RemoteViews(context.packageName, R.layout.glance_widget_static)
         root.removeAllViews(R.id.glance_pages)
-        root.addView(R.id.glance_pages, card(context, target, 0, 1, bold, colors, Taps.DIRECT))
-        plate(root, bold, colors, prefs)
+        // One card has no tiles to show: every wide layout draws it as the wide card.
+        val shown = if (kind.wide) GlanceWide.Kind.WIDE_CARD else kind
+        root.addView(R.id.glance_pages, cardFor(context, target, 0, 1, shown, colors, Taps.DIRECT))
+        plate(root, kind != GlanceWide.Kind.ONE_ROW, colors, prefs)
         return root
     }
 
     private fun flipper(
         context: Context,
         pages: List<SmartspaceTarget?>,
-        bold: Boolean,
+        kind: GlanceWide.Kind,
         seconds: Int,
         colors: Colors,
         prefs: Preferences,
     ): RemoteViews {
-        val root = RemoteViews(context.packageName, R.layout.glance_widget_flip)
+        val layout = when (kind) {
+            GlanceWide.Kind.WIDE_TILES -> R.layout.glance_widget_wide_tiles_flip
+            GlanceWide.Kind.DASHBOARD -> R.layout.glance_widget_wide_dash_flip
+            else -> R.layout.glance_widget_flip
+        }
+        val root = RemoteViews(context.packageName, layout)
         root.removeAllViews(R.id.glance_pages)
         pages.forEachIndexed { index, target ->
-            root.addView(R.id.glance_pages, card(context, target, index, pages.size, bold, colors, Taps.DIRECT))
+            root.addView(R.id.glance_pages, cardFor(context, target, index, pages.size, kind, colors, Taps.DIRECT))
         }
         root.setInt(R.id.glance_pages, "setFlipInterval", seconds * 1000)
-        plate(root, bold, colors, prefs)
+        plate(root, kind != GlanceWide.Kind.ONE_ROW, colors, prefs)
+        // The app isn't told which card the flipper shows, so the tiles follow the front card.
+        tiles(context, root, pages, 0, kind, colors, prefs)
         return root
     }
 
@@ -207,19 +220,25 @@ object GlanceRenderer {
     private fun paged(
         context: Context,
         pages: List<SmartspaceTarget?>,
-        bold: Boolean,
+        kind: GlanceWide.Kind,
         widgetId: Int,
         page: Int,
         animate: Boolean,
         colors: Colors,
         prefs: Preferences,
     ): RemoteViews {
-        val root = RemoteViews(context.packageName, R.layout.glance_widget_pager)
+        // Wide B and C: the same slots and tap zones on the card's side, the tiles beside or under it.
+        val layout = when (kind) {
+            GlanceWide.Kind.WIDE_TILES -> R.layout.glance_widget_wide_tiles_pager
+            GlanceWide.Kind.DASHBOARD -> R.layout.glance_widget_wide_dash_pager
+            else -> R.layout.glance_widget_pager
+        }
+        val root = RemoteViews(context.packageName, layout)
         SLOTS.forEachIndexed { i, slot ->
             root.removeAllViews(slot)
             val target = pages.getOrNull(i)
             if (i < pages.size) {
-                root.addView(slot, card(context, target, i, pages.size, bold, colors, Taps.PAGED, widgetId))
+                root.addView(slot, cardFor(context, target, i, pages.size, kind, colors, Taps.PAGED, widgetId))
             }
             if (!animate) root.setViewVisibility(slot, if (i == page) View.VISIBLE else View.GONE)
         }
@@ -231,7 +250,9 @@ object GlanceRenderer {
         val open = tapIntent(context, shown)
             ?: if (isDateCard(shown)) calendarIntent(context) else scrollIntent(context, widgetId, delta = 1)
         root.setOnClickPendingIntent(R.id.zone_open, open)
-        plate(root, bold, colors, prefs)
+        plate(root, kind != GlanceWide.Kind.ONE_ROW, colors, prefs)
+        // Paging moves the card in front; the tiles refill with the cards after it.
+        tiles(context, root, pages, page, kind, colors, prefs)
         return root
     }
 
@@ -273,20 +294,31 @@ object GlanceRenderer {
     private fun stack(
         context: Context,
         pages: List<SmartspaceTarget?>,
-        size: SizeF,
+        widgetSize: SizeF,
+        kind: GlanceWide.Kind,
         colors: Colors,
         prefs: Preferences,
     ): RemoteViews {
-        val bold = size.height >= BOLD_MIN_HEIGHT_DP
-        val root = RemoteViews(context.packageName, R.layout.glance_widget_stack)
+        val bold = kind != GlanceWide.Kind.ONE_ROW
+        val layout = when (kind) {
+            GlanceWide.Kind.WIDE_TILES -> R.layout.glance_widget_wide_tiles_stack
+            GlanceWide.Kind.DASHBOARD -> R.layout.glance_widget_wide_dash_stack
+            else -> R.layout.glance_widget_stack
+        }
+        // Wide B and C: the stack fills the card's side only, so its cards are that side's size.
+        val size = GlanceWide.heroSize(kind, widgetSize.width, widgetSize.height, gapDp(context))
+            .let { SizeF(it.first, it.second) }
+        val root = RemoteViews(context.packageName, layout)
         plate(root, bold, colors, prefs)
+        // StackView never tells the app which card it shows: the tiles follow the front card.
+        tiles(context, root, pages, 0, kind, colors, prefs)
         // The stack is a nested RemoteViews added afresh on every apply (no stable id, so never
         // recycled): a launcher re-applying this render on returning home gets a new StackView
         // (setAdapter -> showOnly(0)) instead of a data change on the old one, which left the
         // front card undrawn until the next swipe (glance_stack_body.xml).
         val body = RemoteViews(context.packageName, R.layout.glance_stack_body)
         body.removeAllViews(R.id.stack_empty)
-        body.addView(R.id.stack_empty, card(context, pages[0], 0, pages.size, bold, colors, Taps.DIRECT))
+        body.addView(R.id.stack_empty, cardFor(context, pages[0], 0, pages.size, kind, colors, Taps.DIRECT))
         val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
         val used = HashSet<Long>()
         pages.forEachIndexed { index, target ->
@@ -295,7 +327,7 @@ object GlanceRenderer {
             item.setViewLayoutWidth(R.id.stack_item_root, size.width, TypedValue.COMPLEX_UNIT_DIP)
             item.setViewLayoutHeight(R.id.stack_item_root, size.height, TypedValue.COMPLEX_UNIT_DIP)
             item.removeAllViews(R.id.stack_card)
-            item.addView(R.id.stack_card, card(context, target, index, pages.size, bold, colors, Taps.STACK))
+            item.addView(R.id.stack_card, cardFor(context, target, index, pages.size, kind, colors, Taps.STACK))
             item.setOnClickFillInIntent(R.id.stack_item_root, GlanceButtonActivity.openFillIn(id))
             val hash = id.hashCode().toLong()
             val stableId = if (used.add(hash)) hash else (1L shl 40) + index // same id twice: keep both
@@ -329,6 +361,107 @@ object GlanceRenderer {
         }
     }
 
+    /** The wide layouts' gap between the card and the tiles, in dp. */
+    private fun gapDp(context: Context): Float =
+        context.resources.getDimension(R.dimen.glance_wide_gap) / context.resources.displayMetrics.density
+
+    /**
+     * Wide B and C: the tiles, for the card at [current] in front ([GlanceWide.tiles]): the next
+     * cards, or the pinned sources first. A tile opens its card. Each tile gets a plate with the
+     * plate setting, or a softer one of its own while it is off ("Tile plates", on by default).
+     */
+    private fun tiles(
+        context: Context,
+        root: RemoteViews,
+        pages: List<SmartspaceTarget?>,
+        current: Int,
+        kind: GlanceWide.Kind,
+        colors: Colors,
+        prefs: Preferences,
+    ) {
+        if (kind.tiles == 0) return
+        val sources = pages.map { sourceOf(it) }
+        val picked = GlanceWide.tiles(sources, current, kind.tiles, prefs[GlancePrefs.wideTiles], prefs[GlancePrefs.widePinned])
+        val opacity = prefs[GlancePrefs.plateOpacity].coerceIn(10, 90)
+        val plateAlpha = when {
+            prefs[GlancePrefs.boldPlate] -> opacity * 255 / 100
+            prefs[GlancePrefs.widePlate] -> opacity * 255 * GlanceWide.SOFT_PLATE_SHARE_PERCENT / 10_000
+            else -> null
+        }
+        TILES.take(kind.tiles).forEachIndexed { i, slot ->
+            root.removeAllViews(slot)
+            val index = picked.getOrNull(i)
+            // An empty tile keeps its place, so the others keep their size.
+            root.setViewVisibility(slot, if (index != null) View.VISIBLE else View.INVISIBLE)
+            if (index == null) return@forEachIndexed
+            val target = pages[index]
+            root.addView(
+                slot,
+                GlanceWideViews.tile(
+                    context,
+                    target,
+                    dashboard = kind == GlanceWide.Kind.DASHBOARD,
+                    colors = colors,
+                    plateAlpha = plateAlpha,
+                    open = openIntent(context, target),
+                    dateFormats = dateFormats,
+                ),
+            )
+        }
+    }
+
+    /** The source a page's card came from, for pinned tiles; the plain date card counts as the weather's. */
+    private fun sourceOf(target: SmartspaceTarget?): String =
+        target?.source?.ifEmpty { null } ?: if (isDateCard(target)) WEATHER_SOURCE else ""
+
+    /** The weather's source name ([GlancePrefs.widePinned] holds it by default). */
+    const val WEATHER_SOURCE = "WeatherProvider"
+
+    /** A card drawn as [kind] wants: 1-row, 2-row, or the wide card (compact beside B's tiles). */
+    private fun cardFor(
+        context: Context,
+        target: SmartspaceTarget?,
+        index: Int,
+        count: Int,
+        kind: GlanceWide.Kind,
+        colors: Colors,
+        taps: Taps,
+        widgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID,
+    ): RemoteViews = when (kind) {
+        GlanceWide.Kind.ONE_ROW -> card(context, target, index, count, false, colors, taps, widgetId)
+        GlanceWide.Kind.BOLD -> card(context, target, index, count, true, colors, taps, widgetId)
+        GlanceWide.Kind.WIDE_TILES -> wideCard(context, target, index, count, compact = true, colors, taps, widgetId)
+        GlanceWide.Kind.WIDE_CARD, GlanceWide.Kind.DASHBOARD -> wideCard(context, target, index, count, compact = false, colors, taps, widgetId)
+    }
+
+    /**
+     * The wide card: the 2-row card on the left (its pips and buttons as ever) and the card's
+     * detail panel on the right ([SmartspaceTarget.wide], [GlanceWideViews.panel]); a card with no
+     * panel is the 2-row card at full width.
+     */
+    private fun wideCard(
+        context: Context,
+        target: SmartspaceTarget?,
+        index: Int,
+        count: Int,
+        compact: Boolean,
+        colors: Colors,
+        taps: Taps,
+        widgetId: Int,
+    ): RemoteViews {
+        val root = RemoteViews(context.packageName, if (compact) R.layout.glance_wide_card_compact else R.layout.glance_wide_card)
+        root.removeAllViews(R.id.wide_left)
+        root.addView(R.id.wide_left, card(context, target, index, count, true, colors, taps, widgetId))
+        val room = if (compact) GlanceWide.ROOM_COMPACT else GlanceWide.ROOM_FULL
+        val panel = runCatching { GlanceWideViews.panel(context, target?.wide, colors, room) }.getOrNull()
+        root.removeAllViews(R.id.wide_panel)
+        root.setViewVisibility(R.id.wide_panel, if (panel != null) View.VISIBLE else View.GONE)
+        panel?.let { root.addView(R.id.wide_panel, it) }
+        // One card or auto-rotate: the panel's side opens the card too.
+        if (taps == Taps.DIRECT) openIntent(context, target)?.let { root.setOnClickPendingIntent(R.id.wide_card_root, it) }
+        return root
+    }
+
     /** A page tap: by [delta] (a zone), or to [page] (a dot). */
     private fun scrollIntent(context: Context, widgetId: Int, delta: Int = 0, page: Int? = null): PendingIntent {
         val intent = Intent(context, GlanceWidgetProvider::class.java)
@@ -346,8 +479,10 @@ object GlanceRenderer {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
+    // The weather's date card has no title; golden hour shares its feature type but is a card of its own.
     internal fun isDateCard(target: SmartspaceTarget?) =
-        target == null || target.featureType == SmartspaceTarget.FeatureType.FEATURE_WEATHER
+        target == null ||
+            (target.featureType == SmartspaceTarget.FeatureType.FEATURE_WEATHER && target.headerAction?.title.isNullOrEmpty())
 
     private fun card(
         context: Context,
@@ -705,6 +840,7 @@ object GlanceRenderer {
     private fun withAlpha(color: Int, alpha: Int) = (color and 0x00FFFFFF) or (alpha shl 24)
 
     private val BUTTONS = intArrayOf(R.id.button_1, R.id.button_2)
+    private val TILES = intArrayOf(R.id.tile_0, R.id.tile_1, R.id.tile_2, R.id.tile_3)
     private val SLOTS = intArrayOf(
         R.id.page_0, R.id.page_1, R.id.page_2, R.id.page_3, R.id.page_4, R.id.page_5, R.id.page_6, R.id.page_7,
     )

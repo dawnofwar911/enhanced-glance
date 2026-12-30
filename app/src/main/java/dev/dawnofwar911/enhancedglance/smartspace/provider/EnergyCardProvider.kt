@@ -17,6 +17,8 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWidePanels
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.content.Context
 import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import android.content.Intent
@@ -169,7 +171,8 @@ class EnergyCardProvider(context: Context) :
                 }
                 if (forecast != null && forecast.slots.isNotEmpty()) {
                     if (online) store.edit { putString(KEY_LAST_CARBON_URL, url) }
-                    targets += carbonTargets(forecast, prefs[GlancePrefs.energyWindowHours], now, startOfTomorrow)
+                    val carbon = carbonPanel(forecast, prefs[GlancePrefs.energyWindowHours], now, startOfTomorrow)
+                    targets += carbonTargets(forecast, prefs[GlancePrefs.energyWindowHours], now, startOfTomorrow).map { it.copy(wide = carbon) }
                 }
                 carbonFetchAt = maxOf((GlanceNet.fetchedAt(context, url) ?: 0L) + GridCarbon.REFRESH_MS, carbonRetryAt)
             }
@@ -209,8 +212,97 @@ class EnergyCardProvider(context: Context) :
                 EnergyRates.peak(rates, prefs[GlancePrefs.octopusPeakPence], now)?.let { out += peakTarget(supplier, it, now) }
             }
         }
+        // Enhanced Glance: the wide card's panel: the prices from now on (a chart) with now and the
+        // cheapest window for the half-hourly cards; today and tomorrow for a daily price.
+        val panel = when (data.tariff?.content) {
+            TariffKind.Content.HALF_HOURLY, TariffKind.Content.THRESHOLDS, null -> pricePanel(rates, prefs, now, startOfTomorrow)
+            TariffKind.Content.DAILY -> EnergyRates.daily(rates, now)?.let { dailyPanel(it) }
+            else -> null
+        }
         if (prefs[GlancePrefs.energyUsage]) usageTarget(supplier, data)?.let { out += it }
-        return out
+        return if (panel == null) out else out.map { if (it.id == "energy-usage") it else it.copy(wide = panel) }
+    }
+
+    /** The half-hourly prices from now on as a chart (green when cheap, red at the peak), with now and the cheapest window. */
+    private fun pricePanel(rates: List<EnergyRates.Rate>, prefs: Preferences, now: Long, startOfTomorrow: Long): GlanceWide.Detail? {
+        val points = GlanceWidePanels.upcoming(
+            rates.map { GlanceWidePanels.Point(it.from, it.to ?: (it.from + 30 * MINUTE), it.pence.toFloat()) },
+            now,
+            CHART_POINTS,
+        )
+        if (points.size < 2) return null
+        val span = cheapestWindow(rates, prefs[GlancePrefs.energyWindowHours], now, startOfTomorrow)
+        val current = EnergyRates.currentRate(rates, now)
+        return GlanceWide.Detail.Chart(
+            chart = GlanceWide.ChartData(
+                kind = GlanceWide.ChartKind.LEVEL_BARS,
+                values = points.map { it.value },
+                labels = GlanceWidePanels.labels(points, CHART_LABEL_EVERY) { time(it) },
+                highlight = span?.let { GlanceWidePanels.rangeOf(points, it.from, it.to) },
+                marker = 0,
+                low = prefs[GlancePrefs.octopusCheapPence],
+                high = prefs[GlancePrefs.octopusPeakPence],
+                min = minOf(0f, points.minOf { it.value }),
+            ),
+            caption = context.getString(R.string.wide_pence_kwh),
+            stats = listOfNotNull(
+                current?.let { GlanceWide.Stat(value = context.getString(R.string.glance_bold_pence_kwh, pence.format(it.pence)), label = context.getString(R.string.wide_now)) },
+                span?.let {
+                    GlanceWide.Stat(
+                        value = "${time(it.from)}–${time(it.to)}",
+                        label = context.getString(R.string.wide_cheapest),
+                        sub = context.getString(R.string.energy_bold_avg, pence.format(it.pence)),
+                        accent = true,
+                    )
+                },
+            ),
+        )
+    }
+
+    /** A daily price (Tracker): today's and tomorrow's, and how they differ. */
+    private fun dailyPanel(daily: EnergyRates.Daily): GlanceWide.Detail = GlanceWide.Detail.Stats(
+        listOfNotNull(
+            GlanceWide.Stat(value = context.getString(R.string.glance_bold_pence_kwh, pence.format(daily.today)), label = context.getString(R.string.energy_today)),
+            daily.tomorrow?.let { t ->
+                GlanceWide.Stat(
+                    value = context.getString(R.string.glance_bold_pence_kwh, pence.format(t)),
+                    label = context.getString(R.string.wide_tomorrow),
+                    sub = GlanceWidePanels.signed(t - daily.today, 1) + "p",
+                    accent = t < daily.today,
+                )
+            },
+        ),
+    )
+
+    /** The grid's carbon intensity from now on as a chart, with now and the greenest window. */
+    private fun carbonPanel(forecast: GridCarbon.Forecast, hours: Float, now: Long, startOfTomorrow: Long): GlanceWide.Detail? {
+        val points = GlanceWidePanels.upcoming(forecast.slots.map { GlanceWidePanels.Point(it.from, it.to, it.gramsPerKwh.toFloat()) }, now, CHART_POINTS)
+        if (points.size < 2) return null
+        val current = GridCarbon.current(forecast.slots, now)
+        val w = GridCarbon.greenest(forecast.slots, hours, now, GridCarbon.horizon(now, startOfTomorrow))
+        return GlanceWide.Detail.Chart(
+            chart = GlanceWide.ChartData(
+                kind = GlanceWide.ChartKind.LEVEL_BARS,
+                values = points.map { it.value },
+                labels = GlanceWidePanels.labels(points, CHART_LABEL_EVERY) { time(it) },
+                highlight = w?.let { GlanceWidePanels.rangeOf(points, it.from, it.to) },
+                marker = 0,
+                low = CARBON_LOW,
+                high = CARBON_HIGH,
+            ),
+            caption = forecast.region?.let { "${context.getString(R.string.wide_grams_kwh)} · $it" } ?: context.getString(R.string.wide_grams_kwh),
+            stats = listOfNotNull(
+                current?.let { GlanceWide.Stat(value = context.getString(R.string.energy_grams, it.gramsPerKwh), label = context.getString(R.string.wide_now)) },
+                w?.let {
+                    GlanceWide.Stat(
+                        value = "${time(it.from)}–${time(it.to)}",
+                        label = context.getString(R.string.wide_greenest),
+                        sub = context.getString(R.string.energy_grams, it.averageGrams),
+                        accent = true,
+                    )
+                },
+            ),
+        )
     }
 
     /** Today's cheapest run of the window length; after 18:00 the published prices up to tomorrow evening count too. */
@@ -535,6 +627,12 @@ class EnergyCardProvider(context: Context) :
         private const val STORE = "glance_energy"
         private const val KEY_GEOCODED_AT = "geocoded"
         private const val KEY_LAST_CARBON_URL = "last_carbon_url"
+        /** The wide panel's chart: up to 24 h of half hours, a time under every 4 h. */
+        private const val CHART_POINTS = 48
+        private const val CHART_LABEL_EVERY = 8
+        /** Grid carbon colours (g/kWh): green to here, red from [CARBON_HIGH] (the API's low / high bands). */
+        private const val CARBON_LOW = 120f
+        private const val CARBON_HIGH = 200f
         private const val MINUTE = 60_000L
         private const val HOUR = 60 * MINUTE
         private const val REFRESH_MS = 30 * MINUTE

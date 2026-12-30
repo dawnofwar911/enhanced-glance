@@ -209,6 +209,17 @@ class GlancePrefs private constructor(context: Context) {
         // or "stack" (a StackView, one card per vertical swipe). For every Enhanced Glance widget.
         val widgetPaging = Pref(stringPreferencesKey("glance_widget_paging"), "taps")
 
+        // Enhanced Glance only: the wide layouts (widget/wide/GlanceWide), used from 600 dp wide (an
+        // unfolded Fold's inner screen): "card" (A, one card full width), "tiles" (B, the card and
+        // three tiles, the default) or "dashboard" (C, the card over four tiles, from 3 rows tall).
+        // The tiles show the "next" cards (default) or the "pinned" sources first (by source class
+        // name, date & weather by default); "wide_plate" gives the tiles a soft plate while the
+        // plate setting is off.
+        val wideLayout = Pref(stringPreferencesKey("glance_wide_layout"), "tiles")
+        val wideTiles = Pref(stringPreferencesKey("glance_wide_tiles"), "next")
+        val widePinned = Pref(stringSetPreferencesKey("glance_wide_pinned"), setOf("WeatherProvider"))
+        val widePlate = Pref(booleanPreferencesKey("glance_wide_plate"), true)
+
         // Enhanced Glance only: "auto" (from the wallpaper), "light" or "dark" text
         val textColor = Pref(stringPreferencesKey("glance_text_color"), "auto")
 
@@ -324,6 +335,10 @@ class GlancePrefs private constructor(context: Context) {
                 autoRotate,
                 rotateSeconds,
                 widgetPaging,
+                wideLayout,
+                wideTiles,
+                widePinned,
+                widePlate,
                 textColor,
                 colourSource,
                 lastLocation,

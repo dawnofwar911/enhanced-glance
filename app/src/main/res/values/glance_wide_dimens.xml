@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: the wide layouts (GlanceWide): the detail panel and the tiles. -->
+<resources>
+    <dimen name="glance_wide_gap">8dp</dimen>
+    <dimen name="glance_wide_tile_corner">20dp</dimen>
+    <dimen name="glance_wide_tile_padding">14dp</dimen>
+    <dimen name="glance_wide_tile_icon">24dp</dimen>
+    <dimen name="glance_wide_tile_title">17sp</dimen>
+    <dimen name="glance_wide_tile_sub">14sp</dimen>
+    <dimen name="glance_wide_row_title">16sp</dimen>
+    <dimen name="glance_wide_row_sub">13sp</dimen>
+    <dimen name="glance_wide_stat_value">24sp</dimen>
+    <dimen name="glance_wide_stat_label">13sp</dimen>
+    <dimen name="glance_wide_panel_padding_end">20dp</dimen>
+</resources>

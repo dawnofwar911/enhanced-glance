@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: the plate behind a tile of the wide layouts (recoloured and faded at runtime). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFFFFFFF" />
+    <corners android:radius="@dimen/glance_wide_tile_corner" />
+</shape>

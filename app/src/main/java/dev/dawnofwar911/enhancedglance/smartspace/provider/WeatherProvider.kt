@@ -31,6 +31,7 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWeather
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceScores
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -65,10 +66,10 @@ class WeatherProvider(context: Context) :
         }
         val fetchedAt = GlanceNet.fetchedAt(context, url) ?: 0L
         val shown = current?.takeIf { env.now - fetchedAt < GlanceWeather.STALE_MS }
-        return Snapshot(listOf(dateTarget(shown)))
+        return Snapshot(listOf(dateTarget(shown, env.now)))
     }
 
-    private fun dateTarget(current: GlanceWeather.Current?): SmartspaceTarget = SmartspaceTarget(
+    private fun dateTarget(current: GlanceWeather.Current?, now: Long = System.currentTimeMillis()): SmartspaceTarget = SmartspaceTarget(
         id = "smartspaceWidgetWeather",
         headerAction = SmartspaceAction(
             id = "smartspaceWidgetWeatherAction",
@@ -80,10 +81,47 @@ class WeatherProvider(context: Context) :
         ),
         score = SmartspaceScores.SCORE_WEATHER,
         featureType = SmartspaceTarget.FeatureType.FEATURE_WEATHER,
+        wide = current?.let { hourly(it, now) },
     )
 
+    /** The wide date card's panel: now, then the next hours (icon, temperature, chance of rain). */
+    private fun hourly(current: GlanceWeather.Current, now: Long): GlanceWide.Detail? {
+        val next = GlanceWeather.nextHours(current.hours, now, HOURS)
+        if (next.isEmpty()) return null
+        val format = GlanceUnits.timeFormat(context)
+        val nowRain = current.hours.lastOrNull { it.time <= now }?.rainChance
+        val hours = listOf(
+            GlanceWide.Hour(
+                label = context.getString(R.string.wide_now),
+                icon = iconFor(current),
+                temp = degrees(current.temperature),
+                extra = GlanceWeather.rainText(nowRain),
+                now = true,
+            ),
+        ) + next.map { h ->
+            GlanceWide.Hour(
+                label = format.format(java.util.Date(h.time)),
+                icon = iconFor(GlanceWeather.Current(h.temperature, h.code, h.isDay, current.fahrenheit)),
+                temp = degrees(h.temperature),
+                extra = GlanceWeather.rainText(h.rainChance),
+            )
+        }
+        return GlanceWide.Detail.Hourly(hours)
+    }
+
+    private fun degrees(value: Double) = "${Math.round(value)}°"
+
     override fun sample(now: Long): List<SmartspaceTarget> =
-        listOf(dateTarget(GlanceWeather.Current(9.0, 2, isDay = true, fahrenheit = false)))
+        listOf(dateTarget(sampleWeather(now), now))
+
+    private fun sampleWeather(now: Long): GlanceWeather.Current {
+        val hour = now - now % 3_600_000L
+        val codes = listOf(3, 3, 61, 61, 2, 1, 1)
+        val temps = listOf(9.0, 9.0, 10.0, 10.0, 10.0, 9.0, 8.0)
+        val rain = listOf(10, 10, 60, 40, 10, 0, 0)
+        val hours = codes.indices.map { i -> GlanceWeather.Hour(hour + (i + 1) * 3_600_000L, temps[i], codes[i], true, rain[i]) }
+        return GlanceWeather.Current(9.0, 2, isDay = true, fahrenheit = false, hours = hours, high = 10.0, low = 3.0)
+    }
 
     private fun iconFor(current: GlanceWeather.Current): Int = when (current.kind) {
         GlanceWeather.Kind.CLEAR -> if (current.isDay) R.drawable.ic_weather_clear else R.drawable.ic_weather_clear_night
@@ -118,6 +156,8 @@ class WeatherProvider(context: Context) :
 
     private companion object {
         const val TAG = "WeatherProvider"
+        /** Hours after "Now" on the wide panel (the compact one shows fewer). */
+        const val HOURS = 6
         const val WEATHER_SEARCH = "https://www.google.com/search?q=weather"
         val WEATHER_COMPONENT = ComponentName(
             "com.google.android.googlequicksearchbox",

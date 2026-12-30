@@ -16,6 +16,7 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.Manifest
 import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import android.content.Context
@@ -153,8 +154,26 @@ class UvIndexProvider(context: Context) : AirSkySource(context, R.string.smartsp
                 support = if (during) context.getString(R.string.glance_bold_until, time(uv.until)) else context.getString(R.string.uv_peaks, time(uv.peakAt)),
                 numeric = true,
             ),
-        )
+        ).copy(wide = uvPanel(uv, band))
     }
+
+    /** Enhanced Glance: the wide card's panel: where today's peak sits on the UV scale, the peak and the sun-cream hours. */
+    private fun uvPanel(uv: GlanceAirSky.Uv, band: String): GlanceWide.Detail = GlanceWide.Detail.Chart(
+        chart = GlanceWide.ChartData(
+            kind = GlanceWide.ChartKind.SCALE,
+            values = listOf(uv.max.toFloat()),
+            labels = mapOf(0 to "0", 3 to "3", 6 to "6", 8 to "8", 11 to "11+"),
+            low = 3f,
+            high = 8f,
+            min = 0f,
+            max = 11f,
+        ),
+        caption = context.getString(R.string.uv_peaks, time(uv.peakAt)),
+        stats = listOf(
+            GlanceWide.Stat(value = "${uv.max.roundToInt()} · $band", label = context.getString(R.string.wide_peak), sub = time(uv.peakAt)),
+            GlanceWide.Stat(value = "${time(uv.from)}–${time(uv.until)}", label = context.getString(R.string.wide_protect), accent = true),
+        ),
+    )
 
     override fun sample(now: Long): List<SmartspaceTarget> =
         listOf(toTarget(GlanceAirSky.Uv(7.0, now + 2 * HOUR, now + HOUR, now + 4 * HOUR), now))
@@ -215,6 +234,18 @@ class PollenProvider(context: Context) : AirSkySource(context, R.string.smartspa
                 eyebrow = context.getString(R.string.pollen_eyebrow),
                 headline = context.getString(R.string.pollen_headline, name, level),
                 support = more.ifEmpty { context.getString(R.string.pollen_support_today) },
+            ),
+        ).copy(
+            // Enhanced Glance: the wide card's panel: each pollen over the level with its level as a bar
+            wide = GlanceWide.Detail.Rows(
+                (listOf(worst) + others).map { d ->
+                    GlanceWide.Row(
+                        title = pollenName(d.pollen),
+                        trailing = levelName(d.level),
+                        fraction = (d.level.ordinal + 1) / GlanceAirSky.Level.values().size.toFloat(),
+                        trailingAccent = d.level >= GlanceAirSky.Level.HIGH,
+                    )
+                },
             ),
         )
     }
@@ -280,6 +311,29 @@ class GoldenHourProvider(context: Context) : AirSkySource(context, R.string.smar
                 progress = if (during) ((now - starts).toFloat() / GlanceAirSky.GOLDEN_MS).coerceIn(0f, 1f) else null,
             ),
             SmartspaceTarget.FeatureType.FEATURE_WEATHER,
+        ).copy(wide = goldenPanel(sun, starts, now))
+    }
+
+    /**
+     * Enhanced Glance: the wide card's panel: the sun's arc from sunrise to sunset with golden hour
+     * marked and where the sun is now, golden hour's times and sunrise / sunset.
+     */
+    private fun goldenPanel(sun: GlanceAirSky.Sun, starts: Long, now: Long): GlanceWide.Detail {
+        val day = (sun.sunset - sun.sunrise).coerceAtLeast(1L).toFloat()
+        return GlanceWide.Detail.Chart(
+            chart = GlanceWide.ChartData(
+                kind = GlanceWide.ChartKind.ARC,
+                // Fractions of the day: golden hour's start, and now (the sun).
+                values = listOf(((starts - sun.sunrise) / day).coerceIn(0f, 1f), ((now - sun.sunrise) / day).coerceIn(0f, 1f)),
+                labels = mapOf(0 to time(sun.sunrise), 1 to time(sun.sunset)),
+                min = 0f,
+                max = 1f,
+            ),
+            caption = "${time(starts)}–${time(sun.sunset)}",
+            stats = listOf(
+                GlanceWide.Stat(value = "${time(starts)}–${time(sun.sunset)}", label = context.getString(R.string.golden_hour), accent = true),
+                GlanceWide.Stat(value = time(sun.sunrise), label = context.getString(R.string.wide_sunrise)),
+            ),
         )
     }
 
