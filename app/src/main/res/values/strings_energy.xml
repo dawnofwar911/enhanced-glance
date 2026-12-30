@@ -4,17 +4,17 @@
     <!-- Suppliers -->
     <string name="energy_supplier_none">None / other supplier</string>
     <string name="energy_supplier_none_summary">Grid carbon only</string>
-    <string name="energy_supplier_octopus">Octopus Energy</string>
+    <string name="energy_supplier_octopus" translatable="false">Octopus Energy</string>
     <string name="energy_octopus_account_help">octopus.energy → Personal details → API access</string>
 
     <!-- Tariff kinds -->
     <string name="energy_tariff_auto">Detect from my account</string>
-    <string name="energy_tariff_agile">Agile</string>
-    <string name="energy_tariff_tracker">Tracker</string>
-    <string name="energy_tariff_go">Go</string>
-    <string name="energy_tariff_intelligent_go">Intelligent Go</string>
-    <string name="energy_tariff_cosy">Cosy</string>
-    <string name="energy_tariff_flexible">Flexible</string>
+    <string name="energy_tariff_agile" translatable="false">Agile</string>
+    <string name="energy_tariff_tracker" translatable="false">Tracker</string>
+    <string name="energy_tariff_go" translatable="false">Go</string>
+    <string name="energy_tariff_intelligent_go" translatable="false">Intelligent Go</string>
+    <string name="energy_tariff_cosy" translatable="false">Cosy</string>
+    <string name="energy_tariff_flexible" translatable="false">Flexible</string>
     <string name="energy_tariff_other">Other</string>
 
     <!-- Cards. "Cheapest 02:00–04:00 · 8.1p avg" -->

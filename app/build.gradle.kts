@@ -70,6 +70,9 @@ android {
         checkReleaseBuilds = false
         // CI runs lintDebug and publishes the report; existing findings don't fail the build.
         abortOnError = false
+        // Translations are machine-made and may lag behind English; an untranslated string falls
+        // back to English, so it is a warning, not an error.
+        warning += "MissingTranslation"
     }
 
     testOptions {
