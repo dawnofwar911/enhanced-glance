@@ -246,7 +246,7 @@ internal fun F1DeveloperRows() {
 
 /** Drivers and teams to follow, picked from this season's standings. */
 @Composable
-private fun F1FollowGroup(prefs: Preferences) {
+internal fun F1FollowGroup(prefs: Preferences) {
     val context = LocalContext.current
     var drivers by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     var teams by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
