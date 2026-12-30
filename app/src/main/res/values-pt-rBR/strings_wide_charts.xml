@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: what a screen reader says for the wide card's chart panels (GlanceWideCharts). -->
+<resources>
+    <string name="wide_chart_bars_desc">Gráfico, mínimo %1$s, máximo %2$s</string>
+    <string name="wide_chart_scale_desc">%1$s numa escala de %2$s a %3$s</string>
+    <string name="wide_chart_timeline_desc">O dia das %1$s às %2$s, a hora dourada no fim</string>
+    <string name="wide_chart_ring_desc">Bateria %s</string>
+</resources>

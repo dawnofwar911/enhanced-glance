@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: one bar of a chart: a dot over it for now, the bar (a vertical ProgressBar), a mark under it in the highlighted window. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:orientation="vertical"
+    android:paddingHorizontal="1dp">
+
+    <ImageView
+        android:id="@+id/bar_dot"
+        android:layout_width="5dp"
+        android:layout_height="5dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="2dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/glance_wide_dot"
+        android:visibility="invisible" />
+
+    <ProgressBar
+        android:id="@+id/bar"
+        style="@android:style/Widget.Material.ProgressBar.Horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:indeterminate="false"
+        android:max="1000"
+        android:maxHeight="1000dp"
+        android:minHeight="0dp"
+        android:progressDrawable="@drawable/glance_wide_vbar" />
+
+    <ImageView
+        android:id="@+id/bar_mark"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_marginTop="3dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/glance_wide_seg"
+        android:visibility="invisible" />
+</LinearLayout>

@@ -34,7 +34,6 @@
     <string name="wide_greenest">Greenest</string>
     <string name="wide_pence_kwh">p/kWh</string>
     <string name="wide_grams_kwh">gCO₂/kWh</string>
-    <string name="wide_battery_level">Level</string>
     <string name="wide_battery_full_at">Full at</string>
     <string name="wide_battery_charger">Charging from</string>
     <string name="wide_battery_temperature">Temperature</string>

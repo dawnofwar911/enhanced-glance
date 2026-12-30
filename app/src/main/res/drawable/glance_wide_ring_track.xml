@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: the track of a ring panel (the battery), tinted at runtime; its thickness matches the fill GlanceWideCharts draws (a ninth of the ring's width). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:innerRadiusRatio="2.571"
+    android:shape="ring"
+    android:thicknessRatio="9"
+    android:useLevel="false">
+    <solid android:color="#FFFFFFFF" />
+</shape>

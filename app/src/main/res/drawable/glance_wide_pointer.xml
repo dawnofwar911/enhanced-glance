@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: the pointer over today's UV on the scale, tinted at runtime. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="14dp"
+    android:height="9dp"
+    android:viewportWidth="14"
+    android:viewportHeight="9">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M1,0 L13,0 Q14,0 13.3,0.8 L7.7,8.2 Q7,9 6.3,8.2 L0.7,0.8 Q0,0 1,0 Z" />
+</vector>

@@ -90,9 +90,10 @@ class BatteryStatusProvider(context: Context) :
             else -> null
         }
         val tenths = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
-        return GlanceWide.Detail.Stats(
-            listOfNotNull(
-                GlanceWide.Stat(value = context.getString(R.string.n_percent, level), label = context.getString(R.string.wide_battery_level), accent = level <= 15),
+        // Enhanced Glance: the level as a ring (GlanceWideCharts), the other figures beside it.
+        return GlanceWide.Detail.Chart(
+            chart = GlanceWide.ChartData(kind = GlanceWide.ChartKind.RING, values = listOf(level.toFloat()), low = LOW_LEVEL.toFloat(), min = 0f, max = 100f),
+            stats = listOfNotNull(
                 if (remaining > 0) {
                     GlanceWide.Stat(
                         value = GlanceUnits.timeFormat(context).format(java.util.Date(System.currentTimeMillis() + remaining)),
@@ -182,6 +183,9 @@ class BatteryStatusProvider(context: Context) :
     private companion object {
         const val CHARGING_REDRAW_MS = 5 * 60_000L
         const val LOW_REDRAW_MS = 15 * 60_000L
+
+        /** Enhanced Glance: at or under this level (percent) the wide panel's ring turns red, as the card says the battery is low. */
+        const val LOW_LEVEL = 15
     }
 
     object ChargingPower {
