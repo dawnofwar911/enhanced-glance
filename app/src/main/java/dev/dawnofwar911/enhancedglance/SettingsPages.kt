@@ -69,6 +69,7 @@ import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NoAccounts
 import androidx.compose.material.icons.rounded.Opacity
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Speaker
@@ -425,6 +426,7 @@ internal fun AppearancePage() {
     val prefs = prefsState() ?: return
     val tick = LocalResumeTick.current
     SettingsPage(label = stringResource(R.string.settings_appearance)) {
+        ColoursGroup(prefs[GlancePrefs.colourSource])
         PreferenceGroup(heading = stringResource(R.string.settings_group_widget)) {
             val heights = remember(tick) { widgetHeights(context) }
             val height = SettingsStatus.height(heights, GlanceRenderer.BOLD_MIN_HEIGHT_DP)
@@ -502,6 +504,34 @@ internal fun AppearancePage() {
         }
 
         DateAndTimeGroup(prefs)
+    }
+}
+
+/**
+ * Colours of these settings: System (the default) or the launcher's. Shown only while Origami is the
+ * default home app (re-checked on every resume); otherwise hidden and System is used, with the stored
+ * choice kept so it comes back with Origami. The widget itself always follows the system colours.
+ */
+@Composable
+private fun ColoursGroup(pref: String) {
+    val context = LocalContext.current
+    val state = rememberColourState(pref)
+    if (state.choice == ColourChoice.SYSTEM_HIDDEN) return
+    PreferenceGroup(heading = stringResource(R.string.settings_group_colours)) {
+        ListPreference(
+            label = stringResource(R.string.settings_colours),
+            options = listOf(
+                ColourSource.SYSTEM to stringResource(R.string.settings_colours_system),
+                ColourSource.LAUNCHER to stringResource(R.string.settings_colours_launcher),
+            ),
+            selected = if (pref == ColourSource.LAUNCHER) ColourSource.LAUNCHER else ColourSource.SYSTEM,
+            icon = Icons.Rounded.Palette,
+            description = when (state.choice) {
+                ColourChoice.LAUNCHER -> stringResource(R.string.settings_colours_launcher_on)
+                ColourChoice.LAUNCHER_UNAVAILABLE -> stringResource(R.string.settings_colours_launcher_unavailable)
+                else -> stringResource(R.string.settings_colours_system_on)
+            },
+        ) { setPref(context, GlancePrefs.colourSource, it) }
     }
 }
 
