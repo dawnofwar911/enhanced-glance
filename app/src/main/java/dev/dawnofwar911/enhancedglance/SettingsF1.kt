@@ -23,6 +23,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AlarmOn
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Flag
@@ -313,25 +314,34 @@ internal fun F1DeveloperRows() {
     }
 }
 
-/** Drivers and teams to follow, picked from this season's standings. */
+/**
+ * Drivers and teams to follow, picked from this season's standings. The standings are fetched
+ * only while Formula 1 is on, or when the user taps Load the grid (1.0.1: the page used to fetch
+ * them while F1 was off); otherwise whatever is cached is shown.
+ */
 @Composable
 internal fun F1FollowGroup(prefs: Preferences) {
     val context = LocalContext.current
+    val f1On = prefs[GlancePrefs.f1]
+    var loadAsked by remember { mutableStateOf(false) }
     var drivers by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     var teams by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        val standings = F1Repository.driverStandings(context, network = true)
+    val network = F1Settings.followNetwork(f1On, loadAsked)
+    LaunchedEffect(network) {
+        val standings = F1Repository.driverStandings(context, network = network)
         drivers = standings.map { it.code to "${it.givenName} ${it.familyName} (${it.code})" }
-        teams = F1Repository.teamStandings(context, network = true).map { it.name to it.name }
+        teams = F1Repository.teamStandings(context, network = network).map { it.name to it.name }
             .ifEmpty { standings.mapNotNull { it.team }.distinct().map { it to it } }
-        failed = standings.isEmpty()
+        failed = network && standings.isEmpty()
     }
     val followedDrivers = prefs[GlancePrefs.f1FollowDrivers]
     val followedTeams = prefs[GlancePrefs.f1FollowTeams]
     val none = stringResource(R.string.f1_follow_none)
+    val offline = !network && drivers.isNullOrEmpty()
     val status = when {
         failed -> stringResource(R.string.f1_follow_unavailable)
+        offline && drivers != null -> stringResource(R.string.f1_follow_off)
         drivers == null -> stringResource(R.string.f1_follow_loading)
         else -> null
     }
@@ -339,6 +349,13 @@ internal fun F1FollowGroup(prefs: Preferences) {
     val driverOptions = drivers.orEmpty() + followedDrivers.filter { code -> drivers.orEmpty().none { it.first == code } }.map { it to it }
     val teamOptions = teams.orEmpty() + followedTeams.filter { name -> teams.orEmpty().none { F1Follow.teamKey(it.first) == F1Follow.teamKey(name) } }.map { it to it }
     PreferenceGroup(heading = stringResource(R.string.f1_follow_heading)) {
+        if (offline && drivers != null) {
+            ClickablePreference(
+                label = stringResource(R.string.f1_follow_load),
+                icon = Icons.Rounded.Download,
+                subtitle = stringResource(R.string.f1_follow_load_description),
+            ) { loadAsked = true }
+        }
         MultiChoicePreference(
             label = stringResource(R.string.f1_follow_drivers),
             options = driverOptions,

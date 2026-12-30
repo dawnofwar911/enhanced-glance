@@ -194,7 +194,7 @@ two-row"). Re-read on resume and every 5 s.
 | Notifications not allowed | F1 alerts are on | Allow |
 | Exact alarms not allowed (Android 12) | Football, or F1 live card / alerts, is on | Allow |
 | Battery restricted (`isBackgroundRestricted`) | always | Fix (app info) |
-| Football with no team picked | Football on, no stored team list or team | Open Cards › Sport › Football |
+| Football with no team picked | Football on, no stored team list or team | Open Cards › Sport › Football (the widget also shows a **Pick a team** card that opens Add a team) |
 | Google Home timers while signed out | timers on | Open Connections › Google Home |
 | Octopus Energy without an API key | Octopus on | Open Connections › Octopus Energy |
 | No widget | none placed and the home app doesn't show the cards through the launcher API | Add (pin) |
@@ -265,7 +265,8 @@ Enhanced Glance (home)                 [search]
                          (Android 17)
         Next alarm       main switch; Alarm app (radio group)
       Sport              Formula 1 ▸, Football ▸
-        Formula 1        main switch; Preview a race; Follow: Drivers, Teams; On the widget:
+        Formula 1        main switch; Preview a race; Follow: (Load the grid, while F1 is off and
+                         nothing is cached) Drivers, Teams; On the widget:
                          Sessions ▸, Countdown, Live card ▸ (two targets), Results card, Tap opens;
                          Notifications: Alerts ▸
           Sessions       the five session switches
@@ -301,7 +302,7 @@ Enhanced Glance (home)                 [search]
     Trusted apps         list (Revoke), Add
   Launcher mode          Smartspacer steps; native API note
   About & troubleshooting  Enhanced Glance: Version, Source code, Latest build; Updates ▸;
-                         Help: Run setup again; Troubleshooting: Share debug logs, Developer options ▸
+                         Help: Run setup again; Troubleshooting: Share debug log, Developer options ▸
     Updates              Update channel (Stable / Nightly), Check for updates (Download and
                          install with progress), What's new in this build, Check for updates daily
     Developer options    Motion log; F1 live status, F1 replay speeds (Stop while running)
