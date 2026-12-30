@@ -108,6 +108,7 @@ internal fun routeTitleRes(route: String): Int? = when (route) {
     SettingsRoutes.LEAVE_BY -> R.string.settings_leave_by
     SettingsRoutes.COMMUTE -> R.string.smartspace_commute
     SettingsRoutes.COUNTDOWNS -> R.string.smartspace_countdowns
+    SettingsRoutes.TRAVEL -> R.string.smartspace_travel
     SettingsRoutes.WEATHER -> R.string.settings_group_weather
     SettingsRoutes.WARNINGS -> R.string.smartspace_weather_warnings
     SettingsRoutes.UV -> R.string.smartspace_uv
@@ -154,6 +155,13 @@ internal fun searchTitleRes(id: String): Int? = when (id) {
     "calendar_events" -> R.string.smartspace_calendar_events
     "birthdays" -> R.string.smartspace_birthdays
     "countdowns" -> R.string.smartspace_countdowns
+    "travel" -> R.string.smartspace_travel
+    "travel_home_country" -> R.string.travel_home_country
+    "travel_home_zone" -> R.string.travel_home_zone
+    "travel_detect" -> R.string.travel_detect
+    "travel_show_time" -> R.string.travel_show_time
+    "travel_show_rate" -> R.string.travel_show_rate
+    "travel_show_weather" -> R.string.travel_show_weather
     "countdown_list" -> R.string.countdown_list_heading
     "countdown_add" -> R.string.countdown_add
     "countdown_lead" -> R.string.countdown_lead

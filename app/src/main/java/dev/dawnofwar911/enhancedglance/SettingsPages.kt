@@ -65,6 +65,7 @@ import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LocalFlorist
 import androidx.compose.material.icons.rounded.LocalShipping
+import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NoAccounts
@@ -205,6 +206,7 @@ private val CALENDAR_CARDS = listOf(
     CardRef(GlancePrefs.flights, R.string.smartspace_flights),
     CardRef(GlancePrefs.walletPasses, R.string.smartspace_wallet_passes),
     CardRef(GlancePrefs.parcels, R.string.smartspace_parcels),
+    CardRef(GlancePrefs.travel, R.string.smartspace_travel),
 )
 private val WEATHER_CARDS = listOf(
     CardRef(GlancePrefs.weather, R.string.smartspace_weather),
@@ -359,6 +361,14 @@ internal fun CalendarPage(onOpen: (String) -> Unit) {
             PrefSwitch(GlancePrefs.flights, prefs, stringResource(R.string.smartspace_flights), Icons.Rounded.Flight)
             PrefSwitch(GlancePrefs.walletPasses, prefs, stringResource(R.string.smartspace_wallet_passes), Icons.Rounded.AccountBalanceWallet)
             PrefSwitch(GlancePrefs.parcels, prefs, stringResource(R.string.smartspace_parcels), Icons.Rounded.LocalShipping)
+            PrefSwitch(
+                GlancePrefs.travel,
+                prefs,
+                stringResource(R.string.smartspace_travel),
+                Icons.Rounded.Luggage,
+                description = travelSummary(prefs),
+                onClick = { onOpen(SettingsRoutes.TRAVEL) },
+            )
         }
     }
 }
