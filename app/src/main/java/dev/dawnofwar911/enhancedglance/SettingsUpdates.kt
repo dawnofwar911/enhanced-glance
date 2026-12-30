@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,9 +55,9 @@ internal fun updatesSummary(): String {
     val updater = remember { AppUpdater.get(context) }
     val state by updater.state.collectAsState()
     val now = when (val s = state) {
-        is UpdateState.Available -> stringResource(R.string.update_available, s.latest.build)
-        is UpdateState.Downloading -> stringResource(R.string.update_available, s.latest.build)
-        is UpdateState.ReadyToInstall -> stringResource(R.string.update_available, s.latest.build)
+        is UpdateState.Available -> availableText(s.latest)
+        is UpdateState.Downloading -> availableText(s.latest)
+        is UpdateState.ReadyToInstall -> availableText(s.latest)
         else -> stringResource(R.string.update_installed, updater.installed.label)
     }
     val tick = LocalResumeTick.current
@@ -77,11 +78,27 @@ internal fun UpdatesGroup() {
     val tick = LocalResumeTick.current
     LaunchedEffect(tick) { updater.onResumed() }
     var auto by remember { mutableStateOf(UpdatePrefs.autoCheck(context)) }
+    var channel by remember { mutableStateOf(UpdatePrefs.channel(context)) }
     val installed = updater.installed
 
     PreferenceGroup(
         description = stringResource(R.string.update_unknown_apps_note, stringResource(R.string.app_name)),
     ) {
+        // Stable (v* releases) or Nightly (the rolling glance-nightly); switching checks again.
+        ListPreference(
+            label = stringResource(R.string.update_source),
+            options = listOf(
+                UpdateVersion.Channel.STABLE.key to stringResource(R.string.update_source_stable),
+                UpdateVersion.Channel.NIGHTLY.key to stringResource(R.string.update_source_nightly),
+            ),
+            selected = channel.key,
+            icon = Icons.Rounded.Tune,
+            description = stringResource(R.string.update_source_description),
+        ) {
+            val picked = UpdateVersion.Channel.fromKey(it)
+            channel = picked
+            updater.setChannel(picked)
+        }
         ClickablePreference(
             label = stringResource(R.string.update_check),
             icon = Icons.Rounded.SystemUpdate,
@@ -89,9 +106,10 @@ internal fun UpdatesGroup() {
                 UpdateState.Idle -> stringResource(R.string.update_installed, installed.label)
                 UpdateState.Checking -> stringResource(R.string.update_checking)
                 is UpdateState.UpToDate -> stringResource(R.string.update_up_to_date, installed.label)
-                is UpdateState.Available -> stringResource(R.string.update_available, s.latest.build)
-                is UpdateState.Downloading -> stringResource(R.string.update_available, s.latest.build)
-                is UpdateState.ReadyToInstall -> stringResource(R.string.update_available, s.latest.build)
+                is UpdateState.AheadOfStable -> stringResource(R.string.update_ahead_of_stable, s.latest.label)
+                is UpdateState.Available -> availableText(s.latest)
+                is UpdateState.Downloading -> availableText(s.latest)
+                is UpdateState.ReadyToInstall -> availableText(s.latest)
                 is UpdateState.Failed -> stringResource(R.string.update_failed, s.reason)
             },
             enabled = state !is UpdateState.Checking && state !is UpdateState.Downloading,
@@ -114,7 +132,11 @@ internal fun UpdatesGroup() {
                 onClick = null,
             )
             is UpdateState.ReadyToInstall -> ClickablePreference(
-                label = stringResource(R.string.update_ready, s.latest.build),
+                label = if (s.latest.version.isNotEmpty()) {
+                    stringResource(R.string.update_ready_version, s.latest.version)
+                } else {
+                    stringResource(R.string.update_ready, s.latest.build)
+                },
                 icon = Icons.Rounded.InstallMobile,
                 subtitle = stringResource(R.string.update_ready_description),
             ) { updater.downloadAndInstall() }
@@ -140,3 +162,12 @@ internal fun UpdatesGroup() {
         )
     }
 }
+
+/** "Version 1.0.0 is available" for a stable release, "Build 146 is available" for a nightly. */
+@Composable
+private fun availableText(latest: UpdateVersion.BuildId): String =
+    if (latest.version.isNotEmpty()) {
+        stringResource(R.string.update_available_version, latest.version)
+    } else {
+        stringResource(R.string.update_available, latest.build)
+    }
