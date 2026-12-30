@@ -99,7 +99,7 @@
     <string name="smartspace_sample_event_room">Room 3</string>
     <string name="smartspace_sample_timer">Pasta</string>
     <string name="smartspace_sample_boarding_details">Gate B32 · Seat 23A</string>
-    <string name="smartspace_sample_buds">Pixel Buds Pro</string>
+    <string name="smartspace_sample_buds" translatable="false">Pixel Buds Pro</string>
     <string name="smartspace_sample_app_card">Bins out tonight</string>
     <string name="smartspace_sample_app_card_subtitle">From Home Assistant</string>
 </resources>

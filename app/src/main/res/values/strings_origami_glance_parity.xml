@@ -33,7 +33,7 @@
     <string name="glance_button_confirm_title">%1$s?</string>
     <string name="glance_ha_forget">Forget Home Assistant</string>
     <string name="glance_ha_forget_confirm">Remove the Home Assistant URL and token from this phone?</string>
-    <string name="glance_ha_heading">Home Assistant</string>
+    <string name="glance_ha_heading" translatable="false">Home Assistant</string>
     <string name="glance_ha_status">Connection</string>
     <string name="glance_ha_status_checking">Checking…</string>
     <string name="glance_ha_status_connected">Connected · %1$d media players</string>
@@ -51,9 +51,9 @@
     <string name="glance_house_permission_description">Android needs this permission to see Cast devices on your Wi-Fi</string>
     <string name="glance_house_source_cast">Google Cast devices (on Wi-Fi)</string>
     <string name="glance_house_source_cast_description">Nest speakers and displays, Chromecast and TVs with Chromecast built in. No setup needed</string>
-    <string name="glance_house_source_ha">Home Assistant</string>
+    <string name="glance_house_source_ha" translatable="false">Home Assistant</string>
     <string name="glance_house_source_ha_description">Media players from your Home Assistant (optional)</string>
-    <string name="glance_house_source_label_cast">Google Cast</string>
+    <string name="glance_house_source_label_cast" translatable="false">Google Cast</string>
     <string name="google_home_sign_in">Sign in to Google Home</string>
     <string name="google_home_sign_in_description">Show timers from your Google Home and Nest speakers. Works on home Wi-Fi only and uses an unofficial Google API.</string>
     <string name="google_home_sign_out">Sign out</string>
