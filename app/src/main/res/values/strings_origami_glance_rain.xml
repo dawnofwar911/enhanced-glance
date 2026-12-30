@@ -33,6 +33,12 @@
     <string name="smartspace_leave_now">Leave now for %1$s</string>
     <!-- "25 min drive to Oxford", the duration already formatted -->
     <string name="smartspace_leave_by_drive">%1$s drive to %2$s</string>
+    <!-- Only an area matched the event's location: "Funivity at 9:20am" · "Near Central Bedfordshire · tap for directions" -->
+    <!-- Only a small area matched (a village, town, suburb, postcode district): "Leave by ~8:38am for Funivity" · "~42 min drive to near Flitwick" -->
+    <string name="smartspace_leave_by_time_approx">Leave by ~%1$s for %2$s</string>
+    <string name="smartspace_leave_by_drive_approx">~%1$s drive to near %2$s</string>
+    <string name="smartspace_leave_by_vague_title">%1$s at %2$s</string>
+    <string name="smartspace_leave_by_vague_subtitle">Near %1$s · tap for directions</string>
     <string name="smartspace_sample_leave_by_event">Dentist</string>
     <string name="smartspace_sample_leave_by_place">Oxford</string>
 
