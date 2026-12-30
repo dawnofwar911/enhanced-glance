@@ -83,7 +83,8 @@ import kotlinx.coroutines.withContext
  * the last answer stays on the widget in between.
  *
  * One card per playback (Origami PR #31): the phone's session and a house player that are the same
- * playback become one card, by Origami's rule word for word ([targets], [phoneMatch]).
+ * playback become one card ([phoneMatch], Origami's rule); the card that gives the most control
+ * stands for it, with the others' artwork, album and device ([targets], NowPlayingDedupe).
  */
 class NowPlayingProvider(context: Context) :
     SmartspaceDataSource(
@@ -267,6 +268,9 @@ class NowPlayingProvider(context: Context) :
         val intent: PendingIntent? = null,
         /** The speaker a remote session plays on (shared controls), when it says. */
         val device: String? = null,
+        /** What the session lets you do, for picking the card with the most control. */
+        val controls: NowPlayingDedupe.Controls = NowPlayingDedupe.Controls(),
+        val album: String? = null,
     )
 
     private fun phoneOf(media: MediaListener): Phone {
@@ -301,94 +305,170 @@ class NowPlayingProvider(context: Context) :
             // Origami PR #33: the card's own tap, which a merged house card takes over.
             intent = tracking?.let { it.sbn.notification?.contentIntent ?: it.sessionActivity },
             device = tracking?.let { t -> runCatching { t.sharedDevice?.toString()?.trim() }.getOrNull()?.takeIf { it.isNotEmpty() } },
+            controls = tracking?.let { t ->
+                val opens = (t.sbn.notification?.contentIntent ?: t.sessionActivity) != null ||
+                    runCatching { context.packageManager.getLaunchIntentForPackage(t.packageName) }.getOrNull() != null
+                NowPlayingDedupe.phoneControls(t.actions, t.canPlayPause(), t.volumeAdjustable, opens)
+            } ?: NowPlayingDedupe.Controls(),
+            album = info?.album?.toString()?.trim()?.takeIf { it.isNotEmpty() },
         )
     }
 
     /**
-     * Origami PR #31 (NowPlayingProvider.internalTargets): the phone's own session and a house
-     * player showing the same playback (a cast from this phone, Spotify Connect) become one card:
-     * the house card when it has Play/Pause (it says which device, and its buttons work), else the
-     * phone's card with the device added. Cast beats Home Assistant for the same device or track;
-     * at most three house cards in all.
+     * Origami PR #31 (NowPlayingProvider.internalTargets), with Enhanced Glance's rule for which
+     * card stands: every card that is one playback (the phone's own session and the house players
+     * it plays on, found by [phoneMatch]; any cards for the same device or the same track) becomes
+     * one card, the one that gives the most control (NowPlayingDedupe: Play/Pause first, then the
+     * most other controls, then the most to show, then Cast, Home Assistant, phone), with the
+     * artwork, album and device it lacks taken from the others. A house card standing for the
+     * phone's own playback takes the phone card's tap and place. A Home Assistant player Cast
+     * already covers is left out; at most three house cards in all.
      */
-    private fun targets(phone: Phone, cast: List<Pair<GlanceCast.Player, Icon?>>, house: List<Pair<GlanceHomeAssistant.Player, Icon?>>): List<SmartspaceTarget> {
-        var phoneTarget = phone.target
-        val houseTargets = runCatching {
-            val castPlayers = cast.map { it.first }
-            val haCandidates = house.filterNot { (p, _) -> GlanceCast.coveredByCast(p, castPlayers) }
-            val playingCount = cast.count { it.first.playing } + haCandidates.count { it.first.playing }
-            // Every house player that is the phone's playback (a cast group and its speaker can both
-            // be); the first one with buttons, else the first, stands for them.
-            val castMatches = if (phone.target == null) {
-                emptyMap()
-            } else {
-                cast.mapNotNull { (p, _) ->
-                    phoneMatch(phone, p.title, p.artist, p.app ?: p.statusText, p.deviceName, p.playing, playingCount)
-                        ?.let { p.id to Merge(castId = p.id, device = p.deviceName, buttons = p.canPause || p.canPlay, why = it) }
-                }.toMap()
+    private fun targets(phone: Phone, cast: List<Pair<GlanceCast.Player, Icon?>>, house: List<Pair<GlanceHomeAssistant.Player, Icon?>>): List<SmartspaceTarget> =
+        runCatching { dedupedTargets(phone, cast, house) }
+            .onFailure { Log.w(GlanceHomeAssistant.TAG, "Couldn't build house Now Playing cards", it) }
+            .getOrDefault(listOfNotNull(phone.target))
+
+    /** One candidate card, with what NowPlayingDedupe compares and the artwork it can give. */
+    private sealed class Entry(val card: NowPlayingDedupe.Card, val art: Icon?, val why: String?) {
+        class OnPhone(val target: SmartspaceTarget, card: NowPlayingDedupe.Card, art: Icon?) : Entry(card, art, null)
+        class OnCast(val player: GlanceCast.Player, card: NowPlayingDedupe.Card, art: Icon?, why: String?) : Entry(card, art, why)
+        class OnHa(val player: GlanceHomeAssistant.Player, card: NowPlayingDedupe.Card, art: Icon?, why: String?) : Entry(card, art, why)
+
+        val label: String
+            get() = when (this) {
+                is OnPhone -> "phone"
+                is OnCast -> "cast ${player.deviceName}"
+                is OnHa -> "HA ${player.name}"
             }
-            val haMatches = if (phone.target == null) {
-                emptyMap()
-            } else {
-                haCandidates.mapNotNull { (p, _) ->
-                    phoneMatch(phone, p.title, p.artist, p.app, p.name, p.playing, playingCount)
-                        ?.let { p.entityId to Merge(haId = p.entityId, device = p.name, buttons = p.canPause || p.canPlay, why = it) }
-                }.toMap()
-            }
-            val all = castMatches.values + haMatches.values
-            val merge = all.firstOrNull { it.buttons } ?: all.firstOrNull()
-            val keepHouse = merge?.buttons == true
-            logMerge(phone, merge, keepHouse)
-            if (merge != null) {
-                phoneTarget = if (keepHouse) null else phone.target?.let { withDevice(it, merge.device) }
-            }
-            val castShown = cast.filter { (p, _) -> p.id !in castMatches || (keepHouse && merge?.castId == p.id) }
-            val haShown = haCandidates.filter { (p, _) -> p.entityId !in haMatches || (keepHouse && merge?.haId == p.entityId) }
-            val mergedIntent = phone.intent.takeIf { keepHouse }
-            val castMakers = castShown.map { (p, art) ->
-                val merged = keepHouse && merge?.castId == p.id
-                val make: (Int) -> SmartspaceTarget = { i -> castTarget(p, art, i, if (merged) mergedIntent else null, merged) }
-                NowPlayingDedupe.Card(NowPlayingDedupe.Source.CAST, p.deviceName, p.displayTitle, p.artist, p.canPause || p.canPlay) to make
-            }
-            val haMakers = haShown.map { (p, art) ->
-                val merged = keepHouse && merge?.haId == p.entityId
-                val make: (Int) -> SmartspaceTarget = { i -> houseTarget(p, art, i, if (merged) mergedIntent else null, merged) }
-                NowPlayingDedupe.Card(NowPlayingDedupe.Source.HOME_ASSISTANT, p.name, p.displayTitle, p.artist, p.canPause || p.canPlay) to make
-            }
-            // One card per playback, whichever sources report it (NowPlayingDedupe): never two
-            // cards for the same device or the same track.
-            val phoneCard = phoneTarget?.let {
-                NowPlayingDedupe.Card(
-                    NowPlayingDedupe.Source.PHONE,
-                    phone.device?.takeIf { phone.remote } ?: merge?.device,
-                    phone.title?.toString(),
-                    phone.artist?.toString(),
-                    it.glanceButtons.isNotEmpty(),
-                )
-            }
-            val house = castMakers + haMakers
-            val cards = listOfNotNull(phoneCard) + house.map { it.first }
-            val kept = NowPlayingDedupe.keep(cards).toSet()
-            if (phoneCard != null && 0 !in kept) {
-                Log.i(GlanceCast.TAG, "nowplaying: phone card \"${phone.title}\" is the same playback as a house card; kept the house card")
-                phoneTarget = null
-            }
-            val offset = if (phoneCard != null) 1 else 0
-            house.filterIndexed { i, _ -> (i + offset) in kept }
-                .take(GlanceCast.MAX_CARDS).mapIndexed { i, (_, make) -> make(i) }
-        }.onFailure { Log.w(GlanceHomeAssistant.TAG, "Couldn't build house Now Playing cards", it) }
-            .getOrDefault(emptyList())
-        return listOfNotNull(phoneTarget) + houseTargets
     }
 
-    /** Fold: the phone's session and the house player it is (one of them by id), and why they match. */
-    private data class Merge(
-        val castId: String? = null,
-        val haId: String? = null,
-        val device: String,
-        val buttons: Boolean,
-        val why: String,
-    )
+    private fun dedupedTargets(phone: Phone, cast: List<Pair<GlanceCast.Player, Icon?>>, house: List<Pair<GlanceHomeAssistant.Player, Icon?>>): List<SmartspaceTarget> {
+        val castPlayers = cast.map { it.first }
+        val haCandidates = house.filterNot { (p, _) -> GlanceCast.coveredByCast(p, castPlayers) }
+        val playingCount = cast.count { it.first.playing } + haCandidates.count { it.first.playing }
+        val phoneTarget = phone.target
+        // Every house player that is the phone's playback (a cast group and its speaker can both be).
+        val castWhy = cast.map { (p, _) ->
+            if (phoneTarget == null) null else phoneMatch(phone, p.title, p.artist, p.app ?: p.statusText, p.deviceName, p.playing, playingCount)
+        }
+        val haWhy = haCandidates.map { (p, _) ->
+            if (phoneTarget == null) null else phoneMatch(phone, p.title, p.artist, p.app, p.name, p.playing, playingCount)
+        }
+        val opensHome = googleHomeIntent() != null
+        val opensHa = homeAssistantIntent() != null
+        val entries = buildList<Entry> {
+            if (phoneTarget != null) {
+                val bold = phoneTarget.bold
+                val art = bold?.visuals?.firstOrNull()?.takeIf { bold.visualStyle == GlanceBold.VisualStyle.ROUNDED }
+                val linkedDevice = (castWhy.indices.firstOrNull { castWhy[it] != null }?.let { castPlayers[it].deviceName })
+                    ?: haWhy.indices.firstOrNull { haWhy[it] != null }?.let { haCandidates[it].first.name }
+                val card = NowPlayingDedupe.Card(
+                    source = NowPlayingDedupe.Source.PHONE,
+                    device = phone.device?.takeIf { phone.remote } ?: linkedDevice,
+                    title = phone.title?.toString(),
+                    artist = phone.artist?.toString(),
+                    controls = phone.controls,
+                    hasArt = art != null,
+                    // A remote-control session's album is often the Cast app or the speaker: not an album.
+                    album = phone.album?.takeUnless { phone.remote },
+                )
+                add(Entry.OnPhone(phoneTarget, card, art))
+            }
+            cast.forEachIndexed { i, (p, art) ->
+                val card = NowPlayingDedupe.Card(
+                    source = NowPlayingDedupe.Source.CAST,
+                    device = p.deviceName,
+                    title = p.displayTitle,
+                    artist = p.artist,
+                    controls = NowPlayingDedupe.castControls(p.hasMedia && p.mediaSessionId != null, p.canPause || p.canPlay, p.commands, opensHome),
+                    hasArt = art != null,
+                    album = p.album,
+                )
+                add(Entry.OnCast(p, card, art, castWhy[i]))
+            }
+            haCandidates.forEachIndexed { i, (p, art) ->
+                val card = NowPlayingDedupe.Card(
+                    source = NowPlayingDedupe.Source.HOME_ASSISTANT,
+                    device = p.name,
+                    title = p.displayTitle,
+                    artist = p.artist,
+                    controls = NowPlayingDedupe.homeAssistantControls(p.features, opensHa),
+                    hasArt = art != null,
+                    album = p.album,
+                )
+                add(Entry.OnHa(p, card, art, haWhy[i]))
+            }
+        }
+        val cards = entries.map { it.card }
+        val linked = if (phoneTarget == null) emptySet() else entries.indices.filter { entries[it].why != null }.toSet()
+        val groups = NowPlayingDedupe.groups(cards, linked)
+        logGroups(entries, groups)
+
+        val out = mutableListOf<SmartspaceTarget>()
+        var houseIndex = 0
+        for (g in groups) {
+            val fill = g.fill(cards)
+            val art = fill.art?.let { entries[it].art }
+            val album = fill.album?.let { cards[it].album }
+            val device = fill.device?.let { cards[it].device }
+            // The phone's own playback, shown on a house card: it takes the phone card's tap and place.
+            val standsForPhone = phoneTarget != null && 0 in g.members && entries[g.winner] !is Entry.OnPhone
+            val intent = phone.intent.takeIf { standsForPhone }
+            when (val w = entries[g.winner]) {
+                is Entry.OnPhone -> out += phoneWithFill(w.target, phone, art, album, device)
+                is Entry.OnCast -> if (houseIndex < GlanceCast.MAX_CARDS) {
+                    out += castTarget(w.player, w.art ?: art, houseIndex++, intent, standsForPhone, album)
+                }
+                is Entry.OnHa -> if (houseIndex < GlanceCast.MAX_CARDS) {
+                    out += houseTarget(w.player, w.art ?: art, houseIndex++, intent, standsForPhone, album)
+                }
+            }
+        }
+        return out
+    }
+
+    /** The phone's card standing for a playback, with the artwork, album and device it lacked. */
+    private fun phoneWithFill(target: SmartspaceTarget, phone: Phone, art: Icon?, album: String?, device: String?): SmartspaceTarget {
+        var t = target
+        if (art != null) {
+            t = t.copy(bold = t.bold?.copy(visuals = listOf(art), visualStyle = GlanceBold.VisualStyle.ROUNDED))
+        }
+        // An album only where the card had no artist (it showed the app's name instead).
+        if (album != null && phone.artist.isNullOrBlank()) {
+            t = t.copy(
+                headerAction = t.headerAction?.copy(subtitle = album),
+                bold = t.bold?.copy(support = album),
+            )
+        }
+        if (device != null) t = withDevice(t, device)
+        return t
+    }
+
+    @Volatile private var lastGroupLog: String? = null
+
+    /** Which card stood for each playback that more than one source reported, and why. */
+    private fun logGroups(entries: List<Entry>, groups: List<NowPlayingDedupe.Group>) {
+        val merged = groups.filter { it.members.size > 1 }
+        val line = if (merged.isEmpty()) {
+            null
+        } else {
+            merged.joinToString("; ") { g ->
+                val fill = g.fill(entries.map { it.card })
+                val took = listOfNotNull(
+                    fill.art?.let { "art from ${entries[it].label}" },
+                    fill.album?.let { "album from ${entries[it].label}" },
+                    fill.device?.let { "device from ${entries[it].label}" },
+                )
+                "nowplaying: one playback from " +
+                    g.members.joinToString { "${entries[it].label} (controls ${entries[it].card.controls.score}${entries[it].why?.let { w -> ", $w" } ?: ""})" } +
+                    "; kept ${entries[g.winner].label}" + (if (took.isEmpty()) "" else " + ${took.joinToString()}")
+            }
+        }
+        if (line == lastGroupLog) return
+        lastGroupLog = line
+        if (line != null) Log.i(GlanceCast.TAG, line)
+    }
 
     /**
      * Fold: why a house player is the same playback as the phone's own session, or null when it
@@ -452,21 +532,6 @@ class NowPlayingProvider(context: Context) :
         )
     }
 
-    @Volatile private var lastMergeLog: String? = null
-
-    private fun logMerge(phone: Phone, merge: Merge?, keptHouse: Boolean) {
-        val line = if (merge == null) {
-            null
-        } else {
-            "nowplaying: merged phone \"${phone.title}\" (${phone.apps.firstOrNull() ?: phone.packageName}" +
-                "${if (phone.remote) ", remote" else ""}) with ${if (merge.castId != null) "cast" else "HA"} " +
-                "player on ${merge.device} (${merge.why}); kept ${if (keptHouse) "house card with buttons" else "phone card + device"}"
-        }
-        if (line == lastMergeLog) return
-        lastMergeLog = line
-        if (line != null) Log.i(GlanceCast.TAG, line)
-    }
-
     /** Fold: a Now Playing card for a Google Cast receiver: "Track", "Artist · on Kitchen Home Hub". */
     private fun castTarget(
         p: GlanceCast.Player,
@@ -474,12 +539,14 @@ class NowPlayingProvider(context: Context) :
         index: Int,
         phoneIntent: PendingIntent? = null,
         merged: Boolean = false,
+        albumFill: String? = null,
     ): SmartspaceTarget {
         val title = p.displayTitle.orEmpty()
         val on = context.getString(R.string.glance_house_on_device, p.deviceName)
         // The artist, else the app's name; with no title (Netflix on a TV), a status line that says
         // more than the app's name (PhoneMediaRules.houseDetail).
-        val second = PhoneMediaRules.houseDetail(p.title, p.artist, p.app, p.statusText)
+        // Enhanced Glance: with no artist, the album (its own, else one from the same playback's other cards).
+        val second = PhoneMediaRules.houseDetail(p.title, p.artist ?: p.album ?: albumFill, p.app, p.statusText)
         // Fold: the phone's own playback on this device puts the device first, so it isn't cut off.
         val subtitle = PhoneMediaRules.houseSubtitle(second, on, merged, GlanceBold.SEPARATOR)
         val app = p.app?.takeIf { p.title != null && it != second }
@@ -534,11 +601,13 @@ class NowPlayingProvider(context: Context) :
         index: Int,
         phoneIntent: PendingIntent? = null,
         merged: Boolean = false,
+        albumFill: String? = null,
     ): SmartspaceTarget {
         val title = p.displayTitle.orEmpty()
         val on = context.getString(R.string.glance_house_on_device, p.name)
         // The artist, else the app's name (PhoneMediaRules.houseDetail).
-        val artist = PhoneMediaRules.houseDetail(p.title, p.artist, p.app)
+        // Enhanced Glance: with no artist, the album (its own, else one from the same playback's other cards).
+        val artist = PhoneMediaRules.houseDetail(p.title, p.artist ?: p.album ?: albumFill, p.app)
         val subtitle = PhoneMediaRules.houseSubtitle(artist, on, merged, GlanceBold.SEPARATOR)
         val app = p.app?.takeIf { p.title != null && it != artist }
         val label = context.getString(R.string.glance_bold_now_playing)

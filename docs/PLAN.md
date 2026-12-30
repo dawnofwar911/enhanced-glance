@@ -382,14 +382,20 @@ What is still shared (wire values and the launcher contract, not logic) is in [C
     session's package contains the Cast app; or the player is the **only house device playing**.
     A local (non-remote) session never matches on app or package alone, so a speaker playing
     something else keeps its own card.
-  - **Card**: of the matched players, the first with Play/Pause stands for them. When it has
-    Play/Pause the **house card** stays, its subtitle **leads with "on <device>"** ("on Jo's
-    Speaker · Artist"), it takes the phone card's place (score) and its tap is the **session's
-    notification tap**; the phone's card goes. When none has Play/Pause the **phone's card** stays
-    with "· on <device>" added (just "on <device>" when its subtitle was the device name) and the
-    house card goes. Other matched players (a group and its speaker) are dropped either way.
-  - Merges and every comparison are logged under `FoldGlance` (`nowplaying: compare …`,
-    `nowplaying: merged …`), as in Origami, so the rule can be tuned from a debug log.
+  - **Card** (since the PR after #31, Enhanced Glance's own rule): the phone's card, the matched
+    players and any other cards for the same device or track are one playback
+    (`NowPlayingDedupe.groups`); the card that gives the **most control** stands for it. Score:
+    Play/Pause 8 (more than all the rest together), then 1 each for Next, Previous, seek, volume,
+    Stop, choosing the output and opening an app, read from each source's own bits (Cast
+    `supportedMediaCommands`, HA `supported_features`, the session's `PlaybackState` actions and
+    volume control). Ties: more to show (title, artist, artwork, album, device, progress), then Cast
+    > Home Assistant > phone. The winner takes the artwork, album and progress it lacks from the
+    others, best first, and the device ("on <device>") only from a card matched to the phone's
+    session. A house card standing for the phone's playback **leads with "on <device>"**, takes the
+    phone card's place (score) and its tap is the **session's notification tap**; a phone card
+    standing for it gets "· on <device>". No source reports progress yet, so nothing fills it.
+  - Comparisons and groups are logged under `FoldGlance` (`nowplaying: compare …`,
+    `nowplaying: one playback from …`), so the rule can be tuned from a debug log.
   Done in `NowPlayingProvider`, so the widget, the native API and Smartspacer all get the same cards.
 - [x] **Now Playing buttons** (2026-12-29): the phone's own card now has **Pause** (or Play) and
   **Next** pills too, on the session's transport controls (`button.media.pause|play|next`), like the

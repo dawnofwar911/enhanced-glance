@@ -83,8 +83,13 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   Devices are matched by Cast id or entity id, else by name (ignoring case and punctuation), and
   speakers seen only through shared controls can now be picked in the list.
 - Now playing never shows two cards for the same playback: cards for the same device, or the
-  same track, from the phone, Cast and Home Assistant become one, keeping the one with Play /
-  Pause buttons.
+  same track, from the phone, Cast and Home Assistant become one.
+- Now playing: when several sources show the same playback, the card that gives the most control
+  now stands for it: Play / Pause counts most, then each of Next, Previous, seeking, volume, Stop,
+  choosing the output and opening an app. A tie goes to the card with more to show (artwork,
+  artist, album, device), then to Cast, Home Assistant and the phone in that order. The kept card
+  also takes the artwork, album and "on <device>" it was missing from the others, keeping its own
+  buttons.
 
 ## 1.0.0 (30 December 2026)
 
