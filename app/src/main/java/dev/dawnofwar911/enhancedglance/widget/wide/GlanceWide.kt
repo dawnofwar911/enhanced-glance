@@ -172,7 +172,7 @@ object GlanceWide {
         /** A few lines of text (a warning's area, who posted a card, a notice). */
         data class Note(val title: String?, val body: String?, val chips: List<String> = emptyList()) : Detail()
 
-        /** A chart drawn into a bitmap (prices, carbon, rain, UV…): see GlanceWideCharts. */
+        /** A chart (prices, carbon, rain, UV, golden hour, the battery's ring): see GlanceWideCharts. */
         data class Chart(
             val chart: ChartData,
             val caption: String? = null,
@@ -208,10 +208,11 @@ object GlanceWide {
     data class Hour(val label: String, val icon: Int, val temp: String, val extra: String? = null, val now: Boolean = false)
 
     /**
-     * A chart's data, drawn by GlanceWideCharts into a small bitmap and cached by [key] (which
-     * changes when the data does). [values] are the bars or the line, in order; [highlight] marks a
-     * range of them (the cheapest window); [marker] is "now"; [labels] go under the chart at those
-     * indices. [kind] picks how it is drawn.
+     * A chart's data, drawn by GlanceWideCharts with framework views (bars, a scale, a timeline);
+     * only [ChartKind.RING] is a small bitmap, cached by [key] (which changes when the data does).
+     * [values] are the bars in order; [highlight] marks a range of them (the cheapest window);
+     * [marker] is "now"; [labels] go under the chart at those indices (evenly spaced from 0, see
+     * GlanceWideChartModel.groups). [kind] picks how it is drawn.
      */
     data class ChartData(
         val kind: ChartKind,
@@ -222,20 +223,28 @@ object GlanceWide {
         /** Colour levels for bars ([ChartKind.LEVEL_BARS]): at or under [low] green, from [high] red. */
         val low: Float? = null,
         val high: Float? = null,
-        /** Scale for [ChartKind.SCALE] and [ChartKind.ARC]: the range drawn. */
+        /** The range drawn: the bars' baseline and top (top: a little over the highest when null), the scale's ends. */
         val min: Float = 0f,
         val max: Float? = null,
     ) {
         val key: String get() = "$kind|$values|$labels|$highlight|$marker|$low|$high|$min|$max"
     }
 
-    enum class ChartKind { LEVEL_BARS, BARS, LINE, SCALE, ARC }
+    /**
+     * How a chart is drawn. [LEVEL_BARS]: bars coloured by [ChartData.low] / [ChartData.high]
+     * (prices, carbon); [BARS]: bars, coloured when above zero (rain); [SCALE]: a banded scale with
+     * the value marked (UV); [ARC]: the day from sunrise to sunset with golden hour and now marked
+     * (values: golden hour's start and now, as fractions of the day); [RING]: a ring filled to
+     * values[0] percent (the battery), its figures beside it.
+     */
+    enum class ChartKind { LEVEL_BARS, BARS, SCALE, ARC, RING }
 
     /** The most rows / figures / hours a panel shows in each layout (rows with a second line: at most [ROWS_WITH_SUB]). */
-    data class Room(val rows: Int, val stats: Int, val hours: Int, val chips: Int)
+    data class Room(val rows: Int, val stats: Int, val hours: Int, val chips: Int, val bars: Int, val chartStats: Int)
 
-    val ROOM_FULL = Room(rows = 5, stats = 4, hours = 7, chips = 3)
-    val ROOM_COMPACT = Room(rows = 4, stats = 3, hours = 4, chips = 2)
+    /** Full: 48 bars (a day of half hours) with two figures above them; compact: 24 bars, no figures. */
+    val ROOM_FULL = Room(rows = 5, stats = 4, hours = 7, chips = 3, bars = 48, chartStats = 2)
+    val ROOM_COMPACT = Room(rows = 4, stats = 3, hours = 4, chips = 2, bars = 24, chartStats = 0)
 
     /** Two-line rows take twice the height: a 2-row widget (~200 dp) has room for three. */
     const val ROWS_WITH_SUB = 3
@@ -253,7 +262,12 @@ object GlanceWide {
         is Detail.Steps -> detail.takeIf { it.steps.size >= 2 }
         is Detail.Note -> detail.copy(chips = detail.chips.take(room.chips))
             .takeIf { !it.title.isNullOrBlank() || !it.body.isNullOrBlank() }
-        is Detail.Chart -> detail.copy(stats = detail.stats.take(if (room == ROOM_FULL) 2 else 0))
-            .takeIf { it.chart.values.size >= 2 }
+        is Detail.Chart -> when (detail.chart.kind) {
+            // The ring's figures sit beside it, as many as a row of figures holds less the ring.
+            ChartKind.RING -> detail.copy(stats = detail.stats.take(room.stats - 1)).takeIf { it.chart.values.isNotEmpty() }
+            ChartKind.SCALE -> detail.copy(stats = detail.stats.take(room.chartStats)).takeIf { it.chart.values.isNotEmpty() }
+            else -> detail.copy(chart = GlanceWideChartModel.capped(detail.chart, room.bars), stats = detail.stats.take(room.chartStats))
+                .takeIf { it.chart.values.size >= 2 }
+        }
     }
 }
