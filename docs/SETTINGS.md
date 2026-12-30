@@ -316,7 +316,7 @@ Enhanced Glance (home)                 [search]
                          Taps only)
     Header               Date & time ▸
       Date & time        Date: Date, Calendar; Time: Time, Time format (→ Units & formats)
-    Formats              Units & formats ▸
+    Formats              Units & formats ▸, Language (opens the phone's per-app language screen)
       Units & formats    Temperature, Distance, Time format: each a radio group, Follow phone
                          (default) / the two units
   Connections            Home Assistant ▸, Google Home ▸, the Energy supplier's account ▸ (only when
@@ -424,6 +424,18 @@ manifest's `<queries>` names both packages and providers. Google Tasks has no on
 says "2 overdue · Pay rent" or "3 tasks today · Buy milk" (first task by due time), with the other
 count as support, and opens the task app. All-day tasks count on their date in the phone's zone.
 Redraws every 15 minutes and at midnight. Logic JVM-tested in `GlanceTasksTest`.
+
+## Language (`SettingsLanguage.kt`, `res/xml/locales_config.xml`)
+
+English plus machine-made German, French, Spanish, Italian, Brazilian Portuguese, Dutch and Polish
+(`res/values-{de,fr,es,it,pt-rBR,nl,pl}/strings.xml`, one file per language generated from every
+`values/` file; an item whose placeholders didn't survive translation is left out and falls back to
+English). Brand and product names, sample names and placeholder-only strings are
+`translatable="false"`. `android:localeConfig` lists the languages so Android 13+ offers them in
+Settings › System › Languages › App languages. Appearance › Formats › **Language** shows the
+language picked there (`LocaleManager.applicationLocales`, "Phone's language" when none) and opens
+that screen (`ACTION_APP_LOCALE_SETTINGS`), or the phone's language settings when it isn't there.
+Lint treats `MissingTranslation` as a warning, since new strings land in English first.
 
 ## Backup & restore (`SettingsBackup.kt`, `backup/`)
 

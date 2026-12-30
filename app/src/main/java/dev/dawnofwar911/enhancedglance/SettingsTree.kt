@@ -257,6 +257,7 @@ internal object SettingsSearch {
             o("calendar_system", DATE_TIME, "smartspace_calendar", keywords = "gregorian persian lunar"),
             o("show_time", DATE_TIME, "smartspace_show_time", keywords = "clock header"),
             o("time_format", UNITS, "smartspace_time_format", keywords = "12 24 hour clock am pm units formats"),
+            o("language", APPEARANCE, keywords = "language translation locale deutsch français español italiano nederlands polski português"),
             o("units_temperature", UNITS, "units_temperature", keywords = "celsius fahrenheit degrees units weather"),
             o("units_distance", UNITS, "units_distance", keywords = "kilometres kilometers miles km mi units"),
             // Connections

@@ -158,6 +158,7 @@ internal fun searchTitleRes(id: String): Int? = when (id) {
     "countdowns" -> R.string.smartspace_countdowns
     "travel" -> R.string.smartspace_travel
     "tasks" -> R.string.smartspace_tasks
+    "language" -> R.string.language_title
     "tasks_apps" -> R.string.tasks_group_apps
     "tasks_overdue" -> R.string.tasks_overdue_switch
     "travel_home_country" -> R.string.travel_home_country

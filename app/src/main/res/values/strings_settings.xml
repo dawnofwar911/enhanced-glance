@@ -32,9 +32,9 @@
     <string name="settings_appearance_summary_plate">plate</string>
     <string name="settings_appearance_summary_no_plate">no plate</string>
     <string name="settings_appearance_summary_rotate">rotates every %1$d s</string>
-    <string name="settings_connections_ha">Home Assistant</string>
-    <string name="settings_connections_google_home">Google Home</string>
-    <string name="settings_connections_octopus">Octopus Energy</string>
+    <string name="settings_connections_ha" translatable="false">Home Assistant</string>
+    <string name="settings_connections_google_home" translatable="false">Google Home</string>
+    <string name="settings_connections_octopus" translatable="false">Octopus Energy</string>
     <string name="settings_connections_none">Home Assistant, Google Home, Octopus Energy</string>
     <string name="settings_connections_connected">%1$s connected</string>
     <string name="settings_cards_api_summary">Your key, trusted apps, the guide</string>

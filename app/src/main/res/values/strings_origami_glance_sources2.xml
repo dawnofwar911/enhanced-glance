@@ -39,8 +39,8 @@
     <string name="smartspace_football_live">%1$s · %2$s</string>
     <!-- "FT Spurs 2–1 Arsenal" -->
     <string name="smartspace_football_full_time">FT %1$s</string>
-    <string name="smartspace_sample_football_home">Spurs</string>
-    <string name="smartspace_sample_football_away">Arsenal</string>
+    <string name="smartspace_sample_football_home" translatable="false">Spurs</string>
+    <string name="smartspace_sample_football_away" translatable="false">Arsenal</string>
     <string name="smartspace_sample_football_competition">Premier League</string>
 
     <!-- Octopus Energy. "Saving Session 17:30–18:30" -->
@@ -63,8 +63,8 @@
     <string name="smartspace_birthday_today">%1$s\'s birthday</string>
     <!-- "Tomorrow: Jo's birthday" -->
     <string name="smartspace_birthday_tomorrow">Tomorrow: %1$s\'s birthday</string>
-    <string name="smartspace_sample_birthday">Sam</string>
-    <string name="smartspace_sample_birthday_tomorrow">Jo</string>
+    <string name="smartspace_sample_birthday" translatable="false">Sam</string>
+    <string name="smartspace_sample_birthday_tomorrow" translatable="false">Jo</string>
 
     <!-- Met Office warnings. "Yellow warning · Wind until 18:00" -->
     <string name="smartspace_warning_until">%1$s · %2$s until %3$s</string>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: Appearance › Language (the system's per-app language screen) -->
+<resources>
+    <string name="language_title">Language</string>
+    <string name="language_system">Phone\'s language</string>
+    <string name="language_description">Opens the phone\'s app language setting. Translations other than English are machine-made; corrections are welcome.</string>
+</resources>

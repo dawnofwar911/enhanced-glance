@@ -67,6 +67,7 @@ import androidx.compose.material.icons.rounded.LocalFlorist
 import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NoAccounts
@@ -813,6 +814,12 @@ internal fun AppearancePage(onOpen: (String) -> Unit) {
                 icon = Icons.Rounded.Straighten,
                 subtitle = unitsSummary(prefs),
             ) { onOpen(SettingsRoutes.UNITS) }
+            val language = remember(tick) { appLanguage(context) }
+            ClickablePreference(
+                label = stringResource(R.string.language_title),
+                icon = Icons.Rounded.Translate,
+                subtitle = listOf(language ?: stringResource(R.string.language_system), stringResource(R.string.language_description)).joinToString("\n"),
+            ) { openAppLanguageSettings(context) }
         }
     }
 }
