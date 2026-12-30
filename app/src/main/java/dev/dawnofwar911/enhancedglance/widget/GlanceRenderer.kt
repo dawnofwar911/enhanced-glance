@@ -373,7 +373,7 @@ object GlanceRenderer {
             isDate -> bindDate(context, views, target, colors)
             else -> bindCard(views, target!!, colors)
         }
-        bindPips(views, index, count, colors)
+        bindPips(context, views, index, count, colors)
         if (!isDate) bindButtons(context, views, target!!, colors, taps)
         // The card opens its action; the date opens the calendar, like Origami's.
         when (taps) {
@@ -546,13 +546,16 @@ object GlanceRenderer {
         }
     }
 
-    private fun bindPips(views: RemoteViews, index: Int, count: Int, colors: Colors) {
+    private fun bindPips(context: Context, views: RemoteViews, index: Int, count: Int, colors: Colors) {
         views.setViewVisibility(R.id.pips, if (count > 1) View.VISIBLE else View.GONE)
         PIPS.forEachIndexed { i, id ->
             views.setViewVisibility(id, if (i < count && count > 1) View.VISIBLE else View.GONE)
             views.setInt(id, "setColorFilter", colors.primary)
             views.setInt(id, "setImageAlpha", if (i == index) 255 else 90)
         }
+        // TalkBack reads the dots once, as where this card is ("Card 2 of 5"); the dots themselves are
+        // hidden from it, and the previous / next / open zones are its actions.
+        if (count > 1) views.setContentDescription(R.id.pips, context.getString(R.string.glance_card_position, index + 1, count))
     }
 
     /** The date's TextClock formats for this render: (12-hour, 24-hour). Set by [build]. */

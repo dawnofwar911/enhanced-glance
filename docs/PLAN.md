@@ -477,6 +477,12 @@ What is still shared (wire values and the launcher contract, not logic) is in [C
   fresh installs, "Run setup again" in About; the status card became a health check with one-tap
   fixes; release notes bundled by CI and shown once after an update. docs/SETTINGS.md.
 
+- [x] **Predictive back with the previous page, accessibility** (2026-12-30, `settings-back-a11y`):
+  the previous page is drawn behind the shrinking page and a commit finishes from the shrunk state
+  (motion spec shared with Enhanced Feed in docs/SETTINGS.md); headings, 48 dp targets, toggle
+  haptics, widget dot descriptions. New launcher icon in Origami's style (folded paper on Origami's
+  deep indigo, matching Enhanced Feed's).
+
 ## Ported from Origami (history)
 
 Ported from fold-launcher `16-dev` a8d8a44 (Wallet classifier from `fold/glance-wallet-promo`
