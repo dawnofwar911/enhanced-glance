@@ -22,7 +22,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.AlarmOn
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Error
@@ -65,19 +64,20 @@ import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.PermissionRequestActivity
 
 /**
- * Enhanced Glance: the Formula 1 page. Origami's single F1 switch is the main switch at the top;
- * under it every live tracker setting (followed drivers and teams, sessions, cards, alerts, tap).
+ * Cards › Sport › Formula 1. Origami's single F1 switch is the main switch at the top; under it
+ * Preview a race, who you follow, what shows on the widget (Sessions, Live card and Alerts are
+ * their own pages) and the notifications.
  */
 @Composable
-internal fun F1SettingsScreen() {
+internal fun F1SettingsScreen(onOpen: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = prefsState() ?: return
     val tick = LocalResumeTick.current
     SettingsPage(label = stringResource(R.string.settings_f1)) {
-        MainSwitchPreference(
-            label = stringResource(R.string.settings_f1_switch),
-            checked = prefs[GlancePrefs.f1],
-            onCheckedChange = { setPref(context, GlancePrefs.f1, it) },
+        PrefMainSwitch(
+            GlancePrefs.f1,
+            prefs,
+            stringResource(R.string.settings_f1_switch),
             description = stringResource(R.string.f1_settings_description),
         ) {
             PreferenceGroup {
@@ -85,42 +85,31 @@ internal fun F1SettingsScreen() {
             }
             F1FollowGroup(prefs)
 
-            PreferenceGroup(heading = stringResource(R.string.f1_sessions_heading)) {
-                val sessions = prefs[GlancePrefs.f1Sessions]
-                F1Kind.SETTING_KEYS.forEach { key ->
-                    SwitchPreference(
-                        label = stringResource(sessionLabel(key)),
-                        checked = key in sessions,
-                        onCheckedChange = { on -> setPref(context, GlancePrefs.f1Sessions, if (on) sessions + key else sessions - key) },
-                        icon = Icons.Rounded.Flag,
-                    )
-                }
-            }
-
-            val liveCard = prefs[GlancePrefs.f1LiveCard]
-            PreferenceGroup(heading = stringResource(R.string.f1_cards_heading)) {
+            PreferenceGroup(heading = stringResource(R.string.settings_group_on_the_widget)) {
+                ClickablePreference(
+                    label = stringResource(R.string.f1_sessions_heading),
+                    icon = Icons.Rounded.Flag,
+                    subtitle = f1SessionsSummary(prefs),
+                ) { onOpen(SettingsRoutes.F1_SESSIONS) }
                 ListPreference(
                     label = stringResource(R.string.f1_countdown),
                     options = F1Settings.COUNTDOWN_KEYS.map { it to stringResource(countdownLabel(it)) },
                     selected = prefs[GlancePrefs.f1Countdown],
                     icon = Icons.Rounded.HourglassTop,
                 ) { setPref(context, GlancePrefs.f1Countdown, it) }
+                val fields = prefs[GlancePrefs.f1LiveFields].count { key -> F1LiveField.entries.any { it.key == key } }
                 SwitchPreference(
                     label = stringResource(R.string.f1_live_card),
-                    checked = liveCard,
+                    checked = prefs[GlancePrefs.f1LiveCard],
                     onCheckedChange = { setPref(context, GlancePrefs.f1LiveCard, it) },
                     icon = Icons.Rounded.Speed,
-                    description = stringResource(R.string.f1_live_card_description),
+                    description = if (fields == 0) {
+                        stringResource(R.string.f1_live_fields_none)
+                    } else {
+                        pluralStringResource(R.plurals.settings_f1_live_summary, fields, fields)
+                    },
+                    onClick = { onOpen(SettingsRoutes.F1_LIVE) },
                 )
-                if (liveCard) {
-                    MultiChoicePreference(
-                        label = stringResource(R.string.f1_live_fields),
-                        options = F1LiveField.entries.map { it.key to stringResource(fieldLabel(it)) },
-                        selected = prefs[GlancePrefs.f1LiveFields],
-                        none = stringResource(R.string.f1_live_fields_none),
-                        icon = Icons.AutoMirrored.Rounded.ViewList,
-                    ) { setPref(context, GlancePrefs.f1LiveFields, it) }
-                }
                 ListPreference(
                     label = stringResource(R.string.f1_results),
                     options = F1Settings.RESULTS_HOURS.map { h ->
@@ -129,50 +118,6 @@ internal fun F1SettingsScreen() {
                     selected = prefs[GlancePrefs.f1ResultsHours].toString(),
                     icon = Icons.Rounded.EmojiEvents,
                 ) { setPref(context, GlancePrefs.f1ResultsHours, it.toInt()) }
-            }
-
-            val alerts = prefs[GlancePrefs.f1Alerts]
-            PreferenceGroup(heading = stringResource(R.string.f1_alerts_heading)) {
-                F1AlertKind.entries.forEach { kind ->
-                    SwitchPreference(
-                        label = stringResource(alertLabel(kind)),
-                        checked = kind.key in alerts,
-                        onCheckedChange = { on -> setPref(context, GlancePrefs.f1Alerts, if (on) alerts + kind.key else alerts - kind.key) },
-                        icon = Icons.Rounded.NotificationsActive,
-                    )
-                }
-                val notifyGranted = remember(tick) { F1Notifications.canNotify(context) }
-                if (alerts.isNotEmpty() && !notifyGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    ClickablePreference(
-                        label = stringResource(R.string.f1_permission_notifications),
-                        icon = Icons.Rounded.Notifications,
-                        subtitle = stringResource(R.string.f1_permission_notifications_description),
-                    ) {
-                        runCatching {
-                            context.startActivity(
-                                PermissionRequestActivity.intent(context, Manifest.permission.POST_NOTIFICATIONS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                        }
-                    }
-                }
-                val exact = remember(tick) { F1LiveAlarm.canExact(context) }
-                if (!exact && (liveCard || alerts.isNotEmpty())) {
-                    ClickablePreference(
-                        label = stringResource(R.string.f1_permission_exact_alarm),
-                        icon = Icons.Rounded.AlarmOn,
-                        subtitle = stringResource(R.string.f1_permission_exact_alarm_description),
-                    ) {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", context.packageName, null))
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                        }
-                    }
-                }
-            }
-
-            PreferenceGroup(heading = stringResource(R.string.f1_tap_heading)) {
                 ListPreference(
                     label = stringResource(R.string.f1_tap_heading),
                     options = F1Tap.entries.map { it.key to stringResource(tapLabel(it)) },
@@ -180,6 +125,130 @@ internal fun F1SettingsScreen() {
                     icon = Icons.Rounded.TouchApp,
                 ) { setPref(context, GlancePrefs.f1Tap, it) }
             }
+
+            PreferenceGroup(heading = stringResource(R.string.settings_group_notifications)) {
+                ClickablePreference(
+                    label = stringResource(R.string.f1_alerts_heading),
+                    icon = Icons.Rounded.NotificationsActive,
+                    subtitle = f1AlertsSummary(prefs),
+                ) { onOpen(SettingsRoutes.F1_ALERTS) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun f1SessionsSummary(prefs: Preferences): String {
+    val on = prefs[GlancePrefs.f1Sessions]
+    return F1Kind.SETTING_KEYS.filter { it in on }.map { stringResource(sessionLabel(it)) }
+        .joinToString(", ").ifEmpty { stringResource(R.string.settings_none) }
+}
+
+@Composable
+private fun f1AlertsSummary(prefs: Preferences): String {
+    val on = prefs[GlancePrefs.f1Alerts]
+    return F1AlertKind.entries.filter { it.key in on }.map { stringResource(alertLabel(it)) }
+        .joinToString(", ").ifEmpty { stringResource(R.string.settings_off) }
+}
+
+/** Cards › Sport › Formula 1 › Sessions: which sessions get cards. */
+@Composable
+internal fun F1SessionsPage() {
+    val context = LocalContext.current
+    val prefs = prefsState() ?: return
+    SettingsPage(label = stringResource(R.string.f1_sessions_heading)) {
+        PreferenceGroup(heading = stringResource(R.string.settings_group_show_cards_for)) {
+            val sessions = prefs[GlancePrefs.f1Sessions]
+            F1Kind.SETTING_KEYS.forEach { key ->
+                SwitchPreference(
+                    label = stringResource(sessionLabel(key)),
+                    checked = key in sessions,
+                    onCheckedChange = { on -> setPref(context, GlancePrefs.f1Sessions, if (on) sessions + key else sessions - key) },
+                    icon = Icons.Rounded.Flag,
+                )
+            }
+        }
+    }
+}
+
+/** Cards › Sport › Formula 1 › Live card: its switch, then what it shows (a checklist on the page). */
+@Composable
+internal fun F1LiveCardPage() {
+    val context = LocalContext.current
+    val prefs = prefsState() ?: return
+    SettingsPage(label = stringResource(R.string.f1_live_card)) {
+        PrefMainSwitch(
+            GlancePrefs.f1LiveCard,
+            prefs,
+            stringResource(R.string.f1_live_card),
+            description = stringResource(R.string.f1_live_card_description),
+        ) {
+            val fields = prefs[GlancePrefs.f1LiveFields]
+            PreferenceGroup(
+                heading = stringResource(R.string.f1_live_fields),
+                description = stringResource(R.string.settings_f1_live_note),
+            ) {
+                F1LiveField.entries.forEach { field ->
+                    CheckboxPreference(
+                        label = stringResource(fieldLabel(field)),
+                        checked = field.key in fields,
+                        onCheckedChange = { on ->
+                            setPref(context, GlancePrefs.f1LiveFields, if (on) fields + field.key else fields - field.key)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Cards › Sport › Formula 1 › Alerts: what to be notified about, and the permissions it needs. */
+@Composable
+internal fun F1AlertsPage() {
+    val context = LocalContext.current
+    val prefs = prefsState() ?: return
+    val tick = LocalResumeTick.current
+    val alerts = prefs[GlancePrefs.f1Alerts]
+    SettingsPage(label = stringResource(R.string.f1_alerts_heading)) {
+        PreferenceGroup(heading = stringResource(R.string.settings_group_notify_about)) {
+            F1AlertKind.entries.forEach { kind ->
+                SwitchPreference(
+                    label = stringResource(alertLabel(kind)),
+                    checked = kind.key in alerts,
+                    onCheckedChange = { on -> setPref(context, GlancePrefs.f1Alerts, if (on) alerts + kind.key else alerts - kind.key) },
+                    icon = Icons.Rounded.NotificationsActive,
+                )
+            }
+        }
+        val notifyGranted = remember(tick) { F1Notifications.canNotify(context) }
+        val exact = remember(tick) { F1LiveAlarm.canExact(context) }
+        val askNotify = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        PreferenceGroup(heading = stringResource(R.string.settings_group_permissions)) {
+            ClickablePreference(
+                label = stringResource(R.string.f1_permission_notifications),
+                icon = Icons.Rounded.Notifications,
+                subtitle = if (notifyGranted) stringResource(R.string.settings_permission_allowed) else stringResource(R.string.f1_permission_notifications_description),
+                onClick = if (notifyGranted || !askNotify) null else ({
+                    runCatching {
+                        context.startActivity(
+                            PermissionRequestActivity.intent(context, Manifest.permission.POST_NOTIFICATIONS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                }),
+            )
+            ClickablePreference(
+                label = stringResource(R.string.f1_permission_exact_alarm),
+                icon = Icons.Rounded.AlarmOn,
+                subtitle = if (exact) stringResource(R.string.settings_permission_allowed) else stringResource(R.string.f1_permission_exact_alarm_description),
+                onClick = if (exact) null else ({
+                    runCatching {
+                        context.startActivity(
+                            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", context.packageName, null))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                }),
+            )
         }
     }
 }
@@ -211,7 +280,7 @@ private fun F1PreviewRow(tick: Int) {
 }
 
 /**
- * Developer options (About & troubleshooting): the F1 replay at a chosen speed, Stop, why the
+ * About & troubleshooting › Developer options: the F1 replay at a chosen speed, Stop, why the
  * last one failed, and the live tracker's raw status. Kept out of the normal F1 settings.
  */
 @Composable

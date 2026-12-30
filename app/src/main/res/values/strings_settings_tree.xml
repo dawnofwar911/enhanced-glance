@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The settings pages after the reorganisation of 30 Dec 2026 (docs/SETTINGS.md, "Structure"):
+     group headings, main switches, summaries and notes of the new pages, and search. -->
+<resources>
+    <!-- Home -->
+    <string name="settings_about_summary">%1$s · updates, debug report</string>
+    <string name="settings_appearance_summary_system">System colours</string>
+    <string name="settings_appearance_summary_launcher">Launcher\'s colours</string>
+    <string name="settings_none">None</string>
+    <string name="settings_permission_allowed">Allowed</string>
+
+    <!-- Search -->
+    <string name="settings_search_open">Search settings</string>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_clear">Clear</string>
+    <string name="settings_search_results">Results</string>
+    <string name="settings_search_none">No settings match</string>
+    <string name="settings_search_note">Search finds every option by its name, summary and keywords, and opens the page with that row highlighted.</string>
+
+    <!-- Cards -->
+    <string name="settings_group_categories">Categories</string>
+    <string name="settings_group_from_other_apps">From other apps</string>
+    <string name="settings_app_cards_summary">Tasker, Home Assistant, other apps</string>
+    <string name="settings_media_summary">On</string>
+    <string name="settings_media_summary_house">On · speakers at home</string>
+
+    <!-- Calendar & travel -->
+    <string name="settings_group_calendar">Calendar</string>
+    <string name="settings_group_getting_there">Getting there</string>
+    <string name="settings_group_trips">Trips &amp; deliveries</string>
+    <string name="settings_leave_by">Leave by</string>
+    <string name="settings_leave_by_switch">Use Leave by</string>
+    <string name="settings_leave_by_summary">When to set off for events · %1$d min buffer</string>
+    <string name="settings_group_timing">Timing</string>
+    <string name="settings_leave_by_note">Added to the driving time from where you are to the event. Morning commute uses the same buffer.</string>
+    <string name="settings_commute_switch">Use Morning commute</string>
+    <string name="settings_commute_summary">%1$s · arrive by %2$s</string>
+    <string name="settings_group_where">Where</string>
+    <string name="settings_group_when">When</string>
+    <string name="settings_commute_note">Leave by for work on the days you choose, when no calendar event has one. Uses the Leave by buffer (%1$d min).</string>
+
+    <!-- Weather & sky -->
+    <string name="settings_group_forecast">Forecast</string>
+    <string name="settings_group_warnings">Warnings</string>
+    <string name="settings_group_sky">Sky &amp; air</string>
+    <string name="settings_group_location">Location</string>
+    <string name="settings_location_note">Shown only while it is missing.</string>
+    <string name="settings_warnings_switch">Use Weather warnings</string>
+    <string name="settings_warnings_source_auto_short">Automatic</string>
+    <string name="settings_group_source">Source</string>
+    <string name="settings_group_meteoalarm">MeteoAlarm</string>
+    <string name="settings_warnings_note">MeteoAlarm rows apply when the source is MeteoAlarm or you are outside the UK.</string>
+    <string name="settings_uv_switch">Use UV index</string>
+    <string name="settings_uv_summary">Shows from UV %1$d</string>
+    <string name="settings_group_when_to_show">When to show it</string>
+    <string name="settings_uv_note">The card shows only on days the UV index reaches this level where you are.</string>
+    <string name="settings_pollen_switch">Use Pollen</string>
+    <string name="settings_pollen_summary">Shows from %1$s</string>
+    <string name="settings_pollen_note">Europe only; the card shows only on days a pollen reaches this level.</string>
+
+    <!-- Timers & alarms -->
+    <string name="settings_google_home_timers_switch">Use Google Home timers</string>
+    <string name="settings_google_home_timers_summary">Signed in · speakers at home</string>
+    <string name="settings_group_account">Account</string>
+    <string name="settings_group_permission">Permission</string>
+    <string name="settings_google_home_account_in">Signed in · manage in Connections</string>
+    <string name="settings_google_home_account_out">Not signed in · sign in in Connections</string>
+    <string name="settings_nearby_devices">Nearby devices</string>
+    <string name="settings_next_alarm_switch">Use Next alarm</string>
+    <string name="settings_alarm_app_note">Only alarms from this app show on the card.</string>
+
+    <!-- Sport -->
+    <string name="settings_sport_note">Tap the name to open its page; the switch turns the card on or off.</string>
+    <string name="settings_group_on_the_widget">On the widget</string>
+    <string name="settings_group_notifications">Notifications</string>
+    <plurals name="settings_f1_live_summary">
+        <item quantity="one">%1$d thing shown</item>
+        <item quantity="other">%1$d things shown</item>
+    </plurals>
+    <string name="settings_group_show_cards_for">Show cards for</string>
+    <string name="settings_f1_live_note">None ticked shows the session only.</string>
+    <string name="settings_group_notify_about">Notify me about</string>
+    <string name="settings_group_permissions">Permissions</string>
+    <string name="settings_group_your_teams">Your teams</string>
+    <string name="settings_football_note">Top is shown first: use the arrows to set the order. Tap a team to change its short name.</string>
+    <string name="settings_football_no_teams">No teams yet. Add a team to search or browse a league.</string>
+    <string name="settings_group_browse">Browse</string>
+
+    <!-- Now playing -->
+    <string name="settings_now_playing_switch">Use Now playing</string>
+    <string name="settings_group_speakers">Speakers at home</string>
+    <string name="settings_group_find_with">Find them with</string>
+    <string name="settings_group_leave_out">Leave out</string>
+
+    <!-- Energy -->
+    <string name="settings_energy_switch">Use Energy card</string>
+    <string name="settings_group_supplier">Supplier &amp; tariff</string>
+    <string name="settings_group_where_you_are">Where you are</string>
+    <string name="settings_group_on_the_card">On the card</string>
+    <string name="settings_energy_account">Account</string>
+    <string name="settings_energy_account_connected">Connected · manage in Connections</string>
+    <string name="settings_energy_account_missing">Not set · add it in Connections</string>
+    <string name="settings_energy_tariff_needs_account">Add your API key and account number in Connections to detect it</string>
+    <string name="settings_energy_prices">Prices &amp; window</string>
+    <string name="settings_energy_prices_summary">Cheapest %1$s h · cheap below %2$sp · peak from %3$sp</string>
+    <string name="settings_energy_prices_summary_window">Cheapest %1$s h</string>
+    <string name="settings_group_cheapest_window">Cheapest window</string>
+    <string name="settings_group_price_levels">Price levels</string>
+    <string name="settings_energy_prices_note">Price levels need a supplier with prices (Octopus Energy).</string>
+
+    <!-- Phone & devices -->
+    <string name="settings_earbuds_switch">Use Earbuds &amp; watch battery</string>
+    <string name="settings_earbuds_nudge_at">nudge at %1$d%%</string>
+    <string name="settings_earbuds_summary_plain">Earbuds only · no nudge</string>
+    <string name="settings_group_devices">Devices</string>
+    <string name="settings_group_low_battery">Low battery</string>
+
+    <!-- Appearance -->
+    <string name="settings_colours_system_summary">Your wallpaper colours (default)</string>
+    <string name="settings_paging">Paging</string>
+    <string name="settings_paging_taps_short">Taps</string>
+    <string name="settings_paging_stack_short">Stack swipe</string>
+    <string name="settings_group_header">Header</string>
+    <string name="settings_date_time">Date &amp; time</string>
+    <string name="settings_date_time_note">At least one of date and time stays on.</string>
+
+    <!-- Connections -->
+    <string name="settings_ha_summary_set">Connected · media players for Now playing</string>
+    <string name="settings_ha_summary_unset">Not set up · media players for Now playing</string>
+    <string name="settings_google_home_summary_in">Signed in · timers</string>
+    <string name="settings_google_home_summary_out">Not signed in · timers</string>
+    <string name="settings_energy_connection_set">Connected · Energy card</string>
+    <string name="settings_energy_connection_unset">Not set · Energy card</string>
+    <string name="settings_group_server">Server</string>
+    <string name="settings_google_home_signed_in">Signed in</string>
+    <string name="settings_google_home_signed_in_description">Timers from your Google Home speakers</string>
+    <string name="settings_energy_account_title">Energy account</string>
+    <string name="settings_energy_account_none">The chosen Energy supplier doesn\'t use an account. Choose one on Cards › Energy.</string>
+    <string name="settings_energy_account_note">The key is never shown whole. Tariff and prices are set on Cards › Energy.</string>
+
+    <!-- Cards API -->
+    <string name="settings_api_switch">Show cards from other apps</string>
+
+    <!-- About -->
+    <string name="settings_group_help">Help</string>
+    <string name="settings_updates_daily">checks daily</string>
+    <string name="settings_developer_summary">Testing tools: F1 replays, live status</string>
+    <string name="settings_group_motion">Motion</string>
+    <string name="settings_f1_replay">F1 replay</string>
+</resources>

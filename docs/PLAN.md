@@ -28,8 +28,9 @@ app/
   prefs/GlancePrefs      DataStore with Origami's PreferenceManager2 keys and defaults
   widget/                GlanceRenderer (RemoteViews), GlanceUpdater, GlanceScheduler (alarms + jobs),
                          GlanceRefreshJob (JobService), GlanceWidgetProvider
-  SettingsActivity       Compose settings in Origami's design language: home with a status card and
-                         categories, one page each (docs/SETTINGS.md)
+  SettingsActivity       Compose settings in Origami's design language: home with a health check,
+                         search and six categories; a page per category and per card with options
+                         (SettingsTree: routes and the search index; docs/SETTINGS.md)
 ```
 
 Each render asks every enabled source for a snapshot: its cards, when they next change by
@@ -607,6 +608,25 @@ Glance behaviour on its own.
   opaque page surfaces, scroll kept per page; two panes move only the right pane. Replaces the
   Navigation Compose graph (dependency removed), whose transitions ghosted mid-fade and whose
   predictive back floated a 70% see-through page over the list.
+- [x] **Settings reorganisation** (30 Dec 2026, `settings-reorg`; docs/SETTINGS.md "Structure"):
+  the approved page tree and mockups. Cards & sources (up to ~57 rows on one
+  page) became the **Cards** hub with a page per category (Calendar & travel, Weather & sky, Timers
+  & alarms, Sport, Now playing, Energy, Phone & devices) and a page per card with options, each
+  with Origami's main switch at the top (Leave by, Morning commute, Weather warnings, UV index,
+  Pollen, Google Home timers, Next alarm, Formula 1 with Sessions / Live card / Alerts, Football
+  with Add a team, Energy with Prices & window, Earbuds & watch battery); cards with options show
+  as two-target rows (name opens the page, switch toggles it). Formula 1 and Football left the home
+  (Cards › Sport). Appearance › Date & time, Connections › Home Assistant / Google Home / the
+  supplier's account, About › Updates and Developer options (no longer collapsed) are pages of
+  their own; the Energy account is only in Connections (Energy links to it); Cards API gained the
+  "Show cards from other apps" main switch (same setting as the Cards row). Paging is a segmented
+  control, Colours, Alarm app and Pollen level radio groups on the page. **Search** on the home
+  covers every option (`SettingsSearch.OPTIONS`, a breadcrumb per result, the row highlighted).
+  Routes are paths (`cards/sport/f1`), so the tree is the routes; health check fixes and deep links
+  (`EXTRA_ROUTE`, any page; the update notification opens About › Updates) open the new places with
+  the pages above them to go back through. No pref key changed, no migration; motion code
+  unchanged. Tests: `SettingsTreeTest`, `SettingsSearchTest` (every stored setting is indexed),
+  `SettingsStackTest`.
 
 ### Adapted (a widget can't do it a launcher's way)
 - [x] Notification sources read the app's own NotificationListenerService (Origami: the launcher's,

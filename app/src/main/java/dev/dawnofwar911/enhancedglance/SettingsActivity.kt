@@ -78,10 +78,14 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SportsMotorsports
 import androidx.compose.material.icons.rounded.SportsSoccer
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -153,8 +157,9 @@ class SettingsActivity : ComponentActivity() {
         if (install.existing && !install.setupDone) FirstRunPrefs.setSetupDone(this)
         // Origami's onboarding card goes once the settings have been opened.
         runBlocking { glancePrefs.set(GlancePrefs.hasOpenedSettings, true) }
-        // The update notification opens About and downloads and installs the new build.
-        val startRoute = intent?.getStringExtra(EXTRA_ROUTE)?.takeIf { it == SettingsRoutes.ABOUT }
+        // A deep link into a page (the update notification opens About › Updates and downloads and
+        // installs the new build); any page of the tree but the home and search.
+        val startRoute = SettingsRoutes.deepLink(intent?.getStringExtra(EXTRA_ROUTE))
         if (savedInstanceState == null && intent?.getBooleanExtra(UpdateLinks.EXTRA_INSTALL_UPDATE, false) == true) {
             AppUpdater.get(this).downloadAndInstall()
         }
@@ -251,7 +256,7 @@ class SettingsActivity : ComponentActivity() {
     companion object {
         const val EXTRA_PERMISSIONS = "permissions"
 
-        /** Opens this page instead of the home (only About, for the update notification). */
+        /** Opens this page (a route from [SettingsRoutes]) instead of the home, with the pages above it to go back through. */
         const val EXTRA_ROUTE = "route"
 
         private const val STATE_SETUP = "setup_visible"
@@ -264,23 +269,6 @@ internal val LocalResumeTick = compositionLocalOf { 0 }
 
 /** Opens the first-run setup again (Settings › About › Run setup again). */
 internal val LocalRunSetup = compositionLocalOf<() -> Unit> { {} }
-
-/** The pages, by route. Sub-pages keep their parent's prefix ("api/…") so the home marks the parent. */
-internal object SettingsRoutes {
-    const val HOME = "home"
-    const val CARDS = "cards"
-    const val APPEARANCE = "appearance"
-    const val F1 = "f1"
-    const val FOOTBALL = "football"
-    const val CONNECTIONS = "connections"
-    const val API = "api"
-    const val API_TRUSTED = "api/trusted"
-    const val LAUNCHER = "launcher"
-    const val ABOUT = "about"
-
-    /** The top-level page a route belongs to. */
-    fun topOf(route: String?): String? = route?.substringBefore('/')
-}
 
 /**
  * Origami's Preferences(), navigated the way Enhanced Feed's settings are (so both apps feel the
@@ -320,16 +308,20 @@ private fun SettingsRoot(onExit: () -> Unit, initialRoute: String? = null) {
         // The motion log (About › Developer options): a frame counter over the pages, every frame in logcat.
         remember { SettingsMotionDebug.load(context) }
 
-        fun go(next: List<String>, isForward: Boolean, animate: Boolean = true) {
+        // The row a search result opened, highlighted on its page until the next page change.
+        var highlight by remember { mutableStateOf<String?>(null) }
+        fun go(next: List<String>, isForward: Boolean, animate: Boolean = true, highlighted: String? = null) {
             (stack - next.toSet()).forEach { pageStates.removeState(it) }
             forward = isForward
             motion.instant = !animate
+            highlight = highlighted
             stack = next
         }
         val nav = remember {
             SettingsNav(
                 open = { go(SettingsStack.push(stack, it), true) },
                 openTop = { go(SettingsStack.openTop(stack, it), true) },
+                openResult = { route, title -> go(SettingsStack.push(stack, route), true, highlighted = title) },
             )
         }
         val popped = SettingsStack.pop(stack, twoPane)
@@ -396,6 +388,7 @@ private fun SettingsRoot(onExit: () -> Unit, initialRoute: String? = null) {
             LocalIsExpandedScreen provides twoPane,
             LocalSettingsPrefs provides prefs,
             LocalSettingsBackButton provides backButton,
+            LocalSearchHighlight provides highlight,
         ) {
             // An opaque floor under the pages, the pages' own colour: nothing ever shows through a
             // page mid-transition, and the strip a sliding page uncovers matches the page.
@@ -453,8 +446,11 @@ private class BackMotion {
     }
 }
 
-/** Moves between pages: [open] from inside a page, [openTop] for a category on the home. */
-private class SettingsNav(val open: (String) -> Unit, val openTop: (String) -> Unit)
+/**
+ * Moves between pages: [open] from inside a page, [openTop] for a category on the home (or a page
+ * reached from outside its category), [openResult] for a search result, whose row is highlighted.
+ */
+private class SettingsNav(val open: (String) -> Unit, val openTop: (String) -> Unit, val openResult: (String, String) -> Unit)
 
 private val stackSaver = Saver<List<String>, String>(
     save = { SettingsStack.save(it) },
@@ -564,17 +560,45 @@ private fun Pages(
 
 @Composable
 private fun SettingsPageFor(route: String, nav: SettingsNav) {
+    val open: (String) -> Unit = { nav.open(it) }
     when (route) {
         SettingsRoutes.HOME -> SettingsHome(selected = null) { nav.openTop(it) }
-        SettingsRoutes.CARDS -> TopLevel { CardsPage(onOpen = { nav.open(it) }) }
-        SettingsRoutes.APPEARANCE -> TopLevel { AppearancePage() }
-        SettingsRoutes.F1 -> TopLevel { F1SettingsScreen() }
-        SettingsRoutes.FOOTBALL -> TopLevel { FootballTeamsScreen() }
-        SettingsRoutes.CONNECTIONS -> TopLevel { ConnectionsPage() }
+        SettingsRoutes.SEARCH -> TopLevel { SettingsSearchScreen(onOpen = nav.openResult) }
+        SettingsRoutes.CARDS -> TopLevel { CardsPage(onOpen = open) }
+        SettingsRoutes.CALENDAR -> CalendarPage(onOpen = open)
+        SettingsRoutes.LEAVE_BY -> LeaveByPage()
+        SettingsRoutes.COMMUTE -> CommutePage()
+        SettingsRoutes.WEATHER -> WeatherPage(onOpen = open)
+        SettingsRoutes.WARNINGS -> WarningsPage()
+        SettingsRoutes.UV -> UvPage()
+        SettingsRoutes.POLLEN -> PollenPage()
+        SettingsRoutes.TIMERS -> TimersPage(onOpen = open)
+        SettingsRoutes.GOOGLE_HOME_TIMERS -> GoogleHomeTimersPage(onOpen = open)
+        SettingsRoutes.NEXT_ALARM -> NextAlarmPage()
+        SettingsRoutes.SPORT -> SportPage(onOpen = open)
+        SettingsRoutes.F1 -> F1SettingsScreen(onOpen = open)
+        SettingsRoutes.F1_SESSIONS -> F1SessionsPage()
+        SettingsRoutes.F1_LIVE -> F1LiveCardPage()
+        SettingsRoutes.F1_ALERTS -> F1AlertsPage()
+        SettingsRoutes.FOOTBALL -> FootballTeamsScreen(onAddTeam = { nav.open(SettingsRoutes.FOOTBALL_ADD) })
+        SettingsRoutes.FOOTBALL_ADD -> FootballAddTeamScreen()
+        SettingsRoutes.NOW_PLAYING -> NowPlayingPage()
+        SettingsRoutes.ENERGY -> EnergyPage(onOpen = open)
+        SettingsRoutes.ENERGY_PRICES -> EnergyPricesPage()
+        SettingsRoutes.DEVICES -> DevicesPage(onOpen = open)
+        SettingsRoutes.EARBUDS -> EarbudsPage()
+        SettingsRoutes.APPEARANCE -> TopLevel { AppearancePage(onOpen = open) }
+        SettingsRoutes.DATE_TIME -> DateTimePage()
+        SettingsRoutes.CONNECTIONS -> TopLevel { ConnectionsPage(onOpen = open) }
+        SettingsRoutes.HOME_ASSISTANT -> HomeAssistantPage()
+        SettingsRoutes.GOOGLE_HOME -> GoogleHomePage()
+        SettingsRoutes.ENERGY_ACCOUNT -> EnergyAccountPage()
         SettingsRoutes.API -> TopLevel { ApiPage(onTrustedApps = { nav.open(SettingsRoutes.API_TRUSTED) }) }
         SettingsRoutes.API_TRUSTED -> TrustedAppsScreen()
         SettingsRoutes.LAUNCHER -> TopLevel { LauncherPage() }
-        SettingsRoutes.ABOUT -> TopLevel { AboutPage() }
+        SettingsRoutes.ABOUT -> TopLevel { AboutPage(onOpen = open) }
+        SettingsRoutes.UPDATES -> UpdatesPage()
+        SettingsRoutes.DEVELOPER -> DeveloperPage()
         else -> SettingsHome(selected = null) { nav.openTop(it) }
     }
 }
@@ -625,12 +649,29 @@ private fun SettingsHome(selected: String?, onNavigate: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = prefsState() ?: return
     val tick = LocalResumeTick.current
-    SettingsPage(label = stringResource(R.string.app_name), backArrowVisible = false) {
+    SettingsPage(
+        label = stringResource(R.string.app_name),
+        backArrowVisible = false,
+        actions = {
+            // Search every option (docs/SETTINGS.md, "Search"); in two panes it opens on the right.
+            FilledTonalIconButton(
+                onClick = { onNavigate(SettingsRoutes.SEARCH) },
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = if (selected == SettingsRoutes.SEARCH) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    },
+                ),
+            ) {
+                Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.settings_search_open))
+            }
+        },
+    ) {
         HealthCard(prefs, tick, onNavigate)
 
         val sources = remember { SmartspaceProvider.get(context).dataSources }
         val (on, total) = SettingsStatus.sourcesOn(cardSources(sources).map { prefs[it.enabledPref] })
-        val teams = GlanceFootballTeams.decode(prefs[GlancePrefs.footballTeams], prefs[GlancePrefs.footballTeamId], prefs[GlancePrefs.footballLeague])
         val ha by remember { HomeAssistantCredentials.get(context) }.config.collectAsState()
         val google by remember { GoogleHomeCredentials.get(context) }.signedIn.collectAsState()
         val octopus by remember { OctopusCredentials.get(context) }.config.collectAsState()
@@ -649,22 +690,6 @@ private fun SettingsHome(selected: String?, onNavigate: (String) -> Unit) {
                 description = appearanceSummary(prefs),
                 isSelected = selected == SettingsRoutes.APPEARANCE,
             ) { onNavigate(SettingsRoutes.APPEARANCE) }
-            PreferenceCategory(
-                label = stringResource(R.string.settings_f1),
-                icon = Icons.Rounded.SportsMotorsports,
-                description = f1Summary(prefs),
-                isSelected = selected == SettingsRoutes.F1,
-            ) { onNavigate(SettingsRoutes.F1) }
-            PreferenceCategory(
-                label = stringResource(R.string.settings_football),
-                icon = Icons.Rounded.SportsSoccer,
-                description = when {
-                    !prefs[GlancePrefs.football] -> stringResource(R.string.settings_off)
-                    teams.isEmpty() -> stringResource(R.string.settings_football_summary_none)
-                    else -> teams.joinToString(", ") { it.label }
-                },
-                isSelected = selected == SettingsRoutes.FOOTBALL,
-            ) { onNavigate(SettingsRoutes.FOOTBALL) }
         }
         PreferenceGroup {
             val connected = listOfNotNull(
@@ -694,10 +719,12 @@ private fun SettingsHome(selected: String?, onNavigate: (String) -> Unit) {
                 description = stringResource(if (smartspacer) R.string.settings_launcher_installed else R.string.settings_launcher_summary),
                 isSelected = selected == SettingsRoutes.LAUNCHER,
             ) { onNavigate(SettingsRoutes.LAUNCHER) }
+        }
+        PreferenceGroup {
             PreferenceCategory(
                 label = stringResource(R.string.settings_about),
                 icon = Icons.Rounded.Info,
-                description = BuildConfig.VERSION_NAME,
+                description = stringResource(R.string.settings_about_summary, BuildConfig.VERSION_NAME),
                 isSelected = selected == SettingsRoutes.ABOUT,
             ) { onNavigate(SettingsRoutes.ABOUT) }
         }
@@ -706,19 +733,26 @@ private fun SettingsHome(selected: String?, onNavigate: (String) -> Unit) {
 
 @Composable
 private fun appearanceSummary(prefs: Preferences): String {
+    val colours = stringResource(
+        if (rememberColourState(prefs[GlancePrefs.colourSource]).choice == ColourChoice.LAUNCHER) {
+            R.string.settings_appearance_summary_launcher
+        } else {
+            R.string.settings_appearance_summary_system
+        },
+    )
     val paging = if (prefs[GlancePrefs.widgetPaging] == GlanceRenderer.PAGING_STACK) {
-        stringResource(R.string.settings_paging_stack)
+        stringResource(R.string.settings_paging_stack_short)
     } else if (prefs[GlancePrefs.autoRotate]) {
         stringResource(R.string.settings_appearance_summary_rotate, prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30))
     } else {
-        stringResource(R.string.settings_paging_taps)
+        stringResource(R.string.settings_paging_taps_short)
     }
     val plate = stringResource(if (prefs[GlancePrefs.boldPlate]) R.string.settings_appearance_summary_plate else R.string.settings_appearance_summary_no_plate)
-    return "$paging · $plate"
+    return "$colours · $paging · $plate"
 }
 
 @Composable
-private fun f1Summary(prefs: Preferences): String {
+internal fun f1Summary(prefs: Preferences): String {
     if (!prefs[GlancePrefs.f1]) return stringResource(R.string.settings_off)
     val followed = prefs[GlancePrefs.f1FollowDrivers].sorted() + prefs[GlancePrefs.f1FollowTeams].sorted()
     return if (followed.isEmpty()) stringResource(R.string.settings_f1_summary_on) else followed.joinToString(", ")

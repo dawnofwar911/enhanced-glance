@@ -5,7 +5,4 @@
     <string name="settings_colours">Colours</string>
     <string name="settings_colours_system">System</string>
     <string name="settings_colours_launcher">Use launcher\'s colours</string>
-    <string name="settings_colours_system_on">Your phone\'s wallpaper colours. Use launcher\'s colours to match Origami\'s own colour choice instead.</string>
-    <string name="settings_colours_launcher_on">Matching Origami\'s colours. Only while Origami is your home app; otherwise System.</string>
-    <string name="settings_colours_launcher_unavailable">Origami doesn\'t share its colours yet (update Origami), so System colours are used.</string>
 </resources>

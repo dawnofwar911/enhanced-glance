@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 
 package dev.dawnofwar911.enhancedglance
 
@@ -25,7 +25,12 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,6 +72,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -79,6 +87,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -95,12 +104,16 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /*
  * Origami's preference components (lawnchair/ui/preferences/components: PreferenceLayout,
@@ -122,6 +135,19 @@ internal val LocalHideBackArrow = compositionLocalOf { false }
  * back); outside it (the first-run setup) the button is the system back.
  */
 internal val LocalSettingsBackButton = compositionLocalOf<(() -> Unit)?> { null }
+
+/**
+ * The name of the row a search result opened (docs/SETTINGS.md, "Search"): that row scrolls into
+ * view and flashes once. Null when the page wasn't opened from search.
+ */
+internal val LocalSearchHighlight = compositionLocalOf<String?> { null }
+
+/** Whether the row named [label] is the one the search result points at. */
+@Composable
+internal fun isHighlighted(label: String): Boolean = LocalSearchHighlight.current == label
+
+/** How long a search result's row stays highlighted. */
+private const val HIGHLIGHT_MS = 1_600L
 
 /**
  * One settings page: Origami's PreferenceLayout (Scaffold, large collapsing title, or a pinned
@@ -277,8 +303,30 @@ internal fun PreferenceTemplate(
     endWidget: (@Composable () -> Unit)? = null,
     shapes: ListItemShapes = ListItemDefaults.shapes(),
     colors: ListItemColors = segmentedColors(),
+    highlighted: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
+    // A search result's row: brought into view, then its card flashes in secondaryContainer.
+    var flash by remember { mutableStateOf(false) }
+    val bring = remember { BringIntoViewRequester() }
+    LaunchedEffect(highlighted) {
+        if (highlighted) {
+            delay(SettingsFrames.SHARED_AXIS_MS.toLong())
+            runCatching { bring.bringIntoView() }
+            flash = true
+            delay(HIGHLIGHT_MS)
+            flash = false
+        }
+    }
+    val flashColor by animateColorAsState(
+        if (flash) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        animationSpec = tween(300),
+        label = "highlight",
+    )
+    @Suppress("NAME_SHADOWING")
+    val colors = if (highlighted) segmentedColors(flashColor) else colors
+    @Suppress("NAME_SHADOWING")
+    val modifier = if (highlighted) modifier.bringIntoViewRequester(bring) else modifier
     val titleContent = @Composable {
         CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleMedium) { title() }
     }
@@ -374,6 +422,7 @@ internal fun SwitchPreference(
         enabled = enabled,
         description = description?.let { { Text(it) } },
         startWidget = iconWidget(icon),
+        highlighted = isHighlighted(label),
         endWidget = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (onClick != null) VerticalDivider(Modifier.height(32.dp))
@@ -412,6 +461,7 @@ internal fun ClickablePreference(
         description = subtitle?.let { { Text(it) } },
         startWidget = iconWidget(icon),
         endWidget = endWidget,
+        highlighted = isHighlighted(label),
         onClick = onClick,
     )
 }
@@ -449,6 +499,7 @@ internal fun SliderPreference(
     step: Float,
     valueText: (Float) -> String,
     icon: ImageVector? = null,
+    enabled: Boolean = true,
     onChange: (Float) -> Unit,
 ) {
     var current by remember(value) { mutableFloatStateOf(value.coerceIn(valueRange.start, valueRange.endInclusive)) }
@@ -466,9 +517,12 @@ internal fun SliderPreference(
             }
         },
         startWidget = iconWidget(icon),
+        enabled = enabled,
+        highlighted = isHighlighted(label),
         description = {
             Slider(
                 value = current,
+                enabled = enabled,
                 onValueChange = { current = it },
                 onValueChangeFinished = { onChange(snap(current)) },
                 valueRange = valueRange,
@@ -488,6 +542,7 @@ internal fun IntSliderPreference(
     step: Int = 1,
     valueText: (Int) -> String,
     icon: ImageVector? = null,
+    enabled: Boolean = true,
     onChange: (Int) -> Unit,
 ) {
     SliderPreference(
@@ -497,6 +552,7 @@ internal fun IntSliderPreference(
         step = step.toFloat(),
         valueText = { valueText(it.roundToInt()) },
         icon = icon,
+        enabled = enabled,
     ) { onChange(it.roundToInt()) }
 }
 
@@ -508,6 +564,7 @@ internal fun ListPreference(
     selected: String,
     icon: ImageVector? = null,
     description: String? = null,
+    enabled: Boolean = true,
     onSelect: (String) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -516,6 +573,7 @@ internal fun ListPreference(
         label = label,
         icon = icon,
         subtitle = listOfNotNull(current, description).joinToString("\n"),
+        enabled = enabled,
     ) { open = true }
     if (open) {
         ChoiceSheet(label, options, selected, onDismiss = { open = false }) {
@@ -568,11 +626,12 @@ internal fun MultiChoicePreference(
     none: String,
     icon: ImageVector? = null,
     summary: String? = null,
+    enabled: Boolean = true,
     onSave: (Set<String>) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     val labels = options.filter { it.first in selected }.map { it.second }
-    ClickablePreference(label = label, icon = icon, subtitle = summary ?: labels.joinToString().ifEmpty { none }) {
+    ClickablePreference(label = label, icon = icon, subtitle = summary ?: labels.joinToString().ifEmpty { none }, enabled = enabled) {
         if (options.isNotEmpty()) open = true
     }
     if (open) {
@@ -620,10 +679,11 @@ internal fun TextFieldPreference(
     summary: String,
     initial: String,
     icon: ImageVector? = null,
+    enabled: Boolean = true,
     onSave: (String) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    ClickablePreference(label = label, icon = icon, subtitle = summary) { open = true }
+    ClickablePreference(label = label, icon = icon, subtitle = summary, enabled = enabled) { open = true }
     if (open) {
         var text by remember { mutableStateOf(initial) }
         AlertDialog(
@@ -672,7 +732,9 @@ internal fun WarningPreference(text: String, onClick: (() -> Unit)? = null) {
 
 /**
  * Origami's MainSwitchPreference: a pill-shaped switch row at the top of a page that turns the
- * whole thing on, in primaryContainer while on; [content] shows only while it is on.
+ * whole thing on, in primaryContainer while on (as Android's settings do). The page's options
+ * ([content]) stay on the page while it is off, so they can be set up first; with
+ * [hideContentWhenOff] they show only while it is on.
  */
 @Composable
 internal fun MainSwitchPreference(
@@ -680,6 +742,7 @@ internal fun MainSwitchPreference(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     description: String? = null,
+    hideContentWhenOff: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -714,11 +777,102 @@ internal fun MainSwitchPreference(
             Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    AnimatedVisibility(
-        visible = checked,
-        enter = fadeIn() + expandVertically(),
-        exit = fadeOut() + shrinkVertically(),
-    ) {
+    if (hideContentWhenOff) {
+        AnimatedVisibility(
+            visible = checked,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+        }
+    } else {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
     }
+}
+
+/** One choice of a radio group on the page (Colours, Alarm app, Pollen level): the radio at the start. */
+@Composable
+internal fun RadioPreference(
+    label: String,
+    selected: Boolean,
+    description: String? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    PreferenceTemplate(
+        title = { Text(label) },
+        modifier = Modifier.semantics {
+            role = Role.RadioButton
+            this.selected = selected
+        },
+        enabled = enabled,
+        description = description?.let { { Text(it) } },
+        startWidget = {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(32.dp)) {
+                RadioButton(selected = selected, onClick = null, enabled = enabled)
+            }
+        },
+        highlighted = isHighlighted(label),
+        onClick = onClick,
+    )
+}
+
+/** A checkbox row (F1's Live card shows): the box at the start, the whole row toggles it. */
+@Composable
+internal fun CheckboxPreference(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    description: String? = null,
+    enabled: Boolean = true,
+) {
+    val haptics = LocalHapticFeedback.current
+    PreferenceTemplate(
+        title = { Text(label) },
+        modifier = Modifier.semantics { role = Role.Checkbox },
+        enabled = enabled,
+        description = description?.let { { Text(it) } },
+        startWidget = {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(32.dp)) {
+                Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
+            }
+        },
+        highlighted = isHighlighted(label),
+        onClick = {
+            haptics.toggle(!checked)
+            onCheckedChange(!checked)
+        },
+    )
+}
+
+/**
+ * A short choice as Material's segmented buttons under the row's name (Paging: Taps / Stack swipe).
+ * Each button keeps the 48 dp touch target.
+ */
+@Composable
+internal fun SegmentedPreference(
+    label: String,
+    options: List<Pair<String, String>>,
+    selected: String,
+    enabled: Boolean = true,
+    onSelect: (String) -> Unit,
+) {
+    PreferenceTemplate(
+        title = { Text(label) },
+        enabled = enabled,
+        highlighted = isHighlighted(label),
+        description = {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
+                options.forEachIndexed { index, (value, text) ->
+                    SegmentedButton(
+                        selected = value == selected,
+                        onClick = { onSelect(value) },
+                        enabled = enabled,
+                        shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                        label = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    )
+                }
+            }
+        },
+    )
 }

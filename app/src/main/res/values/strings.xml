@@ -68,8 +68,5 @@
     <string name="onboarding_open_settings_subtitle">Tap to choose what it shows</string>
 
     <!-- Widget paging (docs/PLAN.md, Rendering) -->
-    <string name="settings_widget_paging">Widget paging</string>
-    <string name="settings_paging_taps">Taps (left / right third)</string>
-    <string name="settings_paging_stack">Stack swipe (swipe up or down)</string>
     <string name="settings_paging_stack_note">Stack swipe looks like one normal card (with your plate setting) and moves one card per swipe up or down. Applies to every Enhanced Glance widget.</string>
 </resources>

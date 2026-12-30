@@ -354,19 +354,19 @@ private fun HealthIssueRow(issue: Issue, onNavigate: (String) -> Unit) {
             stringResource(R.string.health_football_description),
             Icons.Rounded.SportsSoccer,
             open,
-        ) { onNavigate(SettingsRoutes.FOOTBALL) }
+        ) { SettingsStatus.fixRoute(issue)?.let(onNavigate) }
         Issue.GOOGLE_HOME_SIGN_IN -> IssueUi(
             stringResource(R.string.health_google_home_title),
             stringResource(R.string.health_google_home_description),
             Icons.Rounded.Speaker,
             open,
-        ) { onNavigate(SettingsRoutes.CONNECTIONS) }
+        ) { SettingsStatus.fixRoute(issue)?.let(onNavigate) }
         Issue.OCTOPUS_KEY -> IssueUi(
             stringResource(R.string.health_octopus_title),
             stringResource(R.string.health_octopus_description),
             Icons.Rounded.Bolt,
             open,
-        ) { onNavigate(SettingsRoutes.CONNECTIONS) }
+        ) { SettingsStatus.fixRoute(issue)?.let(onNavigate) }
         Issue.NO_WIDGET -> IssueUi(
             stringResource(R.string.settings_status_no_widget),
             stringResource(
