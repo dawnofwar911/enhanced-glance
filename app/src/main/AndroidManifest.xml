@@ -208,7 +208,7 @@
             android:name=".widget.GlanceActionReceiver"
             android:exported="false" />
 
-        <!-- Earbuds connecting, for the earbuds battery card -->
+        <!-- Earbuds and watches connecting, for the earbuds & watch battery card -->
         <receiver
             android:name=".smartspace.provider.HeadphoneReceiver"
             android:exported="true">
@@ -217,6 +217,9 @@
                 <action android:name="android.bluetooth.headset.profile.action.CONNECTION_STATE_CHANGED" />
                 <action android:name="android.bluetooth.action.LE_AUDIO_CONNECTION_STATE_CHANGED" />
                 <action android:name="android.bluetooth.device.action.BATTERY_LEVEL_CHANGED" />
+                <!-- Enhanced Glance: watches and other non-audio devices (exempt from the implicit broadcast limits) -->
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
             </intent-filter>
         </receiver>
 

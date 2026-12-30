@@ -204,6 +204,7 @@ internal fun CardsPage(onOpen: (String) -> Unit) {
                     valueText = { "$it $unit" },
                 ) { setPref(context, GlancePrefs.leaveByBufferMinutes, it) }
             }
+            CommuteRows(prefs)
             PrefSwitch(GlancePrefs.flights, prefs, stringResource(R.string.smartspace_flights), Icons.Rounded.Flight)
             PrefSwitch(GlancePrefs.walletPasses, prefs, stringResource(R.string.smartspace_wallet_passes), Icons.Rounded.AccountBalanceWallet)
             PrefSwitch(GlancePrefs.parcels, prefs, stringResource(R.string.smartspace_parcels), Icons.Rounded.LocalShipping)
@@ -289,6 +290,7 @@ internal fun CardsPage(onOpen: (String) -> Unit) {
         PreferenceGroup(heading = stringResource(R.string.settings_group_phone)) {
             PrefSwitch(GlancePrefs.batteryStatus, prefs, stringResource(R.string.smartspace_battery_status), Icons.Rounded.BatteryFull)
             PrefSwitch(GlancePrefs.headphoneBattery, prefs, stringResource(R.string.smartspace_headphone_battery), Icons.Rounded.Headphones)
+            if (prefs[GlancePrefs.headphoneBattery]) DeviceBatteryRows(prefs)
             PrefSwitch(GlancePrefs.torch, prefs, stringResource(R.string.smartspace_torch), Icons.Rounded.FlashlightOn)
             PrefSwitch(GlancePrefs.appCards, prefs, stringResource(R.string.smartspace_app_cards), Icons.Rounded.Widgets)
         }

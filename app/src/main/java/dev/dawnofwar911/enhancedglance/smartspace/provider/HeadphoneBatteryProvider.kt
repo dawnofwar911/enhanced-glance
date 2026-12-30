@@ -21,6 +21,7 @@ import android.Manifest
 import android.bluetooth.BluetoothA2dp
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothHeadset
+import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -33,12 +34,15 @@ import android.provider.Settings
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
+import androidx.core.content.getSystemService
+import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
-import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
+import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceDevices
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
-import dev.dawnofwar911.enhancedglance.R
+import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 
 /**
  * Fold Launcher: earbud / headphone battery on At a Glance for a minute after they connect.
@@ -48,9 +52,14 @@ import dev.dawnofwar911.enhancedglance.R
  * battery-level broadcast. Needs the Nearby devices permission (BLUETOOTH_CONNECT) on Android 12+,
  * so it is off until turned on, and then asks for it through the usual setup card.
  *
- * Enhanced Glance: the broadcasts are received while the process lives (the notification listener
- * keeps it alive) and by a manifest receiver ([HeadphoneReceiver]); the widget redraws as they come
- * and again when the minute is up.
+ * Enhanced Glance: earbuds and watches ([GlanceDevices]). Every connected earbud and watch is
+ * tracked (audio profiles, plus ACL connections for watches and other non-audio devices, plus the
+ * bonded devices already connected when the app starts), and a low-battery nudge ("Watch · 15% ·
+ * low") stays while one is at or under the threshold in settings. A level is only known when
+ * Android's Bluetooth stack reports one (HFP / LE Audio battery, the GATT Battery Service); many
+ * Wear OS watches report theirs only to their companion app, so they show no level here. The
+ * broadcasts are received while the process lives (the notification listener keeps it alive) and
+ * by a manifest receiver ([HeadphoneReceiver]); the widget redraws as they come.
  */
 class HeadphoneBatteryProvider(context: Context) :
     SmartspaceDataSource(
@@ -59,26 +68,23 @@ class HeadphoneBatteryProvider(context: Context) :
         GlancePrefs.headphoneBattery,
     ) {
 
-    private val icon = Icon.createWithResource(context, R.drawable.ic_smartspace_headphones)
-
-    private data class Connected(
-        val address: String,
-        val name: String,
-        val connectedAt: Long,
-        /** 0-100, or -1 while unknown. */
-        val level: Int,
-    )
+    private val budsIcon = Icon.createWithResource(context, R.drawable.ic_smartspace_headphones)
+    private val watchIcon = Icon.createWithResource(context, R.drawable.ic_smartspace_watch)
 
     private val filter = IntentFilter().apply {
         addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
         addAction(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
         addAction(ACTION_LE_AUDIO_CONNECTION_STATE_CHANGED)
+        addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+        addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
         addAction(ACTION_BATTERY_LEVEL_CHANGED)
     }
 
-    @Volatile private var connected: Connected? = null
+    @Volatile private var devices: Map<String, GlanceDevices.Device> = emptyMap()
 
     @Volatile private var registered = false
+
+    @Volatile private var scanned = false
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = onBroadcast(intent)
@@ -87,11 +93,12 @@ class HeadphoneBatteryProvider(context: Context) :
     /** A Bluetooth broadcast, from the registered receiver or the manifest one. */
     fun onBroadcast(intent: Intent) {
         if (!hasPermission()) return
-        val (before, next) = synchronized(this) {
-            val before = connected
-            before to reduce(before, intent).also { connected = it }
+        val changed = synchronized(this) {
+            val before = devices
+            devices = reduce(before, intent)
+            devices != before
         }
-        if (next != before) GlanceWidgetProvider.requestUpdate(context)
+        if (changed) GlanceWidgetProvider.requestUpdate(context)
     }
 
     @Synchronized
@@ -103,74 +110,114 @@ class HeadphoneBatteryProvider(context: Context) :
         }.onFailure { Log.w(TAG, "Couldn't listen for earbuds", it) }
     }
 
-    override fun startLive() = register()
+    /** Once per process: bonded earbuds and watches that are already connected (no "connected" card for them). */
+    @Synchronized
+    private fun scanConnected() {
+        if (scanned || !hasPermission()) return
+        scanned = true
+        runCatching {
+            val adapter = context.getSystemService<BluetoothManager>()?.adapter ?: return
+            adapter.bondedDevices.orEmpty().filter { isConnected(it) }.forEach { device ->
+                val kind = kindOf(device, audioProfile = false)
+                if (kind != GlanceDevices.Kind.OTHER) {
+                    devices = GlanceDevices.connected(devices, deviceOf(device, kind, connectedAt = 0L))
+                }
+            }
+        }.onFailure { Log.d(TAG, "Couldn't list connected devices: ${it.javaClass.simpleName}") }
+    }
+
+    override fun startLive() {
+        register()
+        scanConnected()
+    }
 
     override suspend fun snapshot(env: Env): Snapshot {
         register()
-        val c = connected ?: return Snapshot(emptyList())
-        val until = c.connectedAt + SHOWN_MS
-        if (until <= env.now) return Snapshot(emptyList())
-        return Snapshot(listOf(buildTarget(c)), redrawAt = until + 50)
+        scanConnected()
+        val now = env.now
+        val all = devices.values
+        val cards = GlanceDevices.cards(all, now, lowThreshold(env), watches = env.prefs[GlancePrefs.deviceBatteryWatch])
+        return Snapshot(cards.map { buildTarget(it) }, redrawAt = GlanceDevices.nextChange(all, now)?.plus(50))
     }
 
-    private fun reduce(current: Connected?, intent: Intent): Connected? {
-        @Suppress("DEPRECATION")
+    private fun lowThreshold(env: Env): Int =
+        if (env.prefs[GlancePrefs.deviceBatteryLowNudge]) env.prefs[GlancePrefs.deviceBatteryLow] else 0
+
+    private fun reduce(current: Map<String, GlanceDevices.Device>, intent: Intent): Map<String, GlanceDevices.Device> {
         val device = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) ?: return current
         val address = runCatching { device.address }.getOrNull() ?: return current
         return when (intent.action) {
-            ACTION_BATTERY_LEVEL_CHANGED -> {
-                val level = intent.getIntExtra(EXTRA_BATTERY_LEVEL, -1)
-                if (current != null && current.address == address && level in 0..100) current.copy(level = level) else current
+            ACTION_BATTERY_LEVEL_CHANGED -> GlanceDevices.level(current, address, intent.getIntExtra(EXTRA_BATTERY_LEVEL, -1))
+            BluetoothDevice.ACTION_ACL_CONNECTED -> {
+                val kind = kindOf(device, audioProfile = false)
+                if (kind == GlanceDevices.Kind.OTHER) current else GlanceDevices.connected(current, deviceOf(device, kind, System.currentTimeMillis()))
             }
+            BluetoothDevice.ACTION_ACL_DISCONNECTED -> GlanceDevices.disconnected(current, address)
             else -> when (intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)) {
                 BluetoothProfile.STATE_CONNECTED ->
-                    // A2DP and headset both report the same buds; keep the first connection time.
-                    if (current != null && current.address == address) {
-                        current.copy(level = current.level.takeIf { it >= 0 } ?: batteryLevelOf(device))
-                    } else {
-                        Connected(address, nameOf(device), System.currentTimeMillis(), batteryLevelOf(device))
-                    }
-                BluetoothProfile.STATE_DISCONNECTED -> if (current?.address == address) null else current
+                    // A2DP and headset both report the same buds; GlanceDevices keeps the first connection time.
+                    GlanceDevices.connected(current, deviceOf(device, GlanceDevices.Kind.EARBUDS, System.currentTimeMillis()))
+                BluetoothProfile.STATE_DISCONNECTED -> GlanceDevices.disconnected(current, address)
                 else -> current
             }
         }
     }
 
-    private fun buildTarget(connected: Connected): SmartspaceTarget {
-        val state = if (connected.level >= 0) {
-            context.getString(R.string.n_percent, connected.level)
-        } else {
-            context.getString(R.string.smartspace_headphones_connected)
+    private fun deviceOf(device: BluetoothDevice, kind: GlanceDevices.Kind, connectedAt: Long) =
+        GlanceDevices.Device(device.address, nameOf(device, kind), kind, connectedAt, batteryLevelOf(device))
+
+    private fun kindOf(device: BluetoothDevice, audioProfile: Boolean): GlanceDevices.Kind = try {
+        val cls = device.bluetoothClass
+        GlanceDevices.kindOf(cls?.majorDeviceClass, cls?.deviceClass, audioProfile)
+    } catch (e: SecurityException) {
+        GlanceDevices.kindOf(null, null, audioProfile)
+    }
+
+    private fun buildTarget(card: GlanceDevices.Card): SmartspaceTarget {
+        val d = card.device
+        val low = card.reason == GlanceDevices.Reason.LOW
+        val percent = if (d.level >= 0) context.getString(R.string.n_percent, d.level) else null
+        val state = when {
+            percent == null -> context.getString(R.string.smartspace_headphones_connected)
+            low -> context.getString(R.string.device_battery_low_state, percent)
+            else -> percent
         }
+        val watch = d.kind == GlanceDevices.Kind.WATCH
         return SmartspaceTarget(
-            id = "headphones-${connected.address}",
+            id = "headphones-${d.address}",
             headerAction = SmartspaceAction(
-                id = "headphonesAction-${connected.address}",
-                icon = icon,
-                title = context.getString(R.string.smartspace_headphones_battery, connected.name, state),
+                id = "headphonesAction-${d.address}-${card.reason}",
+                icon = if (watch) watchIcon else budsIcon,
+                title = context.getString(R.string.smartspace_headphones_battery, d.name, state),
+                subtitle = if (low) context.getString(R.string.device_battery_charge) else null,
                 intent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             ),
-            score = SCORE,
+            score = if (low) SCORE_LOW else SCORE,
             featureType = SmartspaceTarget.FeatureType.FEATURE_PAIRED_DEVICE_STATE,
-            // Fold: 2-row Glance: the earbuds above, the charge in big numerals with its level as a track
+            // Fold: 2-row Glance: the device above, the charge in big numerals with its level as a track
             bold = GlanceBold.Info(
-                eyebrow = connected.name,
-                headline = state,
-                support = null,
-                progress = connected.level.takeIf { it >= 0 }?.let { it / 100f },
-                numeric = connected.level >= 0,
+                eyebrow = if (low) context.getString(R.string.device_battery_low_eyebrow, d.name) else d.name,
+                headline = percent ?: state,
+                support = if (low) context.getString(R.string.device_battery_charge) else null,
+                progress = d.level.takeIf { it >= 0 }?.let { it / 100f },
+                numeric = d.level >= 0,
             ),
         )
     }
 
-    override fun sample(now: Long): List<SmartspaceTarget> =
-        listOf(buildTarget(Connected("sample", context.getString(R.string.smartspace_sample_buds), now, 80)))
+    override fun sample(now: Long): List<SmartspaceTarget> = listOf(
+        buildTarget(GlanceDevices.Card(GlanceDevices.Device("sample", context.getString(R.string.smartspace_sample_buds), GlanceDevices.Kind.EARBUDS, now, 80), GlanceDevices.Reason.CONNECTED)),
+        buildTarget(GlanceDevices.Card(GlanceDevices.Device("sample-watch", context.getString(R.string.device_sample_watch), GlanceDevices.Kind.WATCH, 0, 15), GlanceDevices.Reason.LOW)),
+    )
 
-    private fun nameOf(device: BluetoothDevice): String = try {
-        val alias = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) device.alias else null
-        (alias ?: device.name)?.takeIf { it.isNotBlank() } ?: context.getString(R.string.smartspace_headphones)
-    } catch (e: SecurityException) {
-        context.getString(R.string.smartspace_headphones)
+    private fun nameOf(device: BluetoothDevice, kind: GlanceDevices.Kind): String {
+        val fallback = context.getString(if (kind == GlanceDevices.Kind.WATCH) R.string.device_watch else R.string.smartspace_headphones)
+        return try {
+            val alias = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) device.alias else null
+            (alias ?: device.name)?.takeIf { it.isNotBlank() } ?: fallback
+        } catch (e: SecurityException) {
+            fallback
+        }
     }
 
     /** BluetoothDevice.getBatteryLevel() is hidden; read it reflectively and fall back to the broadcast. */
@@ -179,6 +226,11 @@ class HeadphoneBatteryProvider(context: Context) :
         level.takeIf { it in 0..100 } ?: -1
     }.onFailure { Log.d(TAG, "getBatteryLevel unavailable: ${it.javaClass.simpleName}") }
         .getOrDefault(-1)
+
+    /** BluetoothDevice.isConnected() is hidden too. */
+    private fun isConnected(device: BluetoothDevice): Boolean = runCatching {
+        BluetoothDevice::class.java.getMethod("isConnected").invoke(device) as Boolean
+    }.getOrDefault(false)
 
     private fun hasPermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
@@ -193,7 +245,9 @@ class HeadphoneBatteryProvider(context: Context) :
 
         /** Above calendar events, below a flight about to leave (9.8). */
         const val SCORE = 8f
-        const val SHOWN_MS = 60_000L
+        /** Enhanced Glance: a low battery, for as long as it lasts: above most cards, below a just-connected pair. */
+        const val SCORE_LOW = 6f
+        const val SHOWN_MS = GlanceDevices.CONNECTED_MS
 
         // Hidden/newer constants, spelled out so they compile on every SDK level we support.
         const val ACTION_BATTERY_LEVEL_CHANGED = "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED"
