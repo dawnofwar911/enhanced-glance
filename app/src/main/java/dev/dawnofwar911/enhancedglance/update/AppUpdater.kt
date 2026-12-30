@@ -22,6 +22,7 @@ import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -283,8 +284,11 @@ class AppUpdater private constructor(private val context: Context) {
     }
 
     /**
-     * Null when [file] is an APK of this app signed by a certificate this install already has
-     * (PackageManager.hasSigningCertificate) or by the pinned release certificate; else why not.
+     * Null when [file] is an APK of this app that the system will accept as an in-place update; else
+     * why not. Accepted: signed by the pinned release certificate, or its v3 rotation lineage
+     * (signingCertificateHistory) contains this install's CURRENT signer, i.e. the key this install
+     * is signed with handed over to the APK's key. A certificate this install merely used in the past
+     * is not enough: retired keys lost rollback, so the system would refuse such an APK anyway.
      */
     private fun verify(file: File): String? {
         val pm = context.packageManager
@@ -296,14 +300,32 @@ class AppUpdater private constructor(private val context: Context) {
         val signing = info.signingInfo ?: return "APK is not signed"
         val signers = signing.apkContentsSigners
         if (signers.isNullOrEmpty()) return "APK is not signed"
-        val ok = signers.all { sig ->
-            val bytes = sig.toByteArray()
-            val sha = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-            sha == RELEASE_CERT_SHA256 ||
-                pm.hasSigningCertificate(context.packageName, bytes, PackageManager.CERT_INPUT_RAW_X509)
-        }
+        val current = signers.map { sha256(it) }
+        // Current signer last; null for multiple signers (no rotation then)
+        val history = (if (signing.hasMultipleSigners()) null else signing.signingCertificateHistory)
+            ?.map { sha256(it) } ?: current
+        val mine = installedSigners(pm)
+        val ok = current.all { it == RELEASE_CERT_SHA256 } ||
+            (mine.isNotEmpty() && mine.all { it in history })
         return if (ok) null else "signed with a different key"
     }
+
+    private fun sha256(sig: Signature): String =
+        MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    /** SHA-256 of the certificate(s) this install is currently signed with (empty if unreadable). */
+    @Suppress("DEPRECATION")
+    private fun installedSigners(pm: PackageManager): List<String> = runCatching {
+        val own = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.getPackageInfo(
+                context.packageName,
+                PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()),
+            )
+        } else {
+            pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        }
+        own.signingInfo?.apkContentsSigners?.map { sha256(it) }.orEmpty()
+    }.getOrDefault(emptyList())
 
     @Suppress("DEPRECATION")
     private fun archiveInfo(pm: PackageManager, file: File): PackageInfo? = runCatching {
@@ -406,8 +428,11 @@ class AppUpdater private constructor(private val context: Context) {
         const val STABLE_API = "https://api.github.com/repos/$OWNER/$REPO/releases/latest"
         const val RELEASE_PAGE = "https://github.com/$OWNER/$REPO/releases/tag/$TAG_NAME"
 
-        /** SHA-256 of the release signing certificate (signing/README.md), accepted even before an install has rotated to it. */
-        const val RELEASE_CERT_SHA256 = "0848d53c242e5ff239a28b881acd2451c39067e4ca694bb87cfa41a282c016d7"
+        /**
+         * SHA-256 of the release signing certificate (glance-release-2, signing/README.md), accepted even
+         * before an install has rotated to it.
+         */
+        const val RELEASE_CERT_SHA256 = "1d3ee5878424f6c7d0fd7292b7da20a054e0f94e9b7e28ef9c71805fce38da40"
 
         @Volatile private var instance: AppUpdater? = null
 

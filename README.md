@@ -87,8 +87,9 @@ Licensed under the Apache License 2.0. Contains code derived from Origami and AO
 
 ## Signing
 
-Release builds use APK Signature Scheme v3 key rotation: v2 is signed by the retired CI key
-`ci.p12` (SHA-256 `A5:F4:3E:A9:CA:9C:32:41:7D:21:66:31:B3:3F:B3:A8:05:EC:F5:2F:2B:55:F4:97:E9:7F:70:DD:2A:DA:A1:44`) so existing installs update in place, and v3 by the private
-`glance-release` key, certificate SHA-256 **`08:48:D5:3C:24:2E:5F:F2:39:A2:8B:88:1A:CD:24:51:C3:90:67:E4:CA:69:4B:B8:7C:FA:41:A2:82:C0:16:D7`**. Apps that need to trust Enhanced Glance should check that
-digest with `PackageManager.hasSigningCertificate(..., CERT_INPUT_SHA256)`. No key is in git: CI decodes them from
-Actions secrets. Details: [signing/README.md](signing/README.md).
+Release builds are signed with APK Signature Scheme v3 only, by the private `glance-release-2` key,
+certificate SHA-256 **`1D:3E:E5:87:84:24:F6:C7:D0:FD:72:92:B7:DA:20:A0:54:E0:F9:4E:9B:7E:28:EF:9C:71:80:5F:CE:38:DA:40`**,
+carrying a rotation lineage from the retired keys (`ci`, then `glance-release`), so builds already
+installed update in place. Apps that need to trust Enhanced Glance should check that digest with
+`PackageManager.hasSigningCertificate(..., CERT_INPUT_SHA256)`, which follows the lineage. No key
+is in git: CI decodes it from Actions secrets. Details: [signing/README.md](signing/README.md).
