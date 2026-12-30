@@ -16,6 +16,11 @@
  */
 package dev.dawnofwar911.enhancedglance
 
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Dashboard
+import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -800,6 +805,8 @@ internal fun AppearancePage(onOpen: (String) -> Unit) {
             }
         }
 
+        WideLayoutGroup(prefs, stack || prefs[GlancePrefs.autoRotate])
+
         PreferenceGroup(heading = stringResource(R.string.settings_group_header)) {
             ClickablePreference(
                 label = stringResource(R.string.settings_date_time),
@@ -820,6 +827,71 @@ internal fun AppearancePage(onOpen: (String) -> Unit) {
                 icon = Icons.Rounded.Translate,
                 subtitle = listOf(language ?: stringResource(R.string.language_system), stringResource(R.string.language_description)).joinToString("\n"),
             ) { openAppLanguageSettings(context) }
+        }
+    }
+}
+
+/**
+ * Appearance › Wide layout: how the widget looks from 600 dp wide (an unfolded Fold's inner screen,
+ * a tablet; widget/wide/GlanceWide). Wide card (A), Card + tiles (B, default) or Dashboard (C,
+ * from 3 rows tall); for B and C, what the tiles show (the next cards, or pinned cards first) and
+ * the tiles' soft plate while the plate is off. With Stack swipe or rotation ([followsFront]) the
+ * note says the tiles follow the front card.
+ */
+@Composable
+private fun WideLayoutGroup(prefs: Preferences, followsFront: Boolean) {
+    val context = LocalContext.current
+    val layout = GlanceWide.layoutOf(prefs[GlancePrefs.wideLayout])
+    val tiles = layout != GlanceWide.LAYOUT_CARD
+    val description = listOfNotNull(
+        stringResource(R.string.settings_wide_description),
+        if (tiles && followsFront) stringResource(R.string.settings_wide_stack_note) else null,
+    ).joinToString("\n\n")
+    PreferenceGroup(heading = stringResource(R.string.settings_group_wide), description = description) {
+        ListPreference(
+            label = stringResource(R.string.settings_wide_layout),
+            options = listOf(
+                GlanceWide.LAYOUT_CARD to stringResource(R.string.settings_wide_card),
+                GlanceWide.LAYOUT_TILES to stringResource(R.string.settings_wide_tiles),
+                GlanceWide.LAYOUT_DASHBOARD to stringResource(R.string.settings_wide_dashboard),
+            ),
+            selected = layout,
+            icon = Icons.Rounded.Dashboard,
+            description = if (layout == GlanceWide.LAYOUT_DASHBOARD) stringResource(R.string.settings_wide_dashboard_note) else null,
+        ) { setPref(context, GlancePrefs.wideLayout, it) }
+        if (tiles) {
+            val pinnedMode = prefs[GlancePrefs.wideTiles] == GlanceWide.TILES_PINNED
+            SegmentedPreference(
+                label = stringResource(R.string.settings_wide_tiles_show),
+                options = listOf(
+                    GlanceWide.TILES_NEXT to stringResource(R.string.settings_wide_tiles_next),
+                    GlanceWide.TILES_PINNED to stringResource(R.string.settings_wide_tiles_pinned),
+                ),
+                selected = if (pinnedMode) GlanceWide.TILES_PINNED else GlanceWide.TILES_NEXT,
+            ) { setPref(context, GlancePrefs.wideTiles, it) }
+            if (pinnedMode) {
+                val sources = remember {
+                    SmartspaceProvider.get(context).dataSources
+                        .filter { it !is OnboardingProvider }
+                        .map { it.javaClass.simpleName to it.providerName }
+                }
+                MultiChoicePreference(
+                    label = stringResource(R.string.settings_wide_pinned),
+                    options = sources.map { (key, name) -> key to stringResource(name) },
+                    selected = prefs[GlancePrefs.widePinned],
+                    none = stringResource(R.string.settings_wide_pinned_none),
+                    icon = Icons.Rounded.PushPin,
+                ) { setPref(context, GlancePrefs.widePinned, it) }
+            }
+            if (!prefs[GlancePrefs.boldPlate]) {
+                PrefSwitch(
+                    GlancePrefs.widePlate,
+                    prefs,
+                    stringResource(R.string.settings_wide_plate),
+                    Icons.Rounded.GridView,
+                    description = stringResource(R.string.settings_wide_plate_description),
+                )
+            }
         }
     }
 }

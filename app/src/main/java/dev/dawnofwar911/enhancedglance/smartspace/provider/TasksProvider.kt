@@ -16,6 +16,8 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.units.GlanceUnits
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -104,6 +106,34 @@ class TasksProvider(context: Context) :
                 headline = first.title,
                 support = listOfNotNull(headline, more).joinToString(GlanceBold.SEPARATOR),
             ),
+            wide = widePanel(summary),
+        )
+    }
+
+    /**
+     * Enhanced Glance: the wide card's panel: the tasks, overdue first, each with a checkbox and
+     * when it was due (overdue ones in the accent colour): "Yesterday", a weekday, "Today" or the time.
+     */
+    private fun widePanel(summary: GlanceTasks.Summary): GlanceWide.Detail {
+        val now = System.currentTimeMillis()
+        val zone = ZoneId.systemDefault()
+        val today = java.time.LocalDate.now(zone)
+        return GlanceWide.Detail.Rows(
+            summary.all.map { t ->
+                val day = java.time.Instant.ofEpochMilli(t.due).atZone(zone).toLocalDate()
+                val overdue = t in summary.overdue
+                val whenText = when {
+                    day == today && !t.allDay -> GlanceUnits.timeFormat(context).format(java.util.Date(t.due))
+                    day == today -> context.getString(R.string.wide_today)
+                    day == today.minusDays(1) -> context.getString(R.string.wide_yesterday)
+                    day.isAfter(today.minusDays(7)) -> day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
+                    else -> android.text.format.DateFormat.format(
+                        android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "dMMM"),
+                        t.due,
+                    ).toString()
+                }
+                GlanceWide.Row(title = t.title, trailing = whenText, check = true, trailingAccent = overdue || t.due < now && !t.allDay)
+            },
         )
     }
 

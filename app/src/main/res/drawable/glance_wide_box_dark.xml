@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: glance_wide_box for dark text over a light wallpaper. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#1F000000" />
+    <corners android:radius="16dp" />
+</shape>

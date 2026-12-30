@@ -16,6 +16,7 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.Manifest
 import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import android.content.Context
@@ -151,6 +152,7 @@ class CommuteProvider(context: Context) :
             ),
             score = GlanceLeaveBy.score(plan, now),
             featureType = SmartspaceTarget.FeatureType.FEATURE_COMMUTE_TIME,
+            wide = leaveBy?.planDetail(plan, drive),
         )
     }
 
@@ -198,6 +200,7 @@ class CommuteProvider(context: Context) :
                 ),
                 score = GlanceLeaveBy.score(plan, now),
                 featureType = SmartspaceTarget.FeatureType.FEATURE_COMMUTE_TIME,
+                wide = SmartspaceProvider.get(context).source<LeaveByProvider>()?.planDetail(plan, driveText(35)),
             ),
         )
     }

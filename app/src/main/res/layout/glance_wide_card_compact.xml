@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: the hero card of layout B (60% of the widget): the 2-row card and a compact detail panel.
+     wide_left takes the 2-row card (glance_bold_card / glance_bold_date, its pips and buttons);
+     wide_panel the card's detail panel (GlanceWideViews), gone when the card has none. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wide_card_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center_vertical"
+    android:baselineAligned="false"
+    android:orientation="horizontal">
+
+    <FrameLayout
+        android:id="@+id/wide_left"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1" />
+
+    <FrameLayout
+        android:id="@+id/wide_panel"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="0.9"
+        android:paddingVertical="12dp"
+        android:paddingEnd="@dimen/glance_wide_panel_padding_end"
+        android:visibility="gone" />
+</LinearLayout>

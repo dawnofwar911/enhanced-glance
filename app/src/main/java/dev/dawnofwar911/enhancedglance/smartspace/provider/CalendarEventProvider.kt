@@ -37,6 +37,8 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceLeaveBy
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTiming
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWidePanels
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -97,7 +99,87 @@ class CalendarEventProvider(context: Context) :
             if (skipFlights) all.filter { GlanceFlights.parse(it.title, it.location) == null } else all
         }.filter { GlanceLeaveBy.key(it.id, it.begin) !in leaveBy }
         val phase = GlanceTiming.pick(events, now) ?: return null
-        return toTarget(phase)
+        val skip = { title: String, location: String? -> skipFlights && GlanceFlights.parse(title, location) != null }
+        return toTarget(phase, agenda(phase.event, now, skip))
+    }
+
+    /**
+     * Enhanced Glance: the wide card's panel: the rest of today after the card's event (time, title,
+     * place or length, the calendar's colour), or "Nothing else today".
+     */
+    private fun agenda(event: GlanceTiming.Event, now: Long, skip: (String, String?) -> Boolean): GlanceWide.Detail {
+        val later = GlanceWidePanels.restOfDay(queryDay(now), event.id, event.begin, endOfDay(now)) { it.begin to it.id }
+            .filterNot { skip(it.title, it.location) }
+        return agendaDetail(later)
+    }
+
+    private fun agendaDetail(later: List<DayEvent>): GlanceWide.Detail {
+        if (later.isEmpty()) return GlanceWide.Detail.Note(title = null, body = context.getString(R.string.wide_nothing_else_today))
+        val timeFormat = GlanceUnits.timeFormat(context)
+        return GlanceWide.Detail.Rows(
+            later.map { e ->
+                GlanceWide.Row(
+                    lead = timeFormat.format(Date(e.begin)),
+                    title = e.title,
+                    sub = e.location?.takeIf { it.isNotBlank() }
+                        ?: GlanceWidePanels.minutesText(((e.end - e.begin) / MINUTE).toInt(), context.getString(R.string.wide_unit_hour), context.getString(R.string.wide_unit_min)),
+                    stripe = e.color?.let { it or 0xFF000000.toInt() },
+                )
+            },
+        )
+    }
+
+    /** One event of today for the agenda, with its calendar's colour. */
+    private data class DayEvent(val id: Long, val title: String, val begin: Long, val end: Long, val location: String?, val color: Int?)
+
+    private fun endOfDay(now: Long): Long = java.util.Calendar.getInstance().apply {
+        timeInMillis = now
+        set(java.util.Calendar.HOUR_OF_DAY, 0)
+        set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+        add(java.util.Calendar.DAY_OF_MONTH, 1)
+    }.timeInMillis
+
+    /** Today's timed events from [now] to midnight (accepted or not answered, visible calendars). */
+    private fun queryDay(now: Long): List<DayEvent> {
+        if (!hasPermission()) return emptyList()
+        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
+            ContentUris.appendId(it, now - GlanceTiming.NOW_MINUTES * MINUTE)
+            ContentUris.appendId(it, endOfDay(now))
+        }.build()
+        val projection = arrayOf(
+            CalendarContract.Instances.EVENT_ID,
+            CalendarContract.Instances.TITLE,
+            CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.END,
+            CalendarContract.Instances.EVENT_LOCATION,
+            CalendarContract.Instances.DISPLAY_COLOR,
+        )
+        val selection = "${CalendarContract.Instances.ALL_DAY} = 0" +
+            " AND ${CalendarContract.Instances.VISIBLE} = 1" +
+            " AND ${CalendarContract.Instances.SELF_ATTENDEE_STATUS} != ${CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED}"
+        return try {
+            context.contentResolver.query(uri, projection, selection, null, "${CalendarContract.Instances.BEGIN} ASC")
+                ?.use { c ->
+                    buildList {
+                        while (c.moveToNext() && size < MAX_AGENDA) {
+                            add(
+                                DayEvent(
+                                    id = c.getLong(0),
+                                    title = c.getString(1)?.takeIf { it.isNotBlank() } ?: context.getString(R.string.smartspace_calendar_untitled),
+                                    begin = c.getLong(2),
+                                    end = c.getLong(3),
+                                    location = c.getString(4),
+                                    color = if (c.isNull(5)) null else c.getInt(5),
+                                ),
+                            )
+                        }
+                    }
+                } ?: emptyList()
+        } catch (e: SecurityException) {
+            emptyList()
+        }
     }
 
     override fun sample(now: Long): List<SmartspaceTarget> {
@@ -110,13 +192,20 @@ class CalendarEventProvider(context: Context) :
         )
         // Fold: and one already on, so the 2-row Glance's track shows in the preview
         val onNow = event.copy(id = -2, begin = now - 6 * MINUTE, end = now + 24 * MINUTE)
+        val agenda = agendaDetail(
+            listOf(
+                DayEvent(-3, context.getString(R.string.wide_sample_lunch), now + 150 * MINUTE, now + 210 * MINUTE, context.getString(R.string.wide_sample_lunch_place), 0xFF7986CB.toInt()),
+                DayEvent(-4, context.getString(R.string.wide_sample_call), now + 300 * MINUTE, now + 330 * MINUTE, null, 0xFF33B679.toInt()),
+                DayEvent(-5, context.getString(R.string.wide_sample_pickup), now + 450 * MINUTE, now + 480 * MINUTE, null, 0xFFF6BF26.toInt()),
+            ),
+        )
         return listOfNotNull(
-            GlanceTiming.phaseOf(event, now)?.let { toTarget(it) },
-            GlanceTiming.phaseOf(onNow, now)?.let { toTarget(it) },
+            GlanceTiming.phaseOf(event, now)?.let { toTarget(it, agenda) },
+            GlanceTiming.phaseOf(onNow, now)?.let { toTarget(it, agenda) },
         )
     }
 
-    private fun toTarget(phase: GlanceTiming.Phase): SmartspaceTarget {
+    private fun toTarget(phase: GlanceTiming.Phase, agenda: GlanceWide.Detail? = null): SmartspaceTarget {
         val event = phase.event
         val timeFormat = GlanceUnits.timeFormat(context)
         val whenText = when (phase) {
@@ -144,6 +233,7 @@ class CalendarEventProvider(context: Context) :
             ),
             score = GlanceTiming.score(phase),
             featureType = SmartspaceTarget.FeatureType.FEATURE_CALENDAR,
+            wide = agenda,
             // Fold: 2-row Glance: the event as the headline, a track while it's on
             bold = GlanceBold.Info(
                 eyebrow = context.getString(
@@ -218,5 +308,6 @@ class CalendarEventProvider(context: Context) :
         private const val TAG = "CalendarEventProvider"
         private const val MINUTE = 60_000L
         private const val LOOKAHEAD_MS = 24 * 60 * MINUTE
+        private const val MAX_AGENDA = 24
     }
 }

@@ -17,6 +17,8 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWidePanels
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.Manifest
 import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import android.content.ContentUris
@@ -126,6 +128,31 @@ class FlightProvider(context: Context) :
             score = GlanceFlights.score(phase),
             featureType = SmartspaceTarget.FeatureType.FEATURE_FLIGHT,
             bold = boldInfo(flight, phase, subtitle, lands), // Fold
+            wide = wideInfo(flight, status, phase, departs, lands),
+        )
+    }
+
+    /**
+     * Enhanced Glance: the wide card's panel: where from and when it leaves, the flight time (and
+     * what's left of it in the air), where to and when it lands; the gate as a pill when known.
+     */
+    private fun wideInfo(flight: GlanceFlights.Flight, status: GlanceFlights.Status?, phase: GlanceFlights.Phase, departs: String, lands: String): GlanceWide.Detail {
+        val hour = context.getString(R.string.wide_unit_hour)
+        val min = context.getString(R.string.wide_unit_min)
+        val length = ((phase.arrival - phase.departure) / MINUTE).toInt()
+        val inAir = phase is GlanceFlights.Phase.InFlight
+        val left = ((phase.arrival - System.currentTimeMillis()) / MINUTE).toInt().coerceAtLeast(0)
+        return GlanceWide.Detail.Stats(
+            stats = listOf(
+                GlanceWide.Stat(value = flight.from ?: flight.code, label = context.getString(R.string.wide_departs), sub = departs),
+                GlanceWide.Stat(
+                    value = GlanceWidePanels.minutesText(length, hour, min),
+                    label = context.getString(R.string.wide_flight_time),
+                    sub = if (inAir) context.getString(R.string.wide_left, GlanceWidePanels.minutesText(left, hour, min)) else null,
+                ),
+                GlanceWide.Stat(value = flight.to ?: "—", label = context.getString(R.string.wide_lands), sub = lands, accent = inAir),
+            ),
+            chips = listOfNotNull(status?.gate?.let { context.getString(R.string.smartspace_flight_gate, it) }),
         )
     }
 

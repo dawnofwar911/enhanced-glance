@@ -244,6 +244,10 @@ internal fun searchTitleRes(id: String): Int? = when (id) {
     "paging" -> R.string.settings_paging
     "rotate" -> R.string.settings_rotate
     "rotate_interval" -> R.string.settings_rotate_interval
+    "wide_layout" -> R.string.settings_wide_layout
+    "wide_tiles" -> R.string.settings_wide_tiles_show
+    "wide_pinned" -> R.string.settings_wide_pinned
+    "wide_plate" -> R.string.settings_wide_plate
     "show_date" -> R.string.smartspace_date
     "calendar_system" -> R.string.smartspace_calendar
     "show_time" -> R.string.smartspace_time

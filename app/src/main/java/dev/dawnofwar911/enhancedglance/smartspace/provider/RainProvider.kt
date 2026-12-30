@@ -17,6 +17,10 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.units.GlanceUnits
+import java.util.Date
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWidePanels
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.Manifest
 import android.content.ComponentName
 import android.content.Context
@@ -88,9 +92,40 @@ class RainProvider(context: Context) :
         val cast = GlanceRain.nowcast(slots.takeIf { now - fetchedAt < STALE_MS }.orEmpty(), now)
         val soon = GlanceRain.refreshFor(cast) == GlanceRain.REFRESH_SOON_MS
         return Snapshot(
-            targets = listOfNotNull(cast?.let { toTarget(it) }),
+            targets = listOfNotNull(cast?.let { toTarget(it).copy(wide = rainPanel(slots, now)) }),
             redrawAt = if (cast != null) nextMinute(now) else null,
             fetchAt = if (soon) fetchedAt + GlanceRain.REFRESH_SOON_MS else null,
+        )
+    }
+
+    /**
+     * Enhanced Glance: the wide card's panel: the next two hours in 15-minute bars (a chart), with
+     * the heaviest spell and when it is.
+     */
+    private fun rainPanel(slots: List<GlanceRain.Slot>, now: Long): GlanceWide.Detail? {
+        val points = GlanceWidePanels.upcoming(slots.map { GlanceWidePanels.Point(it.end - QUARTER, it.end, it.mm.toFloat()) }, now, RAIN_POINTS)
+        if (points.size < 2) return null
+        val heaviest = points.maxByOrNull { it.value }?.takeIf { it.value > 0f }
+        val time = GlanceUnits.timeFormat(context)
+        return GlanceWide.Detail.Chart(
+            chart = GlanceWide.ChartData(
+                kind = GlanceWide.ChartKind.BARS,
+                values = points.map { it.value },
+                labels = mapOf(0 to context.getString(R.string.wide_now)) +
+                    listOf(4, 8).filter { it < points.size }.associateWith { "+${it / 4} ${context.getString(R.string.wide_unit_hour)}" },
+                marker = 0,
+                max = maxOf(1f, points.maxOf { it.value }),
+            ),
+            stats = listOfNotNull(
+                heaviest?.let {
+                    GlanceWide.Stat(
+                        value = time.format(Date(it.from)),
+                        label = context.getString(R.string.wide_heaviest),
+                        sub = context.getString(R.string.wide_mm_per_hour, String.format(Locale.getDefault(), "%.1f", it.value * 4)),
+                        accent = true,
+                    )
+                },
+            ),
         )
     }
 
@@ -169,6 +204,9 @@ class RainProvider(context: Context) :
 
     companion object {
         private const val TAG = "RainProvider"
+        /** The wide panel's chart: the next two hours of 15-minute slots. */
+        private const val RAIN_POINTS = 9
+        private const val QUARTER = GlanceRain.SLOT_MS
         /** A forecast older than this isn't shown (phone was away from home screen, or offline). */
         private const val STALE_MS = 45 * 60_000L
         private const val WEATHER_SEARCH = "https://www.google.com/search?q=weather"

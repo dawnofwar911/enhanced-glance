@@ -17,6 +17,7 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
@@ -80,13 +81,13 @@ class ParcelProvider(context: Context) :
         val arriving = parcels.filter { it.state == GlanceNotices.ParcelState.ARRIVING_TODAY }
         val delivered = parcels.filter { it.state == GlanceNotices.ParcelState.DELIVERED }
         return listOfNotNull(
-            card(arriving, GlanceNotices.SCORE_PARCEL_TODAY, R.string.smartspace_parcel_today, R.plurals.smartspace_parcels_today),
-            card(delivered, GlanceNotices.SCORE_PARCEL_DELIVERED, R.string.smartspace_parcel_delivered, R.plurals.smartspace_parcels_delivered),
+            card(arriving, GlanceNotices.SCORE_PARCEL_TODAY, R.string.smartspace_parcel_today, R.plurals.smartspace_parcels_today, delivered),
+            card(delivered, GlanceNotices.SCORE_PARCEL_DELIVERED, R.string.smartspace_parcel_delivered, R.plurals.smartspace_parcels_delivered, arriving),
         )
     }
 
     /** One card per state: "Parcel arriving today · DPD", or "2 parcels arriving today" with the carriers below. */
-    private fun card(parcels: List<Parcel>, score: Float, oneRes: Int, manyRes: Int): SmartspaceTarget? {
+    private fun card(parcels: List<Parcel>, score: Float, oneRes: Int, manyRes: Int, others: List<Parcel> = emptyList()): SmartspaceTarget? {
         val first = parcels.firstOrNull() ?: return null
         val carriers = parcels.map { it.carrier }.distinct()
         val (title, subtitle) = if (parcels.size == 1) {
@@ -106,6 +107,26 @@ class ParcelProvider(context: Context) :
             ),
             score = score,
             featureType = SmartspaceTarget.FeatureType.FEATURE_PACKAGE_TRACKING,
+            wide = steps(first.state, others),
+        )
+    }
+
+    /**
+     * Enhanced Glance: the wide card's panel: ordered, shipped, out for delivery, delivered, with
+     * the step this card's parcels are at, and the other card's parcels under it.
+     */
+    private fun steps(state: GlanceNotices.ParcelState, others: List<Parcel>): GlanceWide.Detail {
+        val otherCarriers = others.map { it.carrier }.distinct().joinToString(" · ").ifEmpty { null }
+        return GlanceWide.Detail.Steps(
+            steps = listOf(R.string.wide_parcel_ordered, R.string.wide_parcel_shipped, R.string.wide_parcel_out, R.string.wide_parcel_delivered)
+                .map { context.getString(it) },
+            current = if (state == GlanceNotices.ParcelState.DELIVERED) 3 else 2,
+            caption = otherCarriers?.let {
+                context.getString(
+                    if (state == GlanceNotices.ParcelState.DELIVERED) R.string.wide_parcel_also_today else R.string.wide_parcel_also_delivered,
+                    it,
+                )
+            },
         )
     }
 
