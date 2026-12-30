@@ -658,7 +658,11 @@ Glance behaviour on its own.
   compared by versionCode, never a downgrade, "ahead of the latest stable release" on a newer
   nightly; docs/SETTINGS.md "Update channel"). The v1.0.0 tag and release carry the signed APK
   built by main's CI for the merge commit (`EnhancedGlance-1.0.0.apk`, the same build as that
-  nightly); the release workflow is unchanged and `glance-nightly` stays a pre-release.
+  nightly); `.github/workflows/release.yml`
+  (a v* tag push, or Run workflow with a tag) waits for main's build of the tagged commit, checks
+  the APK's v3 release signer, versionCode and versionName, uploads it to the tag's release
+  (creating a draft when there is none) and adds the hidden build line to the notes when missing;
+  it needs no secrets and leaves build.yml and `glance-nightly` (still a pre-release) as they were.
 
 - [ ] Rolling digits: a `Chronometer` changes its text, it can't animate it.
 - [ ] Crest contrast (darkening a crest against the wallpaper): needs the launcher's view and wallpaper colours per pixel.
