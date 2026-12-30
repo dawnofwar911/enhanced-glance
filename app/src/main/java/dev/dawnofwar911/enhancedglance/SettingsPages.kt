@@ -14,7 +14,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package dev.dawnofwar911.enhancedglance
 
 import android.Manifest
@@ -23,6 +22,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -30,16 +30,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessTime
-import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Alarm
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Brightness4
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -47,11 +44,13 @@ import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Commute
 import androidx.compose.material.icons.rounded.CropSquare
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeveloperMode
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.FlashlightOn
@@ -63,20 +62,21 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.LocalFlorist
 import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NoAccounts
 import androidx.compose.material.icons.rounded.Opacity
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.material.icons.rounded.SportsMotorsports
 import androidx.compose.material.icons.rounded.SportsSoccer
-import androidx.compose.material.icons.rounded.SwipeVertical
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Umbrella
 import androidx.compose.material.icons.rounded.Visibility
@@ -97,10 +97,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -111,9 +111,9 @@ import dev.dawnofwar911.enhancedglance.launcher.GlanceSmartspacer
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCast
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceFootballTeams
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceHomeAssistant
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlancePreview
-import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWarnings
 import dev.dawnofwar911.enhancedglance.smartspace.glance.HomeAssistantCredentials
 import dev.dawnofwar911.enhancedglance.smartspace.glance.PermissionRequestActivity
 import dev.dawnofwar911.enhancedglance.smartspace.glance.googlehome.GoogleHomeCredentials
@@ -123,15 +123,19 @@ import dev.dawnofwar911.enhancedglance.smartspace.provider.GoogleHomeTimerProvid
 import dev.dawnofwar911.enhancedglance.smartspace.provider.NextAlarmProvider
 import dev.dawnofwar911.enhancedglance.smartspace.provider.OnboardingProvider
 import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceDataSource
-import dev.dawnofwar911.enhancedglance.smartspace.provider.WeatherWarningProvider
 import dev.dawnofwar911.enhancedglance.widget.GlanceRenderer
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 import kotlinx.coroutines.launch
 
 /*
- * The settings pages under the home (docs/SETTINGS.md): Cards & sources, Appearance,
- * Connections, Launcher mode, About & troubleshooting. Keys, ranges and wording are Origami's
+ * The settings pages under the home (docs/SETTINGS.md, "Structure"): the Cards hub and its
+ * category and card pages, Appearance (and Date & time), Connections (and an account each),
+ * Launcher mode, About & troubleshooting (and Developer options). Formula 1, Football, Energy,
+ * the commute and the weather extras have their own files. Keys, ranges and wording are Origami's
  * (SmartspacePreferences and the Glance*Preferences screens) where it has the setting.
+ *
+ * Every page that is one card has Origami's main switch at the top; a card with options shows on
+ * its category page as a two-target row (the name opens the card's page, the switch toggles it).
  */
 
 /** The sources counted on the home ("n of m on"): every available one but the onboarding card. */
@@ -144,14 +148,15 @@ internal fun openUrl(context: Context, url: String) {
 private const val SOURCE_URL = "https://github.com/dawnofwar911/enhanced-glance"
 private const val NIGHTLY_URL = "https://github.com/dawnofwar911/enhanced-glance/releases/tag/glance-nightly"
 
-/** A switch row bound to a boolean setting. */
+/** A switch row bound to a boolean setting; with [onClick] it is two targets (opens a page, switch toggles). */
 @Composable
-private fun PrefSwitch(
+internal fun PrefSwitch(
     pref: GlancePrefs.Pref<Boolean>,
     prefs: Preferences,
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     description: String? = null,
+    enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -161,19 +166,82 @@ private fun PrefSwitch(
         onCheckedChange = { setPref(context, pref, it) },
         icon = icon,
         description = description,
+        enabled = enabled,
         onClick = onClick,
     )
 }
 
-// ---------------------------------------------------------------------------------------------
-// Cards & sources
+/** A card page's main switch, bound to the card's setting; the page's options go in [content]. */
+@Composable
+internal fun PrefMainSwitch(
+    pref: GlancePrefs.Pref<Boolean>,
+    prefs: Preferences,
+    label: String,
+    description: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val context = LocalContext.current
+    MainSwitchPreference(
+        label = label,
+        checked = prefs[pref],
+        onCheckedChange = { setPref(context, pref, it) },
+        description = description,
+        content = content,
+    )
+}
 
-/** Every source's switch, grouped by what it is about, with each one's own settings under it. */
+/** A card on a category page: its setting and name, for the category's "n of m on" summary. */
+private class CardRef(val pref: GlancePrefs.Pref<Boolean>, val label: Int)
+
+private val CALENDAR_CARDS = listOf(
+    CardRef(GlancePrefs.calendarEvents, R.string.smartspace_calendar_events),
+    CardRef(GlancePrefs.birthdays, R.string.smartspace_birthdays),
+    CardRef(GlancePrefs.leaveBy, R.string.settings_leave_by),
+    CardRef(GlancePrefs.commute, R.string.smartspace_commute),
+    CardRef(GlancePrefs.flights, R.string.smartspace_flights),
+    CardRef(GlancePrefs.walletPasses, R.string.smartspace_wallet_passes),
+    CardRef(GlancePrefs.parcels, R.string.smartspace_parcels),
+)
+private val WEATHER_CARDS = listOf(
+    CardRef(GlancePrefs.weather, R.string.smartspace_weather),
+    CardRef(GlancePrefs.rain, R.string.smartspace_rain),
+    CardRef(GlancePrefs.weatherWarnings, R.string.smartspace_weather_warnings),
+    CardRef(GlancePrefs.uvIndex, R.string.smartspace_uv),
+    CardRef(GlancePrefs.pollen, R.string.smartspace_pollen),
+    CardRef(GlancePrefs.goldenHour, R.string.smartspace_golden_hour),
+)
+private val TIMER_CARDS = listOf(
+    CardRef(GlancePrefs.phoneTimers, R.string.smartspace_phone_timers),
+    CardRef(GlancePrefs.googleHomeTimers, R.string.smartspace_google_home_timers),
+    CardRef(GlancePrefs.nextAlarm, R.string.smartspace_next_alarm),
+)
+private val SPORT_CARDS = listOf(
+    CardRef(GlancePrefs.f1, R.string.smartspace_f1),
+    CardRef(GlancePrefs.football, R.string.smartspace_football),
+)
+private val DEVICE_CARDS = listOf(
+    CardRef(GlancePrefs.batteryStatus, R.string.smartspace_battery_status),
+    CardRef(GlancePrefs.headphoneBattery, R.string.smartspace_headphone_battery),
+    CardRef(GlancePrefs.torch, R.string.smartspace_torch),
+)
+
+/** "6 of 7 on · Calendar events, Leave by, Flights" (the first three that are on). */
+@Composable
+private fun categorySummary(prefs: Preferences, cards: List<CardRef>): String {
+    val on = cards.filter { prefs[it.pref] }
+    val count = stringResource(R.string.settings_cards_summary, on.size, cards.size)
+    if (on.isEmpty()) return count
+    return count + " · " + on.take(3).map { stringResource(it.label) }.joinToString(", ")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cards
+
+/** Cards: Preview, the categories (each its own page) and cards from other apps. */
 @Composable
 internal fun CardsPage(onOpen: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = prefsState() ?: return
-    val tick = LocalResumeTick.current
     val scope = rememberCoroutineScope()
     SettingsPage(label = stringResource(R.string.settings_cards)) {
         PreferenceGroup(heading = stringResource(R.string.settings_group_preview)) {
@@ -192,90 +260,151 @@ internal fun CardsPage(onOpen: (String) -> Unit) {
             )
         }
 
-        PreferenceGroup(heading = stringResource(R.string.settings_group_calendar_travel)) {
+        PreferenceGroup(heading = stringResource(R.string.settings_group_categories)) {
+            ClickablePreference(
+                label = stringResource(R.string.settings_group_calendar_travel),
+                icon = Icons.Rounded.Event,
+                subtitle = categorySummary(prefs, CALENDAR_CARDS),
+            ) { onOpen(SettingsRoutes.CALENDAR) }
+            ClickablePreference(
+                label = stringResource(R.string.settings_group_weather),
+                icon = Icons.Rounded.WbSunny,
+                subtitle = categorySummary(prefs, WEATHER_CARDS),
+            ) { onOpen(SettingsRoutes.WEATHER) }
+            ClickablePreference(
+                label = stringResource(R.string.settings_group_timers),
+                icon = Icons.Rounded.Timer,
+                subtitle = categorySummary(prefs, TIMER_CARDS),
+            ) { onOpen(SettingsRoutes.TIMERS) }
+            ClickablePreference(
+                label = stringResource(R.string.settings_group_sport),
+                icon = Icons.Rounded.EmojiEvents,
+                subtitle = SPORT_CARDS.filter { prefs[it.pref] }.map { stringResource(it.label) }.joinToString(", ")
+                    .ifEmpty { stringResource(R.string.settings_off) },
+            ) { onOpen(SettingsRoutes.SPORT) }
+            ClickablePreference(
+                label = stringResource(R.string.settings_group_media),
+                icon = Icons.Rounded.MusicNote,
+                subtitle = when {
+                    !prefs[GlancePrefs.nowPlaying] -> stringResource(R.string.settings_off)
+                    prefs[GlancePrefs.houseNowPlaying] -> stringResource(R.string.settings_media_summary_house)
+                    else -> stringResource(R.string.settings_media_summary)
+                },
+            ) { onOpen(SettingsRoutes.NOW_PLAYING) }
+            ClickablePreference(
+                label = stringResource(R.string.settings_group_energy),
+                icon = Icons.Rounded.Bolt,
+                subtitle = energySummary(prefs),
+            ) { onOpen(SettingsRoutes.ENERGY) }
+            ClickablePreference(
+                label = stringResource(R.string.settings_group_phone),
+                icon = Icons.Rounded.Smartphone,
+                subtitle = categorySummary(prefs, DEVICE_CARDS),
+            ) { onOpen(SettingsRoutes.DEVICES) }
+        }
+
+        PreferenceGroup(heading = stringResource(R.string.settings_group_from_other_apps)) {
+            PrefSwitch(
+                GlancePrefs.appCards,
+                prefs,
+                stringResource(R.string.smartspace_app_cards),
+                Icons.Rounded.Widgets,
+                description = stringResource(R.string.settings_app_cards_summary),
+                onClick = { onOpen(SettingsRoutes.API) },
+            )
+        }
+    }
+}
+
+/** Cards › Calendar & travel. */
+@Composable
+internal fun CalendarPage(onOpen: (String) -> Unit) {
+    val prefs = prefsState() ?: return
+    SettingsPage(label = stringResource(R.string.settings_group_calendar_travel)) {
+        PreferenceGroup(heading = stringResource(R.string.settings_group_calendar)) {
             PrefSwitch(GlancePrefs.calendarEvents, prefs, stringResource(R.string.smartspace_calendar_events), Icons.Rounded.Event)
-            PrefSwitch(GlancePrefs.leaveBy, prefs, stringResource(R.string.smartspace_leave_by), Icons.Rounded.DirectionsCar)
-            if (prefs[GlancePrefs.leaveBy]) {
-                val unit = stringResource(R.string.glance_leave_by_minutes_unit)
-                IntSliderPreference(
-                    label = stringResource(R.string.glance_leave_by_buffer),
-                    value = prefs[GlancePrefs.leaveByBufferMinutes].coerceIn(0, 45),
-                    range = 0..45,
-                    step = 5,
-                    valueText = { "$it $unit" },
-                ) { setPref(context, GlancePrefs.leaveByBufferMinutes, it) }
-            }
-            CommuteRows(prefs)
+            PrefSwitch(GlancePrefs.birthdays, prefs, stringResource(R.string.smartspace_birthdays), Icons.Rounded.Cake)
+        }
+        PreferenceGroup(heading = stringResource(R.string.settings_group_getting_there)) {
+            PrefSwitch(
+                GlancePrefs.leaveBy,
+                prefs,
+                stringResource(R.string.settings_leave_by),
+                Icons.Rounded.DirectionsCar,
+                description = leaveBySummary(prefs),
+                onClick = { onOpen(SettingsRoutes.LEAVE_BY) },
+            )
+            PrefSwitch(
+                GlancePrefs.commute,
+                prefs,
+                stringResource(R.string.smartspace_commute),
+                Icons.Rounded.Commute,
+                description = commuteSummary(prefs),
+                onClick = { onOpen(SettingsRoutes.COMMUTE) },
+            )
+        }
+        PreferenceGroup(heading = stringResource(R.string.settings_group_trips)) {
             PrefSwitch(GlancePrefs.flights, prefs, stringResource(R.string.smartspace_flights), Icons.Rounded.Flight)
             PrefSwitch(GlancePrefs.walletPasses, prefs, stringResource(R.string.smartspace_wallet_passes), Icons.Rounded.AccountBalanceWallet)
             PrefSwitch(GlancePrefs.parcels, prefs, stringResource(R.string.smartspace_parcels), Icons.Rounded.LocalShipping)
-            PrefSwitch(GlancePrefs.birthdays, prefs, stringResource(R.string.smartspace_birthdays), Icons.Rounded.Cake)
         }
+    }
+}
 
-        PreferenceGroup(heading = stringResource(R.string.settings_group_timers)) {
-            PrefSwitch(GlancePrefs.phoneTimers, prefs, stringResource(R.string.smartspace_phone_timers), Icons.Rounded.Timer)
-            val googleSignedIn by remember { GoogleHomeCredentials.get(context) }.signedIn.collectAsState()
-            PrefSwitch(
-                GlancePrefs.googleHomeTimers,
-                prefs,
-                stringResource(R.string.smartspace_google_home_timers),
-                Icons.Rounded.Speaker,
-                description = if (googleSignedIn) null else stringResource(R.string.settings_google_home_needs_sign_in),
-            )
-            if (prefs[GlancePrefs.googleHomeTimers]) LocalNetworkPermissionRow(tick)
-            PrefSwitch(GlancePrefs.nextAlarm, prefs, stringResource(R.string.smartspace_next_alarm), Icons.Rounded.Alarm)
-            if (prefs[GlancePrefs.nextAlarm]) {
-                ListPreference(
-                    label = stringResource(R.string.glance_alarm_app),
-                    options = NextAlarmProvider.APPS.map { it.first to stringResource(it.second) },
-                    selected = prefs[GlancePrefs.alarmApp],
-                    icon = Icons.Rounded.Apps,
-                ) { setPref(context, GlancePrefs.alarmApp, it) }
-            }
-        }
-
-        PreferenceGroup(heading = stringResource(R.string.settings_group_sport)) {
-            PrefSwitch(
-                GlancePrefs.f1,
-                prefs,
-                stringResource(R.string.smartspace_f1),
-                Icons.Rounded.SportsMotorsports,
-                description = stringResource(R.string.f1_settings_description),
-                onClick = { onOpen(SettingsRoutes.F1) },
-            )
-            PrefSwitch(
-                GlancePrefs.football,
-                prefs,
-                stringResource(R.string.smartspace_football),
-                Icons.Rounded.SportsSoccer,
-                description = stringResource(R.string.glance_football_teams),
-                onClick = { onOpen(SettingsRoutes.FOOTBALL) },
-            )
-        }
-
-        PreferenceGroup(heading = stringResource(R.string.settings_group_media)) {
-            PrefSwitch(GlancePrefs.nowPlaying, prefs, stringResource(R.string.smartspace_now_playing), Icons.Rounded.MusicNote)
-            if (prefs[GlancePrefs.nowPlaying]) HouseNowPlayingRows(prefs, tick)
-        }
-
-        EnergyGroup(prefs)
-
-        PreferenceGroup(heading = stringResource(R.string.settings_group_weather)) {
+/** Cards › Weather & sky. */
+@Composable
+internal fun WeatherPage(onOpen: (String) -> Unit) {
+    val context = LocalContext.current
+    val prefs = prefsState() ?: return
+    val tick = LocalResumeTick.current
+    SettingsPage(label = stringResource(R.string.settings_group_weather)) {
+        PreferenceGroup(heading = stringResource(R.string.settings_group_forecast)) {
             PrefSwitch(GlancePrefs.weather, prefs, stringResource(R.string.smartspace_weather), Icons.Rounded.WbSunny)
             PrefSwitch(GlancePrefs.rain, prefs, stringResource(R.string.smartspace_rain), Icons.Rounded.Umbrella)
+        }
+        PreferenceGroup(heading = stringResource(R.string.settings_group_warnings)) {
             PrefSwitch(
                 GlancePrefs.weatherWarnings,
                 prefs,
                 stringResource(R.string.smartspace_weather_warnings),
                 Icons.Rounded.Warning,
-                description = stringResource(R.string.warnings_description),
+                description = warningsSummary(prefs),
+                onClick = { onOpen(SettingsRoutes.WARNINGS) },
             )
-            if (prefs[GlancePrefs.weatherWarnings]) WarningSourceRows(prefs)
-            AirSkyRows(prefs)
-            // Optional: rain and weather follow you while the app is closed.
-            val location = remember(tick) { granted(context, Manifest.permission.ACCESS_COARSE_LOCATION) }
-            val background = remember(tick) { granted(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) }
-            if (location && !background && (prefs[GlancePrefs.weather] || prefs[GlancePrefs.rain] || prefs[GlancePrefs.uvIndex] || prefs[GlancePrefs.pollen] || prefs[GlancePrefs.goldenHour])) {
+        }
+        PreferenceGroup(heading = stringResource(R.string.settings_group_sky)) {
+            PrefSwitch(
+                GlancePrefs.uvIndex,
+                prefs,
+                stringResource(R.string.smartspace_uv),
+                Icons.Rounded.WbSunny,
+                description = uvSummary(prefs),
+                onClick = { onOpen(SettingsRoutes.UV) },
+            )
+            PrefSwitch(
+                GlancePrefs.pollen,
+                prefs,
+                stringResource(R.string.smartspace_pollen),
+                Icons.Rounded.LocalFlorist,
+                description = pollenSummary(prefs),
+                onClick = { onOpen(SettingsRoutes.POLLEN) },
+            )
+            PrefSwitch(
+                GlancePrefs.goldenHour,
+                prefs,
+                stringResource(R.string.smartspace_golden_hour),
+                Icons.Rounded.Brightness4,
+                description = stringResource(R.string.settings_golden_hour_description),
+            )
+        }
+        // Optional: rain and weather follow you while the app is closed. Offered while missing.
+        val location = remember(tick) { granted(context, Manifest.permission.ACCESS_COARSE_LOCATION) }
+        val background = remember(tick) { granted(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) }
+        if (location && !background && WEATHER_CARDS.any { it.pref != GlancePrefs.weatherWarnings && prefs[it.pref] }) {
+            PreferenceGroup(
+                heading = stringResource(R.string.settings_group_location),
+                description = stringResource(R.string.settings_location_note),
+            ) {
                 ClickablePreference(
                     label = stringResource(R.string.settings_permission_background_title),
                     icon = Icons.Rounded.LocationOn,
@@ -287,74 +416,189 @@ internal fun CardsPage(onOpen: (String) -> Unit) {
                 }
             }
         }
+    }
+}
 
-        PreferenceGroup(heading = stringResource(R.string.settings_group_phone)) {
-            PrefSwitch(GlancePrefs.batteryStatus, prefs, stringResource(R.string.smartspace_battery_status), Icons.Rounded.BatteryFull)
-            PrefSwitch(GlancePrefs.headphoneBattery, prefs, stringResource(R.string.smartspace_headphone_battery), Icons.Rounded.Headphones)
-            if (prefs[GlancePrefs.headphoneBattery]) DeviceBatteryRows(prefs)
-            PrefSwitch(GlancePrefs.torch, prefs, stringResource(R.string.smartspace_torch), Icons.Rounded.FlashlightOn)
-            PrefSwitch(GlancePrefs.appCards, prefs, stringResource(R.string.smartspace_app_cards), Icons.Rounded.Widgets)
+/** Cards › Timers & alarms. */
+@Composable
+internal fun TimersPage(onOpen: (String) -> Unit) {
+    val context = LocalContext.current
+    val prefs = prefsState() ?: return
+    val googleSignedIn by remember { GoogleHomeCredentials.get(context) }.signedIn.collectAsState()
+    SettingsPage(label = stringResource(R.string.settings_group_timers)) {
+        PreferenceGroup {
+            PrefSwitch(GlancePrefs.phoneTimers, prefs, stringResource(R.string.smartspace_phone_timers), Icons.Rounded.Timer)
+            PrefSwitch(
+                GlancePrefs.googleHomeTimers,
+                prefs,
+                stringResource(R.string.smartspace_google_home_timers),
+                Icons.Rounded.Speaker,
+                description = stringResource(if (googleSignedIn) R.string.settings_google_home_timers_summary else R.string.settings_google_home_needs_sign_in),
+                onClick = { onOpen(SettingsRoutes.GOOGLE_HOME_TIMERS) },
+            )
+            PrefSwitch(
+                GlancePrefs.nextAlarm,
+                prefs,
+                stringResource(R.string.smartspace_next_alarm),
+                Icons.Rounded.Alarm,
+                description = alarmAppLabel(prefs[GlancePrefs.alarmApp]),
+                onClick = { onOpen(SettingsRoutes.NEXT_ALARM) },
+            )
         }
     }
 }
 
-/** Origami's HouseNowPlayingPreferences: under the Now Playing switch. */
 @Composable
-private fun HouseNowPlayingRows(prefs: Preferences, tick: Int) {
+private fun alarmAppLabel(app: String): String =
+    stringResource(NextAlarmProvider.APPS.firstOrNull { it.first == app }?.second ?: R.string.glance_alarm_app_any)
+
+/**
+ * Android 17 asks for "Nearby devices" before an app can reach the Wi-Fi's devices (Google Home
+ * timers, Cast). A row with its state, Allow while missing; nothing before Android 17.
+ */
+@Composable
+private fun NearbyDevicesRow(tick: Int) {
+    if (!GoogleHomeTimerProvider.needsLocalNetworkPermission()) return
+    val context = LocalContext.current
+    val ok = remember(tick) { GoogleHomeTimerProvider.hasLocalNetworkPermission(context) }
+    ClickablePreference(
+        label = stringResource(R.string.settings_nearby_devices),
+        icon = Icons.Rounded.Wifi,
+        subtitle = if (ok) stringResource(R.string.settings_permission_allowed) else stringResource(R.string.glance_house_permission_description),
+        onClick = if (ok) null else ({
+            runCatching {
+                context.startActivity(
+                    PermissionRequestActivity.intent(context, GoogleHomeTimerProvider.PERMISSION_LOCAL_NETWORK).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        }),
+    )
+}
+
+/** Cards › Timers & alarms › Google Home timers: the account (in Connections) and the permission. */
+@Composable
+internal fun GoogleHomeTimersPage(onOpen: (String) -> Unit) {
+    val context = LocalContext.current
+    val prefs = prefsState() ?: return
+    val tick = LocalResumeTick.current
+    val signedIn by remember { GoogleHomeCredentials.get(context) }.signedIn.collectAsState()
+    SettingsPage(label = stringResource(R.string.smartspace_google_home_timers)) {
+        PrefMainSwitch(GlancePrefs.googleHomeTimers, prefs, stringResource(R.string.settings_google_home_timers_switch)) {
+            PreferenceGroup(heading = stringResource(R.string.settings_group_account)) {
+                ClickablePreference(
+                    label = stringResource(R.string.settings_connections_google_home),
+                    icon = Icons.Rounded.Home,
+                    subtitle = stringResource(if (signedIn) R.string.settings_google_home_account_in else R.string.settings_google_home_account_out),
+                ) { onOpen(SettingsRoutes.GOOGLE_HOME) }
+            }
+            if (GoogleHomeTimerProvider.needsLocalNetworkPermission()) {
+                PreferenceGroup(heading = stringResource(R.string.settings_group_permission)) { NearbyDevicesRow(tick) }
+            }
+        }
+    }
+}
+
+/** Cards › Timers & alarms › Next alarm: which app's alarms, as a radio group on the page. */
+@Composable
+internal fun NextAlarmPage() {
+    val context = LocalContext.current
+    val prefs = prefsState() ?: return
+    val app = prefs[GlancePrefs.alarmApp]
+    SettingsPage(label = stringResource(R.string.smartspace_next_alarm)) {
+        PrefMainSwitch(GlancePrefs.nextAlarm, prefs, stringResource(R.string.settings_next_alarm_switch)) {
+            PreferenceGroup(
+                heading = stringResource(R.string.glance_alarm_app),
+                description = stringResource(R.string.settings_alarm_app_note),
+            ) {
+                val known = NextAlarmProvider.APPS.any { it.first == app }
+                NextAlarmProvider.APPS.forEach { (pkg, label) ->
+                    RadioPreference(
+                        label = stringResource(label),
+                        selected = pkg == app || (!known && pkg.isEmpty()),
+                    ) { setPref(context, GlancePrefs.alarmApp, pkg) }
+                }
+            }
+        }
+    }
+}
+
+/** Cards › Sport: Formula 1 and Football, each a switch and a page. */
+@Composable
+internal fun SportPage(onOpen: (String) -> Unit) {
+    val prefs = prefsState() ?: return
+    val teams = GlanceFootballTeams.decode(prefs[GlancePrefs.footballTeams], prefs[GlancePrefs.footballTeamId], prefs[GlancePrefs.footballLeague])
+    SettingsPage(label = stringResource(R.string.settings_group_sport)) {
+        PreferenceGroup(description = stringResource(R.string.settings_sport_note)) {
+            PrefSwitch(
+                GlancePrefs.f1,
+                prefs,
+                stringResource(R.string.smartspace_f1),
+                Icons.Rounded.SportsMotorsports,
+                description = f1Summary(prefs),
+                onClick = { onOpen(SettingsRoutes.F1) },
+            )
+            PrefSwitch(
+                GlancePrefs.football,
+                prefs,
+                stringResource(R.string.smartspace_football),
+                Icons.Rounded.SportsSoccer,
+                description = if (teams.isEmpty()) stringResource(R.string.settings_football_summary_none) else teams.joinToString(", ") { it.label },
+                onClick = { onOpen(SettingsRoutes.FOOTBALL) },
+            )
+        }
+    }
+}
+
+/** Cards › Now playing (Origami's HouseNowPlayingPreferences under the Now playing switch). */
+@Composable
+internal fun NowPlayingPage() {
+    val prefs = prefsState() ?: return
+    val tick = LocalResumeTick.current
     val context = LocalContext.current
     val config by remember { HomeAssistantCredentials.get(context) }.config.collectAsState()
     val haConfigured = config?.complete == true
     val include = prefs[GlancePrefs.houseNowPlaying]
     val cast = prefs[GlancePrefs.houseCast]
-    PrefSwitch(
-        GlancePrefs.houseNowPlaying,
-        prefs,
-        stringResource(R.string.glance_house_include),
-        Icons.Rounded.SpeakerGroup,
-        description = stringResource(R.string.glance_house_include_description),
-    )
-    if (!include) return
-    PrefSwitch(
-        GlancePrefs.houseCast,
-        prefs,
-        stringResource(R.string.glance_house_source_cast),
-        Icons.Rounded.Cast,
-        description = stringResource(R.string.glance_house_source_cast_description),
-    )
-    if (cast) LocalNetworkPermissionRow(tick)
-    PrefSwitch(
-        GlancePrefs.houseHomeAssistant,
-        prefs,
-        stringResource(R.string.glance_house_source_ha),
-        Icons.Rounded.Home,
-        description = stringResource(if (haConfigured) R.string.glance_house_source_ha_description else R.string.settings_house_needs_ha),
-    )
-    HouseIgnoreRow(prefs, scanCast = cast)
-}
-
-/** Android 17 asks for "Nearby devices" before an app can reach the Wi-Fi's devices; offered when missing. */
-@Composable
-private fun LocalNetworkPermissionRow(tick: Int) {
-    if (!GoogleHomeTimerProvider.needsLocalNetworkPermission()) return
-    val context = LocalContext.current
-    val ok = remember(tick) { GoogleHomeTimerProvider.hasLocalNetworkPermission(context) }
-    if (ok) return
-    ClickablePreference(
-        label = stringResource(R.string.glance_house_permission),
-        icon = Icons.Rounded.Wifi,
-        subtitle = stringResource(R.string.glance_house_permission_description),
-    ) {
-        runCatching {
-            context.startActivity(
-                PermissionRequestActivity.intent(context, GoogleHomeTimerProvider.PERMISSION_LOCAL_NETWORK).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
+    SettingsPage(label = stringResource(R.string.smartspace_now_playing)) {
+        PrefMainSwitch(GlancePrefs.nowPlaying, prefs, stringResource(R.string.settings_now_playing_switch)) {
+            PreferenceGroup(heading = stringResource(R.string.settings_group_speakers)) {
+                PrefSwitch(
+                    GlancePrefs.houseNowPlaying,
+                    prefs,
+                    stringResource(R.string.glance_house_include),
+                    Icons.Rounded.SpeakerGroup,
+                    description = stringResource(R.string.glance_house_include_description),
+                )
+            }
+            PreferenceGroup(heading = stringResource(R.string.settings_group_find_with)) {
+                PrefSwitch(
+                    GlancePrefs.houseCast,
+                    prefs,
+                    stringResource(R.string.glance_house_source_cast),
+                    Icons.Rounded.Cast,
+                    description = stringResource(R.string.glance_house_source_cast_description),
+                    enabled = include,
+                )
+                PrefSwitch(
+                    GlancePrefs.houseHomeAssistant,
+                    prefs,
+                    stringResource(R.string.glance_house_source_ha),
+                    Icons.Rounded.Home,
+                    description = stringResource(if (haConfigured) R.string.glance_house_source_ha_description else R.string.settings_house_needs_ha),
+                    enabled = include,
+                )
+                if (include && cast) NearbyDevicesRow(tick)
+            }
+            PreferenceGroup(heading = stringResource(R.string.settings_group_leave_out)) {
+                HouseIgnoreRow(prefs, scanCast = include && cast, enabled = include)
+            }
         }
     }
 }
 
 /** Which devices at home to leave out (any Yoto is left out unless ticked off). */
 @Composable
-private fun HouseIgnoreRow(prefs: Preferences, scanCast: Boolean) {
+private fun HouseIgnoreRow(prefs: Preferences, scanCast: Boolean, enabled: Boolean) {
     val context = LocalContext.current
     val ignored = prefs[GlancePrefs.houseIgnored]
     val allowed = prefs[GlancePrefs.houseAllowed]
@@ -375,6 +619,7 @@ private fun HouseIgnoreRow(prefs: Preferences, scanCast: Boolean) {
         label = stringResource(R.string.glance_house_ignore),
         icon = Icons.Rounded.VisibilityOff,
         subtitle = ignoredNames.joinToString().ifEmpty { stringResource(R.string.glance_house_ignore_none) },
+        enabled = enabled,
     ) { open = true }
     if (open) {
         var selected by remember { mutableStateOf(discovered.filter { (id, name) -> isIgnored(id, name) }.map { it.first }.toSet()) }
@@ -416,12 +661,32 @@ private fun HouseIgnoreRow(prefs: Preferences, scanCast: Boolean) {
     }
 }
 
+/** Cards › Phone & devices. */
+@Composable
+internal fun DevicesPage(onOpen: (String) -> Unit) {
+    val prefs = prefsState() ?: return
+    SettingsPage(label = stringResource(R.string.settings_group_phone)) {
+        PreferenceGroup {
+            PrefSwitch(GlancePrefs.batteryStatus, prefs, stringResource(R.string.smartspace_battery_status), Icons.Rounded.BatteryFull)
+            PrefSwitch(
+                GlancePrefs.headphoneBattery,
+                prefs,
+                stringResource(R.string.smartspace_headphone_battery),
+                Icons.Rounded.Headphones,
+                description = earbudsSummary(prefs),
+                onClick = { onOpen(SettingsRoutes.EARBUDS) },
+            )
+            PrefSwitch(GlancePrefs.torch, prefs, stringResource(R.string.smartspace_torch), Icons.Rounded.FlashlightOn)
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Appearance
 
-/** How the widget looks and moves, and the date and time in its header. */
+/** How the widget looks and moves; the date and time in its header are a page of their own. */
 @Composable
-internal fun AppearancePage() {
+internal fun AppearancePage(onOpen: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = prefsState() ?: return
     val tick = LocalResumeTick.current
@@ -479,14 +744,13 @@ internal fun AppearancePage() {
             heading = stringResource(R.string.settings_group_paging),
             description = if (stack) stringResource(R.string.settings_paging_stack_note) else stringResource(R.string.settings_rotate_description),
         ) {
-            ListPreference(
-                label = stringResource(R.string.settings_widget_paging),
+            SegmentedPreference(
+                label = stringResource(R.string.settings_paging),
                 options = listOf(
-                    GlanceRenderer.PAGING_TAPS to stringResource(R.string.settings_paging_taps),
-                    GlanceRenderer.PAGING_STACK to stringResource(R.string.settings_paging_stack),
+                    GlanceRenderer.PAGING_TAPS to stringResource(R.string.settings_paging_taps_short),
+                    GlanceRenderer.PAGING_STACK to stringResource(R.string.settings_paging_stack_short),
                 ),
-                selected = prefs[GlancePrefs.widgetPaging],
-                icon = Icons.Rounded.SwipeVertical,
+                selected = if (stack) GlanceRenderer.PAGING_STACK else GlanceRenderer.PAGING_TAPS,
             ) { setPref(context, GlancePrefs.widgetPaging, it) }
             // Rotation only applies to Taps paging; the setting is kept while Stack swipe is on.
             if (!stack) {
@@ -503,54 +767,76 @@ internal fun AppearancePage() {
             }
         }
 
-        DateAndTimeGroup(prefs)
+        PreferenceGroup(heading = stringResource(R.string.settings_group_header)) {
+            ClickablePreference(
+                label = stringResource(R.string.settings_date_time),
+                icon = Icons.Rounded.Schedule,
+                subtitle = dateTimeSummary(prefs),
+            ) { onOpen(SettingsRoutes.DATE_TIME) }
+        }
     }
 }
 
 /**
- * Colours of these settings: System (the default) or the launcher's. Shown only while Origami is the
- * default home app (re-checked on every resume); otherwise hidden and System is used, with the stored
- * choice kept so it comes back with Origami. The widget itself always follows the system colours.
+ * Colours of these settings, a radio group: System (the default) or the launcher's. Shown only
+ * while Origami is the default home app (re-checked on every resume); otherwise hidden and System
+ * is used, with the stored choice kept so it comes back with Origami. When Origami doesn't publish
+ * its colours, the launcher choice quietly falls back to System. The widget always follows the
+ * system colours.
  */
 @Composable
 private fun ColoursGroup(pref: String) {
     val context = LocalContext.current
     val state = rememberColourState(pref)
     if (state.choice == ColourChoice.SYSTEM_HIDDEN) return
+    val launcher = pref == ColourSource.LAUNCHER
     PreferenceGroup(heading = stringResource(R.string.settings_group_colours)) {
-        ListPreference(
-            label = stringResource(R.string.settings_colours),
-            options = listOf(
-                ColourSource.SYSTEM to stringResource(R.string.settings_colours_system),
-                ColourSource.LAUNCHER to stringResource(R.string.settings_colours_launcher),
-            ),
-            selected = if (pref == ColourSource.LAUNCHER) ColourSource.LAUNCHER else ColourSource.SYSTEM,
-            icon = Icons.Rounded.Palette,
-            description = when (state.choice) {
-                ColourChoice.LAUNCHER -> stringResource(R.string.settings_colours_launcher_on)
-                ColourChoice.LAUNCHER_UNAVAILABLE -> stringResource(R.string.settings_colours_launcher_unavailable)
-                else -> stringResource(R.string.settings_colours_system_on)
-            },
-        ) { setPref(context, GlancePrefs.colourSource, it) }
+        RadioPreference(
+            label = stringResource(R.string.settings_colours_system),
+            selected = !launcher,
+            description = stringResource(R.string.settings_colours_system_summary),
+        ) { setPref(context, GlancePrefs.colourSource, ColourSource.SYSTEM) }
+        RadioPreference(
+            label = stringResource(R.string.settings_colours_launcher),
+            selected = launcher,
+        ) { setPref(context, GlancePrefs.colourSource, ColourSource.LAUNCHER) }
     }
 }
 
-/** Origami's SmartspaceDateAndTimePreferences: date, calendar, time and its format. */
 @Composable
-private fun DateAndTimeGroup(prefs: Preferences) {
+private fun timeFormatLabel(format: String): String = stringResource(
+    when (format) {
+        "12_hour_format" -> R.string.smartspace_time_12_hour_format
+        "24_hour_format" -> R.string.smartspace_time_24_hour_format
+        else -> R.string.smartspace_time_follow_system
+    },
+)
+
+/** "Date · Time, 24-hour format". */
+@Composable
+private fun dateTimeSummary(prefs: Preferences): String = listOfNotNull(
+    stringResource(R.string.smartspace_date).takeIf { prefs[GlancePrefs.showDate] },
+    (stringResource(R.string.smartspace_time) + ", " + timeFormatLabel(prefs[GlancePrefs.timeFormat]).lowercase())
+        .takeIf { prefs[GlancePrefs.showTime] },
+).joinToString(" · ")
+
+/** Appearance › Date & time (Origami's SmartspaceDateAndTimePreferences): date, calendar, time and its format. */
+@Composable
+internal fun DateTimePage() {
     val context = LocalContext.current
+    val prefs = prefsState() ?: return
     val showDate = prefs[GlancePrefs.showDate]
     val showTime = prefs[GlancePrefs.showTime]
     // At least one of the two stays on.
     val minimum = !showDate || !showTime
-    PreferenceGroup(heading = stringResource(R.string.smartspace_date_and_time)) {
-        SwitchPreference(
-            label = stringResource(R.string.smartspace_date),
-            checked = showDate,
-            onCheckedChange = { if (it || !minimum) setPref(context, GlancePrefs.showDate, it) },
-            icon = Icons.Rounded.CalendarToday,
-        )
-        if (showDate) {
+    SettingsPage(label = stringResource(R.string.settings_date_time)) {
+        PreferenceGroup(heading = stringResource(R.string.smartspace_date)) {
+            SwitchPreference(
+                label = stringResource(R.string.smartspace_date),
+                checked = showDate,
+                onCheckedChange = { if (it || !minimum) setPref(context, GlancePrefs.showDate, it) },
+                icon = Icons.Rounded.CalendarToday,
+            )
             ListPreference(
                 label = stringResource(R.string.smartspace_calendar),
                 options = listOf(
@@ -560,15 +846,19 @@ private fun DateAndTimeGroup(prefs: Preferences) {
                 ),
                 selected = prefs[GlancePrefs.calendar],
                 icon = Icons.Rounded.CalendarMonth,
+                enabled = showDate,
             ) { setPref(context, GlancePrefs.calendar, it) }
         }
-        SwitchPreference(
-            label = stringResource(R.string.smartspace_time),
-            checked = showTime,
-            onCheckedChange = { if (it || !minimum) setPref(context, GlancePrefs.showTime, it) },
-            icon = Icons.Rounded.Schedule,
-        )
-        if (showTime) {
+        PreferenceGroup(
+            heading = stringResource(R.string.smartspace_time),
+            description = stringResource(R.string.settings_date_time_note),
+        ) {
+            SwitchPreference(
+                label = stringResource(R.string.smartspace_time),
+                checked = showTime,
+                onCheckedChange = { if (it || !minimum) setPref(context, GlancePrefs.showTime, it) },
+                icon = Icons.Rounded.Schedule,
+            )
             ListPreference(
                 label = stringResource(R.string.smartspace_time_format),
                 options = listOf(
@@ -578,6 +868,7 @@ private fun DateAndTimeGroup(prefs: Preferences) {
                 ),
                 selected = prefs[GlancePrefs.timeFormat],
                 icon = Icons.Rounded.AccessTime,
+                enabled = showTime,
             ) { setPref(context, GlancePrefs.timeFormat, it) }
         }
     }
@@ -586,20 +877,43 @@ private fun DateAndTimeGroup(prefs: Preferences) {
 // ---------------------------------------------------------------------------------------------
 // Connections
 
-/** The accounts the cards read: Home Assistant, Google Home and Octopus Energy. */
+/** The accounts the cards read: Home Assistant, Google Home and the Energy supplier's, a page each. */
 @Composable
-internal fun ConnectionsPage() {
+internal fun ConnectionsPage(onOpen: (String) -> Unit) {
+    val context = LocalContext.current
+    val prefs = prefsState() ?: return
+    val ha by remember { HomeAssistantCredentials.get(context) }.config.collectAsState()
+    val google by remember { GoogleHomeCredentials.get(context) }.signedIn.collectAsState()
+    val energy = accountSupplier(prefs)
     SettingsPage(label = stringResource(R.string.settings_connections)) {
-        PreferenceGroupDescription(stringResource(R.string.settings_connections_description))
-        HomeAssistantGroup()
-        GoogleHomeGroup()
-        EnergyConnectionGroup()
+        PreferenceGroup(description = stringResource(R.string.settings_connections_description)) {
+            ClickablePreference(
+                label = stringResource(R.string.settings_connections_ha),
+                icon = Icons.Rounded.Home,
+                subtitle = stringResource(if (ha?.complete == true) R.string.settings_ha_summary_set else R.string.settings_ha_summary_unset),
+            ) { onOpen(SettingsRoutes.HOME_ASSISTANT) }
+            ClickablePreference(
+                label = stringResource(R.string.settings_connections_google_home),
+                icon = Icons.Rounded.Speaker,
+                subtitle = stringResource(if (google) R.string.settings_google_home_summary_in else R.string.settings_google_home_summary_out),
+            ) { onOpen(SettingsRoutes.GOOGLE_HOME) }
+            if (energy != null) {
+                val config by energy.second.config.collectAsState()
+                ClickablePreference(
+                    label = stringResource(energy.first.nameRes),
+                    icon = Icons.Rounded.Bolt,
+                    subtitle = stringResource(
+                        if (!config?.apiKey.isNullOrEmpty()) R.string.settings_energy_connection_set else R.string.settings_energy_connection_unset,
+                    ),
+                ) { onOpen(SettingsRoutes.ENERGY_ACCOUNT) }
+            }
+        }
     }
 }
 
-/** Origami's GlanceHomeAssistantPreferences: URL, token, status, forget. */
+/** Connections › Home Assistant (Origami's GlanceHomeAssistantPreferences): URL, token, status, forget. */
 @Composable
-private fun HomeAssistantGroup() {
+internal fun HomeAssistantPage() {
     val context = LocalContext.current
     val credentials = remember { HomeAssistantCredentials.get(context) }
     val config by credentials.config.collectAsState()
@@ -610,61 +924,77 @@ private fun HomeAssistantGroup() {
     LaunchedEffect(config) {
         if (configured) runCatching { GlanceHomeAssistant.check(context) }
     }
-    PreferenceGroup(heading = stringResource(R.string.glance_ha_heading)) {
-        TextFieldPreference(
-            label = stringResource(R.string.glance_ha_url),
-            summary = config?.baseUrl.orEmpty().ifBlank { stringResource(R.string.glance_ha_url_hint) },
-            initial = config?.baseUrl.orEmpty(),
-            icon = Icons.Rounded.Link,
-        ) { credentials.save(baseUrl = it, token = null) }
-        // The token is never put back in the field or shown whole.
-        TextFieldPreference(
-            label = stringResource(R.string.glance_ha_token),
-            summary = config?.token?.takeIf { it.isNotEmpty() }?.let { credentials.maskedToken() } ?: stringResource(R.string.glance_ha_token_description),
-            initial = "",
-            icon = Icons.Rounded.Key,
-        ) { credentials.save(baseUrl = null, token = it) }
-        if (configured) {
-            ClickablePreference(
-                label = stringResource(R.string.glance_ha_status),
-                icon = if (reachable == false) Icons.Rounded.Error else Icons.Rounded.CheckCircle,
-                subtitle = when (reachable) {
-                    true -> stringResource(R.string.glance_ha_status_connected, discovered.size)
-                    false -> stringResource(R.string.glance_ha_status_failed)
-                    null -> stringResource(R.string.glance_ha_status_checking)
-                },
-            ) { scope.launch { runCatching { GlanceHomeAssistant.check(context) } } }
+    SettingsPage(label = stringResource(R.string.glance_ha_heading)) {
+        PreferenceGroup(heading = stringResource(R.string.settings_group_server)) {
+            TextFieldPreference(
+                label = stringResource(R.string.glance_ha_url),
+                summary = config?.baseUrl.orEmpty().ifBlank { stringResource(R.string.glance_ha_url_hint) },
+                initial = config?.baseUrl.orEmpty(),
+                icon = Icons.Rounded.Link,
+            ) { credentials.save(baseUrl = it, token = null) }
+            // The token is never put back in the field or shown whole.
+            TextFieldPreference(
+                label = stringResource(R.string.glance_ha_token),
+                summary = config?.token?.takeIf { it.isNotEmpty() }?.let { credentials.maskedToken() } ?: stringResource(R.string.glance_ha_token_description),
+                initial = "",
+                icon = Icons.Rounded.Key,
+            ) { credentials.save(baseUrl = null, token = it) }
+            if (configured) {
+                ClickablePreference(
+                    label = stringResource(R.string.glance_ha_status),
+                    icon = if (reachable == false) Icons.Rounded.Error else Icons.Rounded.CheckCircle,
+                    subtitle = when (reachable) {
+                        true -> stringResource(R.string.glance_ha_status_connected, discovered.size)
+                        false -> stringResource(R.string.glance_ha_status_failed)
+                        null -> stringResource(R.string.glance_ha_status_checking)
+                    },
+                ) { scope.launch { runCatching { GlanceHomeAssistant.check(context) } } }
+            }
         }
         if (config != null) {
             var confirm by remember { mutableStateOf(false) }
-            ClickablePreference(label = stringResource(R.string.glance_ha_forget), icon = Icons.Rounded.Delete) { confirm = true }
+            PreferenceGroup {
+                ClickablePreference(label = stringResource(R.string.glance_ha_forget), icon = Icons.Rounded.Delete) { confirm = true }
+            }
             if (confirm) ConfirmDialog(stringResource(R.string.glance_ha_forget_confirm), { confirm = false }) { credentials.clear() }
         }
     }
 }
 
-/** Origami's GoogleHomeSpeakerPreferences: sign in to read the speakers' timers, or sign out. */
+/** Connections › Google Home (Origami's GoogleHomeSpeakerPreferences): sign in to read the speakers' timers, or sign out. */
 @Composable
-private fun GoogleHomeGroup() {
+internal fun GoogleHomePage() {
     val context = LocalContext.current
     val credentials = remember { GoogleHomeCredentials.get(context) }
     val signedIn by credentials.signedIn.collectAsState()
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf(false) }
-    PreferenceGroup(heading = stringResource(R.string.google_home_speakers)) {
+    SettingsPage(label = stringResource(R.string.settings_connections_google_home)) {
+        PreferenceGroup(heading = stringResource(R.string.settings_group_account)) {
+            if (signedIn) {
+                ClickablePreference(
+                    label = stringResource(R.string.settings_google_home_signed_in),
+                    icon = Icons.Rounded.Person,
+                    subtitle = stringResource(R.string.settings_google_home_signed_in_description),
+                    onClick = null,
+                )
+            } else {
+                ClickablePreference(
+                    label = stringResource(R.string.google_home_sign_in),
+                    icon = Icons.Rounded.AccountCircle,
+                    subtitle = stringResource(R.string.google_home_sign_in_description),
+                ) {
+                    context.startActivity(Intent(context, GoogleHomeSignInActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+        }
         if (signedIn) {
-            ClickablePreference(
-                label = stringResource(R.string.google_home_sign_out),
-                icon = Icons.Rounded.NoAccounts,
-                subtitle = stringResource(R.string.google_home_sign_out_description),
-            ) { confirm = true }
-        } else {
-            ClickablePreference(
-                label = stringResource(R.string.google_home_sign_in),
-                icon = Icons.Rounded.AccountCircle,
-                subtitle = stringResource(R.string.google_home_sign_in_description),
-            ) {
-                context.startActivity(Intent(context, GoogleHomeSignInActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            PreferenceGroup {
+                ClickablePreference(
+                    label = stringResource(R.string.google_home_sign_out),
+                    icon = Icons.Rounded.NoAccounts,
+                    subtitle = stringResource(R.string.google_home_sign_out_description),
+                ) { confirm = true }
             }
         }
     }
@@ -731,29 +1061,19 @@ private fun openSmartspacer(context: Context) {
 // ---------------------------------------------------------------------------------------------
 // About & troubleshooting
 
-/**
- * The version and links, the shareable debug report (logs and state), and Developer options,
- * collapsed until tapped, which hold the testing tools (the F1 replay at a chosen speed, raw status).
- */
+/** The version and links, Updates (a page), Run setup again, the debug report and Developer options (a page). */
 @Composable
-internal fun AboutPage() {
+internal fun AboutPage(onOpen: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var developer by rememberSaveable { mutableStateOf(false) }
     SettingsPage(label = stringResource(R.string.settings_about)) {
-        PreferenceGroup {
+        PreferenceGroup(heading = stringResource(R.string.app_name)) {
             ClickablePreference(
                 label = stringResource(R.string.settings_about_version),
                 icon = Icons.Rounded.Info,
                 subtitle = BuildConfig.VERSION_NAME,
                 onClick = null,
             )
-            val runSetup = LocalRunSetup.current
-            ClickablePreference(
-                label = stringResource(R.string.setup_run_again),
-                icon = Icons.Rounded.RestartAlt,
-                subtitle = stringResource(R.string.setup_run_again_description),
-            ) { runSetup() }
             ClickablePreference(
                 label = stringResource(R.string.settings_about_source),
                 icon = Icons.Rounded.Code,
@@ -765,7 +1085,21 @@ internal fun AboutPage() {
                 subtitle = stringResource(R.string.settings_about_nightly_description),
             ) { openUrl(context, NIGHTLY_URL) }
         }
-        UpdatesGroup()
+        PreferenceGroup {
+            ClickablePreference(
+                label = stringResource(R.string.update_heading),
+                icon = Icons.Rounded.SystemUpdate,
+                subtitle = updatesSummary(),
+            ) { onOpen(SettingsRoutes.UPDATES) }
+        }
+        PreferenceGroup(heading = stringResource(R.string.settings_group_help)) {
+            val runSetup = LocalRunSetup.current
+            ClickablePreference(
+                label = stringResource(R.string.setup_run_again),
+                icon = Icons.Rounded.RestartAlt,
+                subtitle = stringResource(R.string.setup_run_again_description),
+            ) { runSetup() }
+        }
         PreferenceGroup(heading = stringResource(R.string.debug_heading)) {
             ClickablePreference(
                 label = stringResource(R.string.debug_report_share),
@@ -775,17 +1109,27 @@ internal fun AboutPage() {
             ClickablePreference(
                 label = stringResource(R.string.developer_options),
                 icon = Icons.Rounded.DeveloperMode,
-                subtitle = stringResource(if (developer) R.string.developer_options_hide else R.string.developer_options_show),
-            ) { developer = !developer }
-            if (developer) {
-                SwitchPreference(
-                    label = stringResource(R.string.settings_motion_log),
-                    checked = SettingsMotionDebug.enabled,
-                    onCheckedChange = { SettingsMotionDebug.set(context, it) },
-                    description = stringResource(R.string.settings_motion_log_description),
-                )
-                F1DeveloperRows()
-            }
+                subtitle = stringResource(R.string.settings_developer_summary),
+            ) { onOpen(SettingsRoutes.DEVELOPER) }
+        }
+    }
+}
+
+/** About & troubleshooting › Developer options: the motion log and the F1 testing tools. */
+@Composable
+internal fun DeveloperPage() {
+    val context = LocalContext.current
+    SettingsPage(label = stringResource(R.string.developer_options)) {
+        PreferenceGroup(heading = stringResource(R.string.settings_group_motion)) {
+            SwitchPreference(
+                label = stringResource(R.string.settings_motion_log),
+                checked = SettingsMotionDebug.enabled,
+                onCheckedChange = { SettingsMotionDebug.set(context, it) },
+                description = stringResource(R.string.settings_motion_log_description),
+            )
+        }
+        PreferenceGroup(heading = stringResource(R.string.settings_f1)) {
+            F1DeveloperRows()
         }
     }
 }

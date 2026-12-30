@@ -21,7 +21,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,33 +74,25 @@ import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceFootballTeams
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceImages
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceNet
+import androidx.datastore.preferences.core.Preferences
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Origami's GlanceFootballTeamsPreferences, as ported to Enhanced Feed (FootballTeamsSettings.kt
- * there): your teams at the top (order is priority; move, edit the card's short name, remove);
- * below, a debounced ESPN search and, when the search is empty or ESPN's search is down, browsing
- * by league. Teams added from search or migrated from the old single-team setting get ESPN's
- * short name and crest filled in. Every network call is caught: failures show Retry.
- *
- * The list is Enhanced Glance's own (glance_prefs smartspace_football_teams); Enhanced Feed keeps
- * a separate copy for its strip (docs/PLAN.md, built-in Glance hand-over).
+ * The followed teams, read from and written to glance_prefs smartspace_football_teams (Enhanced
+ * Glance's own list; Enhanced Feed keeps a separate copy for its strip, docs/PLAN.md). Shared by
+ * the Football page and its Add a team page. Teams added from search or migrated from the old
+ * single-team setting get ESPN's short name and crest filled in; network failures are caught.
  */
-@Composable
-internal fun FootballTeamsScreen() {
-    val context = LocalContext.current
-    val prefs = prefsState() ?: return
-    val legacyId = prefs[GlancePrefs.footballTeamId]
-    val legacyLeague = prefs[GlancePrefs.footballLeague]
-    val json = prefs[GlancePrefs.footballTeams]
-    // The latest list, written straight away so quick taps build on each other.
-    val latest = remember { mutableStateOf(json) }
-    LaunchedEffect(json) { latest.value = json }
-    val teams = remember(json, legacyId, legacyLeague) { GlanceFootballTeams.decode(json, legacyId, legacyLeague) }
-    val scope = rememberCoroutineScope()
-
+private class FootballTeamsEditor(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val latest: MutableState<String>,
+    private val legacyId: String,
+    private val legacyLeague: String,
+) {
     fun current() = GlanceFootballTeams.decode(latest.value, legacyId, legacyLeague)
 
     fun save(list: List<GlanceFootballTeams.Team>) {
@@ -137,17 +129,97 @@ internal fun FootballTeamsScreen() {
             )
         }
     }
+}
+
+@Composable
+private fun rememberFootballTeamsEditor(prefs: Preferences): Pair<List<GlanceFootballTeams.Team>, FootballTeamsEditor> {
+    val context = LocalContext.current
+    val legacyId = prefs[GlancePrefs.footballTeamId]
+    val legacyLeague = prefs[GlancePrefs.footballLeague]
+    val json = prefs[GlancePrefs.footballTeams]
+    // The latest list, written straight away so quick taps build on each other.
+    val latest = remember { mutableStateOf(json) }
+    LaunchedEffect(json) { latest.value = json }
+    val scope = rememberCoroutineScope()
+    val editor = remember(legacyId, legacyLeague) { FootballTeamsEditor(context, scope, latest, legacyId, legacyLeague) }
+    val teams = remember(json, legacyId, legacyLeague) { GlanceFootballTeams.decode(json, legacyId, legacyLeague) }
+    return teams to editor
+}
+
+/**
+ * Cards › Sport › Football (Origami's GlanceFootballTeamsPreferences, as ported to Enhanced Feed):
+ * the main switch, your teams (order is priority; move, edit the card's short name, remove) and
+ * Add a team, which opens [FootballAddTeamScreen] through [onAddTeam].
+ */
+@Composable
+internal fun FootballTeamsScreen(onAddTeam: () -> Unit) {
+    val prefs = prefsState() ?: return
+    val (teams, editor) = rememberFootballTeamsEditor(prefs)
+    var editing by remember { mutableStateOf<GlanceFootballTeams.Team?>(null) }
 
     // A team migrated from the old id setting has no name or crest yet.
     LaunchedEffect(teams.map { it.espnId }) {
-        teams.filter { it.name.startsWith("ESPN team ") || it.logoUrl == null }.forEach { backfill(it.espnId) }
+        teams.filter { it.name.startsWith("ESPN team ") || it.logoUrl == null }.forEach { editor.backfill(it.espnId) }
     }
+
+    SettingsPage(label = stringResource(R.string.settings_football)) {
+        PrefMainSwitch(GlancePrefs.football, prefs, stringResource(R.string.settings_football_switch)) {
+            PreferenceGroup(
+                heading = stringResource(R.string.settings_group_your_teams),
+                description = stringResource(if (teams.isEmpty()) R.string.settings_football_no_teams else R.string.settings_football_note),
+            ) {
+                teams.forEachIndexed { index, team ->
+                    TrackedTeamRow(
+                        team = team,
+                        canMoveUp = index > 0,
+                        canMoveDown = index < teams.lastIndex,
+                        onMove = { delta ->
+                            val list = teams.toMutableList()
+                            val to = (index + delta).coerceIn(0, list.lastIndex)
+                            list.add(to, list.removeAt(index))
+                            editor.save(list)
+                        },
+                        onEdit = { editing = team },
+                        onRemove = { editor.save(teams.filterNot { it.espnId == team.espnId }) },
+                    )
+                }
+                val full = teams.size >= GlanceFootballTeams.MAX_TEAMS
+                ClickablePreference(
+                    label = stringResource(R.string.glance_football_add_heading),
+                    icon = Icons.Rounded.Add,
+                    enabled = !full,
+                    onClick = onAddTeam,
+                )
+            }
+        }
+    }
+
+    editing?.let { team ->
+        ShortNameDialog(
+            team = team,
+            onDismiss = { editing = null },
+            onSave = { name ->
+                editor.save(editor.current().map { if (it.espnId == team.espnId) it.copy(shortName = name.trim().take(24)) else it })
+                editing = null
+            },
+        )
+    }
+}
+
+/**
+ * Cards › Sport › Football › Add a team: a debounced ESPN search and, when the search is empty or
+ * ESPN's search is down, browsing by league. Every network call is caught: failures show Retry.
+ */
+@Composable
+internal fun FootballAddTeamScreen() {
+    val context = LocalContext.current
+    val prefs = prefsState() ?: return
+    val (teams, editor) = rememberFootballTeamsEditor(prefs)
 
     var query by rememberSaveable { mutableStateOf("") }
     var league by rememberSaveable { mutableStateOf<String?>(null) }
     var retry by remember { mutableIntStateOf(0) }
     var result by remember { mutableStateOf<PickerResult>(PickerResult.Idle) }
-    var editing by remember { mutableStateOf<GlanceFootballTeams.Team?>(null) }
 
     LaunchedEffect(query, league, retry) {
         val q = query.trim()
@@ -166,132 +238,93 @@ internal fun FootballTeamsScreen() {
         }
     }
 
-    SettingsPage(label = stringResource(R.string.settings_football)) {
-        MainSwitchPreference(
-            label = stringResource(R.string.settings_football_switch),
-            checked = prefs[GlancePrefs.football],
-            onCheckedChange = { setPref(context, GlancePrefs.football, it) },
-        ) {
-            if (teams.isEmpty()) {
-                PreferenceGroupDescription(stringResource(R.string.glance_football_no_teams))
+    SettingsPage(label = stringResource(R.string.glance_football_add_heading)) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it.take(60) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            singleLine = true,
+            shape = MaterialTheme.shapes.large,
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            label = { Text(stringResource(R.string.glance_football_search)) },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { query = "" }) {
+                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.glance_football_clear))
+                    }
+                }
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { retry++ }),
+        )
+
+        if (query.trim().length < 2) {
+            PreferenceGroupHeading(stringResource(R.string.settings_group_browse))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(horizontal = 16.dp),
+            ) {
+                GlanceFootballTeams.BROWSE_LEAGUES.forEach { (slug, label) ->
+                    FilterChip(
+                        selected = league == slug,
+                        onClick = { league = if (league == slug) null else slug },
+                        label = { Text(label) },
+                    )
+                }
+            }
+        }
+
+        when (val r = result) {
+            PickerResult.Idle -> Unit
+            PickerResult.Loading -> Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) { CircularProgressIndicator() }
+            PickerResult.Failed -> PreferenceGroup {
+                PreferenceTemplate(
+                    title = { Text(stringResource(R.string.glance_football_error)) },
+                    endWidget = { TextButton(onClick = { retry++ }) { Text(stringResource(R.string.glance_football_retry)) } },
+                )
+            }
+            is PickerResult.Done -> if (r.teams.isEmpty()) {
+                PreferenceGroupDescription(stringResource(R.string.glance_football_no_results))
             } else {
-                PreferenceGroup(heading = stringResource(R.string.glance_football_your_teams)) {
-                    teams.forEachIndexed { index, team ->
-                        TrackedTeamRow(
-                            team = team,
-                            canMoveUp = index > 0,
-                            canMoveDown = index < teams.lastIndex,
-                            onMove = { delta ->
-                                val list = teams.toMutableList()
-                                val to = (index + delta).coerceIn(0, list.lastIndex)
-                                list.add(to, list.removeAt(index))
-                                save(list)
+                val heading = if (query.trim().length >= 2) {
+                    stringResource(R.string.settings_search_results)
+                } else {
+                    GlanceFootballTeams.BROWSE_LEAGUES.firstOrNull { it.first == league }?.second
+                }
+                PreferenceGroup(heading = heading) {
+                    r.teams.forEach { team ->
+                        val tracked = teams.any { it.espnId == team.espnId }
+                        val full = teams.size >= GlanceFootballTeams.MAX_TEAMS
+                        PreferenceTemplate(
+                            title = { Text(team.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            description = subtitleOf(team)?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                            startWidget = { Crest(team.logoUrl) },
+                            endWidget = {
+                                if (tracked) {
+                                    Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.glance_football_added))
+                                } else {
+                                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.glance_football_add))
+                                }
                             },
-                            onEdit = { editing = team },
-                            onRemove = { save(teams.filterNot { it.espnId == team.espnId }) },
+                            enabled = tracked || !full,
+                            onClick = {
+                                if (!tracked && !full) {
+                                    editor.save(editor.current() + team.copy(subtitle = null))
+                                    if (team.shortName.isBlank()) editor.backfill(team.espnId)
+                                }
+                            },
                         )
                     }
                 }
             }
-
-            PreferenceGroupHeading(stringResource(R.string.glance_football_add_heading))
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it.take(60) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                singleLine = true,
-                shape = MaterialTheme.shapes.large,
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                label = { Text(stringResource(R.string.glance_football_search)) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.glance_football_clear))
-                        }
-                    }
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { retry++ }),
-            )
-
-            if (query.trim().length < 2) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    Text(
-                        stringResource(R.string.glance_football_browse),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 16.dp, bottom = 4.dp),
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlanceFootballTeams.BROWSE_LEAGUES.forEach { (slug, label) ->
-                            FilterChip(
-                                selected = league == slug,
-                                onClick = { league = if (league == slug) null else slug },
-                                label = { Text(label) },
-                            )
-                        }
-                    }
-                }
-            }
-
-            when (val r = result) {
-                PickerResult.Idle -> Unit
-                PickerResult.Loading -> Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center,
-                ) { CircularProgressIndicator() }
-                PickerResult.Failed -> PreferenceGroup {
-                    PreferenceTemplate(
-                        title = { Text(stringResource(R.string.glance_football_error)) },
-                        endWidget = { TextButton(onClick = { retry++ }) { Text(stringResource(R.string.glance_football_retry)) } },
-                    )
-                }
-                is PickerResult.Done -> if (r.teams.isEmpty()) {
-                    PreferenceGroupDescription(stringResource(R.string.glance_football_no_results))
-                } else {
-                    PreferenceGroup {
-                        r.teams.forEach { team ->
-                            val tracked = teams.any { it.espnId == team.espnId }
-                            val full = teams.size >= GlanceFootballTeams.MAX_TEAMS
-                            PreferenceTemplate(
-                                title = { Text(team.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                description = subtitleOf(team)?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-                                startWidget = { Crest(team.logoUrl) },
-                                endWidget = {
-                                    if (tracked) {
-                                        Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.glance_football_added))
-                                    } else {
-                                        Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.glance_football_add))
-                                    }
-                                },
-                                enabled = tracked || !full,
-                                onClick = {
-                                    if (!tracked && !full) {
-                                        save(current() + team.copy(subtitle = null))
-                                        if (team.shortName.isBlank()) backfill(team.espnId)
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
-            }
         }
-    }
-
-    editing?.let { team ->
-        ShortNameDialog(
-            team = team,
-            onDismiss = { editing = null },
-            onSave = { name ->
-                save(current().map { if (it.espnId == team.espnId) it.copy(shortName = name.trim().take(24)) else it })
-                editing = null
-            },
-        )
     }
 }
 

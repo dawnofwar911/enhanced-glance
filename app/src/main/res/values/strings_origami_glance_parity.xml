@@ -48,7 +48,6 @@
     <string name="glance_house_ignore_none">None</string>
     <string name="glance_house_include">Include other devices at home</string>
     <string name="glance_house_include_description">TVs and speakers playing in the house, under what this phone plays</string>
-    <string name="glance_house_permission">Allow Nearby devices</string>
     <string name="glance_house_permission_description">Android needs this permission to see Cast devices on your Wi-Fi</string>
     <string name="glance_house_source_cast">Google Cast devices (on Wi-Fi)</string>
     <string name="glance_house_source_cast_description">Nest speakers and displays, Chromecast and TVs with Chromecast built in. No setup needed</string>

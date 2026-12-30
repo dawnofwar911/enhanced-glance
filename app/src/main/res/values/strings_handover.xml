@@ -20,6 +20,4 @@
     <string name="settings_motion_log">Motion log</string>
     <string name="settings_motion_log_description">Shows a frame counter and the page motion\'s state at the top of the settings, and logs every transition frame to the debug report, so a screen recording can be matched to the code</string>
     <string name="developer_options">Developer options</string>
-    <string name="developer_options_show">Testing tools. Tap to show</string>
-    <string name="developer_options_hide">Tap to hide</string>
 </resources>

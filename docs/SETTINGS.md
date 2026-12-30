@@ -1,6 +1,8 @@
 # Settings
 
-The settings app (`SettingsActivity`) after the redesign of 29 Dec 2026 (`eg-settings`). It uses
+The settings app (`SettingsActivity`) after the redesign of 29 Dec 2026 (`eg-settings`) and the
+reorganisation of 30 Dec 2026 (`settings-reorg`: a page per category and per card with options,
+search; see "Structure" and "Reorganisation"). It uses
 Origami's design language, copied from Origami's Compose preference components
 (`lawnchair/ui/preferences/components`) and theme (`lawnchair/ui/theme`):
 
@@ -20,10 +22,23 @@ Origami's design language, copied from Origami's Compose preference components
   segmented list items on `surfaceContainer`, grouped into rounded cards (16 dp corners, 2 dp gaps)
   under a primary-coloured semibold heading, with an optional note under the card.
 - **Rows**: an icon in a 32 dp box at the start of every row; summaries show the current value;
-  switches carry Origami's check / cross thumb; a switch row that also opens a page is two targets
-  behind a divider (Formula 1, Football); choices open a bottom sheet of radio buttons; multiple
-  choices a sheet of checkboxes; sliders show the value beside the name; a page that is one feature
-  has Origami's pill-shaped main switch at the top (Formula 1, Football).
+  switches carry Origami's check / cross thumb; a card that has options shows on its category page
+  as a two-target row (the name opens the card's page, the switch behind a divider toggles the card:
+  Leave by, Morning commute, Weather warnings, UV index, Pollen, Google Home timers, Next alarm,
+  Formula 1, Football, Earbuds & watch battery, Cards from other apps); cards with no options stay
+  plain switch rows. Short choices are segmented buttons (Paging: Taps / Stack swipe); choices with
+  explanations or three or more options are radio groups on the page (Colours, Alarm app, Pollen
+  level) or open a bottom sheet of radio buttons (the rest); multiple choices are a checklist on the
+  page (F1's Live card shows) or a sheet of checkboxes; sliders show the value beside the name.
+- **Detail pages**: a page that is one card has Origami's pill-shaped main switch at the top
+  ("Use Leave by", like Android's settings), then that card's options, which stay on the page (and
+  usable) while it is off, so they can be set up first; options that only apply to another choice
+  are shown disabled (MeteoAlarm country and area while the source is the Met Office, the Met
+  Office region while it is MeteoAlarm, Find them with while speakers at home are off, the nudge
+  level while the nudge is off, price levels without a supplier, the calendar or time format while
+  the date or time is off).
+- **Groups**: at most about seven rows per group and three or four groups per page; the biggest
+  page is the Cards hub (nine rows) and Formula 1 (ten, scrolls slightly).
 - **Navigation** (`SettingsActivity`, `SettingsStack`): the same as Enhanced Feed's settings, so the
   two apps feel identical (`ui/settings/SettingsApp.kt` there). An own back stack shown through
   `AnimatedContent`, no Navigation Compose:
@@ -120,9 +135,18 @@ Origami's design language, copied from Origami's Compose preference components
 - **Large screens**: at 840 dp wide and up (the unfolded Fold, landscape tablets) the home stays on
   the left (420 dp) and the chosen page opens on the right, with the open category highlighted, as
   Origami does. Top-level pages have no back arrow there. Pages change with the same shared-axis
-  slide inside the right pane, and predictive back from a sub-page (Cards & sources > Football)
+  slide inside the right pane, and predictive back from a sub-page (Cards › Sport › Football)
   shrinks only the right pane; back from a category closes the settings.
-- **No search**: Origami's settings have none, and Enhanced Glance's are now short enough to scan.
+- **Search** (the round search button on the home; `SettingsSearchScreen.kt`, the index in
+  `SettingsTree.kt`): with 37 pages the settings need it (Enhanced Feed's approach). Every option
+  of every page is in `SettingsSearch.OPTIONS` with a stable id, its page, the stored keys it
+  changes and keywords; its name is the row's own string. Every word of the query has to match the
+  name, the page names above it or the keywords; names that start with the query come first. A
+  result shows its breadcrumb ("Cards › Calendar & travel › Leave by") and opens that page on top of
+  search, with the row scrolled into view and flashed once (`LocalSearchHighlight`); back returns to
+  the results. `SettingsSearchTest` fails when a stored setting (any `GlancePrefs` key but the
+  app's own bookkeeping) isn't indexed, when an option has no name or an unknown page, and when a
+  page with options can't be reached.
 - No Lawnchair name or logo anywhere in the UI.
 
 ## First-run setup (`SettingsSetup.kt`, `FirstRun.kt`)
@@ -139,10 +163,10 @@ skips. Each swipe that lands on a step gives a light haptic tick.
    approximate location, then location all the time (only once approximate is allowed), alarms and
    reminders (exact alarms), notifications, unrestricted battery (Android's own "ignore battery
    optimisations" dialog; needs `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`).
-3. **Choose your cards**: the card switches grouped as in Cards & sources, on the same prefs. A
+3. **Choose your cards**: the card switches grouped as in Cards, on the same prefs. A
    source this list doesn't know yet (a new provider) still gets a switch under "More".
 4. **Your teams** (only while Football or Formula 1 is on): football teams (opens the full Football
-   page over the setup) and the F1 follow group (drivers and teams).
+   page over the setup, and its Add a team page over that) and the F1 follow group (drivers and teams).
 5. **Add the widget**: `requestPinAppWidget` where the home app supports it, how many are placed
    (live), and the manual steps (One UI's wording on Samsung). When the default home app asks for
    `READ_GLANCE` (the launcher API, e.g. Origami), a "Your home app" group says it can show the cards
@@ -170,12 +194,14 @@ two-row"). Re-read on resume and every 5 s.
 | Notifications not allowed | F1 alerts are on | Allow |
 | Exact alarms not allowed (Android 12) | Football, or F1 live card / alerts, is on | Allow |
 | Battery restricted (`isBackgroundRestricted`) | always | Fix (app info) |
-| Football with no team picked | Football on, no stored team list or team | Open the Football page |
-| Google Home timers while signed out | timers on | Open Connections |
-| Octopus Energy without an API key | Octopus on | Open Connections |
+| Football with no team picked | Football on, no stored team list or team | Open Cards › Sport › Football |
+| Google Home timers while signed out | timers on | Open Connections › Google Home |
+| Octopus Energy without an API key | Octopus on | Open Connections › Octopus Energy |
 | No widget | none placed and the home app doesn't show the cards through the launcher API | Add (pin) |
 
 When no widget is placed but the home app holds `READ_GLANCE`, the line says "Shown by your home app".
+A fix that opens a page (`SettingsStatus.fixRoute`, tested) opens it with the pages above it in
+between, so back walks up the tree.
 
 ## What's new (`WhatsNew.kt`)
 
@@ -189,58 +215,129 @@ placeholder and never shows the sheet.
 
 ## Structure
 
+Routes are paths (`SettingsRoutes` in `SettingsTree.kt`): a page's route is its parent's route, a
+slash and its own name (`cards/sport/f1/live`), so the parent and the category come from the route
+itself (`SettingsTreeTest`). A deep link (`SettingsActivity.EXTRA_ROUTE`) can open any page but the
+home and search, with the pages above it to go back through; the update notification opens About ›
+Updates. In two panes the home marks the open page's category.
+
 ```
-Enhanced Glance (home)
+Enhanced Glance (home)                 [search]
   Health check           every problem with a one-tap fix (permissions, listener, battery,
                          cards not set up, no widget); then "All set · n widgets · bold two-row"
-  Cards & sources        "n of m on"
+  Cards                  "n of m on"
     Try it               Preview cards (every source's sample for two minutes)
-    Calendar & travel    Calendar events, Leave by (+ buffer), Morning commute (+ work address, days,
-                         arrive by), Flights, Wallet passes, Parcels, Birthdays
-    Timers & alarms      Phone timers, Google Home timers (+ Nearby devices on Android 17),
-                         Next alarm (+ alarm app)
-    Sport                Formula 1 ▸, Football ▸ (switch + page)
-    Media                Now playing (+ speakers at home: include, Cast, Home Assistant, ignored devices)
-    Energy               Energy card; Supplier (None / other supplier = grid carbon only, Octopus
-                         Energy); Tariff (Detect from my account, Agile, Tracker, Go, Intelligent Go,
-                         Cosy, Flexible); the supplier's API key, account number, forget (only for a
-                         supplier that reads an account); Postcode area (GB); Grid carbon (Automatic /
-                         Always / Off, GB only); Cheapest / greenest window; Cheap below, Peak from;
-                         Electricity used
-    Weather              Weather, Rain soon, Weather warnings (+ Warnings from: Automatic / Met
-                         Office / MeteoAlarm; Met Office region; MeteoAlarm country and area),
-                         UV index (+ show from UV), Pollen (+ show from level), Golden hour,
-                         Location all the time (offered when missing)
-    Phone & apps         Battery, Earbuds & watch battery (+ watches too, low battery nudge and its
-                         level), Torch, Cards from other apps
-  Appearance             "Taps · plate"
+    Categories
+      Calendar & travel  Calendar: Calendar events, Birthdays · Getting there: Leave by ▸,
+                         Morning commute ▸ · Trips & deliveries: Flights, Wallet passes, Parcels
+        Leave by         main switch; Timing: Extra time before leaving (buffer)
+        Morning commute  main switch; Where: Work address; When: Days, Arrive by
+      Weather & sky      Forecast: Weather, Rain soon · Warnings: Weather warnings ▸ ·
+                         Sky & air: UV index ▸, Pollen ▸, Golden hour ·
+                         Location: Location all the time (only while missing)
+        Weather warnings main switch; Source: Warnings from (Automatic / Met Office / MeteoAlarm),
+                         Met Office region; MeteoAlarm: Country, Area
+        UV index         main switch; Show from UV
+        Pollen           main switch; Show from (Moderate / High / Very high, radio group)
+      Timers & alarms    Phone timers, Google Home timers ▸, Next alarm ▸
+        Google Home timers  main switch; Account (→ Connections › Google Home); Nearby devices
+                         (Android 17)
+        Next alarm       main switch; Alarm app (radio group)
+      Sport              Formula 1 ▸, Football ▸
+        Formula 1        main switch; Preview a race; Follow: Drivers, Teams; On the widget:
+                         Sessions ▸, Countdown, Live card ▸ (two targets), Results card, Tap opens;
+                         Notifications: Alerts ▸
+          Sessions       the five session switches
+          Live card      main switch; Live card shows (nine checkboxes)
+          Alerts         the five alerts; Permissions: notifications, alarms & reminders
+        Football         main switch; Your teams (order, short name, remove), Add a team ▸
+          Add a team     search; browse leagues; results
+      Media → Now playing  main switch; Speakers at home: include; Find them with: Cast, Home
+                         Assistant, Nearby devices (Android 17); Leave out: Devices to ignore
+      Energy             main switch; Supplier & tariff: Supplier, Tariff, Account (→ Connections);
+                         Where you are: Postcode area, Grid carbon (GB); On the card: Prices &
+                         window ▸, Electricity used
+        Prices & window  Cheapest / greenest window; Price levels: Cheap power below, Peak price from
+      Phone & devices    Battery status, Earbuds & watch battery ▸, Flashlight status
+        Earbuds & watch battery  main switch; Devices: Watches too; Low battery: nudge, level
+    From other apps      Cards from other apps (two targets → Cards API)
+  Appearance             "System colours · Taps · no plate"
+    Colours              System / Use launcher's colours (radio group; only while Origami is home)
     Widget               Height (how the placed widgets are drawn, Add when none), Plate (+ opacity),
                          Text colour
-    Moving between cards Widget paging (Taps / Stack swipe), Rotate automatically (+ interval,
+    Moving between cards Paging (segmented: Taps / Stack swipe), Rotate automatically (+ interval,
                          Taps only)
-    Date & time          Date (+ calendar), Time (+ format)
-  Formula 1              main switch; Preview a race; Follow; Sessions; Cards; Alerts (+ permissions);
-                         When you tap the card
-  Football               main switch; your teams (order, short name, remove); search and browse
-  Connections            Home Assistant (URL, token, status, forget), Google Home (sign in / out),
-                         the Energy supplier's account (API key, account,
-                         forget; only when the chosen supplier reads one)
-  Cards API              Setup guide; Open posting, your key (tap to copy), new key, Trusted apps ▸;
-                         Examples & testing (copy Home Assistant / Tasker, send a test card, clear)
+    Header               Date & time ▸
+      Date & time        Date: Date, Calendar; Time: Time, Time format
+  Connections            Home Assistant ▸, Google Home ▸, the Energy supplier's account ▸ (only when
+                         the chosen supplier reads one)
+    Home Assistant       Server: URL, token, connection; Forget
+    Google Home          Account: signed in, or Sign in; Sign out
+    Octopus Energy       Account: API key, account number; Forget
+  Cards API              main switch "Show cards from other apps" (the Cards row's setting); Setup
+                         guide; Posting: open posting, your key (tap to copy), new key, Trusted
+                         apps ▸; Examples & testing (copy Home Assistant / Tasker, test card, clear)
+    Trusted apps         list (Revoke), Add
   Launcher mode          Smartspacer steps; native API note
-  About & troubleshooting  Version, Run setup again, source code, latest build; Updates (installed
-                         build, Check for updates, Download and install with progress, What's new
-                         in this build, daily check); Share debug report,
-                         Developer options (collapsed: F1 replay speeds, raw status)
+  About & troubleshooting  Enhanced Glance: Version, Source code, Latest build; Updates ▸;
+                         Help: Run setup again; Troubleshooting: Share debug logs, Developer options ▸
+    Updates              Check for updates (Download and install with progress), What's new in
+                         this build, Check for updates daily
+    Developer options    Motion log; F1 live status, F1 replay speeds (Stop while running)
+  Search                 every option, with its breadcrumb
 ```
 
 ## Colours
 
 Default: **System**. The system's Material You tonal palettes (`android:color/system_{accent1,accent2,accent3,neutral1,neutral2}_*`), read through the Context the screen is drawn in and re-read on every configuration change, mapped to Material roles exactly like Origami's `toComposeColorScheme` (`SystemColorScheme.kt`). Origami's accent option "System" does the same, so on System all three apps show identical colours.
 
-Opt-in: **Use launcher's colours** (`glance_colour_source` = `launcher`). The Colours choice appears only while Origami is the default home app (checked on every resume and when Origami broadcasts `COLORS_CHANGED`); otherwise it is hidden and System is used. The stored choice is kept, so it comes back by itself when Origami is home again. Origami publishes its scheme through origami-core `LauncherColors` (provider `dev.dawnofwar911.foldlauncher.colors`, `getScheme`); an Origami that doesn't publish one leaves the app on System and the setting says so. Code: `LauncherColorsPayload.kt` (pure decision + payload decoding, JVM tests), `LauncherColorScheme.kt` (reader, Compose scheme).
+Opt-in: **Use launcher's colours** (`glance_colour_source` = `launcher`). The Colours choice appears only while Origami is the default home app (checked on every resume and when Origami broadcasts `COLORS_CHANGED`); otherwise it is hidden and System is used. The stored choice is kept, so it comes back by itself when Origami is home again. Origami publishes its scheme through origami-core `LauncherColors` (provider `dev.dawnofwar911.foldlauncher.colors`, `getScheme`); an Origami that doesn't publish one silently leaves the app on System (no note). Code: `LauncherColorsPayload.kt` (pure decision + payload decoding, JVM tests), `LauncherColorScheme.kt` (reader, Compose scheme).
 
-Where: Appearance › Colours (first group). It colours the settings and the F1 standings screen; the widget itself always follows the system colours (its RemoteViews use the system colour resources).
+Where: Appearance › Colours (first group), a radio group: System ("Your wallpaper colours (default)") and Use launcher's colours (the label only, no summary or note). It colours the settings and the F1 standings screen; the widget itself always follows the system colours (its RemoteViews use the system colour resources).
+
+## Reorganisation (30 Dec 2026)
+
+Every option kept its pref key; nothing was removed and nothing needs a migration. Where each one
+went (the page tree above has the rest):
+
+| Option (key) | Before | Now |
+|---|---|---|
+| Preview cards (`glance_preview_until`) | Cards & sources › Try it | Cards › Try it |
+| Calendar events, Birthdays | Cards & sources › Calendar & travel | Cards › Calendar & travel › Calendar |
+| Leave by (`enable_smartspace_leave_by`) + buffer | switch, buffer inline | Calendar & travel › Getting there (two targets) → Leave by page |
+| Morning commute (`enable_smartspace_commute`, `commute_*`) | switch, rows inline | Calendar & travel › Getting there (two targets) → Morning commute page |
+| Flights, Wallet passes, Parcels | Calendar & travel | Calendar & travel › Trips & deliveries |
+| Weather, Rain soon | Cards & sources › Weather | Cards › Weather & sky › Forecast |
+| Weather warnings + source, region, country, area | switch, rows inline | Weather & sky › Warnings (two targets) → Weather warnings page |
+| UV index + Show from UV (`uv_threshold`) | switch, slider inline | Weather & sky › Sky & air → UV index page |
+| Pollen + Show from (`pollen_level`) | switch, sheet inline | Weather & sky › Sky & air → Pollen page (radio group) |
+| Golden hour | Weather | Weather & sky › Sky & air |
+| Location all the time | last row of Weather | Weather & sky › Location (own group, while missing) |
+| Phone timers | Timers & alarms | Cards › Timers & alarms |
+| Google Home timers + Nearby devices | switch, permission inline | Timers & alarms (two targets) → Google Home timers page |
+| Next alarm + Alarm app (`smartspace_alarm_app`) | switch, sheet inline | Timers & alarms (two targets) → Next alarm page (radio group) |
+| Formula 1 (`enable_smartspace_f1`) and its page | home category, and Cards & sources › Sport | Cards › Sport (two targets) → Formula 1; removed from the home |
+| F1 sessions | Formula 1 › Sessions group | Formula 1 › Sessions page |
+| F1 live card + Live card shows (`f1_live_card`, `f1_live_fields`) | switch + 9-option sheet | Formula 1 › On the widget (two targets) → Live card page (main switch, checklist) |
+| F1 countdown, results card, tap opens | Formula 1 › Cards / When you tap the card | Formula 1 › On the widget |
+| F1 alerts + permissions | Formula 1 › Alerts group | Formula 1 › Alerts page |
+| Football (`enable_smartspace_football`) and teams | home category, and Cards & sources › Sport | Cards › Sport (two targets) → Football (your teams) → Add a team page; removed from the home |
+| Now playing + speakers at home, Cast, Home Assistant, ignored devices | Media, rows inline | Cards › Media opens the Now playing page |
+| Energy card and its settings | Energy group, rows inline | Cards › Energy opens the Energy page; window and price levels on Prices & window |
+| Energy API key, account number, forget | in Energy and in Connections | Connections › Octopus Energy only; Energy has an Account row linking there |
+| Battery status, Flashlight status | Phone & apps | Cards › Phone & devices |
+| Earbuds & watch battery + watches, nudge, level | switch, rows inline | Phone & devices (two targets) → Earbuds & watch battery page |
+| Cards from other apps (`enable_smartspace_app_cards`) | Phone & apps | Cards › From other apps (two targets → Cards API) and the Cards API main switch (same pref) |
+| Paging (`glance_widget_paging`) | sheet | Appearance › Moving between cards, segmented Taps / Stack swipe |
+| Colours (`glance_colour_source`) | Appearance, sheet | Appearance › Colours, radio group |
+| Date, calendar, time, time format | Appearance › Date & time group | Appearance › Header › Date & time page |
+| Home Assistant, Google Home | Connections, groups | Connections › a page each |
+| Updates | About › Updates group | About › Updates page |
+| Developer options | About, collapsed | About › Developer options page |
+
+Renamed: Cards & sources → Cards, Weather → Weather & sky, Phone & apps → Phone & devices, F1's
+Cards + When you tap the card → On the widget, the main switches "Show Formula 1" / "Show
+football" → "Use Formula 1" / "Use Football".
 
 ## Audit
 

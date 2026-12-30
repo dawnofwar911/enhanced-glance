@@ -52,7 +52,6 @@
     <string name="energy_supplier">Supplier</string>
     <string name="energy_supplier_more">More suppliers can be added later; with any other supplier, choose None for grid carbon times.</string>
     <string name="energy_tariff">Tariff</string>
-    <string name="energy_tariff_needs_account">Add your API key and account number below to detect it</string>
     <string name="energy_tariff_needs_postcode">Without an account, prices come from your postcode\'s region</string>
     <string name="energy_api_key">API key</string>
     <string name="energy_account">Account number</string>

@@ -20,13 +20,13 @@ import android.content.Intent
 import dev.dawnofwar911.enhancedglance.SettingsActivity
 import dev.dawnofwar911.enhancedglance.SettingsRoutes
 
-/** Opens Settings › About, optionally downloading and installing the update (the update notification). */
+/** Opens Settings › About › Updates, optionally downloading and installing the update (the update notification). */
 object UpdateLinks {
     const val EXTRA_INSTALL_UPDATE = "install_update"
 
     fun aboutIntent(context: Context, install: Boolean): Intent =
         Intent(context, SettingsActivity::class.java)
-            .putExtra(SettingsActivity.EXTRA_ROUTE, SettingsRoutes.ABOUT)
+            .putExtra(SettingsActivity.EXTRA_ROUTE, SettingsRoutes.UPDATES)
             .putExtra(EXTRA_INSTALL_UPDATE, install)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 }
