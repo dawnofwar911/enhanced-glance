@@ -90,9 +90,23 @@ class GlancePrefs private constructor(context: Context) {
         val walletPasses = Pref(booleanPreferencesKey("enable_smartspace_wallet_passes"), true)
         val parcels = Pref(booleanPreferencesKey("enable_smartspace_parcels"), true)
         val headphoneBattery = Pref(booleanPreferencesKey("enable_smartspace_headphone_battery"), false)
-        val octopus = Pref(booleanPreferencesKey("enable_smartspace_octopus"), false)
+        // The Energy card (was Origami's Octopus card; same key, so it stays on for those who had it)
+        val energy = Pref(booleanPreferencesKey("enable_smartspace_octopus"), false)
+        /** The Energy card's switch under its old name. */
+        val octopus get() = energy
         val octopusCheapPence = Pref(floatPreferencesKey("smartspace_octopus_cheap_pence"), 10f)
         val octopusPeakPence = Pref(floatPreferencesKey("smartspace_octopus_peak_pence"), 30f)
+        // Enhanced Glance only: the Energy card's supplier (EnergySuppliers: "none" = grid carbon
+        // only; "" = not chosen yet, which picks a supplier whose account is entered), its tariff
+        // (TariffKind.key, "auto" = from the account), a GB postcode outward code for the region
+        // (blank = from the location), grid carbon "auto" (when the tariff has no price cards) /
+        // "on" / "off", the cheapest / greenest window in hours, and smart meter usage.
+        val energySupplier = Pref(stringPreferencesKey("energy_supplier"), "")
+        val energyTariff = Pref(stringPreferencesKey("energy_tariff"), "auto")
+        val energyPostcode = Pref(stringPreferencesKey("energy_postcode"), "")
+        val energyCarbon = Pref(stringPreferencesKey("energy_carbon"), "auto")
+        val energyWindowHours = Pref(floatPreferencesKey("energy_window_hours"), 2f)
+        val energyUsage = Pref(booleanPreferencesKey("energy_usage"), false)
         val birthdays = Pref(booleanPreferencesKey("enable_smartspace_birthdays"), false)
         val weatherWarnings = Pref(booleanPreferencesKey("enable_smartspace_weather_warnings"), false)
         val weatherWarningRegion = Pref(stringPreferencesKey("smartspace_weather_warning_region"), "auto")

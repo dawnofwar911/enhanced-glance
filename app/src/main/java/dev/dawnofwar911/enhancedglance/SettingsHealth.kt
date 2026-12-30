@@ -217,7 +217,8 @@ internal object AppHealth {
             ),
             googleHomeTimersOn = prefs[GlancePrefs.googleHomeTimers],
             googleHomeSignedIn = googleSignedIn,
-            octopusOn = prefs[GlancePrefs.octopus],
+            // Energy card with Octopus chosen as the supplier (grid carbon alone needs no key)
+            octopusOn = prefs[GlancePrefs.energy] && prefs[GlancePrefs.energySupplier] == dev.dawnofwar911.enhancedglance.energy.OctopusEnergy.id,
             octopusKeySet = octopusKeySet,
             widgets = widgetCount(context),
             launcherShowsCards = home?.connected == true,

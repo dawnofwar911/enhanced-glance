@@ -114,7 +114,6 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceHomeAssistant
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlancePreview
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWarnings
 import dev.dawnofwar911.enhancedglance.smartspace.glance.HomeAssistantCredentials
-import dev.dawnofwar911.enhancedglance.smartspace.glance.OctopusCredentials
 import dev.dawnofwar911.enhancedglance.smartspace.glance.PermissionRequestActivity
 import dev.dawnofwar911.enhancedglance.smartspace.glance.googlehome.GoogleHomeCredentials
 import dev.dawnofwar911.enhancedglance.smartspace.glance.googlehome.GoogleHomeSignInActivity
@@ -257,34 +256,7 @@ internal fun CardsPage(onOpen: (String) -> Unit) {
             if (prefs[GlancePrefs.nowPlaying]) HouseNowPlayingRows(prefs, tick)
         }
 
-        PreferenceGroup(heading = stringResource(R.string.settings_group_home)) {
-            val octopusConfig by remember { OctopusCredentials.get(context) }.config.collectAsState()
-            PrefSwitch(
-                GlancePrefs.octopus,
-                prefs,
-                stringResource(R.string.smartspace_octopus),
-                Icons.Rounded.Bolt,
-                description = if (octopusConfig?.apiKey.isNullOrEmpty()) stringResource(R.string.settings_octopus_needs_key) else null,
-            )
-            if (prefs[GlancePrefs.octopus]) {
-                SliderPreference(
-                    label = stringResource(R.string.glance_octopus_cheap_threshold),
-                    value = prefs[GlancePrefs.octopusCheapPence],
-                    valueRange = 0f..30f,
-                    step = 0.5f,
-                    valueText = { "${"%.1f".format(it).removeSuffix(".0")}p" },
-                    icon = Icons.Rounded.ArrowDownward,
-                ) { setPref(context, GlancePrefs.octopusCheapPence, it) }
-                SliderPreference(
-                    label = stringResource(R.string.glance_octopus_peak_threshold),
-                    value = prefs[GlancePrefs.octopusPeakPence],
-                    valueRange = 15f..60f,
-                    step = 1f,
-                    valueText = { "${"%.0f".format(it)}p" },
-                    icon = Icons.Rounded.ArrowUpward,
-                ) { setPref(context, GlancePrefs.octopusPeakPence, it) }
-            }
-        }
+        EnergyGroup(prefs)
 
         PreferenceGroup(heading = stringResource(R.string.settings_group_weather)) {
             PrefSwitch(GlancePrefs.weather, prefs, stringResource(R.string.smartspace_weather), Icons.Rounded.WbSunny)
@@ -590,7 +562,7 @@ internal fun ConnectionsPage() {
         PreferenceGroupDescription(stringResource(R.string.settings_connections_description))
         HomeAssistantGroup()
         GoogleHomeGroup()
-        OctopusGroup()
+        EnergyConnectionGroup()
     }
 }
 
@@ -673,41 +645,6 @@ private fun GoogleHomeGroup() {
                 credentials.signOut()
                 GlanceWidgetProvider.requestUpdate(context)
             }
-        }
-    }
-}
-
-/** Origami's GlanceSources2Preferences, Octopus part: API key and account (thresholds are on the Cards page). */
-@Composable
-private fun OctopusGroup() {
-    val context = LocalContext.current
-    val credentials = remember { OctopusCredentials.get(context) }
-    val config by credentials.config.collectAsState()
-    val notSet = stringResource(R.string.glance_octopus_not_set)
-    PreferenceGroup(heading = stringResource(R.string.settings_connections_octopus)) {
-        // The key is never put back in the field or shown whole.
-        TextFieldPreference(
-            label = stringResource(R.string.glance_octopus_api_key),
-            summary = config?.apiKey?.takeIf { it.isNotEmpty() }?.let { credentials.maskedKey() } ?: notSet,
-            initial = "",
-            icon = Icons.Rounded.Key,
-        ) {
-            credentials.save(apiKey = it, account = null)
-            GlanceWidgetProvider.requestRefresh(context)
-        }
-        TextFieldPreference(
-            label = stringResource(R.string.glance_octopus_account),
-            summary = config?.account.orEmpty().ifBlank { notSet },
-            initial = config?.account.orEmpty(),
-            icon = Icons.Rounded.Person,
-        ) {
-            credentials.save(apiKey = null, account = it)
-            GlanceWidgetProvider.requestRefresh(context)
-        }
-        if (config != null) {
-            var confirm by remember { mutableStateOf(false) }
-            ClickablePreference(label = stringResource(R.string.glance_octopus_forget), icon = Icons.Rounded.Delete) { confirm = true }
-            if (confirm) ConfirmDialog(stringResource(R.string.glance_octopus_forget_confirm), { confirm = false }) { credentials.clear() }
         }
     }
 }
