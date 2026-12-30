@@ -16,6 +16,11 @@ history; the repo was never public, so the keys were not rotated, see below).
 | `glance-release.p12` | `glance-release` | `GLANCE_RELEASE_KEYSTORE_B64`, password `GLANCE_KEY_PASSWORD` | **Current** signing key (RSA 4096, CN=Enhanced Glance, O=dawnofwar911, valid to 2054). v3 signer. | `08:48:D5:3C:24:2E:5F:F2:39:A2:8B:88:1A:CD:24:51:C3:90:67:E4:CA:69:4B:B8:7C:FA:41:A2:82:C0:16:D7` |
 | `lineage.bin` | | `GLANCE_LINEAGE_B64` | Proof-of-rotation lineage `ci` → `glance-release` (made with `apksigner rotate --set-rollback false`). | |
 
+`ci.p12` was re-wrapped when it moved to secrets: same private key and certificate (`A5:F4…A1:44`),
+new random keystore password in `GLANCE_CI_KEY_PASSWORD`. The old password was the package name, and
+GitHub masks every secret value in logs, so keeping it would have turned every
+`dev.dawnofwar911.enhancedglance` in the build log into `***`.
+
 ## How CI signs (`.github/workflows/build.yml`)
 
 1. "Decode signing keys" writes `ci.p12`, `glance-release.p12` and `lineage.bin` from the secrets
