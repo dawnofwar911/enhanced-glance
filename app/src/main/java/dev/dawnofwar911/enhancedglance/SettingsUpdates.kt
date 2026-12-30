@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.InstallMobile
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,7 +41,8 @@ import dev.dawnofwar911.enhancedglance.update.UpdateVersion
 
 /**
  * Settings › About › Updates (Origami's in-app updater): the installed build, Check for updates,
- * Download and install with progress (then Android's install prompt), and the daily check.
+ * Download and install with progress (then Android's install prompt), What's new (this build's
+ * release notes) and the daily check.
  */
 @Composable
 internal fun UpdatesGroup() {
@@ -94,6 +96,14 @@ internal fun UpdatesGroup() {
             ) { updater.downloadAndInstall() }
             else -> Unit
         }
+        // What's new: this build's release notes, also shown once after an update.
+        var notesOpen by remember { mutableStateOf(false) }
+        ClickablePreference(
+            label = stringResource(R.string.whats_new_row),
+            icon = Icons.Rounded.NewReleases,
+            subtitle = stringResource(R.string.whats_new_row_description, installed.label),
+        ) { notesOpen = true }
+        if (notesOpen) WhatsNewSheet(onDismiss = { notesOpen = false })
         SwitchPreference(
             label = stringResource(R.string.update_auto),
             checked = auto,

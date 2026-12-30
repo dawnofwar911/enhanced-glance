@@ -19,6 +19,8 @@ package dev.dawnofwar911.enhancedglance
 import dev.dawnofwar911.enhancedglance.SettingsStatus.Height
 import dev.dawnofwar911.enhancedglance.SettingsStatus.Issue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The settings home's status card: which permissions it asks for, and how it sizes the widgets. */
@@ -92,5 +94,90 @@ class SettingsStatusTest {
     fun sourcesOn_countsTheOnes() {
         assertEquals(2 to 3, SettingsStatus.sourcesOn(listOf(true, false, true)))
         assertEquals(0 to 0, SettingsStatus.sourcesOn(emptyList()))
+    }
+
+    @Test
+    fun listenerDisconnected_onlyWhenAccessIsGrantedAndUsed() {
+        assertEquals(listOf(Issue.LISTENER_DISCONNECTED), SettingsStatus.issues(allGranted.copy(listenerConnected = false)))
+        // Without access the fix is access itself, not a reconnect
+        assertEquals(
+            listOf(Issue.NOTIFICATIONS),
+            SettingsStatus.issues(allGranted.copy(notificationsGranted = false, listenerConnected = false)),
+        )
+        assertEquals(emptyList<Issue>(), SettingsStatus.issues(allGranted.copy(notificationsUsed = false, listenerConnected = false)))
+    }
+
+    @Test
+    fun postNotificationsAndExactAlarms_onlyWhenUsed() {
+        val missing = allGranted.copy(postNotificationsGranted = false, exactAlarmsGranted = false)
+        assertEquals(emptyList<Issue>(), SettingsStatus.issues(missing))
+        assertEquals(
+            listOf(Issue.POST_NOTIFICATIONS, Issue.EXACT_ALARMS),
+            SettingsStatus.issues(missing.copy(postNotificationsUsed = true, exactAlarmsUsed = true)),
+        )
+    }
+
+    @Test
+    fun batteryRestricted_isAnIssue() {
+        assertEquals(listOf(Issue.BATTERY_RESTRICTED), SettingsStatus.issues(allGranted.copy(backgroundRestricted = true)))
+    }
+
+    @Test
+    fun cardsOnWithoutTheirSetup() {
+        val needs = allGranted.copy(
+            footballOn = true,
+            footballTeamsChosen = false,
+            googleHomeTimersOn = true,
+            googleHomeSignedIn = false,
+            octopusOn = true,
+            octopusKeySet = false,
+        )
+        assertEquals(listOf(Issue.FOOTBALL_TEAMS, Issue.GOOGLE_HOME_SIGN_IN, Issue.OCTOPUS_KEY), SettingsStatus.issues(needs))
+        val off = needs.copy(footballOn = false, googleHomeTimersOn = false, octopusOn = false)
+        assertEquals(emptyList<Issue>(), SettingsStatus.issues(off))
+    }
+
+    @Test
+    fun noWidget_unlessTheHomeAppShowsTheCards() {
+        assertEquals(listOf(Issue.NO_WIDGET), SettingsStatus.issues(allGranted.copy(widgets = 0)))
+        assertEquals(emptyList<Issue>(), SettingsStatus.issues(allGranted.copy(widgets = 0, launcherShowsCards = true)))
+    }
+
+    @Test
+    fun everyIssue_inPriorityOrder() {
+        val all = SettingsStatus.Needs(
+            notificationsGranted = false,
+            notificationsUsed = true,
+            calendarGranted = false,
+            calendarUsed = true,
+            locationGranted = false,
+            locationUsed = true,
+            contactsGranted = false,
+            birthdaysOn = true,
+            nearbyGranted = false,
+            headphonesOn = true,
+            postNotificationsGranted = false,
+            postNotificationsUsed = true,
+            exactAlarmsGranted = false,
+            exactAlarmsUsed = true,
+            backgroundRestricted = true,
+            footballOn = true,
+            footballTeamsChosen = false,
+            googleHomeTimersOn = true,
+            googleHomeSignedIn = false,
+            octopusOn = true,
+            octopusKeySet = false,
+            widgets = 0,
+        )
+        assertEquals(Issue.entries.filter { it != Issue.LISTENER_DISCONNECTED }, SettingsStatus.issues(all))
+    }
+
+    @Test
+    fun footballTeamsChosen_storedListOrStoredLegacyTeam() {
+        assertTrue(SettingsStatus.footballTeamsChosen("""[{"espnId":"1"}]""", legacyTeamIdStored = false))
+        assertFalse(SettingsStatus.footballTeamsChosen("[]", legacyTeamIdStored = true))
+        assertTrue(SettingsStatus.footballTeamsChosen(null, legacyTeamIdStored = true))
+        // The old setting's built-in default is not a choice
+        assertFalse(SettingsStatus.footballTeamsChosen("", legacyTeamIdStored = false))
     }
 }

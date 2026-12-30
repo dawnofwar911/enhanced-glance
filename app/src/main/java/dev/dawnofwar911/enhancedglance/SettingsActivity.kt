@@ -27,6 +27,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -126,24 +127,76 @@ class SettingsActivity : ComponentActivity() {
     /** Bumped on resume so permission rows re-read their state. */
     private val resumed = MutableStateFlow(0)
 
+    /** The first-run setup is showing (first launch, or Settings › About › Run setup again). */
+    private val setupVisible = MutableStateFlow(false)
+
+    /** The What's new sheet is showing (once after an update). */
+    private val whatsNewVisible = MutableStateFlow(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // The first-run setup and What's new read the install's state before this launch marks it.
+        val glancePrefs = GlancePrefs.get(this)
+        val snapshot = runBlocking { glancePrefs.snapshot() }
+        val install = FirstRun.Install(
+            setupDone = FirstRunPrefs.setupDone(this),
+            openedBefore = snapshot[GlancePrefs.hasOpenedSettings],
+            cardSwitchStored = snapshot.asMap().keys.any { FirstRun.isCardSwitchKey(it.name) },
+        )
+        // An install from before the setup existed never gets it by itself (Run setup again does).
+        if (install.existing && !install.setupDone) FirstRunPrefs.setSetupDone(this)
         // Origami's onboarding card goes once the settings have been opened.
-        runBlocking { GlancePrefs.get(this@SettingsActivity).set(GlancePrefs.hasOpenedSettings, true) }
+        runBlocking { glancePrefs.set(GlancePrefs.hasOpenedSettings, true) }
         // The update notification opens About and downloads and installs the new build.
         val startRoute = intent?.getStringExtra(EXTRA_ROUTE)?.takeIf { it == SettingsRoutes.ABOUT }
         if (savedInstanceState == null && intent?.getBooleanExtra(UpdateLinks.EXTRA_INSTALL_UPDATE, false) == true) {
             AppUpdater.get(this).downloadAndInstall()
         }
+        if (savedInstanceState != null) {
+            setupVisible.value = savedInstanceState.getBoolean(STATE_SETUP, false)
+            whatsNewVisible.value = savedInstanceState.getBoolean(STATE_WHATS_NEW, false)
+        } else {
+            setupVisible.value = startRoute == null && FirstRun.shouldShowSetup(install)
+            whatsNewVisible.value = !setupVisible.value && FirstRun.shouldShowWhatsNew(
+                lastSeen = FirstRunPrefs.lastSeenBuild(this),
+                current = BuildConfig.VERSION_CODE,
+                existing = install.existing,
+                hasNotes = ReleaseNotes.read(this).isNotEmpty(),
+            )
+            FirstRunPrefs.setLastSeenBuild(this, BuildConfig.VERSION_CODE)
+        }
         setContent {
             SettingsTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     val tick by resumed.collectAsState()
-                    CompositionLocalProvider(LocalResumeTick provides tick) { SettingsRoot(onExit = ::finish, initialRoute = startRoute) }
+                    val setup by setupVisible.collectAsState()
+                    val whatsNew by whatsNewVisible.collectAsState()
+                    CompositionLocalProvider(
+                        LocalResumeTick provides tick,
+                        LocalRunSetup provides { setupVisible.value = true },
+                    ) {
+                        Crossfade(targetState = setup, animationSpec = tween(300), label = "setup") { inSetup ->
+                            if (inSetup) {
+                                FirstRunSetup(onFinish = {
+                                    FirstRunPrefs.setSetupDone(this@SettingsActivity)
+                                    setupVisible.value = false
+                                })
+                            } else {
+                                SettingsRoot(onExit = ::finish, initialRoute = startRoute)
+                            }
+                        }
+                        if (whatsNew && !setup) WhatsNewSheet(onDismiss = { whatsNewVisible.value = false })
+                    }
                 }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_SETUP, setupVisible.value)
+        outState.putBoolean(STATE_WHATS_NEW, whatsNewVisible.value)
     }
 
     override fun onResume() {
@@ -167,11 +220,17 @@ class SettingsActivity : ComponentActivity() {
 
         /** Opens this page instead of the home (only About, for the update notification). */
         const val EXTRA_ROUTE = "route"
+
+        private const val STATE_SETUP = "setup_visible"
+        private const val STATE_WHATS_NEW = "whats_new_visible"
     }
 }
 
 /** Bumped on every resume, so rows that read permissions or installed apps read them again. */
 internal val LocalResumeTick = compositionLocalOf { 0 }
+
+/** Opens the first-run setup again (Settings › About › Run setup again). */
+internal val LocalRunSetup = compositionLocalOf<() -> Unit> { {} }
 
 /** The pages, by route. Sub-pages keep their parent's prefix ("api/…") so the home marks the parent. */
 internal object SettingsRoutes {
@@ -385,7 +444,7 @@ private fun SettingsHome(selected: String?, onNavigate: (String) -> Unit) {
     val prefs = prefsState() ?: return
     val tick = LocalResumeTick.current
     SettingsPage(label = stringResource(R.string.app_name), backArrowVisible = false) {
-        StatusCard(prefs, tick)
+        HealthCard(prefs, tick, onNavigate)
 
         val sources = remember { SmartspaceProvider.get(context).dataSources }
         val (on, total) = SettingsStatus.sourcesOn(cardSources(sources).map { prefs[it.enabledPref] })
@@ -481,111 +540,4 @@ private fun f1Summary(prefs: Preferences): String {
     if (!prefs[GlancePrefs.f1]) return stringResource(R.string.settings_off)
     val followed = prefs[GlancePrefs.f1FollowDrivers].sorted() + prefs[GlancePrefs.f1FollowTeams].sorted()
     return if (followed.isEmpty()) stringResource(R.string.settings_f1_summary_on) else followed.joinToString(", ")
-}
-
-/**
- * The status card: one row per missing permission that a source which is on needs, each with
- * Allow; then the widget (Add when none is placed, otherwise how many and how tall).
- */
-@Composable
-private fun StatusCard(prefs: Preferences, tick: Int) {
-    val context = LocalContext.current
-    val issues = remember(tick, prefs) {
-        SettingsStatus.issues(
-            SettingsStatus.Needs(
-                notificationsGranted = GlanceNotifications.isAccessGranted(context),
-                notificationsUsed = prefs[GlancePrefs.nowPlaying] || prefs[GlancePrefs.phoneTimers] ||
-                    prefs[GlancePrefs.walletPasses] || prefs[GlancePrefs.parcels] || prefs[GlancePrefs.flights],
-                calendarGranted = granted(context, Manifest.permission.READ_CALENDAR),
-                calendarUsed = prefs[GlancePrefs.calendarEvents] || prefs[GlancePrefs.leaveBy],
-                locationGranted = granted(context, Manifest.permission.ACCESS_COARSE_LOCATION),
-                locationUsed = prefs[GlancePrefs.weather] || prefs[GlancePrefs.rain] ||
-                    (prefs[GlancePrefs.weatherWarnings] && prefs[GlancePrefs.weatherWarningRegion] == GlanceWarnings.REGION_AUTO),
-                contactsGranted = granted(context, Manifest.permission.READ_CONTACTS),
-                birthdaysOn = prefs[GlancePrefs.birthdays],
-                nearbyGranted = granted(context, Manifest.permission.BLUETOOTH_CONNECT),
-                headphonesOn = prefs[GlancePrefs.headphoneBattery],
-            ),
-        )
-    }
-    val heights = remember(tick) { widgetHeights(context) }
-    val height = SettingsStatus.height(heights, GlanceRenderer.BOLD_MIN_HEIGHT_DP)
-    PreferenceGroup(heading = if (issues.isNotEmpty()) stringResource(R.string.settings_status_needs) else null) {
-        issues.forEach { issue -> IssueRow(issue) }
-        if (height == SettingsStatus.Height.NONE) {
-            ClickablePreference(
-                label = stringResource(R.string.settings_status_no_widget),
-                icon = Icons.Rounded.Widgets,
-                subtitle = stringResource(R.string.settings_status_no_widget_description),
-                endWidget = {
-                    FilledTonalButton(onClick = { pinWidget(context) }) { Text(stringResource(R.string.settings_status_add)) }
-                },
-            ) { pinWidget(context) }
-        } else {
-            val size = stringResource(
-                when (height) {
-                    SettingsStatus.Height.TWO_ROW -> R.string.settings_status_two_row
-                    SettingsStatus.Height.MIXED -> R.string.settings_status_mixed
-                    else -> R.string.settings_status_one_row
-                },
-            )
-            ClickablePreference(
-                label = stringResource(if (issues.isEmpty()) R.string.settings_status_all_set else R.string.widget_name),
-                icon = Icons.Rounded.CheckCircle,
-                subtitle = pluralStringResource(R.plurals.settings_status_widgets, heights.size, heights.size, size),
-                onClick = null,
-            )
-        }
-    }
-}
-
-@Composable
-private fun IssueRow(issue: SettingsStatus.Issue) {
-    val context = LocalContext.current
-    val (title, description, icon) = when (issue) {
-        SettingsStatus.Issue.NOTIFICATIONS -> Triple(
-            stringResource(R.string.title_missing_notification_access),
-            stringResource(R.string.settings_status_notifications_description),
-            Icons.Rounded.Notifications,
-        )
-        SettingsStatus.Issue.CALENDAR -> Triple(
-            stringResource(R.string.smartspace_calendar_permission_title),
-            stringResource(R.string.settings_permission_calendar),
-            Icons.Rounded.CalendarToday,
-        )
-        SettingsStatus.Issue.LOCATION -> Triple(
-            stringResource(R.string.settings_permission_location_title),
-            stringResource(R.string.settings_permission_location),
-            Icons.Rounded.LocationOn,
-        )
-        SettingsStatus.Issue.CONTACTS -> Triple(
-            stringResource(R.string.settings_permission_contacts_title),
-            stringResource(R.string.settings_permission_contacts),
-            Icons.Rounded.Contacts,
-        )
-        SettingsStatus.Issue.NEARBY -> Triple(
-            stringResource(R.string.settings_permission_nearby_title),
-            stringResource(R.string.settings_permission_nearby),
-            Icons.Rounded.Headphones,
-        )
-    }
-    val fix = {
-        runCatching {
-            when (issue) {
-                SettingsStatus.Issue.NOTIFICATIONS -> context.startActivity(GlanceNotifications.accessIntent(context))
-                SettingsStatus.Issue.CALENDAR -> context.startActivity(PermissionRequestActivity.intent(context, Manifest.permission.READ_CALENDAR))
-                SettingsStatus.Issue.LOCATION -> context.startActivity(PermissionRequestActivity.intent(context, Manifest.permission.ACCESS_COARSE_LOCATION))
-                SettingsStatus.Issue.CONTACTS -> context.startActivity(PermissionRequestActivity.intent(context, Manifest.permission.READ_CONTACTS))
-                SettingsStatus.Issue.NEARBY -> context.startActivity(PermissionRequestActivity.intent(context, Manifest.permission.BLUETOOTH_CONNECT))
-            }
-        }
-        Unit
-    }
-    ClickablePreference(
-        label = title,
-        icon = icon,
-        subtitle = description,
-        endWidget = { FilledTonalButton(onClick = fix) { Text(stringResource(R.string.settings_permission_allow)) } },
-        onClick = fix,
-    )
 }

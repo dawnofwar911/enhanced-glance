@@ -17,13 +17,37 @@
 package dev.dawnofwar911.enhancedglance
 
 /**
- * What the status card at the top of the settings home asks for (docs/SETTINGS.md): each missing
- * permission that a source which is on needs, and how the placed widgets are sized. Pure, so the
- * rules are unit tested (SettingsStatusTest).
+ * The health check, the status card at the top of the settings home (docs/SETTINGS.md): each
+ * missing or revoked permission that a source which is on needs, a notification listener Android
+ * has disconnected, background restrictions, a card that is on but not set up, and no widget
+ * placed (unless the home app shows the cards itself); then how the placed widgets are sized.
+ * Each problem has a one-tap fix in the card. Pure, so the rules are unit tested (SettingsStatusTest).
  */
 internal object SettingsStatus {
 
-    enum class Issue { NOTIFICATIONS, CALENDAR, LOCATION, CONTACTS, NEARBY }
+    enum class Issue {
+        NOTIFICATIONS,
+        /** Notification access is on but Android has not connected (or has dropped) the listener. */
+        LISTENER_DISCONNECTED,
+        CALENDAR,
+        LOCATION,
+        CONTACTS,
+        NEARBY,
+        /** F1 alerts are on but Android may not post notifications. */
+        POST_NOTIFICATIONS,
+        /** F1 or football live tracking is on but exact alarms are not allowed (Android 12). */
+        EXACT_ALARMS,
+        /** Android restricts the app in the background (battery "Restricted"). */
+        BATTERY_RESTRICTED,
+        /** Football is on with no team picked. */
+        FOOTBALL_TEAMS,
+        /** Google Home timers are on while signed out of Google Home. */
+        GOOGLE_HOME_SIGN_IN,
+        /** Octopus Energy is on without an API key. */
+        OCTOPUS_KEY,
+        /** No widget on the home screen, and the home app doesn't show the cards itself. */
+        NO_WIDGET,
+    }
 
     /** Which permissions are granted, and which sources that need them are on. */
     data class Needs(
@@ -40,15 +64,52 @@ internal object SettingsStatus {
         val birthdaysOn: Boolean,
         val nearbyGranted: Boolean,
         val headphonesOn: Boolean,
+        /** The notification listener is connected (only read while notification access is granted). */
+        val listenerConnected: Boolean = true,
+        val postNotificationsGranted: Boolean = true,
+        /** F1 alerts are on. */
+        val postNotificationsUsed: Boolean = false,
+        val exactAlarmsGranted: Boolean = true,
+        /** F1 (live card or alerts) or football is on. */
+        val exactAlarmsUsed: Boolean = false,
+        val backgroundRestricted: Boolean = false,
+        val footballOn: Boolean = false,
+        val footballTeamsChosen: Boolean = true,
+        val googleHomeTimersOn: Boolean = false,
+        val googleHomeSignedIn: Boolean = true,
+        val octopusOn: Boolean = false,
+        val octopusKeySet: Boolean = true,
+        /** Enhanced Glance widgets on the home screen. */
+        val widgets: Int = 1,
+        /** The home app holds the launcher API permission, so it shows the cards without a widget. */
+        val launcherShowsCards: Boolean = false,
     )
 
-    /** The missing permissions, most important first; empty when nothing is missing. */
+    /** The problems, most important first; empty when nothing needs fixing. */
     fun issues(needs: Needs): List<Issue> = buildList {
         if (needs.notificationsUsed && !needs.notificationsGranted) add(Issue.NOTIFICATIONS)
+        if (needs.notificationsUsed && needs.notificationsGranted && !needs.listenerConnected) add(Issue.LISTENER_DISCONNECTED)
         if (needs.calendarUsed && !needs.calendarGranted) add(Issue.CALENDAR)
         if (needs.locationUsed && !needs.locationGranted) add(Issue.LOCATION)
         if (needs.birthdaysOn && !needs.contactsGranted) add(Issue.CONTACTS)
         if (needs.headphonesOn && !needs.nearbyGranted) add(Issue.NEARBY)
+        if (needs.postNotificationsUsed && !needs.postNotificationsGranted) add(Issue.POST_NOTIFICATIONS)
+        if (needs.exactAlarmsUsed && !needs.exactAlarmsGranted) add(Issue.EXACT_ALARMS)
+        if (needs.backgroundRestricted) add(Issue.BATTERY_RESTRICTED)
+        if (needs.footballOn && !needs.footballTeamsChosen) add(Issue.FOOTBALL_TEAMS)
+        if (needs.googleHomeTimersOn && !needs.googleHomeSignedIn) add(Issue.GOOGLE_HOME_SIGN_IN)
+        if (needs.octopusOn && !needs.octopusKeySet) add(Issue.OCTOPUS_KEY)
+        if (needs.widgets == 0 && !needs.launcherShowsCards) add(Issue.NO_WIDGET)
+    }
+
+    /**
+     * Whether the football teams were picked: a stored team list, or the old single-team setting
+     * stored by a user (its unstored default doesn't count as a choice).
+     */
+    fun footballTeamsChosen(teamsJson: String?, legacyTeamIdStored: Boolean): Boolean {
+        val json = teamsJson?.trim().orEmpty()
+        if (json.isNotEmpty()) return json != "[]"
+        return legacyTeamIdStored
     }
 
     enum class Height { NONE, ONE_ROW, TWO_ROW, MIXED }
