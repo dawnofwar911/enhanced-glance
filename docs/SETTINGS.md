@@ -268,9 +268,12 @@ Enhanced Glance (home)                 [search]
     Try it               Preview cards (every source's sample for two minutes)
     Categories
       Calendar & travel  Calendar: Calendar events, Birthdays, Countdowns ▸ · Getting there: Leave by ▸,
-                         Morning commute ▸ · Trips & deliveries: Flights, Wallet passes, Parcels
+                         Morning commute ▸ · Trips & deliveries: Flights, Wallet passes, Parcels, Travel mode ▸
         Leave by         main switch; Timing: Extra time before leaving (buffer)
         Morning commute  main switch; Where: Work address; When: Days, Arrive by
+        Travel mode      main switch; Home: Home country, Home time zone, Detect home again
+                         (note: home / abroad now); On the card: Time at home, Exchange rate,
+                         Local weather
         Countdowns       main switch; Your countdowns (each: tap to edit / delete; name, date,
                          every year, emoji), Add a countdown; On the widget: Show from (days before)
       Weather & sky      Forecast: Weather, Rain soon · Warnings: Weather warnings ▸ ·
@@ -386,6 +389,23 @@ went (the page tree above has the rest):
 Renamed: Cards & sources → Cards, Weather → Weather & sky, Phone & apps → Phone & devices, F1's
 Cards + When you tap the card → On the widget, the main switches "Show Formula 1" / "Show
 football" → "Use Formula 1" / "Use Football".
+
+## Travel mode (`SettingsTravel.kt`, `travel/TravelMode.kt`, `TravelProvider`)
+
+On by default (`enable_smartspace_travel`) because the card shows only away from home. Abroad
+means the mobile network's country (`TelephonyManager.networkCountryIso`, no permission) differs
+from the home country; with no network country (Wi-Fi only) the time zone's offset differs from
+home's. Home (`travel_home_country`, `travel_home_zone`) is detected the first time the card runs:
+the SIM's country, else the phone's region; the time zone in use (or the home country's first
+zone when already abroad). Editable on the page (country list, that country's zones, Detect home
+again). The card: "Spain · £1 = €1.20" with "Home is 1 h behind · 22°C Sunny" (2-row: eyebrow
+"Travel · Spain", the rate as headline). Each part has a switch (`travel_show_time`,
+`travel_show_rate`, `travel_show_weather`). The time at home is shown as the offset, which never
+goes stale, rather than a clock that would need a redraw every minute. Rates: Frankfurter
+(`api.frankfurter.app/latest?from=GBP&to=EUR`, ECB reference rates, free, no key), cached a day,
+only for the 30 currencies the ECB publishes and when home and local currencies differ. Weather:
+the weather card's own Open-Meteo request and cache, in the chosen unit. The debug log hides home.
+Logic JVM-tested in `TravelModeTest`.
 
 ## Backup & restore (`SettingsBackup.kt`, `backup/`)
 

@@ -28,7 +28,7 @@ object DebugRedaction {
     /** Settings never written, by exact name (where the phone was or goes). */
     val PRIVATE_KEYS = setOf(
         "glance_last_location", "energy_postcode", "commute_work_address", "weather_warning_area",
-        "travel_home_country",
+        "travel_home_country", "travel_home_zone",
     )
 
     /** Words in a setting's name that mark it private. */

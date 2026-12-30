@@ -31,6 +31,7 @@ internal object SettingsRoutes {
     const val LEAVE_BY = "cards/calendar/leave_by"
     const val COMMUTE = "cards/calendar/commute"
     const val COUNTDOWNS = "cards/calendar/countdowns"
+    const val TRAVEL = "cards/calendar/travel"
     const val WEATHER = "cards/weather"
     const val WARNINGS = "cards/weather/warnings"
     const val UV = "cards/weather/uv"
@@ -76,7 +77,7 @@ internal object SettingsRoutes {
     /** Every page but the home. */
     val ALL = listOf(
         SEARCH,
-        CARDS, CALENDAR, LEAVE_BY, COMMUTE, COUNTDOWNS, WEATHER, WARNINGS, UV, POLLEN, TIMERS, GOOGLE_HOME_TIMERS, NEXT_ALARM,
+        CARDS, CALENDAR, LEAVE_BY, COMMUTE, COUNTDOWNS, TRAVEL, WEATHER, WARNINGS, UV, POLLEN, TIMERS, GOOGLE_HOME_TIMERS, NEXT_ALARM,
         SPORT, F1, F1_SESSIONS, F1_LIVE, F1_ALERTS, FOOTBALL, FOOTBALL_ADD, NOW_PLAYING, ENERGY, ENERGY_PRICES,
         DEVICES, EARBUDS,
         APPEARANCE, DATE_TIME, UNITS,
@@ -164,6 +165,13 @@ internal object SettingsSearch {
             o("commute_days", COMMUTE, "commute_days", keywords = "commute weekdays"),
             o("commute_arrive", COMMUTE, "commute_arrive_minutes", keywords = "commute leave time"),
             o("flights", CALENDAR, "enable_smartspace_flights", keywords = "plane travel gate"),
+            o("travel", CALENDAR, "enable_smartspace_travel", keywords = "travel mode abroad holiday trip currency exchange"),
+            o("travel_home_country", TRAVEL, "travel_home_country", keywords = "travel home country region"),
+            o("travel_home_zone", TRAVEL, "travel_home_zone", keywords = "travel home time zone"),
+            o("travel_detect", TRAVEL, keywords = "travel detect home again"),
+            o("travel_show_time", TRAVEL, "travel_show_time", keywords = "travel time at home difference"),
+            o("travel_show_rate", TRAVEL, "travel_show_rate", keywords = "travel exchange rate currency money"),
+            o("travel_show_weather", TRAVEL, "travel_show_weather", keywords = "travel local weather"),
             o("wallet_passes", CALENDAR, "enable_smartspace_wallet_passes", keywords = "boarding tickets wallet passes"),
             o("parcels", CALENDAR, "enable_smartspace_parcels", keywords = "delivery deliveries packages"),
             // Weather & sky

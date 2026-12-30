@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: Travel mode (Cards › Calendar &amp; travel › Travel mode) -->
+<resources>
+    <string name="smartspace_travel">Travel mode</string>
+    <!-- Card: "Spain · £1 = €1.20" -->
+    <string name="travel_title">%1$s</string>
+    <!-- Card eyebrow: "Travel · Spain" -->
+    <string name="travel_eyebrow">Travel · %1$s</string>
+    <!-- "£1 = €1.20": home symbol, local symbol, rate -->
+    <string name="travel_rate">%1$s1 = %2$s%3$s</string>
+    <string name="travel_home_behind">Home is %1$s behind</string>
+    <string name="travel_home_ahead">Home is %1$s ahead</string>
+    <string name="travel_sample_place">Spain</string>
+    <string name="travel_sample_rate">£1 = €1.20</string>
+    <string name="travel_sample_title">Spain · £1 = €1.20</string>
+    <string name="travel_sample_support">Home is 1 h behind · 22°C Sunny</string>
+
+    <!-- Settings -->
+    <string name="travel_switch">Use Travel mode</string>
+    <string name="travel_description">A card that appears only while you\'re in another country: the time at home, the exchange rate from your currency and the local weather. Nothing shows at home.</string>
+    <string name="travel_group_home">Home</string>
+    <string name="travel_home_country">Home country</string>
+    <string name="travel_home_zone">Home time zone</string>
+    <string name="travel_detect">Detect home again</string>
+    <string name="travel_detect_description">From your SIM\'s country (or the phone\'s region) and the time zone in use</string>
+    <string name="travel_summary">Home: %1$s</string>
+    <string name="travel_summary_unset">Home is detected the first time the card runs</string>
+    <string name="travel_state_home">you\'re at home</string>
+    <string name="travel_state_abroad">abroad: %1$s</string>
+    <string name="travel_group_card">On the card</string>
+    <string name="travel_show_time">Time at home</string>
+    <string name="travel_show_rate">Exchange rate</string>
+    <string name="travel_show_rate_description">European Central Bank reference rates (Frankfurter, free), checked daily; for the 30 currencies the ECB publishes</string>
+    <string name="travel_show_weather">Local weather</string>
+</resources>
