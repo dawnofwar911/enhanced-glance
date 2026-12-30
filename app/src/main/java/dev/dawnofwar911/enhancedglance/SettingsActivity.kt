@@ -29,6 +29,8 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -269,16 +271,21 @@ private fun SettingsRoot(onExit: () -> Unit, initialRoute: String? = null) {
             if (twoPane && stack == SettingsStack.INITIAL) stack = SettingsStack.openTop(stack, SettingsRoutes.CARDS)
         }
         var forward by remember { mutableStateOf(true) }
+        // Set after a committed back gesture: the pop then shows without a second transition, since
+        // the page already left during the gesture ([SettingsMotion]).
+        var instant by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
         val backProgress = remember { Animatable(0f) }
+        val exitProgress = remember { Animatable(0f) }
         var swipeEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
         // Each page keeps its scroll and collapsed title while a page is open on top of it (as the
         // NavHost did); a page that is left behind starts at the top next time.
         val pageStates = rememberSaveableStateHolder()
 
-        fun go(next: List<String>, isForward: Boolean) {
+        fun go(next: List<String>, isForward: Boolean, animate: Boolean = true) {
             (stack - next.toSet()).forEach { pageStates.removeState(it) }
             forward = isForward
+            instant = !animate
             stack = next
         }
         val nav = remember {
@@ -287,18 +294,38 @@ private fun SettingsRoot(onExit: () -> Unit, initialRoute: String? = null) {
                 openTop = { go(SettingsStack.openTop(stack, it), true) },
             )
         }
-        val canGoBack = SettingsStack.pop(stack, twoPane) != null
+        val popped = SettingsStack.pop(stack, twoPane)
+        val canGoBack = popped != null
+        // The page that back returns to, drawn behind the shrinking page during the gesture.
+        val behind = popped?.let { if (twoPane) SettingsStack.detail(it) else it.last() }
 
         PredictiveBackHandler(enabled = canGoBack) { events ->
+            var gestured = false
             try {
                 events.collect { e ->
+                    gestured = true
                     swipeEdge = e.swipeEdge
                     backProgress.snapTo(e.progress)
                 }
-                SettingsStack.pop(stack, twoPane)?.let { go(it, false) } ?: onExit()
+                val next = SettingsStack.pop(stack, twoPane)
+                when {
+                    next == null -> onExit()
+                    gestured -> {
+                        // Committed from the shrunk state: the page finishes leaving over the previous page,
+                        // then the stack pops with no second transition.
+                        exitProgress.animateTo(1f, SettingsMotion.commitSpec())
+                        go(next, isForward = false, animate = false)
+                    }
+                    // A back press or a gesture with no progress events: the normal shared-axis slide.
+                    else -> go(next, isForward = false)
+                }
                 backProgress.snapTo(0f)
+                exitProgress.snapTo(0f)
             } catch (e: CancellationException) {
-                scope.launch { backProgress.animateTo(0f, spring()) }
+                scope.launch {
+                    exitProgress.snapTo(0f)
+                    backProgress.animateTo(0f, spring())
+                }
                 throw e
             }
         }
@@ -313,11 +340,11 @@ private fun SettingsRoot(onExit: () -> Unit, initialRoute: String? = null) {
                             SettingsHome(selected = SettingsRoutes.topOf(shown)) { nav.openTop(it) }
                         }
                         Box(Modifier.weight(1f).fillMaxHeight()) {
-                            Pages(shown, forward, backProgress.value, swipeEdge, nav, pageStates)
+                            Pages(shown, behind, forward, instant, backProgress.value, exitProgress.value, swipeEdge, nav, pageStates)
                         }
                     }
                 } else {
-                    Pages(stack.last(), forward, backProgress.value, swipeEdge, nav, pageStates)
+                    Pages(stack.last(), behind, forward, instant, backProgress.value, exitProgress.value, swipeEdge, nav, pageStates)
                 }
             }
         }
@@ -332,40 +359,68 @@ private val stackSaver = Saver<List<String>, String>(
     restore = { SettingsStack.restore(it) },
 )
 
-/** Enhanced Feed's Pages(): the shared-axis switch, plus the predictive-back shrink of the open page. */
+/**
+ * Enhanced Feed's Pages(): the shared-axis switch, plus true predictive back ([SettingsMotion]):
+ * while the gesture runs, the page back returns to ([behind]) is drawn under the open page, which
+ * shrinks to 90%, rounds its corners to 28 dp and moves toward the swipe edge; on commit it
+ * leaves over the previous page ([exit] 0 to 1), then the stack pops with no second transition.
+ */
 @Composable
 private fun Pages(
     route: String,
+    behind: String?,
     forward: Boolean,
+    instant: Boolean,
     progress: Float,
+    exit: Float,
     edge: Int,
     nav: SettingsNav,
     states: SaveableStateHolder,
 ) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val slide = with(LocalDensity.current) { 30.dp.roundToPx() }
-    val shift = with(LocalDensity.current) { 24.dp.toPx() }
-    AnimatedContent(
-        targetState = route,
-        transitionSpec = { sharedAxisX(forward = forward != rtl, slide) },
-        label = "settings page",
-    ) { page ->
-        // Predictive back: the page shrinks to 90% and slides toward the edge the swipe started from.
-        val p = if (page == route) progress else 0f
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val scale = 1f - 0.1f * p
-                    scaleX = scale
-                    scaleY = scale
-                    translationX = (if (edge == BackEventCompat.EDGE_LEFT) 1f else -1f) * shift * p
-                }
-                .clip(RoundedCornerShape((28 * p).dp)),
-        ) {
-            // Every page is drawn on an opaque surface, so two pages never show through each other.
+    val density = LocalDensity.current
+    val slide = with(density) { SettingsMotion.SLIDE.roundToPx() }
+    val shift = with(density) { SettingsMotion.GESTURE_SHIFT.toPx() }
+    val exitShift = with(density) { SettingsMotion.SLIDE.toPx() }
+    val elevation = with(density) { SettingsMotion.GESTURE_ELEVATION.toPx() }
+    val gesture = progress > 0f || exit > 0f
+    Box(Modifier.fillMaxSize()) {
+        // The previous page, still and full size, under the shrinking one.
+        if (gesture && behind != null && behind != route) {
             Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-                states.SaveableStateProvider(page) { SettingsPageFor(page, nav) }
+                states.SaveableStateProvider(behind) { SettingsPageFor(behind, nav) }
+            }
+        }
+        AnimatedContent(
+            targetState = route,
+            transitionSpec = {
+                if (instant) EnterTransition.None togetherWith ExitTransition.None else sharedAxisX(forward = forward != rtl, slide)
+            },
+            label = "settings page",
+        ) { page ->
+            val current = page == route
+            val p = if (current) progress else 0f
+            val e = if (current) exit else 0f
+            val direction = if (edge == BackEventCompat.EDGE_LEFT) 1f else -1f
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val scale = SettingsMotion.scale(p, e)
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = direction * (shift * p + exitShift * e)
+                        // The page that just left by a committed gesture stays hidden while it is removed.
+                        alpha = if (!current && instant) 0f else 1f - e
+                        shape = RoundedCornerShape(SettingsMotion.corner(p, e))
+                        clip = true
+                        shadowElevation = if (p > 0f || e > 0f) elevation else 0f
+                    },
+            ) {
+                // Every page is drawn on an opaque surface, so two pages never show through each other.
+                Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+                    states.SaveableStateProvider(page) { SettingsPageFor(page, nav) }
+                }
             }
         }
     }
@@ -378,8 +433,10 @@ private fun Pages(
  */
 private fun sharedAxisX(forward: Boolean, slide: Int): ContentTransform {
     val sign = if (forward) 1 else -1
-    return (slideInHorizontally(tween(300)) { sign * slide } + fadeIn(tween(210, delayMillis = 90)))
-        .togetherWith(slideOutHorizontally(tween(300)) { -sign * slide } + fadeOut(tween(90)))
+    val d = SettingsMotion.DURATION_MS
+    val out = SettingsMotion.FADE_OUT_MS
+    return (slideInHorizontally(tween(d)) { sign * slide } + fadeIn(tween(d - out, delayMillis = out)))
+        .togetherWith(slideOutHorizontally(tween(d)) { -sign * slide } + fadeOut(tween(out)))
 }
 
 @Composable

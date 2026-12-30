@@ -90,6 +90,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -155,7 +158,15 @@ internal fun SettingsPage(
             }
             if (expanded) {
                 TopAppBar(
-                    title = { Text(label, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    title = {
+                        Text(
+                            label,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    },
                     navigationIcon = navigationIcon,
                     actions = actionsRow,
                     scrollBehavior = scrollBehavior,
@@ -165,7 +176,7 @@ internal fun SettingsPage(
                 )
             } else {
                 LargeTopAppBar(
-                    title = { Text(label, fontWeight = FontWeight.Medium) },
+                    title = { Text(label, fontWeight = FontWeight.Medium, modifier = Modifier.semantics { heading() }) },
                     navigationIcon = navigationIcon,
                     actions = actionsRow,
                     scrollBehavior = scrollBehavior,
@@ -308,12 +319,22 @@ private fun iconWidget(icon: ImageVector?): (@Composable () -> Unit)? {
     return { RowIcon(icon) }
 }
 
-/** Origami's Switch with the check / cross in its thumb. */
+/** A toggle's haptic: Android's toggle on / off feedback, as the system settings give. */
+internal fun HapticFeedback.toggle(on: Boolean) =
+    performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+
+/** Origami's Switch with the check / cross in its thumb; toggling it gives a haptic. */
 @Composable
 internal fun SettingsSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, enabled: Boolean = true, modifier: Modifier = Modifier) {
+    val haptics = LocalHapticFeedback.current
     Switch(
         checked = checked,
-        onCheckedChange = onCheckedChange,
+        onCheckedChange = onCheckedChange?.let { change ->
+            { on: Boolean ->
+                haptics.toggle(on)
+                change(on)
+            }
+        },
         enabled = enabled,
         modifier = modifier.height(24.dp),
         thumbContent = {
@@ -340,6 +361,7 @@ internal fun SwitchPreference(
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
+    val haptics = LocalHapticFeedback.current
     PreferenceTemplate(
         title = { Text(label) },
         enabled = enabled,
@@ -356,7 +378,14 @@ internal fun SwitchPreference(
                 )
             }
         },
-        onClick = { if (onClick != null) onClick() else onCheckedChange(!checked) },
+        onClick = {
+            if (onClick != null) {
+                onClick()
+            } else {
+                haptics.toggle(!checked)
+                onCheckedChange(!checked)
+            }
+        },
     )
 }
 
@@ -646,9 +675,13 @@ internal fun MainSwitchPreference(
     description: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
     Column(Modifier.padding(horizontal = 16.dp)) {
         SegmentedListItem(
-            onClick = { onCheckedChange(!checked) },
+            onClick = {
+                haptics.toggle(!checked)
+                onCheckedChange(!checked)
+            },
             selected = checked,
             shapes = ListItemDefaults.shapes().copy(
                 shape = MaterialTheme.shapes.medium,

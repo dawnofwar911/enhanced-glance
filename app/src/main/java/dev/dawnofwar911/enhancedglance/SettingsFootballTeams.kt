@@ -367,7 +367,8 @@ private fun TrackedTeamRow(
 
 @Composable
 private fun TeamButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(36.dp)) {
+    // The default 48 dp touch target (it was 36 dp).
+    IconButton(onClick = onClick, enabled = enabled) {
         Icon(icon, contentDescription = description, modifier = Modifier.size(20.dp))
     }
 }
