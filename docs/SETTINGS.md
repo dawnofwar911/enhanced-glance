@@ -314,6 +314,9 @@ Enhanced Glance (home)                 [search]
                          Text colour
     Moving between cards Paging (segmented: Taps / Stack swipe), Rotate automatically (+ interval,
                          Taps only)
+    Wide screens         Wide layout (Wide card / Card + tiles / Dashboard); with tiles: Tiles show
+                         (segmented: Next cards / Pinned), Pinned cards (Pinned only), Tile plates
+                         (while the plate is off)
     Header               Date & time ▸
       Date & time        Date: Date, Calendar; Time: Time, Time format (→ Units & formats)
     Formats              Units & formats ▸, Language (opens the phone's per-app language screen)
@@ -340,6 +343,32 @@ Enhanced Glance (home)                 [search]
     Developer options    Motion log; F1 live status, F1 replay speeds (Stop while running)
   Search                 every option, with its breadcrumb
 ```
+
+## Wide screens (`SettingsPages.kt` WideLayoutGroup, `widget/wide/`)
+
+From 600 dp wide (`GlanceWide.WIDE_MIN_WIDTH_DP`: an unfolded Fold's inner screen is ~860 dp, its
+cover screen ~410 dp) the widget is drawn with one of three layouts; narrower widgets keep the 1-row
+and 2-row cards exactly as before. The launcher picks the layout from the update's responsive sizes
+itself, so folding and unfolding switch without an update, with the same card in front.
+
+| Setting (key) | Values | Default |
+|---|---|---|
+| Wide layout (`glance_wide_layout`) | `card` Wide card (A), `tiles` Card + tiles (B), `dashboard` Dashboard (C) | `tiles` |
+| Tiles show (`glance_wide_tiles`) | `next` the cards after the one in front, `pinned` the pinned cards first, then the next | `next` |
+| Pinned cards (`glance_wide_pinned`) | source class names (Date & weather is `WeatherProvider`) | `WeatherProvider` |
+| Tile plates (`glance_wide_plate`) | a soft plate (60% of the plate opacity) behind each tile while the plate is off | on |
+
+- **Wide card**: the 2-row card on the left, the card's detail panel on the right (full size).
+- **Card + tiles**: the card with a compact panel (60% of the width), three tiles beside it.
+- **Dashboard**: the wide card on top, four tiles under it, from 250 dp tall
+  (`GlanceWide.DASHBOARD_MIN_HEIGHT_DP`, about 3 rows; the widget's maxResizeHeight is 400 dp).
+  Shorter, it is drawn as Card + tiles.
+- Paging moves the card in front; the tiles refill with the cards after it, and the dots count every
+  card. A tile opens its card. With **Stack swipe** or **Rotate automatically** the app is never told
+  which card is in view, so the tiles show the cards after the front card; the group's note says so.
+- With the plate on, the card and every tile get the plate; with it off, only the tiles get their
+  soft plate (Tile plates). Shown only for layouts with tiles and while the plate is off.
+- In search: `wide_layout`, `wide_tiles`, `wide_pinned`, `wide_plate`.
 
 ## Colours
 

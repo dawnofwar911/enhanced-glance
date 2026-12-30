@@ -19,6 +19,7 @@ package dev.dawnofwar911.enhancedglance.smartspace.model
 
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButton
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 
 data class SmartspaceTarget(
     val id: String,
@@ -30,6 +31,11 @@ data class SmartspaceTarget(
     val glanceButtons: List<GlanceButton> = emptyList(),
     // Fold: what the 2-row Glance's bold layout shows (eyebrow, headline, progress, visuals).
     val bold: GlanceBold.Info? = null,
+    // Enhanced Glance: the detail panel the wide layouts show beside the card (widget/wide).
+    val wide: GlanceWide.Detail? = null,
+    // Enhanced Glance: the source the card came from (its class name; set by SmartspaceProvider),
+    // for the wide layouts' pinned tiles.
+    val source: String = "",
 ) {
 
     enum class FeatureType {

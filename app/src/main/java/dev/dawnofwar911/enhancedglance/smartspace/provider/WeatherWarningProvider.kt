@@ -17,6 +17,7 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import dev.dawnofwar911.enhancedglance.prefs.get
@@ -220,6 +221,18 @@ class WeatherWarningProvider(context: Context) :
             ),
             score = w.level.score,
             featureType = SmartspaceTarget.FeatureType.FEATURE_SEVERE_WEATHER_ALERT,
+            // Enhanced Glance: the wide card's panel: from and until, the level and kind as a pill, the area
+            wide = GlanceWide.Detail.Stats(
+                stats = listOfNotNull(
+                    GlanceWide.Stat(
+                        value = w.from?.takeIf { it > now }?.let { dayTime(it) } ?: context.getString(R.string.wide_now),
+                        label = context.getString(R.string.wide_from),
+                    ),
+                    w.until?.let { GlanceWide.Stat(value = dayTime(it), label = context.getString(R.string.wide_until), accent = true) },
+                ),
+                chips = listOf("$level · ${w.type}"),
+                caption = subtitle,
+            ),
         )
     }
 

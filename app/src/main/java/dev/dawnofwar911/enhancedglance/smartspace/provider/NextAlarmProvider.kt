@@ -17,6 +17,7 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.app.AlarmManager
 import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import android.content.Context
@@ -129,6 +130,8 @@ class NextAlarmProvider(context: Context) :
             featureType = SmartspaceTarget.FeatureType.FEATURE_UPCOMING_ALARM,
             // Fold: 2-row Glance: "Alarm" above the time in big numerals, the day (and app) under it
             bold = GlanceBold.Info(headline = time, support = subtitle, numeric = true),
+            // Enhanced Glance: the wide card's panel: the day and the app, and what a tap does
+            wide = GlanceWide.Detail.Note(title = subtitle, body = context.getString(R.string.wide_alarm_tap)),
         )
     }
 

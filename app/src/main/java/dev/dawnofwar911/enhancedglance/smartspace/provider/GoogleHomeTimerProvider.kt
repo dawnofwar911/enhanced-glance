@@ -17,6 +17,7 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -220,6 +221,7 @@ class GoogleHomeTimerProvider(context: Context) :
             score = GlanceTimers.SCORE,
             featureType = SmartspaceTarget.FeatureType.FEATURE_TIMER,
             bold = GlanceBold.timerInfo(context, timer, state, speaker.speakerName, now), // Fold
+            wide = GlanceWide.Detail.Rows(listOf(GlanceBold.timerRow(context, timer, state, speaker.speakerName))),
         )
     }
 

@@ -17,6 +17,8 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWidePanels
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.content.Context
 import android.content.Intent
 import android.util.Log
@@ -164,7 +166,9 @@ class SmartspaceProvider private constructor(private val context: Context) {
         answers.forEachIndexed { index, answer ->
             val key = sourceKeys[index]
             if (answer != null) {
-                val (state, snapshot) = answer
+                val (raw, snapshot) = answer
+                // Enhanced Glance: each card knows its source (the wide layouts' pinned tiles).
+                val state = raw.copy(targets = raw.targets.map { if (it.source.isEmpty()) it.copy(source = key) else it })
                 total += state
                 state.targets.forEach { target ->
                     GlanceCardCache.ttlFor(target)?.let { ttl -> toSave += GlanceCardCache.Entry(key, target, now + ttl) }
@@ -174,7 +178,7 @@ class SmartspaceProvider private constructor(private val context: Context) {
             } else {
                 val mine = cached.filter { it.source == key && it.expiresAt > now }
                 if (mine.isNotEmpty()) {
-                    total += SmartspaceDataSource.State(targets = mine.map { it.target })
+                    total += SmartspaceDataSource.State(targets = mine.map { if (it.target.source.isEmpty()) it.target.copy(source = key) else it.target })
                     // Still the best we know for this source: keep it stored.
                     toSave += mine
                     redraws += mine.minOf { it.expiresAt }
@@ -193,10 +197,14 @@ class SmartspaceProvider private constructor(private val context: Context) {
                 target.headerAction?.extras?.getBoolean(GlanceTimers.EXTRA_FROM_SPEAKER, false) == true
             },
         )
+        // Enhanced Glance: every timer card's wide panel lists all the timers, its own marked, and
+        // with more than one player, every Now Playing card's lists what plays where.
+        val withTimers = mergeWideRows(all, SmartspaceTarget.FeatureType.FEATURE_TIMER, single = true)
+            .let { mergeWideRows(it, SmartspaceTarget.FeatureType.FEATURE_MEDIA, single = false) }
         // The ranker always picks the front card (Origami's "Most important first", which was on by
         // default; the switch went in the settings redesign, docs/SETTINGS.md).
         val ranker = GlanceRanker(currentId = prefs[GlancePrefs.frontCardId].ifEmpty { null })
-        val picked = ranker.pick(all)
+        val picked = ranker.pick(withTimers)
         val front = ranker.frontId.orEmpty()
         if (front != prefs[GlancePrefs.frontCardId]) GlancePrefs.get(context).set(GlancePrefs.frontCardId, front)
         // BcSmartspaceView sorts by score; the ranker lifted the front card for that.
@@ -208,6 +216,24 @@ class SmartspaceProvider private constructor(private val context: Context) {
             fetchAt = fetches.minOrNull(),
             requiresSetup = total.requiresSetup,
         )
+    }
+
+    /**
+     * Enhanced Glance: the cards of [type] each list all of them in their wide panel (their own row
+     * marked): a card's own row is its panel's row, or its title and subtitle. With one such card,
+     * it keeps its own row only when [single].
+     */
+    private fun mergeWideRows(targets: List<SmartspaceTarget>, type: SmartspaceTarget.FeatureType, single: Boolean): List<SmartspaceTarget> {
+        val group = targets.filter { it.featureType == type }
+        if (group.isEmpty()) return targets
+        if (group.size == 1) return if (single) targets else targets.map { if (it.featureType == type) it.copy(wide = null) else it }
+        val own = group.map { t ->
+            (t.wide as? GlanceWide.Detail.Rows)?.rows
+                ?: listOf(GlanceWide.Row(title = t.headerAction?.title?.toString().orEmpty(), sub = t.headerAction?.subtitle?.toString()))
+        }
+        val merged = GlanceWidePanels.mergeRows(own)
+        val byId = group.map { it.id }.zip(merged).toMap()
+        return targets.map { t -> byId[t.id]?.let { rows -> t.copy(wide = GlanceWide.Detail.Rows(rows)) } ?: t }
     }
 
     private val setupTarget = SmartspaceTarget(

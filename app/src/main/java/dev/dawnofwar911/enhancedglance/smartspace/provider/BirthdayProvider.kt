@@ -17,6 +17,9 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import android.text.format.DateFormat
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWidePanels
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
@@ -101,7 +104,8 @@ class BirthdayProvider(context: Context) :
         val hour = now.hour
         val showToday = hour in TODAY_FROM_HOUR until TODAY_UNTIL_HOUR
         val showTomorrow = hour >= TOMORROW_FROM_HOUR
-        return buildList {
+        val panel = upcoming(birthdays, today)
+        return buildList<SmartspaceTarget> {
             if (showToday) {
                 birthdays.filter { isOn(it.day, today) }.forEach { add(todayTarget(it, today)) }
             }
@@ -109,7 +113,33 @@ class BirthdayProvider(context: Context) :
                 val tomorrow = today.plusDays(1)
                 birthdays.filter { isOn(it.day, tomorrow) }.forEach { add(tomorrowTarget(it, tomorrow)) }
             }
-        }
+        }.map { it.copy(wide = panel) }
+    }
+
+    /**
+     * Enhanced Glance: the wide card's panel: the next birthdays (today's first), with the age they
+     * turn when known and the day: today, tomorrow, a weekday within the week, else the date.
+     */
+    private fun upcoming(birthdays: List<Birthday>, today: LocalDate): GlanceWide.Detail? {
+        val next = GlanceWidePanels.nextBirthdays(birthdays.map { Triple(it.name, it.day, it.year) }, today, UPCOMING)
+        if (next.isEmpty()) return null
+        return GlanceWide.Detail.Rows(
+            next.map { b ->
+                val day = when (b.days) {
+                    0L -> context.getString(R.string.wide_today)
+                    1L -> context.getString(R.string.wide_tomorrow)
+                    in 2L..6L -> b.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
+                    else -> DateFormat.format(DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "dMMM"), java.util.Date(b.date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli())).toString()
+                }
+                GlanceWide.Row(
+                    title = b.name,
+                    sub = b.turns?.let { context.getString(R.string.wide_turns, it) },
+                    trailing = day,
+                    trailingAccent = b.days == 0L,
+                    accent = b.days == 0L,
+                )
+            },
+        )
     }
 
     /** 29 February birthdays are kept on the 28th in other years. */
@@ -265,12 +295,12 @@ class BirthdayProvider(context: Context) :
     override fun sample(now: Long): List<SmartspaceTarget> {
         val today = LocalDate.now()
         val year = today.year - 31
+        val sam = Birthday(context.getString(R.string.smartspace_sample_birthday), MonthDay.from(today), year, null)
+        val jo = Birthday(context.getString(R.string.smartspace_sample_birthday_tomorrow), MonthDay.from(today.plusDays(1)), null, null)
+        val panel = upcoming(listOf(sam, jo, Birthday(context.getString(R.string.wide_sample_birthday), MonthDay.from(today.plusDays(12)), null, null)), today)
         return listOf(
-            todayTarget(Birthday(context.getString(R.string.smartspace_sample_birthday), MonthDay.from(today), year, null), today),
-            tomorrowTarget(
-                Birthday(context.getString(R.string.smartspace_sample_birthday_tomorrow), MonthDay.from(today.plusDays(1)), null, null),
-                today.plusDays(1),
-            ),
+            todayTarget(sam, today).copy(wide = panel),
+            tomorrowTarget(jo, today.plusDays(1)).copy(wide = panel),
         )
     }
 
@@ -283,6 +313,8 @@ class BirthdayProvider(context: Context) :
 
     private companion object {
         const val TAG = "BirthdayProvider"
+        /** Birthdays on the wide panel. */
+        const val UPCOMING = 4
         const val HOUR = 60 * 60_000L
         const val DAY = 24 * HOUR
         const val TODAY_FROM_HOUR = 7
