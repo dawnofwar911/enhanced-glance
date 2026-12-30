@@ -27,18 +27,25 @@ Origami's design language, copied from Origami's Compose preference components
 - **Navigation** (`SettingsActivity`, `SettingsStack`): the same as Enhanced Feed's settings, so the
   two apps feel identical (`ui/settings/SettingsApp.kt` there). An own back stack shown through
   `AnimatedContent`, no Navigation Compose:
-  - *Between pages*: Material's shared axis X (Origami's `materialSharedAxisXIn/Out`): the pages
-    slide 30 dp over 300 ms while fading through, the old page gone in the first 90 ms and the new
-    one fading in over the remaining 210 ms, so the two pages' text never overlaps.
+  - *Between pages*: Material's shared axis X with an overlapping fade: the pages slide 30 dp over
+    300 ms, and the new page fades in over the old one in the first 150 ms while the old page stays
+    opaque underneath, so every frame shows a page. (Until build 133 it was a sequential fade
+    through, the old page gone in 90 ms before the new one appeared: the frames in between showed
+    almost only the background, which read as a dark flash, and the new page's text showed before
+    its group cards, whose colour was the same as the floor under the fading page.)
   - *Predictive back* (`PredictiveBackHandler`, `enableOnBackInvokedCallback`): true predictive
     back, like the system settings. While you drag, the page back returns to is drawn, still and
     full size, behind the open page, which follows the finger: it shrinks to 90%, its corners round
     to 28 dp, and it moves 24 dp toward the edge the swipe started from, uncovering the previous page around it. Letting
     go finishes from the shrunk state (the page leaves over the previous page, below), then the stack
-    pops with no second transition; cancelling springs back and removes the page behind. A back press (no gesture) uses the
-    shared-axis slide. On the home (and from a category in two panes) back is the system's own
+    pops with no second transition; cancelling springs back and removes the page behind.
+    *No progress*: some One UI builds (Galaxy Z Fold8 Ultra, Android 17) send the gesture's events
+    with progress stuck at 0, and draw the system's back chevron; the finger's travel is then the
+    progress (`SettingsBackProgress`). When nothing moves at all, or no events arrive (the back
+    key), the settings play the shrink themselves on release, so back looks the same either way.
+    The header's back button uses the shared-axis slide. On the home (and from a category in two panes) back is the system's own
     back-to-home animation, since the settings close. See "Motion spec".
-  - *Opaque*: every page is drawn on its own opaque surface over an opaque `surfaceContainer` floor,
+  - *Opaque*: every page is drawn on its own opaque surface over an opaque floor of the same colour,
     so nothing shows through a page mid-transition.
   - Each page keeps its scroll position and collapsed title while a page is open on top of it, and
     starts at the top when opened again after leaving it.
@@ -47,16 +54,19 @@ Origami's design language, copied from Origami's Compose preference components
 
   | Motion | Spec |
   |---|---|
-  | Between pages | Material shared axis X: both pages slide 30 dp over 300 ms (fast-out-slow-in); the old page fades out over the first 90 ms, the new one fades in over the remaining 210 ms (linear-out-slow-in) |
-  | Predictive back, during the gesture | previous page drawn behind from the moment the gesture starts, still, at full size; open page scale 1 → 90%, corners 0 → 28 dp, translation 0 → 24 dp toward the swipe edge, all linear in the gesture's progress |
+  | Between pages | Material shared axis X, overlapping fade: both pages slide 30 dp over 300 ms (fast-out-slow-in); the new page, on top, fades in over the first 150 ms (linear-out-slow-in) while the old page stays opaque under it, so no frame is without a page; the floor under both is the pages' own `background` colour |
+  | Predictive back, during the gesture | previous page drawn behind from the first progress event, still, at full size; open page scale 1 → 90%, corners 0 → 28 dp, translation 0 → 24 dp toward the swipe edge, all linear in the gesture's progress. The progress is the system's; if it stays 0, the finger's travel from where the gesture started over 240 dp (at most half the window) |
   | Predictive back, commit | from where the finger left it (scale and corners kept): a further 48 dp along the same direction and alpha → 0, over 200 ms with Material's emphasized-accelerate curve (0.3, 0, 0.8, 0.15); then the pop shows with no transition, in the same frame as the gesture ends, and the page shown is the very page that was drawn behind (each page keyed by its route, `SettingsPageLayers`), so nothing is composed afresh and no frame is empty |
   | Predictive back, cancel | spring back to 1 (default spring) |
-  | Back press without a gesture | the shared-axis slide back |
+  | Back with no progress (the back key, or a gesture whose progress never moves) | the same motion played by the app: previous page drawn behind, the open page shrinks to 90% / 28 dp / 24 dp over 100 ms (fast-out-slow-in), then the commit above (200 ms): 300 ms in all |
+  | Header back button | the shared-axis slide back |
 
   The gesture's progress reaches the app only if the window's attributes are applied after the
   window attaches: `enableEdgeToEdge()` changes them before, so the settings activity re-applies
   them in `onAttachedToWindow()`. Without that, some Android 17 builds send only the start and end
-  of the gesture and the page fades on release without ever shrinking. The settings themselves are
+  of the gesture and the page fades on release without ever shrinking. That alone wasn't enough on
+  a Fold8 Ultra (build 133): progress still stayed at 0, hence the finger-travel progress and the
+  played shrink above. The settings themselves are
   read once for all pages, so a page composed mid-gesture draws in its first frame.
 - **Accessibility**: page titles, step titles and group headings are headings for TalkBack;
   decorative row icons have no description, icon-only buttons do; buttons keep the 48 dp touch

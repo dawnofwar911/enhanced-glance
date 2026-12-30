@@ -39,10 +39,15 @@ internal object SettingsPageLayers {
         add(Layer(route, Role.CURRENT))
     }
 
-    /** The leaving page's alpha [ms] into the shared-axis switch: gone in the first 90 ms. */
-    fun outgoingAlpha(ms: Float, fadeOutMs: Int): Float = 1f - (ms / fadeOutMs).coerceIn(0f, 1f)
+    /**
+     * The leaving page's alpha [ms] into the shared-axis switch: always opaque. It is drawn under
+     * the arriving page, which fades in over it, so the two cross-fade and no frame shows neither
+     * page (fading the old page out first left a frame or two of near-empty background, which
+     * read as a flash, and showed the new page's text before its group cards).
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun outgoingAlpha(ms: Float): Float = 1f
 
-    /** The arriving page's fade-in fraction [ms] into the switch, 0 until [delayMs] then up to 1 at [durationMs]. */
-    fun incomingFraction(ms: Float, delayMs: Int, durationMs: Int): Float =
-        ((ms - delayMs) / (durationMs - delayMs).toFloat()).coerceIn(0f, 1f)
+    /** The arriving page's fade-in fraction [ms] into the switch: 0 to 1 over the first [fadeInMs]. */
+    fun incomingFraction(ms: Float, fadeInMs: Int): Float = (ms / fadeInMs).coerceIn(0f, 1f)
 }
