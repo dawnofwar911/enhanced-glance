@@ -16,7 +16,6 @@
 
 package dev.dawnofwar911.enhancedglance
 
-import androidx.compose.animation.core.Easing
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -28,7 +27,7 @@ import androidx.compose.ui.unit.dp
  */
 internal object SettingsMotion {
     const val DURATION_MS = SettingsFrames.SHARED_AXIS_MS
-    const val FADE_IN_MS = SettingsFrames.FADE_IN_MS
+    const val FADE_OUT_MS = SettingsFrames.FADE_OUT_MS
     val SLIDE: Dp = SettingsFrames.SLIDE_DP.dp
 
     const val GESTURE_SCALE = SettingsFrames.GESTURE_SCALE
@@ -36,20 +35,18 @@ internal object SettingsMotion {
     val GESTURE_SHIFT: Dp = SettingsFrames.GESTURE_SHIFT_DP.dp
 
     const val COMMIT_MS = SettingsFrames.COMMIT_MS
-    const val FALLBACK_SHRINK_MS = SettingsFrames.FALLBACK_SHRINK_MS
 
-    /** When the system's progress stays at 0, the finger's travel over this distance (at most half the window) is the progress. */
+    /** When the system's progress never moves, the finger's travel over this distance (at most half the window) is the progress. */
     val TOUCH_RANGE: Dp = SettingsFrames.TOUCH_RANGE_DP.dp
-    val COMMIT_SHIFT: Dp = SettingsFrames.COMMIT_SHIFT_DP.dp
 
-    /** Material's emphasized-accelerate curve, for the commit exit (the same curve as [SettingsFrames]). */
-    val EMPHASIZED_ACCELERATE: Easing = Easing { SettingsFrames.EMPHASIZED_ACCELERATE.transform(it) }
+    /** The finger's travel that doesn't count yet. */
+    val TOUCH_SLOP: Dp = SettingsFrames.TOUCH_SLOP_DP.dp
 
-    /** The open page's scale: 1 down to 90% with the gesture's [progress], kept through the commit [exit]. */
+    /** The open page's scale: 1 down to 90% with the gesture's [progress] (the commit carries it on to 90%). */
     @Suppress("UNUSED_PARAMETER")
     fun scale(progress: Float, exit: Float): Float = SettingsFrames.scale(progress)
 
-    /** The open page's corner radius in dp: 0 to 28 with the gesture, kept through the exit. */
+    /** The open page's corner radius in dp: 0 to 28 with the gesture. */
     @Suppress("UNUSED_PARAMETER")
     fun cornerDp(progress: Float, exit: Float): Float = SettingsFrames.cornerDp(progress)
 

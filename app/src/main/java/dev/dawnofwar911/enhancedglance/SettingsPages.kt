@@ -747,7 +747,15 @@ internal fun AboutPage() {
                 icon = Icons.Rounded.DeveloperMode,
                 subtitle = stringResource(if (developer) R.string.developer_options_hide else R.string.developer_options_show),
             ) { developer = !developer }
-            if (developer) F1DeveloperRows()
+            if (developer) {
+                SwitchPreference(
+                    label = stringResource(R.string.settings_motion_log),
+                    checked = SettingsMotionDebug.enabled,
+                    onCheckedChange = { SettingsMotionDebug.set(context, it) },
+                    description = stringResource(R.string.settings_motion_log_description),
+                )
+                F1DeveloperRows()
+            }
         }
     }
 }
