@@ -118,6 +118,12 @@ internal val LocalIsExpandedScreen = compositionLocalOf { false }
 internal val LocalHideBackArrow = compositionLocalOf { false }
 
 /**
+ * What the header's back button does inside the settings' own navigation (the shared-axis slide
+ * back); outside it (the first-run setup) the button is the system back.
+ */
+internal val LocalSettingsBackButton = compositionLocalOf<(() -> Unit)?> { null }
+
+/**
  * One settings page: Origami's PreferenceLayout (Scaffold, large collapsing title, or a pinned
  * small one on a large screen) with a scrolling column of groups.
  */
@@ -137,12 +143,13 @@ internal fun SettingsPage(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            val back = LocalSettingsBackButton.current ?: { dispatcher?.onBackPressed() }
             val navigationIcon: @Composable () -> Unit = {
                 if (backArrowVisible) {
                     Box(Modifier.padding(horizontal = 4.dp)) {
                         FilledTonalIconButton(
-                            onClick = { back?.onBackPressed() },
+                            onClick = back,
                             shapes = IconButtonDefaults.shapes(),
                             colors = IconButtonDefaults.filledTonalIconButtonColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,

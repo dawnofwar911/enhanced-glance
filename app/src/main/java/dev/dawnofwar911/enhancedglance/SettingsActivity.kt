@@ -31,6 +31,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -298,6 +299,10 @@ private fun SettingsRoot(onExit: () -> Unit, initialRoute: String? = null) {
         // until its own read of the store arrives.
         val context = LocalContext.current
         val prefs = remember { GlancePrefs.get(context).data }.collectAsState(initial = null)
+        val density = LocalDensity.current
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        // The finger's travel that counts as full progress when the system sends none.
+        val touchRange = minOf(constraints.maxWidth * 0.5f, with(density) { SettingsMotion.TOUCH_RANGE.toPx() })
 
         fun go(next: List<String>, isForward: Boolean, animate: Boolean = true) {
             (stack - next.toSet()).forEach { pageStates.removeState(it) }
@@ -317,27 +322,37 @@ private fun SettingsRoot(onExit: () -> Unit, initialRoute: String? = null) {
         val behind = if (motion.active) popped?.let { if (twoPane) SettingsStack.detail(it) else it.last() } else null
 
         PredictiveBackHandler(enabled = canGoBack) { events ->
-            var gestured = false
+            val progress = SettingsBackProgress(touchRange)
             try {
                 events.collect { e ->
-                    gestured = true
                     motion.active = true
                     motion.edge = e.swipeEdge
-                    motion.progress = e.progress
+                    motion.progress = progress.onEvent(e.progress, e.touchX)
                 }
                 val next = SettingsStack.pop(stack, twoPane)
-                when {
-                    next == null -> onExit()
-                    gestured -> {
-                        // Committed from the shrunk state: the page finishes leaving over the previous page,
-                        // then the stack pops with no second transition. Everything after the animation is
-                        // plain state written in one go, so the first frame without the gesture already
-                        // shows the popped stack, and the page shown is the one that was drawn behind.
-                        animate(0f, 1f, animationSpec = SettingsMotion.commitSpec()) { v, _ -> motion.exit = v }
-                        go(next, isForward = false, animate = false)
+                if (next == null) {
+                    onExit()
+                } else {
+                    if (!progress.tracked) {
+                        // No usable progress reached us (the back key, or a gesture whose progress
+                        // this device doesn't send): play the gesture's shrink ourselves so back
+                        // looks the same either way. The page behind is composed first (a frame),
+                        // then the open page shrinks to 90% and commits as below.
+                        if (!motion.active) {
+                            motion.edge = if (rtl) BackEventCompat.EDGE_RIGHT else BackEventCompat.EDGE_LEFT
+                            motion.active = true
+                            withFrameNanos { }
+                        }
+                        animate(motion.progress, 1f, animationSpec = tween(SettingsMotion.FALLBACK_SHRINK_MS, easing = FastOutSlowInEasing)) { v, _ ->
+                            motion.progress = v
+                        }
                     }
-                    // A back press or a gesture with no progress events: the normal shared-axis slide.
-                    else -> go(next, isForward = false)
+                    // Committed from the shrunk state: the page finishes leaving over the previous page,
+                    // then the stack pops with no second transition. Everything after the animation is
+                    // plain state written in one go, so the first frame without the gesture already
+                    // shows the popped stack, and the page shown is the one that was drawn behind.
+                    animate(0f, 1f, animationSpec = SettingsMotion.commitSpec()) { v, _ -> motion.exit = v }
+                    go(next, isForward = false, animate = false)
                 }
                 motion.reset()
             } catch (e: CancellationException) {
@@ -350,9 +365,16 @@ private fun SettingsRoot(onExit: () -> Unit, initialRoute: String? = null) {
             }
         }
 
-        CompositionLocalProvider(LocalIsExpandedScreen provides twoPane, LocalSettingsPrefs provides prefs) {
-            // An opaque floor under the pages: nothing ever shows through a page mid-transition.
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
+        // The header's back button: the shared-axis slide back (system back plays the shrink).
+        val backButton: () -> Unit = { SettingsStack.pop(stack, twoPane)?.let { go(it, isForward = false) } ?: onExit() }
+        CompositionLocalProvider(
+            LocalIsExpandedScreen provides twoPane,
+            LocalSettingsPrefs provides prefs,
+            LocalSettingsBackButton provides backButton,
+        ) {
+            // An opaque floor under the pages, the pages' own colour: nothing ever shows through a
+            // page mid-transition, and the strip a sliding page uncovers matches the page.
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 if (twoPane) {
                     val shown = SettingsStack.detail(stack)
                     Row(Modifier.fillMaxSize()) {
@@ -414,7 +436,8 @@ private class RouteRef(var value: String)
  * composed afresh, so no frame is empty). While the gesture runs the open page shrinks to 90%,
  * rounds its corners to 28 dp and moves toward the swipe edge over the still, full-size previous
  * page; on commit it leaves over it ([BackMotion.exit] 0 to 1), then the stack pops with no second
- * transition. Page changes are Material's shared axis X ([SettingsMotion]).
+ * transition. Page changes are Material's shared axis X ([SettingsMotion]), the arriving page
+ * fading in over the leaving one, which stays opaque under it, so no frame is without a page.
  */
 @Composable
 private fun Pages(
@@ -453,9 +476,10 @@ private fun Pages(
                         when (role) {
                             // The page back returns to: still and full size, under the shrinking page.
                             SettingsPageLayers.Role.BEHIND -> Unit
+                            // The page being left: slides out, opaque, under the arriving page.
                             SettingsPageLayers.Role.OUTGOING -> {
                                 translationX = -sign * slide * FastOutSlowInEasing.transform(t)
-                                alpha = SettingsPageLayers.outgoingAlpha(ms, SettingsMotion.FADE_OUT_MS)
+                                alpha = SettingsPageLayers.outgoingAlpha(ms)
                             }
                             SettingsPageLayers.Role.CURRENT -> {
                                 val p = motion.progress
@@ -466,7 +490,7 @@ private fun Pages(
                                 scaleY = scale
                                 translationX = sign * slide * (1f - FastOutSlowInEasing.transform(t)) +
                                     toward * (shift * p + exitShift * e)
-                                val fadeIn = SettingsPageLayers.incomingFraction(ms, SettingsMotion.FADE_OUT_MS, SettingsMotion.DURATION_MS)
+                                val fadeIn = SettingsPageLayers.incomingFraction(ms, SettingsMotion.FADE_IN_MS)
                                 alpha = LinearOutSlowInEasing.transform(fadeIn) * (1f - e)
                                 val corner = SettingsMotion.corner(p, e).toPx()
                                 shape = RoundedCornerShape(corner)

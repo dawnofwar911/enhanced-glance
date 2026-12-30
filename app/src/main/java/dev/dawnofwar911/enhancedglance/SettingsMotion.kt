@@ -24,15 +24,18 @@ import androidx.compose.ui.unit.dp
 
 /**
  * The settings' motion spec, shared with Enhanced Feed (docs/SETTINGS.md, "Motion spec"):
- * shared axis X between pages (300 ms, 30 dp, old page out in the first 90 ms), and predictive
- * back to the previous page drawn behind (the open page shrinks to 90%, corners to 28 dp, moves
- * 24 dp toward the swipe edge; a commit carries on 48 dp further and fades out over 200 ms with
- * emphasized-accelerate easing).
+ * shared axis X between pages (300 ms, 30 dp; the new page fades in over the old one, which stays
+ * opaque underneath, in the first 150 ms, so no frame is without a page), and predictive back to
+ * the previous page drawn behind (the open page shrinks to 90%, corners to 28 dp, moves 24 dp
+ * toward the swipe edge; a commit carries on 48 dp further and fades out over 200 ms with
+ * emphasized-accelerate easing). A back with no gesture progress plays the shrink itself
+ * ([FALLBACK_SHRINK_MS], then the commit).
  * The progress math is pure, so it is unit tested (SettingsMotionTest).
  */
 internal object SettingsMotion {
     const val DURATION_MS = 300
-    const val FADE_OUT_MS = 90
+    /** The arriving page fades in over the leaving one (which stays opaque under it) in this time. */
+    const val FADE_IN_MS = 150
     val SLIDE: Dp = 30.dp
 
     const val GESTURE_SCALE = 0.9f
@@ -40,6 +43,15 @@ internal object SettingsMotion {
     val GESTURE_SHIFT: Dp = 24.dp
 
     const val COMMIT_MS = 200
+
+    /**
+     * A back whose gesture sent no usable progress (some One UI builds) or the back key: the page
+     * shrinks to 90% over this time by itself, then commits as usual (100 + 200 = 300 ms).
+     */
+    const val FALLBACK_SHRINK_MS = 100
+
+    /** When the system's progress stays at 0, the finger's travel over this distance (at most half the window) is the progress. */
+    val TOUCH_RANGE: Dp = 240.dp
     val COMMIT_SHIFT: Dp = 48.dp
 
     /** Material's emphasized-accelerate curve, for the commit exit. */
