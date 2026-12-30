@@ -140,7 +140,8 @@ Enhanced Glance (home)
                          cards not set up, no widget); then "All set · n widgets · bold two-row"
   Cards & sources        "n of m on"
     Try it               Preview cards (every source's sample for two minutes)
-    Calendar & travel    Calendar events, Leave by (+ buffer), Flights, Wallet passes, Parcels, Birthdays
+    Calendar & travel    Calendar events, Leave by (+ buffer), Morning commute (+ work address, days,
+                         arrive by), Flights, Wallet passes, Parcels, Birthdays
     Timers & alarms      Phone timers, Google Home timers (+ Nearby devices on Android 17),
                          Next alarm (+ alarm app)
     Sport                Formula 1 ▸, Football ▸ (switch + page)
@@ -155,7 +156,8 @@ Enhanced Glance (home)
                          Office / MeteoAlarm; Met Office region; MeteoAlarm country and area),
                          UV index (+ show from UV), Pollen (+ show from level), Golden hour,
                          Location all the time (offered when missing)
-    Phone & apps         Battery, Earbuds battery, Torch, Cards from other apps
+    Phone & apps         Battery, Earbuds & watch battery (+ watches too, low battery nudge and its
+                         level), Torch, Cards from other apps
   Appearance             "Taps · plate"
     Widget               Height (how the placed widgets are drawn, Add when none), Plate (+ opacity),
                          Text colour
@@ -203,6 +205,9 @@ unchanged.
 | Met Office region | **Keep** under the warnings switch | |
 | Met Office warnings switch (`enable_smartspace_weather_warnings`) | **Became** "Weather warnings" (30 Dec 2026, `cards-warnings-air`) | Same key; source picker (`weather_warning_source`), MeteoAlarm country / area (`weather_warning_country`, `weather_warning_area`) |
 | UV index, Pollen, Golden hour (`enable_smartspace_uv` + `uv_threshold`, `enable_smartspace_pollen` + `pollen_level`, `enable_smartspace_golden_hour`) | **New**, off by default | Location-based cards that show only when relevant |
+| Morning commute (`enable_smartspace_commute`, `commute_work_address`, `commute_days`, `commute_arrive_minutes`) | **New** (30 Dec 2026, `cards-commute-battery`), off, no address by default | Under Leave by; reuses its buffer |
+| Earbud battery (`enable_smartspace_headphone_battery`) | **Became** "Earbuds & watch battery" | Same key; `device_battery_watch`, `device_battery_low_nudge`, `device_battery_low` added |
+| Old single football team (`smartspace_football_team_id`) | **Default removed** | No team until the user picks one; a stored id still carries over |
 | Preview cards (`glance_preview_until`) | **Keep**, top of Cards & sources | |
 | Plate (`pref_foldGlanceBoldPlate`), plate opacity | **Keep** in Appearance > Widget | |
 | Text colour | **Keep** in Appearance > Widget | |

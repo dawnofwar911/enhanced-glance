@@ -524,6 +524,24 @@ What is still shared (wire values and the launcher contract, not logic) is in [C
   until sunset). The weather card itself shows no sunrise / sunset. `GlanceAirSky` (pure, tested
   in `GlanceAirSkyTest`), sources in `AirSkyProviders.kt`.
 
+- [x] **Morning commute** (30 Dec 2026, `cards-commute-battery`; off, no default address):
+  `CommuteProvider` gives "Leave by 08:20 for work · 35 min drive to …" on the chosen weekdays to
+  reach the work address from settings by the chosen time, timed exactly like leave-by (the
+  lookups and OSRM routes are `LeaveByProvider`'s, now `internal` and shared; its buffer applies).
+  Not while a calendar leave-by card shows, nor when the phone is already near work; from 90 min
+  before the leave time until the arrival time; "dark until 08:05" when leaving before sunrise
+  (Open-Meteo sunrise from the air & sky cache). `GlanceCommute` (pure, `GlanceCommuteTest`).
+- [x] **Earbuds & watch battery** (30 Dec 2026, `cards-commute-battery`; was the earbuds card,
+  same key): `GlanceDevices` (pure, `GlanceDevicesTest`) tracks every connected earbud and watch
+  (audio profiles, ACL connections classified by Bluetooth class, and bonded devices already
+  connected when the process starts), keeps the "just connected" minute card and adds a
+  low-battery nudge (default at or below 20%, score 6) for as long as it lasts. Levels come from
+  Android's Bluetooth stack (`BATTERY_LEVEL_CHANGED`, hidden `getBatteryLevel()`), which knows HFP /
+  LE Audio / GATT Battery Service devices; many Wear OS watches report only to their companion
+  app, so they show no level (no root or companion app is used).
+- [x] **No personal defaults**: the old single football team setting no longer defaults to a club;
+  with no team chosen the football card shows nothing.
+
 ## Ported from Origami (history)
 
 Ported from fold-launcher `16-dev` a8d8a44 (Wallet classifier from `fold/glance-wallet-promo`

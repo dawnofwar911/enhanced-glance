@@ -199,7 +199,8 @@ internal object AppHealth {
             locationGranted = isGranted(context, Manifest.permission.ACCESS_COARSE_LOCATION),
             locationUsed = prefs[GlancePrefs.weather] || prefs[GlancePrefs.rain] ||
                 (prefs[GlancePrefs.weatherWarnings] && prefs[GlancePrefs.weatherWarningRegion] == GlanceWarnings.REGION_AUTO) ||
-                prefs[GlancePrefs.uvIndex] || prefs[GlancePrefs.pollen] || prefs[GlancePrefs.goldenHour],
+                prefs[GlancePrefs.uvIndex] || prefs[GlancePrefs.pollen] || prefs[GlancePrefs.goldenHour] ||
+                prefs[GlancePrefs.commute],
             contactsGranted = isGranted(context, Manifest.permission.READ_CONTACTS),
             birthdaysOn = prefs[GlancePrefs.birthdays],
             nearbyGranted = isGranted(context, Manifest.permission.BLUETOOTH_CONNECT),

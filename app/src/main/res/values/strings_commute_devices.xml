@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: the morning commute card and the earbuds & watch battery options -->
+<resources>
+    <string name="smartspace_commute">Morning commute</string>
+    <string name="commute_work">work</string>
+    <!-- "Leave by 07:40 for work · 35 min drive to … · dark until 08:05" -->
+    <string name="commute_sunrise">dark until %1$s</string>
+    <string name="commute_sample_place">Milton Keynes</string>
+    <string name="commute_description">Leave by for work on the days you choose, when no calendar event has one</string>
+    <string name="commute_needs_address">Add your work address below</string>
+    <string name="commute_address">Work address</string>
+    <string name="commute_address_not_set">Not set · a postcode or street address</string>
+    <string name="commute_days">Days</string>
+    <string name="commute_days_none">No days</string>
+    <string name="commute_arrive">Arrive by</string>
+
+    <string name="device_watch">Watch</string>
+    <string name="device_sample_watch">Watch</string>
+    <!-- "15% · low" -->
+    <string name="device_battery_low_state">%1$s · low</string>
+    <string name="device_battery_low_eyebrow">%1$s · low battery</string>
+    <string name="device_battery_charge">Time to charge</string>
+    <string name="device_battery_watches">Watches too</string>
+    <string name="device_battery_watches_description">When Android can read the watch\'s battery; many Wear OS watches only share it with their own app</string>
+    <string name="device_battery_low_nudge">Low battery nudge</string>
+    <string name="device_battery_low_level">Nudge at or below</string>
+</resources>

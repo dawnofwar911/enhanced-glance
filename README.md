@@ -12,8 +12,9 @@ Status: in development. See [docs/PLAN.md](docs/PLAN.md).
 
 - Calendar countdowns, next alarm (Sleep as Android, Google and Samsung Clock), weather and rain soon
 - Phone and Google Home speaker timers, now playing (phone, Cast and Home Assistant, with buttons)
-- Flights, Wallet passes, parcels, earbuds battery, torch, battery
-- Football teams (live scores), birthdays, leave-by
+- Flights, Wallet passes, parcels, earbuds & watch battery (with a low-battery nudge), torch, battery
+- Football teams (live scores), birthdays, leave-by for calendar events and a morning commute
+  card for your work address (free geocoding and OSRM routing)
 - **Energy**: Great Britain's greenest grid times and high-carbon warnings (free Carbon Intensity
   API, no account), and optionally your supplier: Octopus Energy (your own API key) for Agile
   cheapest slots, Tracker prices, Go / Intelligent Go off-peak windows, Saving Sessions and usage

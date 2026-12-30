@@ -79,7 +79,8 @@ import kotlinx.coroutines.flow.onCompletion
  * Enhanced Glance: geocoding and routes use the network in refresh jobs and inside the poll window
  * (LauncherVisibility); a redraw works from what is cached. This source runs before the calendar,
  * so the calendar card knows which event leave-by is covering. Falls back to the location kept
- * when the app was last opened.
+ * when the app was last opened. The lookups and routes are shared with the commute card
+ * (CommuteProvider), which times the drive to the work address the same way.
  */
 class LeaveByProvider(context: Context) :
     SmartspaceDataSource(
@@ -199,7 +200,7 @@ class LeaveByProvider(context: Context) :
      * postcode, then Photon; the first precise hit (nearest to the phone) wins, else the nearest
      * small area (approximate), else the first large area (vague).
      */
-    private suspend fun geocode(location: String, online: Boolean, here: Location): GlancePlaceLookup.Result? {
+    internal suspend fun geocode(location: String, online: Boolean, here: Location): GlancePlaceLookup.Result? {
         val key = location.trim().lowercase(Locale.ROOT)
         val now = System.currentTimeMillis()
         geocodeStore.getString(key, null)?.let { saved ->
@@ -286,7 +287,7 @@ class LeaveByProvider(context: Context) :
         emptyList()
     }
 
-    private suspend fun routeSeconds(here: Location, place: GlancePlaceLookup.Hit, online: Boolean, now: Long): Double? {
+    internal suspend fun routeSeconds(here: Location, place: GlancePlaceLookup.Hit, online: Boolean, now: Long): Double? {
         val destKey = "${place.lat},${place.lon}"
         val cached = routes[destKey]
         val moved = cached != null &&
@@ -309,7 +310,7 @@ class LeaveByProvider(context: Context) :
     }
 
     @SuppressLint("MissingPermission") // checked by hasLocation(), and SecurityException is caught
-    private fun lastLocation(): Location? {
+    internal fun lastLocation(): Location? {
         if (!hasLocation()) return null
         val manager = context.getSystemService<LocationManager>() ?: return null
         return try {
@@ -372,7 +373,7 @@ class LeaveByProvider(context: Context) :
     )
 
     /** Google Maps directions to the raw location text (Maps' own search finds it). */
-    private fun navigationIntent(location: String): Intent {
+    internal fun navigationIntent(location: String): Intent {
         val q = Uri.encode(location)
         val navigate = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$q&mode=d")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val resolves = runCatching { context.packageManager.resolveActivity(navigate, 0) != null }.getOrDefault(false)
@@ -385,7 +386,7 @@ class LeaveByProvider(context: Context) :
     }
 
     /** Google Maps turn-by-turn, else a maps link any browser or maps app can open. */
-    private fun navigationIntent(lat: Double, lon: Double): Intent {
+    internal fun navigationIntent(lat: Double, lon: Double): Intent {
         val point = "${"%.6f".format(Locale.ROOT, lat)},${"%.6f".format(Locale.ROOT, lon)}"
         val navigate = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$point&mode=d"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

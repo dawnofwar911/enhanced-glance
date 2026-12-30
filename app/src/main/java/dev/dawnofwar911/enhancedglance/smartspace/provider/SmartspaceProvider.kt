@@ -77,6 +77,7 @@ class SmartspaceProvider private constructor(private val context: Context) {
         GoldenHourProvider(context),
         RainProvider(context), // Fold: rain soon
         LeaveByProvider(context), // Fold: leave by
+        CommuteProvider(context), // Enhanced Glance: the morning commute
         OnboardingProvider(context),
     )
 
