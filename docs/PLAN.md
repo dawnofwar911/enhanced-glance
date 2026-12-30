@@ -725,6 +725,12 @@ on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested 
   to JSON via SAF, import with preview + confirm, versioned schema (1), secrets never included,
   unknown / mistyped keys skipped (`backup/GlanceBackup`, tested; `GlancePrefs.ALL` coverage test).
   See docs/SETTINGS.md "Backup & restore".
+- [x] **Backup: keys and sign-ins** (`backup-secrets`): optional "Include keys and sign-ins" on
+  export (off by default) with a password entered twice; energy key, Home Assistant token, Google
+  Home sign-in and Cards API key sealed with AES-256-GCM, key from PBKDF2-HMAC-SHA256 (600k
+  iterations), random salt + nonce in the file; import asks for the password, wrong password or
+  tampering is a clear error and "Settings only" still restores; schema 2, schema 1 still imports
+  (`backup/SecretBox`, `backup/BackupSecrets`, tested).
 
 - [x] **Travel mode** (`travel-mode`): card only while abroad (network country, else time-zone
   offset, vs a home detected on first use and editable), time at home as an offset, home → local
