@@ -80,6 +80,7 @@ class SmartspaceProvider private constructor(private val context: Context) {
         RainProvider(context), // Fold: rain soon
         LeaveByProvider(context), // Fold: leave by
         CommuteProvider(context), // Enhanced Glance: the morning commute
+        TravelProvider(context), // Enhanced Glance: travel mode (only abroad)
         OnboardingProvider(context),
     )
 
