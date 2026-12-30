@@ -26,9 +26,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.runtime.withFrameNanos
@@ -39,7 +41,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,6 +52,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -180,14 +182,26 @@ class SettingsActivity : ComponentActivity() {
                         LocalResumeTick provides tick,
                         LocalRunSetup provides { setupVisible.value = true },
                     ) {
-                        Crossfade(targetState = setup, animationSpec = tween(300), label = "setup") { inSetup ->
-                            if (inSetup) {
-                                FirstRunSetup(onFinish = {
-                                    FirstRunPrefs.setSetupDone(this@SettingsActivity)
-                                    setupVisible.value = false
-                                })
-                            } else {
-                                SettingsRoot(onExit = ::finish, initialRoute = startRoute)
+                        // Setup <-> settings: the arriving screen, opaque, fades in on top while the
+                        // one it replaces stays opaque under it (a crossfade of both let each show
+                        // through the other, and dimmed both halfway through).
+                        AnimatedContent(
+                            targetState = setup,
+                            transitionSpec = {
+                                fadeIn(tween(SettingsFrames.FADE_IN_MS, easing = LinearEasing)) togetherWith
+                                    fadeOut(tween(SettingsFrames.FADE_IN_MS), targetAlpha = 1f)
+                            },
+                            label = "setup",
+                        ) { inSetup ->
+                            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                                if (inSetup) {
+                                    FirstRunSetup(onFinish = {
+                                        FirstRunPrefs.setSetupDone(this@SettingsActivity)
+                                        setupVisible.value = false
+                                    })
+                                } else {
+                                    SettingsRoot(onExit = ::finish, initialRoute = startRoute)
+                                }
                             }
                         }
                         if (whatsNew && !setup) WhatsNewSheet(onDismiss = { whatsNewVisible.value = false })
@@ -343,15 +357,25 @@ private fun SettingsRoot(onExit: () -> Unit, initialRoute: String? = null) {
                             motion.active = true
                             withFrameNanos { }
                         }
-                        animate(motion.progress, 1f, animationSpec = tween(SettingsMotion.FALLBACK_SHRINK_MS, easing = FastOutSlowInEasing)) { v, _ ->
-                            motion.progress = v
+                        // The shrink and the commit as one timeline (SettingsFrames.played).
+                        val from = motion.progress
+                        val total = SettingsFrames.PLAYED_BACK_MS.toFloat()
+                        animate(0f, total, animationSpec = tween(SettingsFrames.PLAYED_BACK_MS, easing = LinearEasing)) { ms, _ ->
+                            val (p, e) = SettingsFrames.played(ms, from)
+                            motion.progress = p
+                            motion.exit = e
+                        }
+                    } else {
+                        // Committed from where the finger left it: the page finishes leaving over the
+                        // previous page (SettingsFrames.commitExit).
+                        val total = SettingsFrames.COMMIT_MS.toFloat()
+                        animate(0f, total, animationSpec = tween(SettingsFrames.COMMIT_MS, easing = LinearEasing)) { ms, _ ->
+                            motion.exit = SettingsFrames.commitExit(ms)
                         }
                     }
-                    // Committed from the shrunk state: the page finishes leaving over the previous page,
-                    // then the stack pops with no second transition. Everything after the animation is
+                    // Then the stack pops with no second transition. Everything after the animation is
                     // plain state written in one go, so the first frame without the gesture already
                     // shows the popped stack, and the page shown is the one that was drawn behind.
-                    animate(0f, 1f, animationSpec = SettingsMotion.commitSpec()) { v, _ -> motion.exit = v }
                     go(next, isForward = false, animate = false)
                 }
                 motion.reset()
@@ -436,8 +460,10 @@ private class RouteRef(var value: String)
  * composed afresh, so no frame is empty). While the gesture runs the open page shrinks to 90%,
  * rounds its corners to 28 dp and moves toward the swipe edge over the still, full-size previous
  * page; on commit it leaves over it ([BackMotion.exit] 0 to 1), then the stack pops with no second
- * transition. Page changes are Material's shared axis X ([SettingsMotion]), the arriving page
- * fading in over the leaving one, which stays opaque under it, so no frame is without a page.
+ * transition. Page changes are Material's shared axis X: the arriving page fades in over the
+ * leaving one (opaque by 90 ms, after which the leaving page isn't drawn) while the content of each
+ * slides 30 dp on its own full-size background, so the leaving page never shows beside the arriving
+ * one and no frame is without a page. Every frame comes from [SettingsFrames].
  */
 @Composable
 private fun Pages(
@@ -462,46 +488,54 @@ private fun Pages(
     val sign = if (forward != rtl) 1f else -1f
     SideEffect { last.value = route }
     LaunchedEffect(route) {
-        if (transition.value < 1f) transition.animateTo(1f, tween(SettingsMotion.DURATION_MS, easing = LinearEasing))
+        if (transition.value < 1f) transition.animateTo(1f, tween(SettingsFrames.SHARED_AXIS_MS, easing = LinearEasing))
     }
 
-    val t = transition.value
-    val outgoing = from?.takeIf { t < 1f }
-    Box(Modifier.fillMaxSize()) {
+    val ms = transition.value * SettingsFrames.SHARED_AXIS_MS
+    // The page being left is drawn only until the arriving page is opaque over it.
+    val outgoing = from?.takeIf { SettingsFrames.outgoingDrawn(ms) }
+    // Clipped to the pages' own area: in two panes nothing slides over the home on the left.
+    Box(Modifier.fillMaxSize().clipToBounds()) {
         SettingsPageLayers.layers(route, behind, outgoing).forEach { (page, role) ->
             key(page) {
+                // Every frame of every page comes from SettingsFrames (tested frame by frame).
+                val frame = {
+                    when (role) {
+                        // The page back returns to: still and full size, under the shrinking page.
+                        SettingsPageLayers.Role.BEHIND -> SettingsFrames.behind()
+                        // The page being left: opaque, its content sliding away, under the arriving page.
+                        SettingsPageLayers.Role.OUTGOING -> SettingsFrames.outgoing(ms, sign, slide)
+                        SettingsPageLayers.Role.CURRENT -> SettingsFrames.current(
+                            ms = ms,
+                            sign = sign,
+                            slidePx = slide,
+                            progress = motion.progress,
+                            exit = motion.exit,
+                            toward = if (motion.edge == BackEventCompat.EDGE_LEFT) 1f else -1f,
+                            shiftPx = shift,
+                            exitShiftPx = exitShift,
+                        )
+                    }
+                }
+                // The page's background is full size and moves only with the back gesture, so the
+                // strip a sliding page's content leaves is still the page's own opaque background:
+                // the page being left never shows beside it.
                 Box(
                     Modifier.fillMaxSize().graphicsLayer {
-                        val ms = t * SettingsMotion.DURATION_MS
-                        when (role) {
-                            // The page back returns to: still and full size, under the shrinking page.
-                            SettingsPageLayers.Role.BEHIND -> Unit
-                            // The page being left: slides out, opaque, under the arriving page.
-                            SettingsPageLayers.Role.OUTGOING -> {
-                                translationX = -sign * slide * FastOutSlowInEasing.transform(t)
-                                alpha = SettingsPageLayers.outgoingAlpha(ms)
-                            }
-                            SettingsPageLayers.Role.CURRENT -> {
-                                val p = motion.progress
-                                val e = motion.exit
-                                val toward = if (motion.edge == BackEventCompat.EDGE_LEFT) 1f else -1f
-                                val scale = SettingsMotion.scale(p, e)
-                                scaleX = scale
-                                scaleY = scale
-                                translationX = sign * slide * (1f - FastOutSlowInEasing.transform(t)) +
-                                    toward * (shift * p + exitShift * e)
-                                val fadeIn = SettingsPageLayers.incomingFraction(ms, SettingsMotion.FADE_IN_MS)
-                                alpha = LinearOutSlowInEasing.transform(fadeIn) * (1f - e)
-                                val corner = SettingsMotion.corner(p, e).toPx()
-                                shape = RoundedCornerShape(corner)
-                                clip = corner > 0f
-                            }
-                        }
+                        val f = frame()
+                        translationX = f.backgroundX
+                        scaleX = f.scale
+                        scaleY = f.scale
+                        alpha = f.alpha
+                        val corner = f.cornerDp.dp.toPx()
+                        shape = RoundedCornerShape(corner)
+                        clip = corner > 0f
                     },
                 ) {
-                    // Every page is drawn on an opaque surface, so two pages never show through each other.
                     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-                        states.SaveableStateProvider(page) { SettingsPageFor(page, nav) }
+                        Box(Modifier.fillMaxSize().graphicsLayer { translationX = frame().slideX }) {
+                            states.SaveableStateProvider(page) { SettingsPageFor(page, nav) }
+                        }
                     }
                 }
             }

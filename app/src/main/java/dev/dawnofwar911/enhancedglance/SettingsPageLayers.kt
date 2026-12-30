@@ -22,7 +22,8 @@ package dev.dawnofwar911.enhancedglance
  * composition: the page drawn behind the back gesture is the very page shown once the gesture
  * commits, and nothing is composed afresh in the handoff (a fresh page can be empty for its first
  * frames while its settings load, which showed as a flash of blank background).
- * Pure, so it is unit tested (SettingsPageLayersTest).
+ * How each layer is drawn, frame by frame, is [SettingsFrames]. Pure, so it is unit tested
+ * (SettingsPageLayersTest, SettingsFramesTest).
  */
 internal object SettingsPageLayers {
     enum class Role { BEHIND, OUTGOING, CURRENT }
@@ -38,16 +39,4 @@ internal object SettingsPageLayers {
         if (outgoing != null && outgoing != route && outgoing != behind) add(Layer(outgoing, Role.OUTGOING))
         add(Layer(route, Role.CURRENT))
     }
-
-    /**
-     * The leaving page's alpha [ms] into the shared-axis switch: always opaque. It is drawn under
-     * the arriving page, which fades in over it, so the two cross-fade and no frame shows neither
-     * page (fading the old page out first left a frame or two of near-empty background, which
-     * read as a flash, and showed the new page's text before its group cards).
-     */
-    @Suppress("UNUSED_PARAMETER")
-    fun outgoingAlpha(ms: Float): Float = 1f
-
-    /** The arriving page's fade-in fraction [ms] into the switch: 0 to 1 over the first [fadeInMs]. */
-    fun incomingFraction(ms: Float, fadeInMs: Int): Float = (ms / fadeInMs).coerceIn(0f, 1f)
 }

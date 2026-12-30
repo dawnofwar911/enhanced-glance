@@ -16,59 +16,42 @@
 
 package dev.dawnofwar911.enhancedglance
 
-import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Easing
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * The settings' motion spec, shared with Enhanced Feed (docs/SETTINGS.md, "Motion spec"):
- * shared axis X between pages (300 ms, 30 dp; the new page fades in over the old one, which stays
- * opaque underneath, in the first 150 ms, so no frame is without a page), and predictive back to
- * the previous page drawn behind (the open page shrinks to 90%, corners to 28 dp, moves 24 dp
- * toward the swipe edge; a commit carries on 48 dp further and fades out over 200 ms with
- * emphasized-accelerate easing). A back with no gesture progress plays the shrink itself
- * ([FALLBACK_SHRINK_MS], then the commit).
- * The progress math is pure, so it is unit tested (SettingsMotionTest).
+ * The settings' motion spec in Compose units, shared with Enhanced Feed (docs/SETTINGS.md,
+ * "Motion"). The numbers and curves themselves, and how each page is drawn in every frame, are
+ * [SettingsFrames] (pure, stepped through frame by frame in SettingsFramesTest); this only turns
+ * them into Dp, Compose easings and animation specs.
  */
 internal object SettingsMotion {
-    const val DURATION_MS = 300
-    /** The arriving page fades in over the leaving one (which stays opaque under it) in this time. */
-    const val FADE_IN_MS = 150
-    val SLIDE: Dp = 30.dp
+    const val DURATION_MS = SettingsFrames.SHARED_AXIS_MS
+    const val FADE_IN_MS = SettingsFrames.FADE_IN_MS
+    val SLIDE: Dp = SettingsFrames.SLIDE_DP.dp
 
-    const val GESTURE_SCALE = 0.9f
-    const val GESTURE_CORNER_DP = 28f
-    val GESTURE_SHIFT: Dp = 24.dp
+    const val GESTURE_SCALE = SettingsFrames.GESTURE_SCALE
+    const val GESTURE_CORNER_DP = SettingsFrames.GESTURE_CORNER_DP
+    val GESTURE_SHIFT: Dp = SettingsFrames.GESTURE_SHIFT_DP.dp
 
-    const val COMMIT_MS = 200
-
-    /**
-     * A back whose gesture sent no usable progress (some One UI builds) or the back key: the page
-     * shrinks to 90% over this time by itself, then commits as usual (100 + 200 = 300 ms).
-     */
-    const val FALLBACK_SHRINK_MS = 100
+    const val COMMIT_MS = SettingsFrames.COMMIT_MS
+    const val FALLBACK_SHRINK_MS = SettingsFrames.FALLBACK_SHRINK_MS
 
     /** When the system's progress stays at 0, the finger's travel over this distance (at most half the window) is the progress. */
-    val TOUCH_RANGE: Dp = 240.dp
-    val COMMIT_SHIFT: Dp = 48.dp
+    val TOUCH_RANGE: Dp = SettingsFrames.TOUCH_RANGE_DP.dp
+    val COMMIT_SHIFT: Dp = SettingsFrames.COMMIT_SHIFT_DP.dp
 
-    /** Material's emphasized-accelerate curve, for the commit exit. */
-    val EMPHASIZED_ACCELERATE = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+    /** Material's emphasized-accelerate curve, for the commit exit (the same curve as [SettingsFrames]). */
+    val EMPHASIZED_ACCELERATE: Easing = Easing { SettingsFrames.EMPHASIZED_ACCELERATE.transform(it) }
 
-    fun commitSpec(): AnimationSpec<Float> = tween(COMMIT_MS, easing = EMPHASIZED_ACCELERATE)
-
-    /**
-     * The open page's scale: 1 down to 90% with the gesture's [progress]. The commit exit keeps the
-     * scale the finger left it at ([exit] only moves and fades the page).
-     */
+    /** The open page's scale: 1 down to 90% with the gesture's [progress], kept through the commit [exit]. */
     @Suppress("UNUSED_PARAMETER")
-    fun scale(progress: Float, exit: Float): Float = 1f - (1f - GESTURE_SCALE) * progress.coerceIn(0f, 1f)
+    fun scale(progress: Float, exit: Float): Float = SettingsFrames.scale(progress)
 
     /** The open page's corner radius in dp: 0 to 28 with the gesture, kept through the exit. */
     @Suppress("UNUSED_PARAMETER")
-    fun cornerDp(progress: Float, exit: Float): Float = GESTURE_CORNER_DP * progress.coerceIn(0f, 1f)
+    fun cornerDp(progress: Float, exit: Float): Float = SettingsFrames.cornerDp(progress)
 
     fun corner(progress: Float, exit: Float): Dp = cornerDp(progress, exit).dp
 }
