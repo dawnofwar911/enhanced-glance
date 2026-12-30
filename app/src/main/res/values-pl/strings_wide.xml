@@ -65,10 +65,10 @@
     <string name="wide_f1_lap">Okrążenie %d</string>
     <string name="wide_f1_drivers_standings">Klasyfikacja kierowców</string>
     <plurals name="wide_days">
-        <item quantity="one">dzień</item>
-        <item quantity="few">dni</item>
-        <item quantity="many">dni</item>
-        <item quantity="other">dni</item>
+        <item quantity="one">%d dzień</item>
+        <item quantity="few">%d dni</item>
+        <item quantity="many">%d dni</item>
+        <item quantity="other">%d dni</item>
     </plurals>
     <string name="wide_sample_anniversary">Rocznica</string>
     <string name="wide_sample_race">Półmaraton</string>

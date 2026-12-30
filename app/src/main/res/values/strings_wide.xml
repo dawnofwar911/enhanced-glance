@@ -65,8 +65,8 @@
     <string name="wide_f1_lap">Lap %d</string>
     <string name="wide_f1_drivers_standings">Drivers\' standings</string>
     <plurals name="wide_days">
-        <item quantity="one">day</item>
-        <item quantity="other">days</item>
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
     </plurals>
     <string name="wide_sample_anniversary">Anniversary</string>
     <string name="wide_sample_race">Half marathon</string>

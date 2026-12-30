@@ -65,8 +65,9 @@
     <string name="wide_f1_lap">Vuelta %d</string>
     <string name="wide_f1_drivers_standings">Clasificación de pilotos</string>
     <plurals name="wide_days">
-        <item quantity="one">día</item>
-        <item quantity="other">días</item>
+        <item quantity="one">%d día</item>
+        <item quantity="many">%d días</item>
+        <item quantity="other">%d días</item>
     </plurals>
     <string name="wide_sample_anniversary">Aniversario</string>
     <string name="wide_sample_race">Media maratón</string>

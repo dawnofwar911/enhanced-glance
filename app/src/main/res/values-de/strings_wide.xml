@@ -65,8 +65,8 @@
     <string name="wide_f1_lap">Runde %d</string>
     <string name="wide_f1_drivers_standings">Fahrerwertung</string>
     <plurals name="wide_days">
-        <item quantity="one">Tag</item>
-        <item quantity="other">Tage</item>
+        <item quantity="one">%d Tag</item>
+        <item quantity="other">%d Tage</item>
     </plurals>
     <string name="wide_sample_anniversary">Jahrestag</string>
     <string name="wide_sample_race">Halbmarathon</string>
