@@ -721,6 +721,11 @@ on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested 
   card's times and the header clock (`units/GlanceUnits`, logic in `UnitChoices`, tested). No card
   shows a distance yet (the formatter is ready). See docs/SETTINGS.md "Units & formats".
 
+- [x] **Backup & restore** (`backup-restore`): About & troubleshooting › Backup & restore, export
+  to JSON via SAF, import with preview + confirm, versioned schema (1), secrets never included,
+  unknown / mistyped keys skipped (`backup/GlanceBackup`, tested; `GlancePrefs.ALL` coverage test).
+  See docs/SETTINGS.md "Backup & restore".
+
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download
    `EnhancedGlance-1.0.0.apk`; for every build as it lands, use **glance-nightly** instead (or point

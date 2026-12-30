@@ -17,6 +17,11 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   the 12 / 24-hour clock, each following the phone by default, used on every card (the weather,
   every time shown on a card and the header clock).
 
+- **Backup & restore** (About & troubleshooting › Backup & restore): export every setting, card
+  choice, football team, F1 follow, countdown and energy supplier choice to a JSON file anywhere
+  the phone can save, and import one with a preview and a confirmation. API keys, tokens and
+  accounts are never in the file; re-enter them in Connections after restoring.
+
 ### Fixes (1.0.1)
 - Formula 1: the settings page no longer fetches the standings while Formula 1 is off; tap
   **Load the grid** to pick drivers and teams before turning it on.

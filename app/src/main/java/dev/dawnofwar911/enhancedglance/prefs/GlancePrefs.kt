@@ -62,6 +62,27 @@ class GlancePrefs private constructor(context: Context) {
         store.edit { it[pref.key] = value }
     }
 
+    /**
+     * Backup & restore: removes every stored setting [replaceable] accepts, then stores [values]
+     * (each already the type its key is read with), in one edit.
+     */
+    suspend fun replaceSettings(values: Map<String, Any>, replaceable: (String) -> Boolean) {
+        store.edit { p ->
+            p.asMap().keys.toList().filter { replaceable(it.name) }.forEach { p -= it }
+            values.forEach { (name, value) ->
+                if (!replaceable(name)) return@forEach
+                when (value) {
+                    is Boolean -> p[booleanPreferencesKey(name)] = value
+                    is Int -> p[intPreferencesKey(name)] = value
+                    is Long -> p[longPreferencesKey(name)] = value
+                    is Float -> p[floatPreferencesKey(name)] = value
+                    is String -> p[stringPreferencesKey(name)] = value
+                    is Set<*> -> p[stringSetPreferencesKey(name)] = value.map { it.toString() }.toSet()
+                }
+            }
+        }
+    }
+
     companion object {
         // Sources ("What to show"), Origami's keys and defaults
         val batteryStatus = Pref(booleanPreferencesKey("enable_smartspace_battery_status"), true)
@@ -209,6 +230,96 @@ class GlancePrefs private constructor(context: Context) {
 
         // Enhanced Glance only: the card the ranker last put in front (GlanceRanker hysteresis)
         val frontCardId = Pref(stringPreferencesKey("glance_front_card_id"), "")
+
+        /** Every setting, for Backup & restore (backup/): the kind of each key comes from its default. */
+        val ALL: List<Pref<*>> by lazy {
+            listOf(
+                batteryStatus,
+                calendarEvents,
+                nextAlarm,
+                alarmApp,
+                appCards,
+                f1,
+                football,
+                footballTeamId,
+                footballLeague,
+                footballTeams,
+                rain,
+                flights,
+                torch,
+                nowPlaying,
+                houseNowPlaying,
+                houseCast,
+                houseHomeAssistant,
+                houseIgnored,
+                houseAllowed,
+                phoneTimers,
+                googleHomeTimers,
+                walletPasses,
+                parcels,
+                headphoneBattery,
+                deviceBatteryWatch,
+                deviceBatteryLowNudge,
+                deviceBatteryLow,
+                energy,
+                octopusCheapPence,
+                octopusPeakPence,
+                energySupplier,
+                energyTariff,
+                energyPostcode,
+                energyCarbon,
+                energyWindowHours,
+                energyUsage,
+                birthdays,
+                countdowns,
+                countdownList,
+                countdownLeadDays,
+                weatherWarnings,
+                weatherWarningRegion,
+                weatherWarningSource,
+                weatherWarningCountry,
+                weatherWarningArea,
+                uvIndex,
+                uvThreshold,
+                pollen,
+                pollenLevel,
+                goldenHour,
+                leaveBy,
+                leaveByBufferMinutes,
+                commute,
+                commuteWorkAddress,
+                commuteDays,
+                commuteArriveMinutes,
+                onboarding,
+                previewUntil,
+                hasOpenedSettings,
+                showDate,
+                showTime,
+                timeFormat,
+                unitsTemperature,
+                unitsDistance,
+                calendar,
+                boldPlate,
+                weather,
+                plateOpacity,
+                autoRotate,
+                rotateSeconds,
+                widgetPaging,
+                textColor,
+                colourSource,
+                lastLocation,
+                f1FollowDrivers,
+                f1FollowTeams,
+                f1Sessions,
+                f1Countdown,
+                f1LiveCard,
+                f1ResultsHours,
+                f1LiveFields,
+                f1Alerts,
+                f1Tap,
+                frontCardId,
+            )
+        }
 
         @Volatile private var instance: GlancePrefs? = null
 
