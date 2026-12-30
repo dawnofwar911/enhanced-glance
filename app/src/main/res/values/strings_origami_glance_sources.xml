@@ -91,7 +91,6 @@
     </plurals>
 
     <!-- Preview cards -->
-    <string name="smartspace_preview_heading">Preview</string>
     <string name="smartspace_preview_cards">Preview cards</string>
     <string name="smartspace_preview_cards_description">Shows a sample card from every source on At a Glance, a new one every few seconds, for two minutes</string>
     <!-- Marks a preview card: "Sample · Departs 18:40" -->

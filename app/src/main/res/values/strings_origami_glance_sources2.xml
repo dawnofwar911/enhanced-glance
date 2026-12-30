@@ -81,7 +81,6 @@
     <string name="smartspace_sample_warning_type">Wind</string>
 
     <!-- Settings -->
-    <string name="glance_sources2_heading">Football, Octopus and weather warnings</string>
     <string name="glance_football_team_id">ESPN team id (Tottenham Hotspur is 367)</string>
     <string name="glance_football_league">ESPN league (all, eng.1, uefa.champions…)</string>
     <string name="glance_octopus_api_key">Octopus API key</string>

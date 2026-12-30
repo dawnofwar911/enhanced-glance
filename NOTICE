@@ -9,3 +9,7 @@ which is a fork of Lawnchair (Launcher3). Those portions remain:
    Copyright (c) 2024, Lawnchair
 and are licensed under the Apache License, Version 2.0. Files copied from Origami keep their
 original licence headers.
+
+The settings use Google Sans Flex (app/src/main/res/font/googlesansflex_variable.ttf, the same
+file Origami ships), licensed under the SIL Open Font License, Version 1.1
+(https://openfontlicense.org).

@@ -19,13 +19,21 @@ Status: in development. See [docs/PLAN.md](docs/PLAN.md).
   gained, pit stops, race control; you pick), a results card afterwards, alerts (session start,
   red flag / safety car, your drivers overtaking or retiring, final result) and a standings
   screen. Live data from F1 live timing, OpenF1 as the fallback, schedule and standings from
-  Jolpica. Follows only while a session is live. **Preview a race** (F1 settings) plays the 2026
+  Jolpica. Follows only while a session is live. **Preview a race** (Settings → Formula 1) plays the 2026
   Abu Dhabi race through the real card in about two minutes, labelled Replay.
 - Cards posted by other apps (GLANCE_POST, with this app's own key; see
   [docs/GLANCE_API.md](docs/GLANCE_API.md)), and launcher mode (native API, Smartspacer)
 
 **Install**: download the APK from the `glance-nightly` release, install it, then add the widget from
 your launcher's widget list.
+
+**Settings** look like Origami's: the home shows what still needs a permission (one tap to allow)
+and whether the widget is on your home screen, then the categories: Cards & sources (every card's
+switch, grouped: Calendar & travel, Timers & alarms, Sport, Media, Home, Weather, Phone & apps),
+Appearance (plate, text colour, paging, rotation, date and time), Formula 1, Football, Connections
+(Home Assistant, Google Home, Octopus Energy), Cards API, Launcher mode and About & troubleshooting.
+On the unfolded Fold the categories stay on the left. What each setting does and what was removed
+in the redesign: [docs/SETTINGS.md](docs/SETTINGS.md).
 
 Licensed under the Apache License 2.0. Contains code derived from Origami and AOSP Launcher3; see
 [NOTICE](NOTICE).

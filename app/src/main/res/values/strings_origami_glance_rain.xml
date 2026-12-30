@@ -37,9 +37,6 @@
     <string name="smartspace_sample_leave_by_place">Oxford</string>
 
     <!-- Leave-by settings -->
-    <string name="glance_leave_by_heading">Leave by</string>
     <string name="glance_leave_by_buffer">Extra time before leaving</string>
     <string name="glance_leave_by_minutes_unit">min</string>
-    <string name="glance_leave_by_mode">Travel mode</string>
-    <string name="glance_leave_by_mode_driving">Driving</string>
 </resources>

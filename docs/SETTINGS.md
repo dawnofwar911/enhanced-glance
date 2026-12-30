@@ -1,0 +1,99 @@
+# Settings
+
+The settings app (`SettingsActivity`) after the redesign of 29 Dec 2026 (`eg-settings`). It uses
+Origami's design language, copied from Origami's Compose preference components
+(`lawnchair/ui/preferences/components`) and theme (`lawnchair/ui/theme`):
+
+- **Theme**: `MaterialExpressiveTheme` with the expressive motion scheme, the wallpaper's dynamic
+  colours, Origami's corner radii and Google Sans Flex at each role's optical size
+  (`SettingsTheme.kt`).
+- **Layout** (`SettingsComponents.kt`): every page is a `Scaffold` with Origami's large collapsing
+  title (a pinned small one on a large screen) and a round tonal back button; rows are Material 3
+  segmented list items on `surfaceContainer`, grouped into rounded cards (16 dp corners, 2 dp gaps)
+  under a primary-coloured semibold heading, with an optional note under the card.
+- **Rows**: an icon in a 32 dp box at the start of every row; summaries show the current value;
+  switches carry Origami's check / cross thumb; a switch row that also opens a page is two targets
+  behind a divider (Formula 1, Football); choices open a bottom sheet of radio buttons; multiple
+  choices a sheet of checkboxes; sliders show the value beside the name; a page that is one feature
+  has Origami's pill-shaped main switch at the top (Formula 1, Football).
+- **Navigation**: one Navigation Compose graph; pages slide in and out and follow predictive back
+  (`enableOnBackInvokedCallback`). Edge-to-edge.
+- **Large screens**: at 840 dp wide and up (the unfolded Fold, landscape tablets) the home stays on
+  the left (420 dp) and the chosen page opens on the right, with the open category highlighted, as
+  Origami does. Top-level pages have no back arrow there.
+- **No search**: Origami's settings have none, and Enhanced Glance's are now short enough to scan.
+- No Lawnchair name or logo anywhere in the UI.
+
+## Structure
+
+```
+Enhanced Glance (home)
+  Status card            missing permissions for sources that are on, each with Allow;
+                         then "Add the widget" (pin) or "All set · n widgets · bold two-row"
+  Cards & sources        "n of m on"
+    Try it               Preview cards (every source's sample for two minutes)
+    Calendar & travel    Calendar events, Leave by (+ buffer), Flights, Wallet passes, Parcels, Birthdays
+    Timers & alarms      Phone timers, Google Home timers (+ Nearby devices on Android 17),
+                         Next alarm (+ alarm app)
+    Sport                Formula 1 ▸, Football ▸ (switch + page)
+    Media                Now playing (+ speakers at home: include, Cast, Home Assistant, ignored devices)
+    Home                 Octopus Energy (+ cheap / peak thresholds)
+    Weather              Weather, Rain soon, Met Office warnings (+ region),
+                         Location all the time (offered when missing)
+    Phone & apps         Battery, Earbuds battery, Torch, Cards from other apps
+  Appearance             "Taps · plate"
+    Widget               Height (how the placed widgets are drawn, Add when none), Plate (+ opacity),
+                         Text colour
+    Moving between cards Widget paging (Taps / Stack swipe), Rotate automatically (+ interval,
+                         Taps only)
+    Date & time          Date (+ calendar), Time (+ format)
+  Formula 1              main switch; Preview a race; Follow; Sessions; Cards; Alerts (+ permissions);
+                         When you tap the card
+  Football               main switch; your teams (order, short name, remove); search and browse
+  Connections            Home Assistant (URL, token, status, forget), Google Home (sign in / out),
+                         Octopus Energy (API key, account, forget)
+  Cards API              Setup guide; Open posting, your key (tap to copy), new key, Trusted apps ▸;
+                         Examples & testing (copy Home Assistant / Tasker, send a test card, clear)
+  Launcher mode          Smartspacer steps; native API note
+  About & troubleshooting  Version, source code, latest build; Share debug report,
+                         Developer options (collapsed: F1 replay speeds, raw status)
+```
+
+## Audit
+
+Every setting before the redesign, and what happened to it. Pref keys of settings that stay are
+unchanged.
+
+| Setting (key) | Decision | Why |
+|---|---|---|
+| Permissions section (notifications, calendar, location, contacts, nearby) | **Move** to the status card | Asked for only when a source that is on needs it, with one-tap Allow; "Allowed" rows were noise |
+| Location all the time | **Move** to Cards & sources > Weather | Optional, only matters for weather and rain; offered there while missing |
+| Add to home screen button, intro text | **Merge** into the status card | "Add the widget" shows only while no widget is placed |
+| Widgets on your home screen (per-id list) | **Merge** into the status card and Appearance > Height | One line ("2 widgets · bold two-row") says the same; ids meant nothing to a user |
+| Every source switch (`enable_smartspace_*`) | **Keep**, grouped | Calendar & travel, Timers & alarms, Sport, Media, Home, Weather, Phone & apps |
+| Onboarding card switch (`enable_smartspace_onboarding`) | **Remove** (UI) | The card already goes once the settings are opened, so the switch could never matter there; the key stays as the source's enabled pref |
+| Most important first (`smartspace_single_line`) | **Remove**, default applied | The ranker picking the front card is the product; off only sorted by raw score. Always on now; the stored value is dropped once (`SettingsCleanupMigration`) |
+| Leave-by travel mode (`smartspace_leave_by_mode`) | **Remove** | Driving was the only option and nothing read the value; dropped once by the migration |
+| Leave-by buffer | **Move** under the Leave by switch | Shown only while leave-by is on |
+| Alarm app | **Keep** under Next alarm | |
+| House now playing (include, Cast, Home Assistant, ignored devices, Nearby devices permission) | **Keep** under Now playing | Hint points to Connections when Home Assistant isn't set up |
+| Google Home sign-in | **Move** to Connections | An account, not a card; the timers switch says to sign in there when signed out |
+| Home Assistant URL, token, status, forget | **Move** to Connections | |
+| Octopus API key, account, forget | **Move** to Connections; always shown | Was only visible while the Octopus card was on |
+| Octopus cheap / peak thresholds | **Keep** under the Octopus switch | Card behaviour, not the account |
+| Met Office region | **Keep** under the warnings switch | |
+| Preview cards (`glance_preview_until`) | **Keep**, top of Cards & sources | |
+| Plate (`pref_foldGlanceBoldPlate`), plate opacity | **Keep** in Appearance > Widget | |
+| Text colour | **Keep** in Appearance > Widget | |
+| Widget paging (`glance_widget_paging`) | **Keep** in Appearance > Moving between cards | Stack swipe note is the group's note |
+| Rotate cards automatically, interval | **Keep**; shown only with Taps paging | Stack swipe ignores it; the stored value is kept |
+| Date, calendar system, time, time format | **Keep** in Appearance > Date & time | At least one of date / time stays on, as before |
+| Formula 1 switch + F1 settings page | **Merge** | The page's main switch is Origami's F1 switch (`enable_smartspace_f1`); Cards & sources has the same switch with a link |
+| F1 follow, sessions, countdown, live card, live fields, results, alerts, tap | **Keep** on the Formula 1 page | Unchanged keys |
+| Preview a race | **Keep**, top of the Formula 1 page | Shown while F1 is on |
+| Football switch + teams picker | **Merge** into the Football page | Main switch plus the picker |
+| Cards API (guide, open posting, key, new key, copy examples, trusted apps, test card, clear) | **Keep** on its own page, grouped | Posting, then examples & testing |
+| Use Origami's key, launcher host key, "Launchers allowed to share their key" | **Removed** (PR #12, before this) | Launcher keys are no longer accepted |
+| Use in other launchers (Smartspacer steps) | **Move** to Launcher mode | |
+| Troubleshooting: Share debug report, Developer options (F1 replay speeds, status) | **Move** to About & troubleshooting | Developer options stay collapsed |
+| Swipe test widget, `import_settings` | Already gone (`eg-tidy`, PR #11) | Nothing left in settings |

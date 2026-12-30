@@ -183,16 +183,14 @@ class SmartspaceProvider private constructor(private val context: Context) {
                 target.headerAction?.extras?.getBoolean(GlanceTimers.EXTRA_FROM_SPEAKER, false) == true
             },
         )
-        val shown = if (prefs[GlancePrefs.singleLine]) {
-            val ranker = GlanceRanker(currentId = prefs[GlancePrefs.frontCardId].ifEmpty { null })
-            val picked = ranker.pick(all)
-            val front = ranker.frontId.orEmpty()
-            if (front != prefs[GlancePrefs.frontCardId]) GlancePrefs.get(context).set(GlancePrefs.frontCardId, front)
-            // BcSmartspaceView sorts by score; the ranker lifted the front card for that.
-            picked.sortedByDescending { it.score }
-        } else {
-            all.sortedByDescending { it.score }
-        }
+        // The ranker always picks the front card (Origami's "Most important first", which was on by
+        // default; the switch went in the settings redesign, docs/SETTINGS.md).
+        val ranker = GlanceRanker(currentId = prefs[GlancePrefs.frontCardId].ifEmpty { null })
+        val picked = ranker.pick(all)
+        val front = ranker.frontId.orEmpty()
+        if (front != prefs[GlancePrefs.frontCardId]) GlancePrefs.get(context).set(GlancePrefs.frontCardId, front)
+        // BcSmartspaceView sorts by score; the ranker lifted the front card for that.
+        val shown = picked.sortedByDescending { it.score }
         val targets = if (total.requiresSetup.isNotEmpty()) listOf(setupTarget) + shown else shown
         Result(
             targets = targets,
