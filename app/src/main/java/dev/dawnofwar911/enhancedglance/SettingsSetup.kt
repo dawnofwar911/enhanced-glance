@@ -384,6 +384,7 @@ private val CARD_GROUPS: List<Pair<Int, List<CardSwitch>>> = listOf(
         CardSwitch(GlancePrefs.walletPasses, R.string.smartspace_wallet_passes, Icons.Rounded.AccountBalanceWallet),
         CardSwitch(GlancePrefs.parcels, R.string.smartspace_parcels, Icons.Rounded.LocalShipping),
         CardSwitch(GlancePrefs.birthdays, R.string.smartspace_birthdays, Icons.Rounded.Cake),
+        CardSwitch(GlancePrefs.countdowns, R.string.smartspace_countdowns, Icons.Rounded.Event),
     ),
     R.string.settings_group_timers to listOf(
         CardSwitch(GlancePrefs.phoneTimers, R.string.smartspace_phone_timers, Icons.Rounded.Timer),

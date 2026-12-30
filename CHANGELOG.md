@@ -7,6 +7,12 @@ every build in between is on the rolling `glance-nightly` pre-release.
 
 On the `glance-nightly` build until tested; not in a stable release yet.
 
+### New
+- **Countdowns** (Cards › Calendar & travel › Countdowns): add your own named dates, once or
+  every year, with an optional emoji; the card shows "12 days to Holiday" from a lead time you
+  choose (30 days by default) and "Holiday is today" on the day. Off until you add the first one.
+  Birthdays stay their own card.
+
 ### Fixes (1.0.1)
 - Formula 1: the settings page no longer fetches the standings while Formula 1 is off; tap
   **Load the grid** to pick drivers and teams before turning it on.

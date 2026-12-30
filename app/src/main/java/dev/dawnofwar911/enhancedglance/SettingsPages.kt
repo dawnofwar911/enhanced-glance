@@ -58,6 +58,7 @@ import androidx.compose.material.icons.rounded.Flight
 import androidx.compose.material.icons.rounded.FormatColorText
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Height
+import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
@@ -196,6 +197,7 @@ private class CardRef(val pref: GlancePrefs.Pref<Boolean>, val label: Int)
 private val CALENDAR_CARDS = listOf(
     CardRef(GlancePrefs.calendarEvents, R.string.smartspace_calendar_events),
     CardRef(GlancePrefs.birthdays, R.string.smartspace_birthdays),
+    CardRef(GlancePrefs.countdowns, R.string.smartspace_countdowns),
     CardRef(GlancePrefs.leaveBy, R.string.settings_leave_by),
     CardRef(GlancePrefs.commute, R.string.smartspace_commute),
     CardRef(GlancePrefs.flights, R.string.smartspace_flights),
@@ -324,6 +326,14 @@ internal fun CalendarPage(onOpen: (String) -> Unit) {
         PreferenceGroup(heading = stringResource(R.string.settings_group_calendar)) {
             PrefSwitch(GlancePrefs.calendarEvents, prefs, stringResource(R.string.smartspace_calendar_events), Icons.Rounded.Event)
             PrefSwitch(GlancePrefs.birthdays, prefs, stringResource(R.string.smartspace_birthdays), Icons.Rounded.Cake)
+            PrefSwitch(
+                GlancePrefs.countdowns,
+                prefs,
+                stringResource(R.string.smartspace_countdowns),
+                Icons.Rounded.HourglassTop,
+                description = countdownsSummary(prefs),
+                onClick = { onOpen(SettingsRoutes.COUNTDOWNS) },
+            )
         }
         PreferenceGroup(heading = stringResource(R.string.settings_group_getting_there)) {
             PrefSwitch(
