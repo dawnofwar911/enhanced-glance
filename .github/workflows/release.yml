@@ -1,0 +1,121 @@
+name: Enhanced Glance release APK
+
+# Attaches the signed APK to a stable release (tag v1.2.3), without building it again: it takes the
+# APK main's build.yml run built, signed and published to the rolling glance-nightly pre-release for the
+# tagged commit, checks it, and uploads it to that tag's GitHub release as EnhancedGlance-<version>.apk.
+# The same bits as that nightly, so the versionCode matches and nightly users aren't offered a
+# rebuild of what they have. The in-app updater's Stable channel compares that versionCode through
+# the hidden "<!-- build: N sha: abc1234 -->" line in the release notes, which this adds if missing.
+# Nothing here touches build.yml or glance-nightly, and it needs no signing secrets.
+# - Pushing a v* tag: waits for main's build of that commit, then attaches the APK to the tag's
+#   release (a draft is created when there is none yet; edit its notes, then publish it).
+# - Run workflow (workflow_dispatch) with a tag: the same, for a tag pushed earlier.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, e.g. v1.0.0'
+        required: true
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      # The release certificate (v3, signing/README.md) and the retired CI key (v2)
+      NEW_SHA256: 0848d53c242e5ff239a28b881acd2451c39067e4ca694bb87cfa41a282c016d7
+      OLD_SHA256: a5f43ea9ca9c32417d216631b33fb3a805ecf52f2b55f497e97f70dd2adaa144
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Find main's build of the tagged commit
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+(\.[0-9]+)*$ ]] || { echo "::error::$TAG is not a v1.2.3 tag"; exit 1; }
+          git fetch --force --tags origin
+          SHA="$(git rev-parse "refs/tags/$TAG^{commit}")"
+          git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$TAG ($SHA) is not on main"; exit 1; }
+          # main's build may still be running when the tag is pushed: wait for it (up to 40 min)
+          RUN=""
+          for i in $(seq 1 80); do
+            RUN="$(gh run list --workflow build.yml --branch main --event push --commit "$SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+            [ -n "$RUN" ] && break
+            FAILED="$(gh run list --workflow build.yml --branch main --event push --commit "$SHA" --limit 1 --json conclusion --jq '.[0].conclusion // empty')"
+            if [ "$FAILED" = "failure" ] || [ "$FAILED" = "cancelled" ]; then echo "::error::main's build of $SHA ended: $FAILED"; exit 1; fi
+            sleep 30
+          done
+          [ -n "$RUN" ] || { echo "::error::no successful main build of $SHA"; exit 1; }
+          echo "SHA=$SHA" >> "$GITHUB_ENV"
+          echo "RUN=$RUN" >> "$GITHUB_ENV"
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          echo "$TAG = $SHA, main build run $RUN"
+
+      - name: Download its APK
+        run: |
+          set -euo pipefail
+          mkdir -p dl out
+          gh run download "$RUN" --pattern 'EnhancedGlance-main-*' --dir dl
+          SRC="$(find dl -name 'EnhancedGlance-main-*.apk' | head -1)"
+          [ -n "$SRC" ] || { echo "::error::run $RUN has no APK artifact"; exit 1; }
+          NAME="$(basename "$SRC")"
+          [[ "$NAME" =~ ^EnhancedGlance-main-([0-9]+)-([0-9a-f]{7})\.apk$ ]] || { echo "::error::unexpected APK name $NAME"; exit 1; }
+          BUILD="${BASH_REMATCH[1]}"
+          [ "${BASH_REMATCH[2]}" = "${SHA::7}" ] || { echo "::error::$NAME is not a build of ${SHA::7}"; exit 1; }
+          cp "$SRC" "out/EnhancedGlance-$VERSION.apk"
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          echo "APK=out/EnhancedGlance-$VERSION.apk" >> "$GITHUB_ENV"
+          echo "From $NAME (build $BUILD)"
+
+      - name: Check the APK (signature, version)
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$BT/apksigner" verify -v --print-certs "$APK" | tee verify.txt
+          "$BT/apksigner" verify -v --print-certs --min-sdk-version 26 --max-sdk-version 27 "$APK" > verify-v2.txt
+          grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" verify.txt || { echo "::error::no v3 signature"; exit 1; }
+          grep -qiE "(V3.0 Signer:|Signer #1) certificate SHA-256 digest: $NEW_SHA256" verify.txt || { echo "::error::v3 signer is not the release key"; exit 1; }
+          grep -qi "certificate SHA-256 digest: $OLD_SHA256" verify-v2.txt || { echo "::error::v2 signer is not the retired CI key"; exit 1; }
+          "$BT/aapt2" dump badging "$APK" | head -1 | tee badging.txt
+          grep -q "versionCode='$BUILD'" badging.txt || { echo "::error::versionCode is not $BUILD"; exit 1; }
+          grep -q "versionName='$VERSION-${SHA::7}'" badging.txt || { echo "::error::versionName is not $VERSION-${SHA::7}"; exit 1; }
+          fmt() { echo "$1" | tr 'a-f' 'A-F' | sed 's/../&:/g;s/:$//'; }
+          {
+            echo "### $TAG: EnhancedGlance-$VERSION.apk"
+            echo "- Build $BUILD (versionCode), versionName $VERSION-${SHA::7}, from main run $RUN"
+            echo "- v3 signer (release key): \`$(fmt "$NEW_SHA256")\`"
+            echo "- SHA-256: \`$(sha256sum "$APK" | cut -d' ' -f1)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Attach to the release
+        run: |
+          set -euo pipefail
+          MARKER="<!-- build: $BUILD sha: ${SHA::7} -->"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            printf 'Enhanced Glance %s.\n\n%s\n' "$VERSION" "$MARKER" > notes.md
+            gh release create "$TAG" --draft --verify-tag --title "Enhanced Glance $VERSION" --notes-file notes.md
+            echo "Created a draft release for $TAG: edit its notes, then publish it."
+          fi
+          gh release upload "$TAG" "$APK" --clobber
+          gh release view "$TAG" --json body --jq .body > body.md
+          if ! grep -q "<!-- build: [0-9]* sha: [0-9a-f]* -->" body.md; then
+            printf '\n\n%s\n' "$MARKER" >> body.md
+            gh release edit "$TAG" --notes-file body.md
+            echo "Added the build line to the notes"
+          elif ! grep -qF "$MARKER" body.md; then
+            echo "::error::the release notes' build line doesn't match build $BUILD ${SHA::7}"; exit 1
+          fi
