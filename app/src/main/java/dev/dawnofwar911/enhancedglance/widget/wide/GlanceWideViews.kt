@@ -33,8 +33,8 @@ import dev.dawnofwar911.enhancedglance.widget.GlanceRenderer
 /**
  * Enhanced Glance: draws the wide layouts' parts as RemoteViews: a card's detail panel
  * ([GlanceWide.Detail], on the right of the wide card) and the tiles of layouts B and C. The
- * panels are text and small framework views only (rows, figures, hours, steps); charts are small
- * cached bitmaps ([GlanceWideCharts]). Nothing here takes taps: the card's tap zones lie under it.
+ * panels are text and small framework views only (rows, figures, hours, steps); charts are drawn
+ * with framework views too ([GlanceWideCharts]). Nothing here takes taps: the card's tap zones lie under it.
  */
 internal object GlanceWideViews {
 
@@ -90,22 +90,25 @@ internal object GlanceWideViews {
     private fun stats(context: Context, d: GlanceWide.Detail.Stats, colors: GlanceRenderer.Colors): RemoteViews {
         val root = RemoteViews(context.packageName, R.layout.glance_wide_strip)
         root.removeAllViews(R.id.wide_items)
-        d.stats.forEach { s ->
-            val v = RemoteViews(context.packageName, R.layout.glance_wide_stat)
-            text(v, R.id.stat_label, s.label, colors.secondary)
-            v.setTextViewText(R.id.stat_value, s.value)
-            v.setTextColor(R.id.stat_value, if (s.accent) colors.accent else colors.primary)
-            text(v, R.id.stat_sub, s.sub, colors.secondary)
-            if (d.boxed) {
-                v.setInt(R.id.stat_root, "setBackgroundResource", if (colors.darkText) R.drawable.glance_wide_box_dark else R.drawable.glance_wide_box)
-                val pad = dp(context, 12)
-                v.setViewPadding(R.id.stat_root, pad, pad, pad, pad)
-            }
-            root.addView(R.id.wide_items, v)
-        }
+        d.stats.forEach { s -> root.addView(R.id.wide_items, stat(context, s, colors, d.boxed)) }
         chips(root, d.chips, colors)
         caption(root, d.caption, colors)
         return root
+    }
+
+    /** One figure (glance_wide_stat): its label, value and line under it; [boxed] on a tonal box. */
+    internal fun stat(context: Context, s: GlanceWide.Stat, colors: GlanceRenderer.Colors, boxed: Boolean = false): RemoteViews {
+        val v = RemoteViews(context.packageName, R.layout.glance_wide_stat)
+        text(v, R.id.stat_label, s.label, colors.secondary)
+        v.setTextViewText(R.id.stat_value, s.value)
+        v.setTextColor(R.id.stat_value, if (s.accent) colors.accent else colors.primary)
+        text(v, R.id.stat_sub, s.sub, colors.secondary)
+        if (boxed) {
+            v.setInt(R.id.stat_root, "setBackgroundResource", if (colors.darkText) R.drawable.glance_wide_box_dark else R.drawable.glance_wide_box)
+            val pad = dp(context, 12)
+            v.setViewPadding(R.id.stat_root, pad, pad, pad, pad)
+        }
+        return v
     }
 
     private fun hourly(context: Context, d: GlanceWide.Detail.Hourly, colors: GlanceRenderer.Colors): RemoteViews {
@@ -159,7 +162,7 @@ internal object GlanceWideViews {
         return root
     }
 
-    private fun caption(root: RemoteViews, caption: String?, colors: GlanceRenderer.Colors) =
+    internal fun caption(root: RemoteViews, caption: String?, colors: GlanceRenderer.Colors) =
         text(root, R.id.wide_caption, caption, colors.secondary)
 
     private fun chips(root: RemoteViews, chips: List<String>, colors: GlanceRenderer.Colors) {
@@ -174,7 +177,7 @@ internal object GlanceWideViews {
         }
     }
 
-    private fun text(v: RemoteViews, id: Int, text: CharSequence?, color: Int) {
+    internal fun text(v: RemoteViews, id: Int, text: CharSequence?, color: Int) {
         v.setViewVisibility(id, if (text.isNullOrEmpty()) View.GONE else View.VISIBLE)
         if (text.isNullOrEmpty()) return
         v.setTextViewText(id, text)
@@ -276,7 +279,7 @@ internal object GlanceWideViews {
         return v
     }
 
-    private fun dp(context: Context, value: Int): Int = Math.round(value * context.resources.displayMetrics.density)
+    internal fun dp(context: Context, value: Int): Int = Math.round(value * context.resources.displayMetrics.density)
 
     internal fun withAlpha(color: Int, alpha: Int) = (color and 0x00FFFFFF) or (alpha shl 24)
 

@@ -181,8 +181,20 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
   `SmartspaceProvider.mergeWideRows`). `GlanceWideViews` draws them with nested RemoteViews (rows,
   figures, hours, steps), cut to what fits (`ROOM_FULL` / `ROOM_COMPACT`). Timers tick in rows with a
   `Chronometer`. Tiles reuse the cards' 1-row text (B) or the 2-row eyebrow, headline and support (C).
+- **Charts** (`GlanceWideCharts`, sums in `GlanceWideChartModel`, tested): framework views, not
+  bitmaps. Bars (Agile / Tracker half-hourly prices, grid carbon, rain) are vertical `ProgressBar`s
+  (`glance_wide_bar.xml`, a bottom-gravity clip drawable) tinted by band (green at or under the
+  cheap price, red from the peak, blue below zero; rain blue when wet), grouped evenly under their
+  time labels, with a dot over now and a mark under the cheapest / greenest window; 48 bars in the
+  full panel, 24 in the compact one. The UV scale is a row of tinted segments (WHO bands) with a
+  pointer at today's peak. Golden hour is the day from sunrise to sunset as two stacked horizontal
+  `ProgressBar`s (golden hour coloured at the end, the part of the day gone over it). Only the
+  battery's ring is a bitmap: ALPHA_8, at most 192 px a side (under 40 KB), tinted by its
+  ImageView and cached by size and percent, so every sized layout shares one Bitmap (RemoteViews
+  parcels a shared bitmap once); its track is a ring shape.
 - **Cost**: a wide widget's update carries three or four layouts of up to eight cards; panels are a
-  few small text views each and tiles are one small layout each.
+  few small text views each and tiles are one small layout each. A 48-bar chart adds about 50 small
+  child views (a few actions each, a few KB), far under the 1 MB an update may carry.
 
 ### Swipe test: Remote Compose (removed)
 
@@ -774,8 +786,12 @@ on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested 
   breakpoints only when a reported size is wide (`widget/wide/GlanceWide`, tested); text detail
   panels for every card type (`SmartspaceTarget.wide`, drawn by `GlanceWideViews`; data such as
   the hourly forecast, the rest of today's agenda, every timer, the F1 standings and the price
-  series comes from what the sources already fetch). Charts are text until the chart PR. See
-  "Rendering: wide layouts" and docs/SETTINGS.md "Wide screens".
+  series comes from what the sources already fetch). See "Rendering: wide layouts" and
+  docs/SETTINGS.md "Wide screens".
+- [x] **Wide chart panels** (`eg-wide-charts`): energy prices and grid carbon as coloured bars with
+  now and the cheapest / greenest window, rain as bars, the UV scale, golden hour's timeline (all
+  framework views) and the battery's ring (one small cached bitmap) (`widget/wide/GlanceWideCharts`,
+  `GlanceWideChartModel`, tested). See "Rendering: wide layouts".
 
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download

@@ -371,6 +371,13 @@ itself, so folding and unfolding switch without an update, with the same card in
 - With the plate on, the card and every tile get the plate; with it off, only the tiles get their
   soft plate (Tile plates). Shown only for layouts with tiles and while the plate is off.
 - In search: `wide_layout`, `wide_tiles`, `wide_pinned`, `wide_plate`.
+- **Charts** (no setting): energy prices and grid carbon show as bars coloured by price band
+  (green at or under "Cheap power below", red from "Peak price from", the energy card's settings; carbon: green to
+  120 g, red from 200 g) with a dot over now and the cheapest / greenest window underlined; rain as
+  bars for the next two hours; UV on the WHO scale; golden hour on a sunrise-to-sunset line; the
+  battery level as a ring (red at 15% or under). The full panel shows a day of half hours (48 bars)
+  and two figures over them; the compact panel (Card + tiles) shows 12 hours and no figures. Over a
+  light wallpaper (dark text) the bands use deeper colours.
 
 ## Colours
 
