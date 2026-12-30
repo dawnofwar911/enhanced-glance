@@ -30,16 +30,34 @@ Origami's design language, copied from Origami's Compose preference components
   - *Between pages*: Material's shared axis X (Origami's `materialSharedAxisXIn/Out`): the pages
     slide 30 dp over 300 ms while fading through, the old page gone in the first 90 ms and the new
     one fading in over the remaining 210 ms, so the two pages' text never overlaps.
-  - *Predictive back* (`PredictiveBackHandler`, `enableOnBackInvokedCallback`): while you drag, the
-    open page follows the finger, shrinking to 90% with corners rounding to 28 dp and moving 24 dp
-    toward the edge the swipe started from; letting go goes back with the shared-axis slide,
-    cancelling springs back. On the home (and from a category in two panes) back is the system's
-    own back-to-home animation, since the settings close.
+  - *Predictive back* (`PredictiveBackHandler`, `enableOnBackInvokedCallback`): true predictive
+    back, like the system settings. While you drag, the page back returns to is drawn, still and
+    full size, behind the open page, which follows the finger: it shrinks to 90%, its corners round
+    to 28 dp, it moves 24 dp toward the edge the swipe started from and casts a 6 dp shadow. Letting
+    go finishes from the shrunk state (the page leaves over the previous page, below), then the stack
+    pops with no second transition; cancelling springs back. A back press (no gesture) uses the
+    shared-axis slide. On the home (and from a category in two panes) back is the system's own
+    back-to-home animation, since the settings close. See "Motion spec".
   - *Opaque*: every page is drawn on its own opaque surface over an opaque `surfaceContainer` floor,
     so nothing shows through a page mid-transition.
   - Each page keeps its scroll position and collapsed title while a page is open on top of it, and
     starts at the top when opened again after leaving it.
   - Edge-to-edge.
+- **Motion spec** (`SettingsMotion.kt`; the same in Enhanced Feed's settings, so both apps move alike):
+
+  | Motion | Spec |
+  |---|---|
+  | Between pages | Material shared axis X: 300 ms, 30 dp slide; the old page fades out over the first 90 ms, the new one fades in over the remaining 210 ms (linear-out tween) |
+  | Predictive back, during the gesture | previous page drawn behind, still, at full size; open page scale 1 → 90%, corners 0 → 28 dp, translation 0 → 24 dp toward the swipe edge, all linear in the gesture's progress; 6 dp shadow |
+  | Predictive back, commit | from where the finger left it: scale → 90%, corners → 28 dp, a further 30 dp along the same direction and alpha → 0, over 300 ms with Material's emphasized-accelerate curve (0.3, 0, 0.8, 0.15); then the pop shows with no transition |
+  | Predictive back, cancel | spring back to 1 (default spring) |
+  | Back press without a gesture | the shared-axis slide back |
+- **Accessibility**: page titles, step titles and group headings are headings for TalkBack;
+  decorative row icons have no description, icon-only buttons do; buttons keep the 48 dp touch
+  target (the football team buttons were 36 dp); toggles give Android's toggle on / off haptic and
+  each setup step change a light tick; the setup's page dots read "Step n of m". On the widget the
+  three tap zones read "Previous card", "Open card" and "Next card", the dots are read once as
+  "Card n of m", and decorative icons are hidden from TalkBack.
 - **One header everywhere**: every page uses the same `SettingsPage` header, Origami's large
   collapsing title with the round tonal back button. Scrolled down, it collapses to the small
   title on `surfaceContainerHighest`, where the round button blends into the bar (as in Origami and
