@@ -33,12 +33,11 @@ class SettingsMotionTest {
     }
 
     @Test
-    fun commitExit_continuesFromWhereTheFingerLeftIt() {
-        // Released at 40%: scale 0.96, then on to 0.9 as the exit runs
+    fun commitExit_keepsTheShrinkTheFingerLeft() {
+        // Released at 40%: scale 0.96 and 11.2 dp corners, kept while the page moves and fades out
         assertEquals(0.96f, SettingsMotion.scale(0.4f, 0f), 1e-4f)
-        assertEquals(0.93f, SettingsMotion.scale(0.4f, 0.5f), 1e-4f)
-        assertEquals(0.9f, SettingsMotion.scale(0.4f, 1f), 1e-4f)
-        assertEquals(28f, SettingsMotion.cornerDp(0.4f, 1f), 1e-4f)
+        assertEquals(0.96f, SettingsMotion.scale(0.4f, 1f), 1e-4f)
+        assertEquals(11.2f, SettingsMotion.cornerDp(0.4f, 1f), 1e-4f)
     }
 
     @Test

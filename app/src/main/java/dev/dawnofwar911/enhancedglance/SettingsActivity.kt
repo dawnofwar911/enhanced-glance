@@ -33,6 +33,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -381,8 +382,7 @@ private fun Pages(
     val density = LocalDensity.current
     val slide = with(density) { SettingsMotion.SLIDE.roundToPx() }
     val shift = with(density) { SettingsMotion.GESTURE_SHIFT.toPx() }
-    val exitShift = with(density) { SettingsMotion.SLIDE.toPx() }
-    val elevation = with(density) { SettingsMotion.GESTURE_ELEVATION.toPx() }
+    val exitShift = with(density) { SettingsMotion.COMMIT_SHIFT.toPx() }
     val gesture = progress > 0f || exit > 0f
     Box(Modifier.fillMaxSize()) {
         // The previous page, still and full size, under the shrinking one.
@@ -414,7 +414,6 @@ private fun Pages(
                         alpha = if (!current && instant) 0f else 1f - e
                         shape = RoundedCornerShape(SettingsMotion.corner(p, e))
                         clip = true
-                        shadowElevation = if (p > 0f || e > 0f) elevation else 0f
                     },
             ) {
                 // Every page is drawn on an opaque surface, so two pages never show through each other.
@@ -435,7 +434,7 @@ private fun sharedAxisX(forward: Boolean, slide: Int): ContentTransform {
     val sign = if (forward) 1 else -1
     val d = SettingsMotion.DURATION_MS
     val out = SettingsMotion.FADE_OUT_MS
-    return (slideInHorizontally(tween(d)) { sign * slide } + fadeIn(tween(d - out, delayMillis = out)))
+    return (slideInHorizontally(tween(d)) { sign * slide } + fadeIn(tween(d - out, delayMillis = out, easing = LinearOutSlowInEasing)))
         .togetherWith(slideOutHorizontally(tween(d)) { -sign * slide } + fadeOut(tween(out)))
 }
 
