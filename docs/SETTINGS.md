@@ -27,23 +27,28 @@ Origami's design language, copied from Origami's Compose preference components
 - **Navigation** (`SettingsActivity`, `SettingsStack`): the same as Enhanced Feed's settings, so the
   two apps feel identical (`ui/settings/SettingsApp.kt` there). An own back stack shown through
   `AnimatedContent`, no Navigation Compose:
-  - *Between pages*: Material's shared axis X: the content of both pages slides 30 dp over 300 ms
-    while the new page fades in over the old one, opaque within 90 ms, after which the old page
-    isn't drawn. Each page's opaque background stays full screen; only its content slides. (Until
-    build 138 the background slid with the content, so the 30 dp strip beside the arriving page
-    showed the page being left until the slide ended, and the old page showed through the new
-    page's cards for 150 ms; until build 133 it was a sequential fade through with near-empty
-    frames between the pages.)
-  - *Predictive back* (`PredictiveBackHandler`, `enableOnBackInvokedCallback`): true predictive
-    back, like the system settings. While you drag, the page back returns to is drawn, still and
-    full size, behind the open page, which follows the finger: it shrinks to 90%, its corners round
-    to 28 dp, and it moves 24 dp toward the edge the swipe started from, uncovering the previous page around it. Letting
-    go finishes from the shrunk state (the page leaves over the previous page, below), then the stack
-    pops with no second transition; cancelling springs back and removes the page behind.
-    *No progress*: some One UI builds (Galaxy Z Fold8 Ultra, Android 17) send the gesture's events
-    with progress stuck at 0, and draw the system's back chevron; the finger's travel is then the
-    progress (`SettingsBackProgress`). When nothing moves at all, or no events arrive (the back
-    key), the settings play the shrink themselves on release, so back looks the same either way.
+  - *Between pages*: Material's shared axis X with its fade-through timing: the page being left
+    fades out over the first 105 ms (35%) while its content slides 30 dp away, then the arriving
+    page fades in over the remaining 195 ms while its content slides in from 30 dp; both slides take
+    300 ms. Two pages' text is never on screen together. Every page and the floor are the same
+    colour, and backgrounds never slide. (Build 140 still faded the new page in over the old one, so
+    for about 90 ms both pages' text showed on top of each other; build 138 also slid the
+    backgrounds, leaving a strip of the old page; until build 133 there were near-empty frames.)
+  - *Predictive back* (`PredictiveBackHandler`, `enableOnBackInvokedCallback`): while you drag, the
+    open page follows the gesture: it shrinks to 90%, its corners round to 28 dp, and it moves 24 dp
+    toward the edge the swipe started from. The page back returns to is composed behind from the
+    first event but not drawn yet, so only the page colour shows around the shrinking page. Letting
+    go carries the shrink on to 90% while the page fades out (105 ms), then the page back returns
+    to fades in, its content sliding in from 30 dp as in a shared-axis back (300 ms in all), and the
+    stack pops with no change on screen. Cancelling springs back.
+    *Progress*: the first event never moves the page; the system's progress is followed once two
+    later events carry it, else the finger's travel past an 8 dp slop over 240 dp (at most half
+    the window); the shown value moves at most 0.1 per event (`SettingsBackProgress`). On a Fold8
+    Ultra (build 140) the first event carried about 0.07 and every later one 0: the page jumped for
+    one frame, the finger was never followed (that one value counted as "the system sends
+    progress"), and the release took the "already shrunk" path from 0, so it never shrank. When
+    nothing moves at all, or no events arrive (the back key), the release plays the whole shrink
+    from the still page as part of the same commit.
     The header's back button uses the shared-axis slide. On the home (and from a category in two panes) back is the system's own
     back-to-home animation, since the settings close. See "Motion spec".
   - *Opaque*: every page is drawn on its own opaque, full-size background over an opaque floor of
@@ -58,13 +63,15 @@ Origami's design language, copied from Origami's Compose preference components
 
   | Motion | Spec |
   |---|---|
-  | Between pages | Material shared axis X: content of both pages slides 30 dp over 300 ms (fast-out-slow-in), the old page out against the direction of travel, the new one in from +30 dp (from the left going back or in RTL); the new page (background and content as one layer) fades in over the old one, linear, opaque at 90 ms, and the old page is not drawn after that. Each page's opaque background stays full screen (full pane) and does not slide, so the strip a sliding page's content leaves is its own background, never the other page |
-  | Predictive back, during the gesture | previous page drawn behind from the first progress event, still, at full size; open page scale 1 → 90%, corners 0 → 28 dp, translation 0 → 24 dp toward the swipe edge, all linear in the gesture's progress. The progress is the system's; if it stays 0, the finger's travel from where the gesture started over 240 dp (at most half the window) |
-  | Predictive back, commit | from where the finger left it (scale and corners kept): a further 48 dp along the same direction and alpha → 0, over 200 ms with Material's emphasized-accelerate curve (0.3, 0, 0.8, 0.15); then the pop shows with no transition, in the same frame as the gesture ends, and the page shown is the very page that was drawn behind (each page keyed by its route, `SettingsPageLayers`), so nothing is composed afresh and no frame is empty |
+  | Between pages | Material shared axis X, fade-through timing: the old page's content fades out 0–105 ms (linear) while sliding 30 dp against the direction of travel; the new page's content fades in 105–300 ms (linear) while sliding in from +30 dp (from the left going back or in RTL); both slides 300 ms, fast-out-slow-in. The old page stops being drawn when its alpha reaches 0. Pages' backgrounds and the floor are one colour and never slide. A change in the middle of a switch fades the arriving page out from the alpha it had reached |
+  | Predictive back, during the gesture | open page scale 1 → 90%, corners 0 → 28 dp, translation 0 → 24 dp toward the swipe edge, linear in the progress; the page back returns to is composed behind but not drawn (alpha 0). Progress: `SettingsBackProgress` (first event ignored, system progress after two events carrying it, else finger travel past 8 dp over 240 dp, at most 0.1 per event) |
+  | Predictive back, commit | one 300 ms timeline from where the gesture left the page (`SettingsFrames.committing` / `behind`): the progress carries on to 1 over 105 ms (fast-out-slow-in) while the page fades out (linear) and slides on 30 dp in the same direction (300 ms); then the page back returns to fades in 105–300 ms, its content sliding in from 30 dp on the other side; it ends still and the pop shows it with no change on screen |
   | Predictive back, cancel | spring back to 1 (default spring) |
-  | Back with no progress (the back key, or a gesture whose progress never moves) | the same motion played by the app as one timeline (`SettingsFrames.played`): previous page drawn behind, the open page shrinks to 90% / 28 dp / 24 dp over 100 ms (fast-out-slow-in), then the commit above (200 ms): 300 ms in all |
+  | Back with no progress (the back key, or a gesture whose progress never moves) | the same commit from progress 0: the shrink to 90% is played while the page fades out, one motion |
   | Header back button | the shared-axis slide back |
-  | Setup ↔ settings | the arriving screen, opaque, fades in over the other in 90 ms (linear); the other stays opaque under it |
+  | Setup ↔ settings | the arriving screen, opaque, fades in over the other in 90 ms (linear, `SCREEN_FADE_MS`); the other stays opaque under it |
+  | Clock | each timeline is driven by one value, the ms since its first frame on the frame clock (`playSettingsTimeline`, `SettingsFrames.elapsedMs`), so slide, fade and shrink can't drift apart and a dropped frame skips ahead; the system's animator duration scale applies (0 = no animation) |
+  | Motion log | About › Developer options › Motion log: a frame counter and the motion's state (phase, pages, ms, progress) drawn at the top of the settings, and every frame and back event in logcat (tag `SettingsMotion`, in the shared debug logs) with its uptime, to match a screen recording to the code |
   | Two panes | the pages are clipped to the right pane, so nothing slides or shrinks over the home |
   | Opening the settings | the window's background (`Theme.App.Settings`) is the page colour, so the first frame matches |
 
@@ -79,17 +86,18 @@ Origami's design language, copied from Origami's Compose preference components
   five faults: (a) part of another page showing outside the moving page, (b) see-through
   surfaces, (c) empty or dark frames, (d) surfaces drawing late, (e) position jumps at the start
   or end. Where the motion is ours it is checked frame by frame in `SettingsFramesTest`, which
-  steps every millisecond, composites the layers on a model screen and asserts that the bare floor
-  never shows, the page being left shows only through the arriving page's fade and evenly (never
-  as a band), the arriving page is opaque by 90 ms, content is offset only on a background that
-  covers the screen, and each step is small with no change at the hand-overs):
+  steps every millisecond, composites the layers on a model screen and asserts that two pages'
+  content never shows at once, no page shows for at most two frames, no layer is removed while
+  its alpha is above 0.01, no value moves faster per ms than its curve allows, the first frame of
+  each motion is the frame before it, and the background stays the page colour; updated after the
+  build 140 recording):
 
   | Transition | Before | Now |
   |---|---|---|
-  | Forward into any page (home > Cards & sources, a category > its sub-page, every route) | (a) the page's background slid with its content, so a 30 dp strip of the page being left (its title, row text) showed beside the arriving page until the slide ended; (b) the old page showed through the new page's cards for 150 ms | fixed: backgrounds stay full screen, only content slides; opaque in 90 ms, old page not drawn after |
-  | Back with the header arrow (shared axis, reversed) | (a), (b) as above, mirrored (strip at the right edge) | fixed, same as forward |
-  | System back gesture with progress | pass: the page back returns to is drawn still and full size behind the shrinking page from the first event (the page around the card is the designed predictive back look); commit continues from where the finger left it; the pop shows that same page, no change on screen | pass (frame-tested: no floor, no third page, smooth commit, identical hand-over) |
-  | System back gesture without progress (Fold8 Ultra) and the back key (played shrink) | pass in principle, but shrink and commit were two separate animations, untested | one timeline (`SettingsFrames.played`), frame-tested: starts still, shrinks, commits, no jumps |
+  | Forward into any page (home > Cards & sources, a category > its sub-page, every route) | build 138: a 30 dp strip of the page being left beside the arriving page. Build 140: the new page faded in over the old one, so both pages' text overlapped for ~90 ms (old title still visible at the left edge on the Fold8 recording) | fixed: fade-through timing, the old content is gone (alpha 0) before the new content starts; frame-tested: never two pages' content, gap at most two frames at 120 Hz |
+  | Back with the header arrow (shared axis, reversed) | as above, mirrored | fixed, same as forward |
+  | System back gesture with progress | build 140: the previous page showed around the shrinking page, then the open page faded out over it (both visible); the commit's emphasized-accelerate curve dropped the last ~45% of its alpha in two frames (a pop) | fixed: page colour around the shrinking page, then fade out, then the previous page arrives; frame-tested for overlap, removal at alpha > 0.01 and per-ms speed |
+  | System back gesture without progress (Fold8 Ultra) and the back key | build 140: a stray first value jumped the page for one frame, disabled the finger fallback and skipped the shrink | fixed: first event ignored, finger followed, release plays the shrink inside the commit |
   | Cancelled gesture | pass: springs back to the still page | pass |
   | Two panes (unfolded): page changes and predictive back in the right pane | (a) the leaving page's content (and the committed page, up to 72 dp) drew over the home pane on the left | fixed: the pages are clipped to their pane |
   | Opening the settings (launcher icon, a launcher's settings link, deep link into a page) | (c) the window's background was Theme.Material's fixed grey, so a grey frame (in light mode a dark one) showed before the first frame | fixed: `Theme.App.Settings`, the page colour in light and dark (Material You neutral) |
