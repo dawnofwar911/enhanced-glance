@@ -1,0 +1,226 @@
+/*
+ * Copyright (C) 2026 dawnofwar911
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package dev.dawnofwar911.enhancedglance.smartspace.provider
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.graphics.drawable.Icon
+import android.telephony.TelephonyManager
+import android.util.Log
+import dev.dawnofwar911.enhancedglance.R
+import dev.dawnofwar911.enhancedglance.SettingsActivity
+import dev.dawnofwar911.enhancedglance.SettingsRoutes
+import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
+import dev.dawnofwar911.enhancedglance.prefs.get
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceLocation
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceNet
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWeather
+import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
+import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
+import dev.dawnofwar911.enhancedglance.travel.TravelMode
+import dev.dawnofwar911.enhancedglance.units.GlanceUnits
+import java.util.Currency
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
+
+/**
+ * Enhanced Glance: Travel mode ([TravelMode]). Shows only while the phone is away from home:
+ * "Spain · £1 = €1.20" with "Home is 1 h behind · 22°C Sunny" under it. Home (country and time
+ * zone) is detected the first time this runs (the SIM's country, else the phone's region; the
+ * time zone in use, or the home country's first) and can be changed in Cards › Calendar & travel
+ * › Travel mode. The rate is fetched at most daily; the weather is the weather card's own (same
+ * request, same cache). On by default, since it shows nothing at home.
+ */
+class TravelProvider(context: Context) :
+    SmartspaceDataSource(
+        context,
+        R.string.smartspace_travel,
+        GlancePrefs.travel,
+    ) {
+
+    override val usesNetwork = true
+
+    private val icon = Icon.createWithResource(context, R.drawable.ic_smartspace_flight)
+
+    private val openSettings: PendingIntent by lazy {
+        PendingIntent.getActivity(
+            context,
+            REQUEST_SETTINGS,
+            Intent(context, SettingsActivity::class.java)
+                .putExtra(SettingsActivity.EXTRA_ROUTE, SettingsRoutes.TRAVEL)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
+    override suspend fun snapshot(env: Env): Snapshot {
+        val prefs = env.prefs
+        val (homeCountry, homeZone) = TravelHome.ensure(context, prefs)
+        val network = TravelHome.networkCountry(context)
+        val zone = TimeZone.getDefault().id
+        if (!TravelMode.isAbroad(homeCountry, network, homeZone, zone, env.now)) return Snapshot(emptyList())
+        val here = TravelMode.region(network)
+        val placeName = here?.let { Locale("", it).getDisplayCountry(Locale.getDefault()) }?.takeIf { it.isNotBlank() }
+            ?: TimeZone.getDefault().getDisplayName(false, TimeZone.LONG, Locale.getDefault())
+
+        val rate = if (prefs[GlancePrefs.travelShowRate]) rateText(homeCountry, here, env.network) else null
+        val time = if (prefs[GlancePrefs.travelShowTime] && TravelMode.timeDiffers(homeZone, zone, env.now)) {
+            homeTimeText(TravelMode.homeOffsetHours(homeZone, zone, env.now))
+        } else {
+            null
+        }
+        val weather = if (prefs[GlancePrefs.travelShowWeather]) weatherText(env) else null
+
+        val title = listOfNotNull(placeName, rate).joinToString(GlanceBold.SEPARATOR)
+        val support = listOfNotNull(time, weather).joinToString(GlanceBold.SEPARATOR).ifBlank { null }
+        val target = SmartspaceTarget(
+            id = "travel-${here ?: zone}",
+            headerAction = SmartspaceAction(
+                id = "travel-action",
+                icon = icon,
+                title = context.getString(R.string.travel_title, title),
+                subtitle = support,
+                pendingIntent = openSettings,
+            ),
+            score = SCORE,
+            featureType = SmartspaceTarget.FeatureType.FEATURE_TIPS,
+            bold = GlanceBold.Info(
+                eyebrow = context.getString(R.string.travel_eyebrow, placeName),
+                headline = rate ?: time ?: placeName,
+                support = listOfNotNull(if (rate != null) time else null, weather).joinToString(GlanceBold.SEPARATOR).ifBlank { null },
+            ),
+        )
+        return Snapshot(listOf(target), fetchAt = if (rate == null && prefs[GlancePrefs.travelShowRate]) env.now + HOUR else null)
+    }
+
+    /** "£1 = €1.20", or null when there is no rate to show (same currency, not published, offline). */
+    private suspend fun rateText(homeCountry: String?, here: String?, network: Boolean): String? {
+        val from = TravelMode.currencyOf(homeCountry)
+        val to = TravelMode.currencyOf(here)
+        if (!TravelMode.rateAvailable(from, to)) return null
+        val url = TravelMode.rateUrl(from!!, to!!)
+        val rate = try {
+            TravelMode.parseRate(GlanceNet.get(context, url, TravelMode.RATE_MAX_AGE_MS, network = network), to)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (e !is GlanceNet.OfflineException) Log.d(TAG, "Rate unavailable: ${e.javaClass.simpleName}")
+            null
+        } ?: return null
+        return context.getString(R.string.travel_rate, symbol(from), symbol(to), TravelMode.formatRate(rate))
+    }
+
+    private fun symbol(code: String): String = runCatching { Currency.getInstance(code).getSymbol(Locale.getDefault()) }.getOrDefault(code)
+
+    /** "Home is 1 h behind" / "Home is 5 h 30 min ahead". */
+    private fun homeTimeText(hours: Double): String {
+        val label = TravelMode.offsetLabel(abs(hours)).removePrefix("+")
+        return context.getString(if (hours < 0) R.string.travel_home_behind else R.string.travel_home_ahead, label)
+    }
+
+    /** "22°C Sunny" from the weather card's cached answer (fetched in refresh jobs only). */
+    private suspend fun weatherText(env: Env): String? {
+        val location = GlanceLocation.last(context, env.prefs) ?: return null
+        val fahrenheit = GlanceUnits.fahrenheit()
+        val url = GlanceWeather.url(location.first, location.second, fahrenheit)
+        val current = try {
+            GlanceWeather.parse(GlanceNet.get(context, url, GlanceWeather.MAX_AGE_MS, network = env.network), fahrenheit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        } ?: return null
+        val fetchedAt = GlanceNet.fetchedAt(context, url) ?: 0L
+        if (env.now - fetchedAt > GlanceWeather.STALE_MS) return null
+        return "${current.text} ${context.getString(conditionFor(current.kind))}"
+    }
+
+    private fun conditionFor(kind: GlanceWeather.Kind): Int = when (kind) {
+        GlanceWeather.Kind.CLEAR -> R.string.weather_clear
+        GlanceWeather.Kind.PARTLY_CLOUDY -> R.string.weather_partly_cloudy
+        GlanceWeather.Kind.CLOUDY -> R.string.weather_cloudy
+        GlanceWeather.Kind.FOG -> R.string.weather_fog
+        GlanceWeather.Kind.RAIN -> R.string.weather_rain
+        GlanceWeather.Kind.SNOW -> R.string.weather_snow
+        GlanceWeather.Kind.STORM -> R.string.weather_storm
+    }
+
+    override fun sample(now: Long): List<SmartspaceTarget> = listOf(
+        SmartspaceTarget(
+            id = "travel-sample",
+            headerAction = SmartspaceAction(
+                id = "travel-sample-action",
+                icon = icon,
+                title = context.getString(R.string.travel_title, context.getString(R.string.travel_sample_title)),
+                subtitle = context.getString(R.string.travel_sample_support),
+            ),
+            score = SCORE,
+            featureType = SmartspaceTarget.FeatureType.FEATURE_TIPS,
+            bold = GlanceBold.Info(
+                eyebrow = context.getString(R.string.travel_eyebrow, context.getString(R.string.travel_sample_place)),
+                headline = context.getString(R.string.travel_sample_rate),
+                support = context.getString(R.string.travel_sample_support),
+            ),
+        ),
+    )
+
+    private companion object {
+        const val TAG = "TravelProvider"
+        const val REQUEST_SETTINGS = 0x7A00
+        const val HOUR = 60 * 60 * 1000L
+        const val SCORE = 1.5f
+    }
+}
+
+/** Travel mode's home: detected once, kept in the settings, editable on the Travel mode page. */
+object TravelHome {
+    fun networkCountry(context: Context): String? = runCatching {
+        context.getSystemService(TelephonyManager::class.java)?.networkCountryIso
+    }.getOrNull()?.takeIf { it.isNotBlank() }
+
+    private fun simCountry(context: Context): String? = runCatching {
+        context.getSystemService(TelephonyManager::class.java)?.simCountryIso
+    }.getOrNull()?.takeIf { it.isNotBlank() }
+
+    /** What home would be detected as now: (country, time zone). */
+    fun detect(context: Context): Pair<String, String> {
+        val country = TravelMode.region(simCountry(context)) ?: TravelMode.region(Locale.getDefault().country) ?: ""
+        val here = TravelMode.region(networkCountry(context))
+        val zone = if (here == null || here == country) {
+            TimeZone.getDefault().id
+        } else {
+            runCatching { android.icu.util.TimeZone.getAvailableIDs(country).firstOrNull() }.getOrNull() ?: TimeZone.getDefault().id
+        }
+        return country to zone
+    }
+
+    /** The stored home, detecting and storing it the first time. */
+    suspend fun ensure(context: Context, prefs: androidx.datastore.preferences.core.Preferences): Pair<String, String> {
+        val country = prefs[GlancePrefs.travelHomeCountry]
+        val zone = prefs[GlancePrefs.travelHomeZone]
+        if (country.isNotBlank() && zone.isNotBlank()) return country to zone
+        val (c, z) = detect(context)
+        val store = GlancePrefs.get(context)
+        if (country.isBlank() && c.isNotBlank()) store.set(GlancePrefs.travelHomeCountry, c)
+        if (zone.isBlank()) store.set(GlancePrefs.travelHomeZone, z)
+        return country.ifBlank { c } to zone.ifBlank { z }
+    }
+}

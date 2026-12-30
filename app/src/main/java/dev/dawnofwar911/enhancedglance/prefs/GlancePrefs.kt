@@ -139,6 +139,14 @@ class GlancePrefs private constructor(context: Context) {
         val countdowns = Pref(booleanPreferencesKey("enable_smartspace_countdowns"), false)
         val countdownList = Pref(stringPreferencesKey("user_countdowns"), "")
         val countdownLeadDays = Pref(intPreferencesKey("countdown_lead_days"), 30)
+        // Enhanced Glance only: Travel mode (travel/TravelMode), on (it shows only abroad); home
+        // country (ISO code) and time zone, detected on first use ("" until then); what it shows
+        val travel = Pref(booleanPreferencesKey("enable_smartspace_travel"), true)
+        val travelHomeCountry = Pref(stringPreferencesKey("travel_home_country"), "")
+        val travelHomeZone = Pref(stringPreferencesKey("travel_home_zone"), "")
+        val travelShowTime = Pref(booleanPreferencesKey("travel_show_time"), true)
+        val travelShowRate = Pref(booleanPreferencesKey("travel_show_rate"), true)
+        val travelShowWeather = Pref(booleanPreferencesKey("travel_show_weather"), true)
         val weatherWarnings = Pref(booleanPreferencesKey("enable_smartspace_weather_warnings"), false)
         val weatherWarningRegion = Pref(stringPreferencesKey("smartspace_weather_warning_region"), "auto")
         // Enhanced Glance only: warnings source ("auto": the Met Office in the UK, MeteoAlarm elsewhere;
@@ -274,6 +282,12 @@ class GlancePrefs private constructor(context: Context) {
                 countdowns,
                 countdownList,
                 countdownLeadDays,
+                travel,
+                travelHomeCountry,
+                travelHomeZone,
+                travelShowTime,
+                travelShowRate,
+                travelShowWeather,
                 weatherWarnings,
                 weatherWarningRegion,
                 weatherWarningSource,

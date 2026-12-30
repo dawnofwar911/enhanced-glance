@@ -726,6 +726,12 @@ on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested 
   unknown / mistyped keys skipped (`backup/GlanceBackup`, tested; `GlancePrefs.ALL` coverage test).
   See docs/SETTINGS.md "Backup & restore".
 
+- [x] **Travel mode** (`travel-mode`): card only while abroad (network country, else time-zone
+  offset, vs a home detected on first use and editable), time at home as an offset, home → local
+  exchange rate (Frankfurter / ECB, free, cached daily), local weather from the weather card's
+  source; on by default; settings page with home and per-part switches; in search
+  (`travel/TravelMode`, tested). See docs/SETTINGS.md "Travel mode".
+
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download
    `EnhancedGlance-1.0.0.apk`; for every build as it lands, use **glance-nightly** instead (or point
