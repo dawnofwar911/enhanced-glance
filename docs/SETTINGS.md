@@ -16,11 +16,31 @@ Origami's design language, copied from Origami's Compose preference components
   behind a divider (Formula 1, Football); choices open a bottom sheet of radio buttons; multiple
   choices a sheet of checkboxes; sliders show the value beside the name; a page that is one feature
   has Origami's pill-shaped main switch at the top (Formula 1, Football).
-- **Navigation**: one Navigation Compose graph; pages slide in and out and follow predictive back
-  (`enableOnBackInvokedCallback`). Edge-to-edge.
+- **Navigation** (`SettingsActivity`, `SettingsStack`): the same as Enhanced Feed's settings, so the
+  two apps feel identical (`ui/settings/SettingsApp.kt` there). An own back stack shown through
+  `AnimatedContent`, no Navigation Compose:
+  - *Between pages*: Material's shared axis X (Origami's `materialSharedAxisXIn/Out`): the pages
+    slide 30 dp over 300 ms while fading through, the old page gone in the first 90 ms and the new
+    one fading in over the remaining 210 ms, so the two pages' text never overlaps.
+  - *Predictive back* (`PredictiveBackHandler`, `enableOnBackInvokedCallback`): while you drag, the
+    open page follows the finger, shrinking to 90% with corners rounding to 28 dp and moving 24 dp
+    toward the edge the swipe started from; letting go goes back with the shared-axis slide,
+    cancelling springs back. On the home (and from a category in two panes) back is the system's
+    own back-to-home animation, since the settings close.
+  - *Opaque*: every page is drawn on its own opaque surface over an opaque `surfaceContainer` floor,
+    so nothing shows through a page mid-transition.
+  - Each page keeps its scroll position and collapsed title while a page is open on top of it, and
+    starts at the top when opened again after leaving it.
+  - Edge-to-edge.
+- **One header everywhere**: every page uses the same `SettingsPage` header, Origami's large
+  collapsing title with the round tonal back button. Scrolled down, it collapses to the small
+  title on `surfaceContainerHighest`, where the round button blends into the bar (as in Origami and
+  Enhanced Feed); that is the same header, not a second style.
 - **Large screens**: at 840 dp wide and up (the unfolded Fold, landscape tablets) the home stays on
   the left (420 dp) and the chosen page opens on the right, with the open category highlighted, as
-  Origami does. Top-level pages have no back arrow there.
+  Origami does. Top-level pages have no back arrow there. Pages change with the same shared-axis
+  slide inside the right pane, and predictive back from a sub-page (Cards & sources > Football)
+  shrinks only the right pane; back from a category closes the settings.
 - **No search**: Origami's settings have none, and Enhanced Glance's are now short enough to scan.
 - No Lawnchair name or logo anywhere in the UI.
 
