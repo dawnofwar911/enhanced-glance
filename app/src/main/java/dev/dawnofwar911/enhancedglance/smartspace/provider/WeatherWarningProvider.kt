@@ -18,6 +18,7 @@
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
+import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 import android.Manifest
@@ -224,7 +225,7 @@ class WeatherWarningProvider(context: Context) :
 
     /** "18:00" today, else "Tue 18:00". */
     private fun dayTime(t: Long): String {
-        val time = DateFormat.getTimeFormat(context).format(Date(t))
+        val time = GlanceUnits.timeFormat(context).format(Date(t))
         return if (DateUtils.isToday(t)) time else "${DateFormat.format("EEE", t)} $time"
     }
 

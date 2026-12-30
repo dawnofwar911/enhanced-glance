@@ -18,6 +18,7 @@
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
 import android.app.AlarmManager
+import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
@@ -110,7 +111,7 @@ class NextAlarmProvider(context: Context) :
     }
 
     private fun alarmTarget(triggerTime: Long, showIntent: android.app.PendingIntent?, now: Long, app: String? = null): SmartspaceTarget {
-        val time = DateFormat.getTimeFormat(context).format(Date(triggerTime))
+        val time = GlanceUnits.timeFormat(context).format(Date(triggerTime))
         val day = if (isTomorrow(triggerTime, now)) context.getString(R.string.smartspace_alarm_tomorrow) else null
         val subtitle = listOfNotNull(day, app).joinToString(" · ").ifEmpty { null }
         val showAlarms = Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

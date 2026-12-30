@@ -716,6 +716,11 @@ on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested 
   first countdown is added; in search; first-run setup lists it. BirthdayProvider unchanged.
   See docs/SETTINGS.md "Countdowns".
 
+- [x] **Units & formats** (`units-formats`): Appearance › Units & formats, temperature °C / °F,
+  distance km / mi, 12 / 24-hour, each Follow phone by default; applied to the weather fetch, every
+  card's times and the header clock (`units/GlanceUnits`, logic in `UnitChoices`, tested). No card
+  shows a distance yet (the formatter is ready). See docs/SETTINGS.md "Units & formats".
+
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download
    `EnhancedGlance-1.0.0.apk`; for every build as it lands, use **glance-nightly** instead (or point
