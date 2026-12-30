@@ -62,6 +62,20 @@ in the redesign: [docs/SETTINGS.md](docs/SETTINGS.md).
 Licensed under the Apache License 2.0. Contains code derived from Origami and AOSP Launcher3; see
 [NOTICE](NOTICE).
 
+## Releasing
+
+1. Merge what goes in to main and test its nightly (`glance-nightly`); update CHANGELOG.md.
+2. Tag the tested commit on main, `vX.Y.Z` (never move a published tag), and push the tag.
+3. `.github/workflows/release.yml` builds and signs that commit (the same keys as main's builds),
+   with versionName exactly `X.Y.Z` (no commit hash) and versionCode one above every build so far,
+   checks the v3 release signer, versionCode and versionName, and attaches
+   `EnhancedGlance-X.Y.Z.apk` to the tag's release (a draft is created when there is none; write its notes
+   and publish it). It also adds the hidden `<!-- build: N sha: abc1234 -->` line the in-app
+   updater's Stable channel compares by; keep it when editing the notes.
+4. To redo the APK of a tag pushed earlier: Actions › "Enhanced Glance release APK" › Run workflow
+   with the tag; it replaces the release's APK and updates the build line. (v1.0.0 predates this and
+   can't be rebuilt with a plain versionName; see docs/PLAN.md.)
+
 ## Signing
 
 Release builds use APK Signature Scheme v3 key rotation: v2 is signed by the retired CI key

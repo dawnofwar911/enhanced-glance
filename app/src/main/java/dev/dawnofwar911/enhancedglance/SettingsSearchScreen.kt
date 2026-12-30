@@ -249,10 +249,11 @@ internal fun searchTitleRes(id: String): Int? = when (id) {
     "launcher_smartspacer" -> R.string.launcher_heading
     "version" -> R.string.settings_about_version
     "source" -> R.string.settings_about_source
-    "nightly" -> R.string.settings_about_nightly
     "update_channel" -> R.string.update_source
     "update_check" -> R.string.update_check
     "whats_new" -> R.string.whats_new_row
+    "latest_release" -> R.string.update_latest_release
+    "whats_new_after_update" -> R.string.whats_new_switch
     "update_auto" -> R.string.update_auto
     "run_setup" -> R.string.setup_run_again
     "debug_report" -> R.string.debug_report_share

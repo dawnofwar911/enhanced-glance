@@ -51,6 +51,7 @@ internal object FirstRunPrefs {
     private const val FILE = "first_run"
     private const val KEY_SETUP_DONE = "setup_done"
     private const val KEY_LAST_SEEN_BUILD = "last_seen_build"
+    private const val KEY_WHATS_NEW_ENABLED = "whats_new_enabled"
 
     private fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -61,6 +62,11 @@ internal object FirstRunPrefs {
     fun lastSeenBuild(context: Context): Int = prefs(context).getInt(KEY_LAST_SEEN_BUILD, 0)
 
     fun setLastSeenBuild(context: Context, build: Int) = prefs(context).edit().putInt(KEY_LAST_SEEN_BUILD, build).apply()
+
+    /** About › Updates › Show what's new after updates (on by default). */
+    fun whatsNewEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_WHATS_NEW_ENABLED, true)
+
+    fun setWhatsNewEnabled(context: Context, enabled: Boolean) = prefs(context).edit().putBoolean(KEY_WHATS_NEW_ENABLED, enabled).apply()
 }
 
 /**
@@ -71,6 +77,10 @@ internal object ReleaseNotes {
     const val ASSET = "release_notes.txt"
     const val RELEASE_URL = "https://github.com/dawnofwar911/enhanced-glance/releases/tag/glance-nightly"
 
+    /** A stable release's own page (its tag), else the rolling nightly. */
+    fun pageFor(build: UpdateVersion.BuildId): String =
+        if (build.isStable) "$SOURCE_URL/releases/tag/v${build.version}" else RELEASE_URL
+
     @Volatile private var cached: List<String>? = null
 
     fun read(context: Context): List<String> = cached ?: runCatching {
@@ -78,8 +88,8 @@ internal object ReleaseNotes {
     }.getOrDefault(emptyList()).also { cached = it }
 }
 
-/** The installed build as people see it ("123 · abc1234", or "local"). */
-internal fun installedBuildLabel(): String = UpdateVersion.installed(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME).label
+/** The installed build: a stable release ("1.0.0"), a nightly ("build 151 · abc1234") or a local build. */
+internal fun installedBuild(): UpdateVersion.BuildId = UpdateVersion.installed(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)
 
 /**
  * What's new: a bottom sheet with this build's release notes, shown once after an update and
@@ -97,7 +107,7 @@ internal fun WhatsNewSheet(onDismiss: () -> Unit) {
                 modifier = Modifier.semantics { heading() },
             )
             Text(
-                stringResource(R.string.whats_new_build, installedBuildLabel()),
+                stringResource(R.string.update_installed, installedBuild().display),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
@@ -125,7 +135,7 @@ internal fun WhatsNewSheet(onDismiss: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = { openUrl(context, ReleaseNotes.RELEASE_URL) }) { Text(stringResource(R.string.whats_new_all)) }
+                TextButton(onClick = { openUrl(context, ReleaseNotes.pageFor(installedBuild())) }) { Text(stringResource(R.string.whats_new_all)) }
                 Button(onClick = onDismiss) { Text(stringResource(R.string.setup_done)) }
             }
         }

@@ -149,4 +149,36 @@ class UpdateVersionTest {
         assertFalse(UpdateVersion.installAllowed(200, installed))
         assertTrue(UpdateVersion.installAllowed(2, BuildId(0, "")))
     }
+
+    @Test
+    fun stableReleaseInstalled() {
+        val stable = UpdateVersion.installed(160, "1.0.0")
+        assertEquals(BuildId(160, "", "1.0.0"), stable)
+        assertTrue(stable.isStable)
+        assertEquals("1.0.0", stable.display)
+        assertEquals("1.0.0", UpdateVersion.versionText(160, "1.0.0"))
+        // nightly and local builds keep the build number and commit
+        val nightly = UpdateVersion.installed(151, "1.0.0-ddf3db9")
+        assertFalse(nightly.isStable)
+        assertEquals("build 151 · ddf3db9", nightly.display)
+        assertEquals("1.0.0-ddf3db9 (151)", UpdateVersion.versionText(151, "1.0.0-ddf3db9"))
+        assertEquals("local build", UpdateVersion.installed(1, "1.0.0-local").display)
+        // versionCode 1 is a local build, even with a plain version
+        assertEquals(BuildId(0, ""), UpdateVersion.installed(1, "1.0.0"))
+        // the same stable release is up to date (no update loop), a later one is offered
+        assertEquals(UpdateVersion.Verdict.UP_TO_DATE, UpdateVersion.verdict(UpdateVersion.Channel.STABLE, BuildId(160, "0a3fa09", "1.0.0"), stable))
+        assertEquals(UpdateVersion.Verdict.NEWER, UpdateVersion.verdict(UpdateVersion.Channel.STABLE, BuildId(170, "abcdef1", "1.0.1"), stable))
+        // on Nightly a later build is offered, an earlier one isn't
+        assertEquals(UpdateVersion.Verdict.NEWER, UpdateVersion.verdict(UpdateVersion.Channel.NIGHTLY, BuildId(161, "abcdef1"), stable))
+        assertEquals(UpdateVersion.Verdict.UP_TO_DATE, UpdateVersion.verdict(UpdateVersion.Channel.NIGHTLY, BuildId(159, "abcdef1"), stable))
+        assertFalse(UpdateVersion.installAllowed(160, stable))
+        assertTrue(UpdateVersion.installAllowed(161, stable))
+    }
+
+    @Test
+    fun releasePageFollowsTheChannel() {
+        val repo = "https://github.com/dawnofwar911/x"
+        assertEquals("$repo/releases/latest", UpdateVersion.releasePage(UpdateVersion.Channel.STABLE, repo, "glance-nightly"))
+        assertEquals("$repo/releases/tag/glance-nightly", UpdateVersion.releasePage(UpdateVersion.Channel.NIGHTLY, repo, "glance-nightly"))
+    }
 }

@@ -15,14 +15,18 @@
  */
 package dev.dawnofwar911.enhancedglance
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.NewReleases
-import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import dev.dawnofwar911.enhancedglance.update.AppUpdater
 import dev.dawnofwar911.enhancedglance.update.UpdatePrefs
 import dev.dawnofwar911.enhancedglance.update.UpdateState
@@ -48,27 +53,27 @@ internal fun UpdatesPage() {
     }
 }
 
-/** The Updates row's summary on About: the installed build, and whether it checks daily. */
+/**
+ * About's Updates row: the update state, then whether it checks daily ("Installed: 1.0.0 · checks
+ * daily", "Version 1.0.1 is available · checks daily"). The same as Enhanced Feed's.
+ */
 @Composable
 internal fun updatesSummary(): String {
     val context = LocalContext.current
     val updater = remember { AppUpdater.get(context) }
     val state by updater.state.collectAsState()
-    val now = when (val s = state) {
-        is UpdateState.Available -> availableText(s.latest)
-        is UpdateState.Downloading -> availableText(s.latest)
-        is UpdateState.ReadyToInstall -> availableText(s.latest)
-        else -> stringResource(R.string.update_installed, updater.installed.label)
-    }
     val tick = LocalResumeTick.current
     val auto = remember(tick) { UpdatePrefs.autoCheck(context) }
-    return if (auto) "$now · " + stringResource(R.string.settings_updates_daily) else now
+    return updateStateText(state, updater.installed.display) + " · " +
+        stringResource(if (auto) R.string.settings_updates_daily else R.string.settings_updates_no_daily_check)
 }
 
 /**
- * Settings › About › Updates (Origami's in-app updater): the installed build, Check for updates,
- * Download and install with progress (then Android's install prompt), What's new (this build's
- * release notes) and the daily check.
+ * Settings › About › Updates (Origami's in-app updater), laid out like Enhanced Feed's: Update channel,
+ * Check for updates with the installed build, Download and install with progress (then Android's
+ * install prompt), What's new (this build's release notes) and the channel's latest release on
+ * GitHub; then what happens automatically: What's new after an update, the daily check, and the
+ * notification permission the daily check needs to tell you.
  */
 @Composable
 internal fun UpdatesGroup() {
@@ -79,20 +84,28 @@ internal fun UpdatesGroup() {
     LaunchedEffect(tick) { updater.onResumed() }
     var auto by remember { mutableStateOf(UpdatePrefs.autoCheck(context)) }
     var channel by remember { mutableStateOf(UpdatePrefs.channel(context)) }
+    var notificationsAllowed by remember(tick) {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notificationsAllowed = it }
     val installed = updater.installed
+    var notesOpen by remember { mutableStateOf(false) }
+    var whatsNewAfterUpdate by remember { mutableStateOf(FirstRunPrefs.whatsNewEnabled(context)) }
+    if (notesOpen) WhatsNewSheet(onDismiss = { notesOpen = false })
 
     PreferenceGroup(
         description = stringResource(R.string.update_unknown_apps_note, stringResource(R.string.app_name)),
     ) {
         // Stable (v* releases) or Nightly (the rolling glance-nightly); switching checks again.
-        ListPreference(
+        SegmentedPreference(
             label = stringResource(R.string.update_source),
             options = listOf(
                 UpdateVersion.Channel.STABLE.key to stringResource(R.string.update_source_stable),
                 UpdateVersion.Channel.NIGHTLY.key to stringResource(R.string.update_source_nightly),
             ),
             selected = channel.key,
-            icon = Icons.Rounded.Tune,
             description = stringResource(R.string.update_source_description),
         ) {
             val picked = UpdateVersion.Channel.fromKey(it)
@@ -102,16 +115,7 @@ internal fun UpdatesGroup() {
         ClickablePreference(
             label = stringResource(R.string.update_check),
             icon = Icons.Rounded.SystemUpdate,
-            subtitle = when (val s = state) {
-                UpdateState.Idle -> stringResource(R.string.update_installed, installed.label)
-                UpdateState.Checking -> stringResource(R.string.update_checking)
-                is UpdateState.UpToDate -> stringResource(R.string.update_up_to_date, installed.label)
-                is UpdateState.AheadOfStable -> stringResource(R.string.update_ahead_of_stable, s.latest.label)
-                is UpdateState.Available -> availableText(s.latest)
-                is UpdateState.Downloading -> availableText(s.latest)
-                is UpdateState.ReadyToInstall -> availableText(s.latest)
-                is UpdateState.Failed -> stringResource(R.string.update_failed, s.reason)
-            },
+            subtitle = updateStateText(state, installed.display),
             enabled = state !is UpdateState.Checking && state !is UpdateState.Downloading,
         ) { updater.check() }
         when (val s = state) {
@@ -120,7 +124,7 @@ internal fun UpdatesGroup() {
                 icon = Icons.Rounded.Download,
                 subtitle = stringResource(
                     R.string.update_download_install_description,
-                    listOf(s.latest.label, UpdateVersion.sizeLabel(s.size)).filter { it.isNotEmpty() }.joinToString(" · "),
+                    listOf(s.latest.display, UpdateVersion.sizeLabel(s.size)).filter { it.isNotEmpty() }.joinToString(" · "),
                 ),
             ) { updater.downloadAndInstall() }
             is UpdateState.Downloading -> ClickablePreference(
@@ -143,24 +147,60 @@ internal fun UpdatesGroup() {
             else -> Unit
         }
         // What's new: this build's release notes, also shown once after an update.
-        var notesOpen by remember { mutableStateOf(false) }
         ClickablePreference(
             label = stringResource(R.string.whats_new_row),
             icon = Icons.Rounded.NewReleases,
-            subtitle = stringResource(R.string.whats_new_row_description, installed.label),
+            subtitle = stringResource(R.string.whats_new_row_description, installed.display),
         ) { notesOpen = true }
-        if (notesOpen) WhatsNewSheet(onDismiss = { notesOpen = false })
+        // The update channel's newest build on GitHub: the latest release, or the rolling nightly.
+        val stable = channel == UpdateVersion.Channel.STABLE
+        ClickablePreference(
+            label = stringResource(if (stable) R.string.update_latest_release else R.string.update_latest_nightly),
+            icon = Icons.Rounded.Public,
+            subtitle = stringResource(if (stable) R.string.update_latest_release_description else R.string.update_latest_nightly_description),
+        ) { openUrl(context, UpdateVersion.releasePage(channel, SOURCE_URL, AppUpdater.TAG_NAME)) }
+    }
+    PreferenceGroup(heading = stringResource(R.string.settings_updates_automatic)) {
+        SwitchPreference(
+            label = stringResource(R.string.whats_new_switch),
+            checked = whatsNewAfterUpdate,
+            onCheckedChange = {
+                whatsNewAfterUpdate = it
+                FirstRunPrefs.setWhatsNewEnabled(context, it)
+            },
+            description = stringResource(R.string.whats_new_switch_description),
+        )
         SwitchPreference(
             label = stringResource(R.string.update_auto),
             checked = auto,
             onCheckedChange = {
                 auto = it
                 UpdatePrefs.setAutoCheck(context, it)
+                if (it && !notificationsAllowed) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             },
-            icon = Icons.Rounded.Schedule,
             description = stringResource(R.string.update_auto_description),
         )
+        if (auto && !notificationsAllowed) {
+            ClickablePreference(
+                label = stringResource(R.string.update_allow_notifications),
+                icon = Icons.Rounded.Notifications,
+                subtitle = stringResource(R.string.update_allow_notifications_description),
+            ) { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        }
     }
+}
+
+/** The update check's state in words, with the installed build ("1.0.0", or "build 151 · abc1234"). */
+@Composable
+private fun updateStateText(state: UpdateState, installed: String): String = when (state) {
+    UpdateState.Idle -> stringResource(R.string.update_installed, installed)
+    UpdateState.Checking -> stringResource(R.string.update_checking)
+    is UpdateState.UpToDate -> stringResource(R.string.update_up_to_date, installed)
+    is UpdateState.AheadOfStable -> stringResource(R.string.update_ahead_of_stable, state.latest.display)
+    is UpdateState.Available -> availableText(state.latest)
+    is UpdateState.Downloading -> availableText(state.latest)
+    is UpdateState.ReadyToInstall -> availableText(state.latest)
+    is UpdateState.Failed -> stringResource(R.string.update_failed, state.reason)
 }
 
 /** "Version 1.0.0 is available" for a stable release, "Build 146 is available" for a nightly. */
