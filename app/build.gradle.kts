@@ -25,9 +25,14 @@ android {
         applicationId = "dev.dawnofwar911.enhancedglance"
         minSdk = 31
         targetSdk = 37
-        // CI run number plus BUILD_NUMBER_OFFSET (build.yml): the repo was recreated, run numbers restarted.
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt() + (System.getenv("BUILD_NUMBER_OFFSET") ?: "0").toInt()
-        versionName = "1.0.0-" + (System.getenv("GITHUB_SHA")?.take(7) ?: "local")
+        // Build number: CI run number plus BUILD_NUMBER_OFFSET (build.yml: the repo was recreated, run numbers
+        // restarted), or BUILD_NUMBER, which release.yml sets for a stable release.
+        versionCode = System.getenv("BUILD_NUMBER")?.toIntOrNull()
+            ?: ((System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt() + (System.getenv("BUILD_NUMBER_OFFSET") ?: "0").toInt())
+        // A stable release (release.yml, built on its v1.2.3 tag) is exactly "1.2.3" (RELEASE_VERSION);
+        // nightly, pull request and local builds are "1.0.0-<short sha>".
+        versionName = System.getenv("RELEASE_VERSION")?.takeIf { it.isNotBlank() }
+            ?: ("1.0.0-" + (System.getenv("GITHUB_SHA")?.take(7) ?: "local"))
     }
 
     signingConfigs {

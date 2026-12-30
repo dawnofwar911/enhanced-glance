@@ -168,7 +168,7 @@ class SettingsActivity : ComponentActivity() {
             whatsNewVisible.value = savedInstanceState.getBoolean(STATE_WHATS_NEW, false)
         } else {
             setupVisible.value = startRoute == null && FirstRun.shouldShowSetup(install)
-            whatsNewVisible.value = !setupVisible.value && FirstRun.shouldShowWhatsNew(
+            whatsNewVisible.value = !setupVisible.value && FirstRunPrefs.whatsNewEnabled(this) && FirstRun.shouldShowWhatsNew(
                 lastSeen = FirstRunPrefs.lastSeenBuild(this),
                 current = BuildConfig.VERSION_CODE,
                 existing = install.existing,

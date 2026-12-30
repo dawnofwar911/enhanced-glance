@@ -24,6 +24,8 @@ package dev.dawnofwar911.enhancedglance.update
  * CI names each APK `EnhancedGlance-<branch>-<build number>-<short sha>.apk` (build number = run number + BUILD_NUMBER_OFFSET) and bakes the same run
  * number into versionCode and the short sha into versionName ("1.0.0-<sha>"; the 0.1.0 builds before it read the same). A local build has
  * versionCode 1 and versionName "1.0.0-local", which counts as "unknown", so any nightly is offered.
+ * A stable release (release.yml, built on its v1.2.3 tag) has versionName exactly "1.2.3", no sha, and
+ * its own build number as versionCode; the app shows it as "1.2.3" with no build number or commit.
  */
 object UpdateVersion {
     /** A build: the CI run number (0 = unknown, a local build) and its short commit sha ("" = unknown). */
@@ -34,7 +36,23 @@ object UpdateVersion {
             build > 0 -> "$build"
             else -> "local"
         }
+
+        /** A stable release ("1.0.0"), not a nightly, pull request or local build. */
+        val isStable: Boolean get() = version.isNotEmpty()
+
+        /**
+         * As the app shows it: "1.0.0" for a stable release (no build number or commit), "build 151 ·
+         * abc1234" for a nightly, "local build" for a build of your own.
+         */
+        val display: String get() = when {
+            version.isNotEmpty() -> version
+            build > 0 && sha.isNotEmpty() -> "build $build · $sha"
+            build > 0 -> "build $build"
+            else -> "local build"
+        }
     }
+
+    private val STABLE_VERSION_RE = Regex("""^\d+(\.\d+)*$""")
 
     private val ASSET_RE = Regex("""^EnhancedGlance-(.+)-(\d+)-([0-9a-fA-F]{7,40})\.apk$""")
     private val SHA_RE = Regex("""^[0-9a-fA-F]{7,40}$""")
@@ -52,8 +70,14 @@ object UpdateVersion {
         return ours.firstOrNull { ASSET_RE.matchEntire(it)?.groupValues?.get(1) == "main" } ?: ours.firstOrNull()
     }
 
-    /** The installed build from BuildConfig: versionCode is the run number, versionName ends in the sha. */
+    /**
+     * The installed build from BuildConfig: versionCode is the build number, versionName ends in the
+     * sha, or is just the version ("1.0.0") for a stable release.
+     */
     fun installed(versionCode: Int, versionName: String): BuildId {
+        // A stable release: no sha, its versionCode is its build number (1 would be a local build).
+        val plain = versionName.trim()
+        if (STABLE_VERSION_RE.matches(plain) && versionCode > 1) return BuildId(versionCode, "", plain)
         val sha = versionName.substringAfterLast('-', "").takeIf { SHA_RE.matches(it) }?.lowercase().orEmpty()
         // CI always has a sha; versionCode 1 without one is a local build.
         val build = if (sha.isEmpty()) 0 else versionCode.coerceAtLeast(0)
@@ -72,6 +96,19 @@ object UpdateVersion {
         val sameCommit = b.isNotEmpty() && (a.startsWith(b) || b.startsWith(a))
         if (sameCommit) return false
         return installed.build == 0 || latest.build > installed.build
+    }
+
+    /** About's Version row: "1.0.0" for a stable release, "1.0.0-abc1234 (151)" for any other build. */
+    fun versionText(versionCode: Int, versionName: String): String =
+        if (installed(versionCode, versionName).isStable) versionName.trim() else "$versionName ($versionCode)"
+
+    /**
+     * About › Updates › Latest release / Latest nightly build: the GitHub page of [channel]'s newest
+     * build ([repoUrl] is https://github.com/owner/repo).
+     */
+    fun releasePage(channel: Channel, repoUrl: String, nightlyTag: String): String = when (channel) {
+        Channel.STABLE -> "$repoUrl/releases/latest"
+        Channel.NIGHTLY -> "$repoUrl/releases/tag/$nightlyTag"
     }
 
     /** Where updates come from (Settings › About › Updates › Update channel). */

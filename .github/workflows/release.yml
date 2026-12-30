@@ -1,15 +1,22 @@
 name: Enhanced Glance release APK
 
-# Attaches the signed APK to a stable release (tag v1.2.3), without building it again: it takes the
-# APK main's build.yml run built, signed and published to the rolling glance-nightly pre-release for the
-# tagged commit, checks it, and uploads it to that tag's GitHub release as EnhancedGlance-<version>.apk.
-# The same bits as that nightly, so the versionCode matches and nightly users aren't offered a
-# rebuild of what they have. The in-app updater's Stable channel compares that versionCode through
-# the hidden "<!-- build: N sha: abc1234 -->" line in the release notes, which this adds if missing.
-# Nothing here touches build.yml or glance-nightly, and it needs no signing secrets.
-# - Pushing a v* tag: waits for main's build of that commit, then attaches the APK to the tag's
-#   release (a draft is created when there is none yet; edit its notes, then publish it).
-# - Run workflow (workflow_dispatch) with a tag: the same, for a tag pushed earlier.
+# Builds and signs the stable APK for a release tag (v1.2.3) on the tagged commit itself, and attaches
+# it to that tag's GitHub release as EnhancedGlance-<version>.apk.
+# - versionName is exactly the tag without "v" ("1.2.3", RELEASE_VERSION), so the app shows
+#   "Version 1.2.3" with no commit; nightly and pull request builds (build.yml) stay "1.0.0-<sha>".
+# - versionCode (BUILD_NUMBER) is the next build number: one above build.yml's latest run (run number
+#   + BUILD_NUMBER_OFFSET) and above the glance-nightly build, so the stable APK installs over every
+#   build so far. (release.yml's own run numbers are far lower than build.yml's, so they can't be used.)
+# - Signing: the same steps and secrets as build.yml's main builds (Decode signing keys / Write signing
+#   config, Rotate signing key), copied from build.yml so its nightly behaviour is untouched; this
+#   workflow fails instead of publishing an APK that isn't signed with the v3 release key.
+# - The in-app updater's Stable channel compares the build through the hidden
+#   "<!-- build: N sha: abc1234 -->" line in the release notes, which this adds or updates.
+# A tag whose code predates RELEASE_VERSION (v1.0.0) builds as "1.0.0-<sha>" and fails the version
+# check: its updater reads the build number from the sha in versionName, so it can't take a plain one.
+# - Pushing a v* tag: builds it and attaches the APK (a draft release is created when there is none).
+# - Run workflow (workflow_dispatch) with a tag: the same, for a tag pushed earlier (the tagged
+#   commit is built with this workflow file from main).
 
 on:
   push:
@@ -18,15 +25,19 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag, e.g. v1.0.0'
+        description: 'Release tag, e.g. v1.0.1'
         required: true
 
 concurrency:
   group: release-${{ github.event.inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
+env:
+  # Same as build.yml (build number = run number + offset)
+  BUILD_NUMBER_OFFSET: 100
+
 jobs:
-  attach:
+  release:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -35,88 +46,254 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
-      # The release certificate (v3, signing/README.md) and the retired CI key (v2)
-      NEW_SHA256: 0848d53c242e5ff239a28b881acd2451c39067e4ca694bb87cfa41a282c016d7
-      OLD_SHA256: a5f43ea9ca9c32417d216631b33fb3a805ecf52f2b55f497e97f70dd2adaa144
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Find main's build of the tagged commit
+      - name: Check the tag
         run: |
           set -euo pipefail
           [[ "$TAG" =~ ^v[0-9]+(\.[0-9]+)*$ ]] || { echo "::error::$TAG is not a v1.2.3 tag"; exit 1; }
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          submodules: true
+          # Full history and tags: the tag must be on main, and the notes list merges since the last tag
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'zulu'
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build number
+        run: |
+          set -euo pipefail
           git fetch --force --tags origin
           SHA="$(git rev-parse "refs/tags/$TAG^{commit}")"
           git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$TAG ($SHA) is not on main"; exit 1; }
-          # main's build may still be running when the tag is pushed: wait for it (up to 40 min)
-          RUN=""
-          for i in $(seq 1 80); do
-            RUN="$(gh run list --workflow build.yml --branch main --event push --commit "$SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
-            [ -n "$RUN" ] && break
-            FAILED="$(gh run list --workflow build.yml --branch main --event push --commit "$SHA" --limit 1 --json conclusion --jq '.[0].conclusion // empty')"
-            if [ "$FAILED" = "failure" ] || [ "$FAILED" = "cancelled" ]; then echo "::error::main's build of $SHA ended: $FAILED"; exit 1; fi
-            sleep 30
-          done
-          [ -n "$RUN" ] || { echo "::error::no successful main build of $SHA"; exit 1; }
+          # One above every build so far: build.yml's latest run, and the published glance-nightly build
+          LAST_RUN="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?per_page=1" --jq '.workflow_runs[0].run_number // 0')"
+          BUILD=$((LAST_RUN + BUILD_NUMBER_OFFSET + 1))
+          NIGHTLY="$(gh release view glance-nightly --json assets --jq '.assets[].name' 2>/dev/null | sed -nE 's/^EnhancedGlance-main-([0-9]+)-[0-9a-f]+\.apk$/\1/p' | sort -n | tail -1 || true)"
+          if [ -n "$NIGHTLY" ] && [ "$NIGHTLY" -ge "$BUILD" ]; then BUILD=$((NIGHTLY + 1)); fi
           echo "SHA=$SHA" >> "$GITHUB_ENV"
-          echo "RUN=$RUN" >> "$GITHUB_ENV"
-          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
-          echo "$TAG = $SHA, main build run $RUN"
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          echo "$TAG = $SHA: build $BUILD (build.yml's latest run $LAST_RUN, glance-nightly build ${NIGHTLY:-none})"
 
-      - name: Download its APK
+      # What's new (bundled as assets/release_notes.txt, as build.yml does for nightlies): the titles
+      # of the pull requests merged since the previous v* tag (the last 30 merges for the first one).
+      - name: Release notes
         run: |
           set -euo pipefail
-          mkdir -p dl out
-          gh run download "$RUN" --pattern 'EnhancedGlance-main-*' --dir dl
-          # gh puts each artifact in a directory named after it (here also ending in .apk)
-          SRC="$(find dl -type f -name 'EnhancedGlance-main-*.apk' | head -1)"
-          [ -n "$SRC" ] || { echo "::error::run $RUN has no APK artifact"; exit 1; }
-          NAME="$(basename "$SRC")"
-          [[ "$NAME" =~ ^EnhancedGlance-main-([0-9]+)-([0-9a-f]{7})\.apk$ ]] || { echo "::error::unexpected APK name $NAME"; exit 1; }
-          BUILD="${BASH_REMATCH[1]}"
-          [ "${BASH_REMATCH[2]}" = "${SHA::7}" ] || { echo "::error::$NAME is not a build of ${SHA::7}"; exit 1; }
-          cp "$SRC" "out/EnhancedGlance-$VERSION.apk"
-          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
-          echo "APK=out/EnhancedGlance-$VERSION.apk" >> "$GITHUB_ENV"
-          echo "From $NAME (build $BUILD)"
+          PREV="$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$SHA^" 2>/dev/null || true)"
+          if [ -n "$PREV" ]; then RANGE="$PREV..$SHA"; else RANGE="$SHA"; fi
+          git log --first-parent --max-count=30 --format='%H%x1f%s%x1f%b%x1e' $RANGE > "$RUNNER_TEMP/log.txt"
+          python3 - "$RUNNER_TEMP/log.txt" > "$RUNNER_TEMP/release_notes.md" <<'PY'
+          import re, sys
+          entries = [e.strip("\n") for e in open(sys.argv[1], encoding="utf-8").read().split("\x1e") if e.strip()]
+          notes = []
+          for e in entries:
+              sha, subject, body = (e.split("\x1f") + ["", ""])[:3]
+              m = re.match(r"Merge pull request #(\d+) from \S+", subject)
+              if not m:
+                  continue
+              lines = [l.strip() for l in body.splitlines() if l.strip()]
+              notes.append(f"- {lines[0] if lines else subject} (#{m.group(1)})")
+          print("\n".join(dict.fromkeys(notes)))
+          PY
+          cp "$RUNNER_TEMP/release_notes.md" app/src/main/assets/release_notes.txt
+          echo "Release notes:"; cat "$RUNNER_TEMP/release_notes.md"
+
+      # The signing keys are not in git: they come from Actions secrets (base64), decoded into
+      # $RUNNER_TEMP at build time (see signing/README.md). Gradle signs v2 with the retired CI key
+      # so existing installs keep accepting the APK; "Rotate signing key" adds the v3 rotation.
+      # Without the secrets (fork PRs) Gradle falls back to the debug key and rotation is skipped.
+      # ci.p12 is re-wrapped under a random password, so no secret value matches the package name
+      # (GitHub masks secret values in logs).
+      - name: Decode signing keys
+        env:
+          CI_KEYSTORE_B64: ${{ secrets.GLANCE_CI_KEYSTORE_B64 }}
+          CI_KEY_PASSWORD: ${{ secrets.GLANCE_CI_KEY_PASSWORD }}
+          RELEASE_KEYSTORE_B64: ${{ secrets.GLANCE_RELEASE_KEYSTORE_B64 }}
+          LINEAGE_B64: ${{ secrets.GLANCE_LINEAGE_B64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          KEYS="$RUNNER_TEMP/signing"
+          mkdir -p "$KEYS"
+          if [ -n "${CI_KEYSTORE_B64:-}" ] && [ -n "${CI_KEY_PASSWORD:-}" ]; then
+            printf '%s' "$CI_KEYSTORE_B64" | base64 -d > "$KEYS/ci.p12"
+            {
+              echo "storePassword=$CI_KEY_PASSWORD"
+              echo "keyAlias=glance"
+              echo "keyPassword=$CI_KEY_PASSWORD"
+              echo "storeFile=$KEYS/ci.p12"
+            } > keystore.properties
+            echo "CI_SIGNED=true" >> "$GITHUB_ENV"
+          else
+            echo "::warning title=Debug-signed::Signing secrets are not available (fork PR?). This APK is signed with the debug key and will NOT install over an Enhanced Glance build."
+            echo "CI_SIGNED=false" >> "$GITHUB_ENV"
+          fi
+          if [ -n "${RELEASE_KEYSTORE_B64:-}" ] && [ -n "${LINEAGE_B64:-}" ]; then
+            printf '%s' "$RELEASE_KEYSTORE_B64" | base64 -d > "$KEYS/glance-release.p12"
+            printf '%s' "$LINEAGE_B64" | base64 -d > "$KEYS/lineage.bin"
+          fi
+          echo "KEYS=$KEYS" >> "$GITHUB_ENV"
+
+      - name: Require signing secrets
+        run: |
+          if [ "${CI_SIGNED:-}" != "true" ] && [ "${SIGNING:-}" != "ci" ]; then
+            echo "::error title=Signing secrets missing::A stable release must be signed with the release keys."
+            exit 1
+          fi
+
+      - name: Build APK
+        run: RELEASE_VERSION="$VERSION" BUILD_NUMBER="$BUILD" ./gradlew :app:assembleRelease
+
+      - name: Name APK
+        run: |
+          APK_NAME="EnhancedGlance-$VERSION.apk"
+          mkdir -p out
+          cp app/build/outputs/apk/release/*.apk "out/$APK_NAME"
+          echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
+
+      # APK Signature Scheme v3 key rotation (see signing/README.md).
+      # ci.p12 is retired (it was committed until Dec 2026): Gradle still signs v2 with it (existing
+      # installs keep updating in place) and this step adds a v3 signature by the private
+      # glance-release key, carrying the proof-of-rotation lineage (ci -> glance-release, rollback
+      # disabled on ci), so an APK signed only with ci.p12 can no longer update a rotated install.
+      # All three files come from Actions secrets (Decode signing keys).
+      - name: Rotate signing key (v3 lineage)
+        env:
+          NEW_KEY_PASSWORD: ${{ secrets.GLANCE_KEY_PASSWORD }}
+          OLD_KEY_PASSWORD: ${{ secrets.GLANCE_CI_KEY_PASSWORD }}
+          OLD_SHA256: a5f43ea9ca9c32417d216631b33fb3a805ecf52f2b55f497e97f70dd2adaa144
+          NEW_SHA256: 0848d53c242e5ff239a28b881acd2451c39067e4ca694bb87cfa41a282c016d7
+        run: |
+          set -euo pipefail
+          APK="out/$APK_NAME"
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          echo "Using build-tools $(basename "$BT")"
+          APKSIGNER="$BT/apksigner"
+          OLD=(--ks "$KEYS/ci.p12" --ks-type PKCS12 --ks-key-alias glance --ks-pass env:OLD_KEY_PASSWORD --key-pass env:OLD_KEY_PASSWORD)
+          NEW=(--ks "$KEYS/glance-release.p12" --ks-type PKCS12 --ks-key-alias glance-release --ks-pass env:NEW_KEY_PASSWORD --key-pass env:NEW_KEY_PASSWORD)
+          fmt() { echo "$1" | tr 'a-f' 'A-F' | sed 's/../&:/g;s/:$//'; }
+
+          if [ "$CI_SIGNED" != "true" ] || [ -z "${NEW_KEY_PASSWORD:-}" ] || [ ! -s "$KEYS/glance-release.p12" ] || [ ! -s "$KEYS/lineage.bin" ]; then
+            # main must never publish an unrotated APK: it would not install over the installed build
+            if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then
+              echo "::error title=Signing secrets missing::A push to main needs GLANCE_CI_KEYSTORE_B64, GLANCE_CI_KEY_PASSWORD, GLANCE_RELEASE_KEYSTORE_B64, GLANCE_LINEAGE_B64 and GLANCE_KEY_PASSWORD."
+              exit 1
+            fi
+            echo "::warning title=Not rotated::Signing secrets are not available (fork PR?). This APK will NOT install over a rotated Enhanced Glance build."
+            "$APKSIGNER" verify -v --print-certs "$APK" | grep -E "Verified using|Signer.*SHA-256" || true
+            {
+              echo "### Signing: NOT rotated (signing secrets missing)"
+              if [ "$CI_SIGNED" = "true" ]; then echo "- v2: retired ci.p12 only \`$(fmt "$OLD_SHA256")\`"; else echo "- Debug key"; fi
+              echo "- This APK will not install over a rotated Enhanced Glance build."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # The committed lineage must be ci -> glance-release with ci's rollback disabled
+          "$APKSIGNER" lineage --in "$KEYS/lineage.bin" --print-certs -v > "$RUNNER_TEMP/lineage-committed.txt"
+          grep -qi "Signer #1 in lineage certificate SHA-256 digest: $OLD_SHA256" "$RUNNER_TEMP/lineage-committed.txt" || { echo "::error::GLANCE_LINEAGE_B64 does not start from ci.p12"; exit 1; }
+          grep -qi "Signer #2 in lineage certificate SHA-256 digest: $NEW_SHA256" "$RUNNER_TEMP/lineage-committed.txt" || { echo "::error::GLANCE_LINEAGE_B64 does not hand over to glance-release"; exit 1; }
+
+          "$APKSIGNER" sign "${OLD[@]}" \
+            --next-signer "${NEW[@]}" \
+            --lineage "$KEYS/lineage.bin" \
+            --rotation-min-sdk-version 28 \
+            --out "$RUNNER_TEMP/rotated.apk" "$APK"
+          mv "$RUNNER_TEMP/rotated.apk" "$APK"
+          rm -f "$APK.idsig"
+
+          echo "::group::apksigner verify --print-certs"
+          "$APKSIGNER" verify -v --print-certs "$APK" | tee "$RUNNER_TEMP/verify.txt"
+          echo "::endgroup::"
+          # Android 8.x (API 26-27) has no v3, so this shows the v2 signer
+          echo "::group::apksigner verify --print-certs (v2 signer, API 26-27)"
+          "$APKSIGNER" verify -v --print-certs --min-sdk-version 26 --max-sdk-version 27 "$APK" | tee "$RUNNER_TEMP/verify-v2.txt"
+          echo "::endgroup::"
+          echo "::group::apksigner lineage --print-certs"
+          "$APKSIGNER" lineage --in "$APK" --print-certs -v | tee "$RUNNER_TEMP/lineage.txt"
+          echo "::endgroup::"
+
+          fail() { echo "::error title=Key rotation check failed::$1"; exit 1; }
+          # minSdk is 31, so the default verify only reports v3 (Android 9+ never reads v2 when v3 is
+          # present); the v2 signature is checked in the API 26-27 pass.
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" "$RUNNER_TEMP/verify-v2.txt" || fail "v2 signature missing"
+          grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" "$RUNNER_TEMP/verify.txt" || fail "v3 signature missing"
+          # Origami's minSdk prints "V3.0 Signer: ..."; with minSdk 31 apksigner prints "Signer #1 ..."
+          grep -qiE "(V3.0 Signer:|Signer #1) certificate SHA-256 digest: $NEW_SHA256" "$RUNNER_TEMP/verify.txt" || fail "v3 signer is not glance-release"
+          grep -qi "certificate SHA-256 digest: $OLD_SHA256" "$RUNNER_TEMP/verify-v2.txt" || fail "v2 signer is not ci.p12"
+          grep -qi "Signer #1 in lineage certificate SHA-256 digest: $OLD_SHA256" "$RUNNER_TEMP/lineage.txt" || fail "lineage does not start from ci.p12"
+          grep -qi "Signer #2 in lineage certificate SHA-256 digest: $NEW_SHA256" "$RUNNER_TEMP/lineage.txt" || fail "lineage does not hand over to glance-release"
+          # ci.p12 must have lost rollback, so ci-only APKs can't update a rotated install
+          awk '/Signer #1 in lineage/{f=1} /Signer #2 in lineage/{f=0} f' "$RUNNER_TEMP/lineage.txt" | grep -q "Has rollback capability *: false" || fail "ci.p12 still has rollback capability"
+          echo "Rotation verified: v2 = ci.p12, v3 = glance-release with lineage from ci.p12"
+          {
+            echo "### Signing: v3 key rotation verified"
+            echo "| Scheme | Key | Certificate SHA-256 |"
+            echo "|---|---|---|"
+            echo "| v2 (and lineage signer #1) | ci.p12 (retired) | \`$(fmt "$OLD_SHA256")\` |"
+            echo "| v3 (lineage signer #2) | glance-release | \`$(fmt "$NEW_SHA256")\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove decoded signing keys
+        if: always()
+        run: rm -rf "${KEYS:-$RUNNER_TEMP/signing}" keystore.properties
 
       - name: Check the APK (signature, version)
+        env:
+          # The release certificate (v3, signing/README.md) and the retired CI key (v2)
+          NEW_SHA256: 0848d53c242e5ff239a28b881acd2451c39067e4ca694bb87cfa41a282c016d7
+          OLD_SHA256: a5f43ea9ca9c32417d216631b33fb3a805ecf52f2b55f497e97f70dd2adaa144
         run: |
           set -euo pipefail
+          APK="out/$APK_NAME"
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
-          "$BT/apksigner" verify -v --print-certs "$APK" | tee verify.txt
+          "$BT/apksigner" verify -v --print-certs "$APK" > verify.txt
           "$BT/apksigner" verify -v --print-certs --min-sdk-version 26 --max-sdk-version 27 "$APK" > verify-v2.txt
           grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" verify.txt || { echo "::error::no v3 signature"; exit 1; }
           grep -qiE "(V3.0 Signer:|Signer #1) certificate SHA-256 digest: $NEW_SHA256" verify.txt || { echo "::error::v3 signer is not the release key"; exit 1; }
           grep -qi "certificate SHA-256 digest: $OLD_SHA256" verify-v2.txt || { echo "::error::v2 signer is not the retired CI key"; exit 1; }
           "$BT/aapt2" dump badging "$APK" | head -1 | tee badging.txt
           grep -q "versionCode='$BUILD'" badging.txt || { echo "::error::versionCode is not $BUILD"; exit 1; }
-          grep -q "versionName='$VERSION-${SHA::7}'" badging.txt || { echo "::error::versionName is not $VERSION-${SHA::7}"; exit 1; }
+          grep -q "versionName='$VERSION'" badging.txt || { echo "::error::versionName is not $VERSION (does $TAG's app/build.gradle.kts read RELEASE_VERSION?)"; exit 1; }
           fmt() { echo "$1" | tr 'a-f' 'A-F' | sed 's/../&:/g;s/:$//'; }
           {
-            echo "### $TAG: EnhancedGlance-$VERSION.apk"
-            echo "- Build $BUILD (versionCode), versionName $VERSION-${SHA::7}, from main run $RUN"
+            echo "### $TAG: $APK_NAME"
+            echo "- versionName $VERSION, versionCode (build) $BUILD, built on ${SHA::7}"
             echo "- v3 signer (release key): \`$(fmt "$NEW_SHA256")\`"
             echo "- SHA-256: \`$(sha256sum "$APK" | cut -d' ' -f1)\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.APK_NAME }}
+          path: out/*.apk
+
       - name: Attach to the release
         run: |
           set -euo pipefail
+          APK="out/$APK_NAME"
           MARKER="<!-- build: $BUILD sha: ${SHA::7} -->"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             printf 'Enhanced Glance %s.\n\n%s\n' "$VERSION" "$MARKER" > notes.md
             gh release create "$TAG" --draft --verify-tag --title "Enhanced Glance $VERSION" --notes-file notes.md
             echo "Created a draft release for $TAG: edit its notes, then publish it."
           fi
+          # Replace any earlier stable APK of this release, then the build line
+          for OLD in $(gh release view "$TAG" --json assets --jq '.assets[].name' | grep -E '^EnhancedGlance-.*\.apk$' || true); do
+            [ "$OLD" = "$APK_NAME" ] || gh release delete-asset "$TAG" "$OLD" -y
+          done
           gh release upload "$TAG" "$APK" --clobber
           gh release view "$TAG" --json body --jq .body > body.md
-          if ! grep -q "<!-- build: [0-9]* sha: [0-9a-f]* -->" body.md; then
+          if grep -q "<!-- build: [0-9]* sha: [0-9a-f]* -->" body.md; then
+            sed -i -E "s/<!-- build: [0-9]+ sha: [0-9a-f]+ -->/$MARKER/" body.md
+          else
             printf '\n\n%s\n' "$MARKER" >> body.md
-            gh release edit "$TAG" --notes-file body.md
-            echo "Added the build line to the notes"
-          elif ! grep -qF "$MARKER" body.md; then
-            echo "::error::the release notes' build line doesn't match build $BUILD ${SHA::7}"; exit 1
           fi
+          gh release edit "$TAG" --notes-file body.md
+          echo "$TAG: $APK_NAME attached, build line: $MARKER"

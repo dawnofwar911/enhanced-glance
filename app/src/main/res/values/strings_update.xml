@@ -3,13 +3,13 @@
 <resources>
     <string name="update_heading">Updates</string>
     <string name="update_check">Check for updates</string>
-    <string name="update_installed">Installed: build %1$s</string>
+    <string name="update_installed">Installed: %1$s</string>
     <string name="update_checking">Checking…</string>
-    <string name="update_up_to_date">Up to date (build %1$s)</string>
+    <string name="update_up_to_date">Up to date (%1$s)</string>
     <string name="update_available">Build %1$d is available</string>
     <string name="update_failed">Couldn\'t check or update: %1$s</string>
     <string name="update_download_install">Download and install</string>
-    <string name="update_download_install_description">Build %1$s. Android asks you to confirm the update.</string>
+    <string name="update_download_install_description">Downloads %1$s. Android asks you to confirm the update.</string>
     <string name="update_downloading">Downloading… %1$d%%</string>
     <string name="update_ready">Install build %1$d</string>
     <string name="update_ready_description">Downloaded and verified. Tap again if Android\'s install prompt didn\'t appear.</string>
@@ -29,4 +29,12 @@
     <string name="update_ahead_of_stable">You\'re ahead of the latest stable release (%1$s)</string>
     <string name="update_available_version">Version %1$s is available</string>
     <string name="update_ready_version">Install version %1$s</string>
+    <string name="update_latest_release">Latest release</string>
+    <string name="update_latest_release_description">The newest stable release on GitHub</string>
+    <string name="update_latest_nightly">Latest nightly build</string>
+    <string name="update_latest_nightly_description">The rolling glance-nightly release on GitHub</string>
+    <string name="settings_updates_automatic">Automatic</string>
+    <string name="settings_updates_no_daily_check">no daily check</string>
+    <string name="whats_new_switch">Show what\'s new after updates</string>
+    <string name="whats_new_switch_description">Opens the release notes once after each update</string>
 </resources>

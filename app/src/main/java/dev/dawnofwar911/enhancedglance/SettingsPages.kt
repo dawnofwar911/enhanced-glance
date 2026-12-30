@@ -123,6 +123,7 @@ import dev.dawnofwar911.enhancedglance.smartspace.provider.GoogleHomeTimerProvid
 import dev.dawnofwar911.enhancedglance.smartspace.provider.NextAlarmProvider
 import dev.dawnofwar911.enhancedglance.smartspace.provider.OnboardingProvider
 import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceDataSource
+import dev.dawnofwar911.enhancedglance.update.UpdateVersion
 import dev.dawnofwar911.enhancedglance.widget.GlanceRenderer
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 import kotlinx.coroutines.launch
@@ -145,8 +146,7 @@ internal fun openUrl(context: Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
-private const val SOURCE_URL = "https://github.com/dawnofwar911/enhanced-glance"
-private const val NIGHTLY_URL = "https://github.com/dawnofwar911/enhanced-glance/releases/tag/glance-nightly"
+internal const val SOURCE_URL = "https://github.com/dawnofwar911/enhanced-glance"
 
 /** A switch row bound to a boolean setting; with [onClick] it is two targets (opens a page, switch toggles). */
 @Composable
@@ -1061,7 +1061,7 @@ private fun openSmartspacer(context: Context) {
 // ---------------------------------------------------------------------------------------------
 // About & troubleshooting
 
-/** The version and links, Updates (a page), Run setup again, the debug report and Developer options (a page). */
+/** The version and source code, Updates (a page: channel, check, What's new, latest release), Run setup again, the debug report and Developer options (a page). */
 @Composable
 internal fun AboutPage(onOpen: (String) -> Unit) {
     val context = LocalContext.current
@@ -1071,7 +1071,8 @@ internal fun AboutPage(onOpen: (String) -> Unit) {
             ClickablePreference(
                 label = stringResource(R.string.settings_about_version),
                 icon = Icons.Rounded.Info,
-                subtitle = BuildConfig.VERSION_NAME,
+                // "1.0.0" for a stable release; "1.0.0-abc1234 (151)" for a nightly
+                subtitle = UpdateVersion.versionText(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME),
                 onClick = null,
             )
             ClickablePreference(
@@ -1079,11 +1080,6 @@ internal fun AboutPage(onOpen: (String) -> Unit) {
                 icon = Icons.Rounded.Code,
                 subtitle = stringResource(R.string.settings_about_source_description),
             ) { openUrl(context, SOURCE_URL) }
-            ClickablePreference(
-                label = stringResource(R.string.settings_about_nightly),
-                icon = Icons.Rounded.Download,
-                subtitle = stringResource(R.string.settings_about_nightly_description),
-            ) { openUrl(context, NIGHTLY_URL) }
         }
         PreferenceGroup {
             ClickablePreference(

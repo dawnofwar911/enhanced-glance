@@ -90,9 +90,8 @@
 
     <!-- What's new -->
     <string name="whats_new_title">What\'s new</string>
-    <string name="whats_new_build">Build %1$s</string>
-    <string name="whats_new_row">What\'s new in this build</string>
-    <string name="whats_new_row_description">The changes in build %1$s</string>
+    <string name="whats_new_row">What\'s new</string>
+    <string name="whats_new_row_description">The changes in %1$s</string>
     <string name="whats_new_none">No notes for this build</string>
     <string name="whats_new_all">All changes on GitHub</string>
 </resources>

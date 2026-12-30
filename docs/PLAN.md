@@ -663,6 +663,23 @@ Glance behaviour on its own.
   the APK's v3 release signer, versionCode and versionName, uploads it to the tag's release
   (creating a draft when there is none) and adds the hidden build line to the notes when missing;
   it needs no secrets and leaves build.yml and `glance-nightly` (still a pre-release) as they were.
+- [x] **Stable versionName and identical About / Updates** (30 Dec 2026, `stable-version-about-updates`):
+  a stable release's APK is built and signed on its tag by `.github/workflows/release.yml` (the same
+  signing steps and secrets as build.yml's main builds, copied so build.yml and `glance-nightly` are
+  untouched) with versionName exactly the tag without "v" (`RELEASE_VERSION`, e.g. "1.0.1") and
+  versionCode one above every build so far (`BUILD_NUMBER`: build.yml's latest run + offset + 1,
+  and above the nightly); nightly, pull request and local builds stay `1.0.0-<sha>`. It checks the
+  v3 release signer, versionCode and versionName with apksigner / aapt2, uploads
+  `EnhancedGlance-<version>.apk` (replacing an earlier one) and writes the hidden build line.
+  `UpdateVersion.installed` reads a plain "1.0.1" versionName as a stable build (build number from
+  versionCode), so the updater doesn't loop on it; the app shows "Version 1.0.1" / "Installed: 1.0.1"
+  with no build number or commit on a stable build, and the build and commit on a nightly. About and
+  About › Updates are laid out the same as Enhanced Feed's (Version, Source code, Updates ▸; the Updates
+  page: Update channel, Check for updates, What's new, Latest release / Latest nightly build following
+  the channel; Automatic: What's new after updates, daily check, Allow notifications). These app
+  changes ship in nightlies and reach Stable with the next tested release: v1.0.0's code reads the
+  build number from the sha in versionName, so its APK can't be rebuilt as plain "1.0.0" (it would
+  offer itself as an update forever) and keeps `1.0.0-<sha>`.
 
 - [ ] Rolling digits: a `Chronometer` changes its text, it can't animate it.
 - [ ] Crest contrast (darkening a crest against the wallpaper): needs the launcher's view and wallpaper colours per pixel.

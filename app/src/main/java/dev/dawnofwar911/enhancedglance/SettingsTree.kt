@@ -263,10 +263,11 @@ internal object SettingsSearch {
             // About & troubleshooting
             o("version", ABOUT, keywords = "build about"),
             o("source", ABOUT, keywords = "github code"),
-            o("nightly", ABOUT, keywords = "github release download"),
             o("update_channel", UPDATES, keywords = "stable nightly release beta channel"),
             o("update_check", UPDATES, keywords = "update install download"),
             o("whats_new", UPDATES, keywords = "release notes changelog"),
+            o("latest_release", UPDATES, keywords = "github release download nightly latest build"),
+            o("whats_new_after_update", UPDATES, keywords = "release notes changelog after update automatic"),
             o("update_auto", UPDATES, keywords = "daily check notification"),
             o("run_setup", ABOUT, keywords = "first run welcome onboarding wizard"),
             o("debug_report", ABOUT, keywords = "bug logs report troubleshooting"),
