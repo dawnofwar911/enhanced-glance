@@ -30,6 +30,7 @@ internal object SettingsRoutes {
     const val CALENDAR = "cards/calendar"
     const val LEAVE_BY = "cards/calendar/leave_by"
     const val COMMUTE = "cards/calendar/commute"
+    const val COUNTDOWNS = "cards/calendar/countdowns"
     const val WEATHER = "cards/weather"
     const val WARNINGS = "cards/weather/warnings"
     const val UV = "cards/weather/uv"
@@ -73,7 +74,7 @@ internal object SettingsRoutes {
     /** Every page but the home. */
     val ALL = listOf(
         SEARCH,
-        CARDS, CALENDAR, LEAVE_BY, COMMUTE, WEATHER, WARNINGS, UV, POLLEN, TIMERS, GOOGLE_HOME_TIMERS, NEXT_ALARM,
+        CARDS, CALENDAR, LEAVE_BY, COMMUTE, COUNTDOWNS, WEATHER, WARNINGS, UV, POLLEN, TIMERS, GOOGLE_HOME_TIMERS, NEXT_ALARM,
         SPORT, F1, F1_SESSIONS, F1_LIVE, F1_ALERTS, FOOTBALL, FOOTBALL_ADD, NOW_PLAYING, ENERGY, ENERGY_PRICES,
         DEVICES, EARBUDS,
         APPEARANCE, DATE_TIME,
@@ -150,6 +151,10 @@ internal object SettingsSearch {
             // Calendar & travel
             o("calendar_events", CALENDAR, "enable_smartspace_calendar_events", keywords = "meetings appointments agenda"),
             o("birthdays", CALENDAR, "enable_smartspace_birthdays", keywords = "contacts anniversary"),
+            o("countdowns", CALENDAR, "enable_smartspace_countdowns", keywords = "countdown days until dates events holiday anniversary"),
+            o("countdown_list", COUNTDOWNS, "user_countdowns", keywords = "countdown dates edit delete emoji yearly"),
+            o("countdown_add", COUNTDOWNS, keywords = "countdown new date add"),
+            o("countdown_lead", COUNTDOWNS, "countdown_lead_days", keywords = "countdown show from days before lead"),
             o("leave_by", CALENDAR, "enable_smartspace_leave_by", keywords = "travel drive driving traffic directions"),
             o("leave_by_buffer", LEAVE_BY, "smartspace_leave_by_buffer_minutes", keywords = "leave by extra time minutes"),
             o("commute", CALENDAR, "enable_smartspace_commute", keywords = "work drive leave"),

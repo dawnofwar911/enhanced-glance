@@ -70,6 +70,7 @@ class SmartspaceProvider private constructor(private val context: Context) {
         FootballProvider(context),
         EnergyCardProvider(context),
         BirthdayProvider(context),
+        CountdownProvider(context), // Enhanced Glance: your own countdowns
         WeatherWarningProvider(context),
         // Enhanced Glance: UV, pollen and golden hour (Open-Meteo)
         UvIndexProvider(context),

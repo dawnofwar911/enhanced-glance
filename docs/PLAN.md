@@ -710,6 +710,12 @@ on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested 
     timer-like notification with a counting-down chronometer (`TimerSources`, tested); Samsung's and
     Google's parsing unchanged. A stopwatch counting up is never shown as a timer.
 
+- [x] **Countdowns card** (`countdowns`): add / edit / delete named dates (optional yearly repeat
+  and emoji) on Cards › Calendar & travel › Countdowns (main switch, list, Add a countdown, Show
+  from); "N days to X" from the lead time, today / tomorrow wording, soonest three; off until the
+  first countdown is added; in search; first-run setup lists it. BirthdayProvider unchanged.
+  See docs/SETTINGS.md "Countdowns".
+
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download
    `EnhancedGlance-1.0.0.apk`; for every build as it lands, use **glance-nightly** instead (or point
