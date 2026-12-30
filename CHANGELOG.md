@@ -27,6 +27,11 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   tasks, other players at home and when a posted card goes. The golden hour card no longer draws
   as the date card.
 
+- **Charts on the wide card**: energy prices (Agile and other half-hourly tariffs) and grid
+  carbon as coloured bars from now on, with now marked and the cheapest or greenest window
+  underlined; the next two hours of rain as bars; where today's UV peak sits on the UV scale;
+  golden hour on a line from sunrise to sunset; the battery level as a ring beside its figures.
+
 - **Countdowns** (Cards › Calendar & travel › Countdowns): add your own named dates, once or
   every year, with an optional emoji; the card shows "12 days to Holiday" from a lead time you
   choose (30 days by default) and "Holiday is today" on the day. Off until you add the first one.

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: one step of a scale: the pointer when the value is here, the band's colour, its label. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:orientation="vertical"
+    android:paddingHorizontal="1dp">
+
+    <ImageView
+        android:id="@+id/cell_pointer"
+        android:layout_width="14dp"
+        android:layout_height="9dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="3dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/glance_wide_pointer"
+        android:visibility="invisible" />
+
+    <ImageView
+        android:id="@+id/cell_seg"
+        android:layout_width="match_parent"
+        android:layout_height="12dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/glance_wide_seg" />
+
+    <TextView
+        android:id="@+id/cell_label"
+        style="@style/GlanceWideRowSub"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:ellipsize="none"
+        android:gravity="center_horizontal"
+        android:singleLine="true"
+        android:visibility="invisible" />
+</LinearLayout>
