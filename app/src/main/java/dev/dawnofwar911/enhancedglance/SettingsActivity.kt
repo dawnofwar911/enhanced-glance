@@ -110,6 +110,8 @@ import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import dev.dawnofwar911.enhancedglance.widget.GlanceRenderer
 import dev.dawnofwar911.enhancedglance.widget.GlanceUpdater
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
+import dev.dawnofwar911.enhancedglance.update.AppUpdater
+import dev.dawnofwar911.enhancedglance.update.UpdateLinks
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 
@@ -129,11 +131,16 @@ class SettingsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Origami's onboarding card goes once the settings have been opened.
         runBlocking { GlancePrefs.get(this@SettingsActivity).set(GlancePrefs.hasOpenedSettings, true) }
+        // The update notification opens About and downloads and installs the new build.
+        val startRoute = intent?.getStringExtra(EXTRA_ROUTE)?.takeIf { it == SettingsRoutes.ABOUT }
+        if (savedInstanceState == null && intent?.getBooleanExtra(UpdateLinks.EXTRA_INSTALL_UPDATE, false) == true) {
+            AppUpdater.get(this).downloadAndInstall()
+        }
         setContent {
             SettingsTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     val tick by resumed.collectAsState()
-                    CompositionLocalProvider(LocalResumeTick provides tick) { SettingsRoot(onExit = ::finish) }
+                    CompositionLocalProvider(LocalResumeTick provides tick) { SettingsRoot(onExit = ::finish, initialRoute = startRoute) }
                 }
             }
         }
@@ -157,6 +164,9 @@ class SettingsActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_PERMISSIONS = "permissions"
+
+        /** Opens this page instead of the home (only About, for the update notification). */
+        const val EXTRA_ROUTE = "route"
     }
 }
 
@@ -189,10 +199,12 @@ internal object SettingsRoutes {
  * on the right; predictive back then moves only the right pane.
  */
 @Composable
-private fun SettingsRoot(onExit: () -> Unit) {
+private fun SettingsRoot(onExit: () -> Unit, initialRoute: String? = null) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val twoPane = maxWidth >= 840.dp && maxHeight >= 480.dp
-        var stack by rememberSaveable(stateSaver = stackSaver) { mutableStateOf(SettingsStack.INITIAL) }
+        var stack by rememberSaveable(stateSaver = stackSaver) {
+            mutableStateOf(initialRoute?.let { SettingsStack.openTop(SettingsStack.INITIAL, it) } ?: SettingsStack.INITIAL)
+        }
         // Two panes always show the home on the left, so the right shows a page from the start.
         LaunchedEffect(twoPane, stack) {
             if (twoPane && stack == SettingsStack.INITIAL) stack = SettingsStack.openTop(stack, SettingsRoutes.CARDS)

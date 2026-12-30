@@ -16,6 +16,7 @@
 
 package dev.dawnofwar911.enhancedglance
 
+import dev.dawnofwar911.enhancedglance.update.UpdateCheckJob
 import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -47,5 +48,7 @@ class EnhancedGlanceApp : Application() {
         // Torch, media sessions and earbuds redraw the widget as they change while the process
         // lives (the notification listener keeps it alive when notification access is on).
         runCatching { SmartspaceProvider.get(this).startLive() }
+        // The daily update check (Settings › About › Updates), on unless turned off.
+        UpdateCheckJob.sync(this)
     }
 }
