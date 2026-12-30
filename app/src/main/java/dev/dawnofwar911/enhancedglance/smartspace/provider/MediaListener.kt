@@ -51,6 +51,19 @@ class MediaListener(private val context: Context, private val onChange: (MediaLi
     var tracking: MediaNotificationController? = null
         private set
 
+    /**
+     * Enhanced Glance: sessions never to track (Now playing › Devices to ignore: a remote session
+     * for an ignored speaker), so the next playing session gets the card instead. Main thread.
+     */
+    var ignore: (MediaNotificationController) -> Boolean = { false }
+
+    /** Enhanced Glance: the speakers the remote sessions now posted play on (for Devices to ignore). Main thread. */
+    fun remoteDevices(): List<String> =
+        controllers.mapNotNull { c -> runCatching { c.sharedDevice?.toString()?.trim() }.getOrNull()?.takeIf { it.isNotEmpty() } }.distinct()
+
+    /** Enhanced Glance: re-picks the tracked session (after the ignore list changed). Main thread. */
+    fun refresh() = updateTracking()
+
     /** Main thread only. */
     fun update(sbns: List<StatusBarNotification>) {
         if (sbns.map { it.key to it.postTime } != notifications.map { it.key to it.postTime }) {
@@ -91,14 +104,14 @@ class MediaListener(private val context: Context, private val onChange: (MediaLi
         handler.removeCallbacks(pausedExpiry)
 
         // The first playing session wins.
-        tracking = controllers.firstOrNull { it.isPlaying() }
+        tracking = controllers.firstOrNull { it.isPlaying() && !isIgnored(it) }
 
         if (tracking != null) {
             pausedSince = 0L
         } else if (previous != null) {
             // Fold: nothing plays; keep the session we were showing while it is only paused.
             val same = controllers.firstOrNull { it.isSameSession(previous) }
-            if (same != null && same.isPaused) {
+            if (same != null && same.isPaused && !isIgnored(same)) {
                 val now = SystemClock.elapsedRealtime()
                 val keep = PhoneMediaRules.pausedKeep(pausedSince, now)
                 pausedSince = keep.pausedSince
@@ -117,6 +130,8 @@ class MediaListener(private val context: Context, private val onChange: (MediaLi
         handler.removeCallbacks(notifyChange)
         handler.post(notifyChange)
     }
+
+    private fun isIgnored(c: MediaNotificationController): Boolean = runCatching { ignore(c) }.getOrDefault(false)
 
     /** Enhanced Glance: the session a Now Playing button is for: the tracked one, else any of [packageName]'s. Main thread. */
     fun controllerFor(packageName: String): MediaNotificationController? =
@@ -191,6 +206,30 @@ class MediaListener(private val context: Context, private val onChange: (MediaLi
                 false
             }
 
+        /** Enhanced Glance: one text from the media notification's extras, or null. */
+        fun notificationText(key: String): CharSequence? =
+            runCatching { sbn.notification?.extras?.getCharSequence(key) }.getOrNull()?.takeIf { it.isNotBlank() }
+
+        /**
+         * Enhanced Glance: the device the notification says the session plays on
+         * (MediaStyle.setRemotePlaybackInfo, Android 14+: `android.mediaRemoteDevice`), or null.
+         */
+        val remoteDevice: CharSequence?
+            get() = notificationText(EXTRA_MEDIA_REMOTE_DEVICE)
+
+        /**
+         * Enhanced Glance: the speaker a remote session plays on: [remoteDevice], else, for the
+         * remote-control sessions Google Play services ("Shared controls") and the Google Home app
+         * post for a speaker, the artist line (which carries the device: "Relaxing Sounds" /
+         * "Kids' Speaker"), else the notification's sub text. Null for a local session.
+         */
+        val sharedDevice: CharSequence?
+            get() = remoteDevice ?: if (isRemote && packageName in SHARED_CONTROLS_PACKAGES) {
+                info?.artist?.takeIf { it.isNotBlank() } ?: notificationText(Notification.EXTRA_SUB_TEXT)
+            } else {
+                null
+            }
+
         /** Fold: whether this and [other] are the same media session. */
         fun isSameSession(other: MediaNotificationController?): Boolean = try {
             other != null && controller.sessionToken == other.controller.sessionToken
@@ -263,7 +302,13 @@ class MediaListener(private val context: Context, private val onChange: (MediaLi
         }
     }
 
-    private companion object {
-        const val TAG = "MediaListener"
+    companion object {
+        private const val TAG = "MediaListener"
+
+        /** Notification.EXTRA_MEDIA_REMOTE_DEVICE (API 34), by name so it reads on every version. */
+        const val EXTRA_MEDIA_REMOTE_DEVICE = "android.mediaRemoteDevice"
+
+        /** Apps that post a remote-control session for a Cast speaker ("Shared controls"). */
+        val SHARED_CONTROLS_PACKAGES = setOf("com.google.android.gms", "com.google.android.apps.chromecast.app")
     }
 }

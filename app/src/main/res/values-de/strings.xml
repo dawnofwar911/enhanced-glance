@@ -476,8 +476,10 @@
     <string name="glance_ha_url_hint">z. B. https://xxxx.ui.nabu.casa</string>
     <string name="glance_house_done">Erledigt</string>
     <string name="glance_house_ignore">Zu ignorierende Geräte</string>
-    <string name="glance_house_ignore_empty">Bisher wurden keine Cast-Geräte oder Home Assistant-Mediaplayer gefunden.</string>
+    <string name="glance_house_ignore_empty">Bisher wurden keine Cast-Geräte, Home Assistant-Mediaplayer oder Lautsprecher mit gemeinsamer Steuerung gefunden.</string>
     <string name="glance_house_ignore_none">Keiner</string>
+    <string name="glance_house_ignore_description">Blendet diese Lautsprecher überall aus, auch in der gemeinsamen Steuerung</string>
+    <string name="glance_house_source_label_shared">Gemeinsame Steuerung</string>
     <string name="glance_house_include">Beziehen Sie weitere Geräte zu Hause mit ein.</string>
     <string name="glance_house_include_description">Fernseher und Lautsprecher im Haus laufen, während dieses Telefon abspielt</string>
     <string name="glance_house_permission_description">Android benötigt diese Berechtigung, um Cast-Geräte in Ihrem WLAN zu erkennen.</string>
