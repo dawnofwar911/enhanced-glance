@@ -560,9 +560,15 @@ Glance behaviour on its own.
 
 ## Install / sideload
 1. On the phone, open the repo's **Releases → glance-nightly** and download the APK (or point
-   Obtainium at the repo; it's private, so Obtainium needs a GitHub token).
+   Obtainium at the repo; it's public, no token needed).
 2. Install it (allow installs from the browser/Obtainium once).
 3. Long-press the home screen → Widgets → Enhanced Glance, or open the app and tap "Add to home screen".
+4. Later builds: Settings › About › Updates (in-app updater: GitHub's public releases API for
+   `glance-nightly`, compares the run number in versionCode and the sha in versionName with the asset name
+   `EnhancedGlance-main-<run>-<sha>.apk`, downloads, verifies the SHA-256 digest and the signing
+   certificate (`hasSigningCertificate`, or the pinned release cert), installs with a PackageInstaller
+   session; daily JobScheduler check with a notification, switchable). Allow "Install unknown apps"
+   for Enhanced Glance once. Code: `update/` (`UpdateVersion` is JVM-tested).
 
 Every build is signed by CI (keys decoded from Actions secrets, none in git; `signing/README.md`: v2 with the retired CI key, v3 with the private `glance-release` key through APK Signature Scheme v3 rotation, certificate SHA-256 `08:48:D5:3C:24:2E:5F:F2:39:A2:8B:88:1A:CD:24:51:C3:90:67:E4:CA:69:4B:B8:7C:FA:41:A2:82:C0:16:D7`), so updates install over each other.
 Each PR also attaches its APK to the workflow run.

@@ -23,6 +23,12 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
+# The repo was recreated on 2026-12-30 (clean history), so run numbers restarted at 1. Build numbers
+# (versionCode, the APK name, the in-app updater's comparison) are the run number plus this offset,
+# keeping them above every build made before (the last was under 100) so they install as updates.
+env:
+  BUILD_NUMBER_OFFSET: 100
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -110,7 +116,7 @@ jobs:
 
       - name: Name APK
         run: |
-          APK_NAME="EnhancedGlance-${GITHUB_REF_NAME//\//-}-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}.apk"
+          APK_NAME="EnhancedGlance-${GITHUB_REF_NAME//\//-}-$((GITHUB_RUN_NUMBER + BUILD_NUMBER_OFFSET))-${GITHUB_SHA::7}.apk"
           mkdir -p out
           cp app/build/outputs/apk/release/*.apk "out/$APK_NAME"
           echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
@@ -226,4 +232,4 @@ jobs:
           gh release view glance-nightly >/dev/null 2>&1 && gh release delete glance-nightly -y --cleanup-tag
           gh release create glance-nightly out/*.apk --prerelease \
             --title "Enhanced Glance (latest build)" \
-            --notes "Build ${GITHUB_RUN_NUMBER} from ${GITHUB_SHA::7}. Download the APK on your phone and install it over the previous build."
+            --notes "Build $((GITHUB_RUN_NUMBER + BUILD_NUMBER_OFFSET)) from ${GITHUB_SHA::7}. Download the APK on your phone and install it over the previous build."

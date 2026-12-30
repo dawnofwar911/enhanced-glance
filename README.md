@@ -27,6 +27,13 @@ Status: in development. See [docs/PLAN.md](docs/PLAN.md).
 **Install**: download the APK from the `glance-nightly` release, install it, then add the widget from
 your launcher's widget list.
 
+**Updates**: Settings › About › Updates checks the public `glance-nightly` release (no account or token
+needed), shows the installed and latest build, and **Download and install** fetches the APK, checks
+its SHA-256 and that it is signed with this app's key, then Android asks you to confirm the update.
+The first time, allow Enhanced Glance to "Install unknown apps" when Android asks. A daily check (on by
+default, switch in the same place) posts a notification when a new build is out. Direct link:
+https://github.com/dawnofwar911/enhanced-glance/releases/tag/glance-nightly
+
 **Settings** look like Origami's: the home shows what still needs a permission (one tap to allow)
 and whether the widget is on your home screen, then the categories: Cards & sources (every card's
 switch, grouped: Calendar & travel, Timers & alarms, Sport, Media, Home, Weather, Phone & apps),

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- In-app updater (Settings › About › Updates; update/AppUpdater.kt) -->
+<resources>
+    <string name="update_heading">Updates</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_installed">Installed: build %1$s</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_up_to_date">Up to date (build %1$s)</string>
+    <string name="update_available">Build %1$d is available</string>
+    <string name="update_failed">Couldn\'t check or update: %1$s</string>
+    <string name="update_download_install">Download and install</string>
+    <string name="update_download_install_description">Build %1$s. Android asks you to confirm the update.</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_ready">Install build %1$d</string>
+    <string name="update_ready_description">Downloaded and verified. Tap again if Android\'s install prompt didn\'t appear.</string>
+    <string name="update_auto">Check for updates daily</string>
+    <string name="update_auto_description">Notifies you when a new build is out</string>
+    <string name="update_unknown_apps_note">Builds come from the app\'s GitHub releases, checked against this app\'s signing key. The first time, Android asks you to allow installing unknown apps from %1$s.</string>
+    <string name="update_release_page">Latest build on GitHub</string>
+    <string name="update_allow_notifications">Allow notifications</string>
+    <string name="update_allow_notifications_description">So the daily check can tell you about new builds</string>
+    <string name="update_channel">App updates</string>
+    <string name="update_notification_title">Build %1$d is available</string>
+    <string name="update_notification_text">Tap to download and install it</string>
+</resources>
