@@ -70,7 +70,8 @@ jobs:
           set -euo pipefail
           mkdir -p dl out
           gh run download "$RUN" --pattern 'EnhancedGlance-main-*' --dir dl
-          SRC="$(find dl -name 'EnhancedGlance-main-*.apk' | head -1)"
+          # gh puts each artifact in a directory named after it (here also ending in .apk)
+          SRC="$(find dl -type f -name 'EnhancedGlance-main-*.apk' | head -1)"
           [ -n "$SRC" ] || { echo "::error::run $RUN has no APK artifact"; exit 1; }
           NAME="$(basename "$SRC")"
           [[ "$NAME" =~ ^EnhancedGlance-main-([0-9]+)-([0-9a-f]{7})\.apk$ ]] || { echo "::error::unexpected APK name $NAME"; exit 1; }
