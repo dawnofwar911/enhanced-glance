@@ -582,10 +582,9 @@ origami-core `fixtures/glance-wide-v1/` (this repo's `core/` submodule). Enhance
 ## 14. Glance settings across Origami and Enhanced Glance (glance-settings v1)
 
 The full contract is Origami's `docs/contracts/glance-settings-v1.md` (Origami PR #68); keys are
-origami-core `GlanceSettings` and the shared fixtures origami-core `fixtures/glance-settings-v1/`
-(core PR #10, **not tagged yet**: until it is, this app keeps an identical copy of the constants in
-`launcher/GlanceSettingsContract` and of the fixtures in `app/src/test/resources/glance-settings-v1/`;
-swap both for the submodule once core v0.4.0 is tagged). Additive: no AIDL change, glance-wide v1
+origami-core `GlanceSettings` (v0.4.0) and the shared fixtures origami-core `fixtures/glance-settings-v1/`,
+both used straight from the `core` submodule (the app's code imports `dev.dawnofwar911.core.protocol.GlanceSettings`;
+`GlanceSettingsRulesTest` reads `core/fixtures/glance-settings-v1`). Additive: no AIDL change, glance-wide v1
 unchanged, launcher API stays 2. Enhanced Glance still decides **what** (the layout), Origami
 **where and how big**; while Origami hosts there is one place for both, Origami's Glance & Feed page.
 

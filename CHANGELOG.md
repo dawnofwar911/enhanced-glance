@@ -84,6 +84,8 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   own in the phone's settings, or from Appearance › Language; otherwise it follows the phone.
 
 ### Under the hood
+- origami-core 0.4.0: the Glance settings shared with Origami now come from origami-core itself
+  (its glance-settings v1 names and test fixtures) instead of a copy in this app; no behaviour change.
 - origami-core 0.3.1 (fixtures only: the glance-wide v1 fixtures use generic place names; no
   protocol or behaviour change).
 

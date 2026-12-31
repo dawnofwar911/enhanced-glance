@@ -21,6 +21,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import androidx.datastore.preferences.core.Preferences
+import dev.dawnofwar911.core.protocol.GlanceSettings
 import dev.dawnofwar911.core.protocol.Packages
 import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
@@ -37,7 +38,7 @@ import kotlinx.coroutines.launch
 /**
  * glance-settings v1 on Android: the schema's `revision` (kept in a small file, bumped whenever a
  * schema value changes, from Appearance or from Origami's setSetting) and the change broadcast
- * [GlanceSettingsContract.ACTION_SETTINGS_CHANGED], sent to Origami's package only, about 500 ms
+ * [GlanceSettings.ACTION_SETTINGS_CHANGED], sent to Origami's package only, about 500 ms
  * after the last change, while the process lives (it always does when a setting changes: the
  * settings screen or the provider call is running).
  */
@@ -87,9 +88,9 @@ object GlanceSettingsSync {
     private fun send(context: Context, revision: Long) {
         runCatching {
             context.sendBroadcast(
-                Intent(GlanceSettingsContract.ACTION_SETTINGS_CHANGED)
+                Intent(GlanceSettings.ACTION_SETTINGS_CHANGED)
                     .setPackage(Packages.ORIGAMI)
-                    .putExtra(GlanceSettingsContract.KEY_REVISION, revision),
+                    .putExtra(GlanceSettings.KEY_REVISION, revision),
             )
         }.onFailure { Log.w(TAG, "change broadcast failed", it) }
     }

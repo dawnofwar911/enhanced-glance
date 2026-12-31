@@ -103,7 +103,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.Preferences
-import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsContract
+import dev.dawnofwar911.core.protocol.GlanceSettings
 import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsRules
 import dev.dawnofwar911.enhancedglance.launcher.GlanceSmartspacer
 import dev.dawnofwar911.enhancedglance.notify.GlanceNotifications
@@ -163,8 +163,8 @@ class SettingsActivity : ComponentActivity() {
         // installs the new build); any page of the tree but the home and search.
         // glance-settings v1: Origami's "open Enhanced Glance at this section" (layout, cards, ...);
         // an unknown section opens the home.
-        val startRoute = if (intent?.action == GlanceSettingsContract.ACTION_OPEN_EG_SETTINGS) {
-            SettingsRoutes.deepLink(GlanceSettingsRules.routeFor(intent?.getStringExtra(GlanceSettingsContract.EXTRA_SECTION)))
+        val startRoute = if (intent?.action == GlanceSettings.ACTION_OPEN_EG_SETTINGS) {
+            SettingsRoutes.deepLink(GlanceSettingsRules.routeFor(intent?.getStringExtra(GlanceSettings.EXTRA_SECTION)))
         } else {
             SettingsRoutes.deepLink(intent?.getStringExtra(EXTRA_ROUTE))
         }
