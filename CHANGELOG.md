@@ -139,6 +139,20 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   protocol or behaviour change).
 
 ### Fixes (1.0.1)
+- **Samsung Clock timers, second try**: the last fix still showed "Timer · Running" on One UI 9
+  because One UI's live-notification extras (Now Bar, status bar chip) were looked up without
+  their `android.` prefix (`android.ongoingActivityNoti.*`), so none was ever found. They are now
+  matched with or without it, and the card also reads, in order: Samsung's chronometer base
+  (`android.ongoingActivityChronometerBase` with its countdown and started flags), a chronometer in
+  any RemoteViews anywhere in the extras (nested bundles included) or in the public version, a key
+  naming an end time or the time left, Android 16's short critical text or the chip text when it
+  is a time ("4:32", "5 min"), and a worded duration in One UI's info texts. As a last try, a
+  running clock timer (its buttons offer Pause) whose texts, its group's or its public version's
+  give its length ("10 min") counts down from when it was first seen. Otherwise it still says
+  Running, and a tap still opens the app that posted it. The debug report's "== Phone timers =="
+  section now lists, for a clock app's notification, every extras key with its value's type
+  (nested bundles too, times as seconds from now, never a text), its views, its Android 16
+  promotion fields and its public version, so where the time is can be seen.
 - **Samsung Clock timers count down again**: a Samsung Clock timer (One UI 9, including one a
   voice assistant set) showed only "Timer · Running" because its time left lives in the Now Bar
   chip's views, which can't always be built in another app. The phone timers card now also reads
