@@ -75,6 +75,10 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   machine-made (corrections welcome, see the README). On Android 13+ pick the app's language on its
   own in the phone's settings, or from Appearance › Language; otherwise it follows the phone.
 
+### Under the hood
+- origami-core 0.3.1 (fixtures only: the glance-wide v1 fixtures use generic place names; no
+  protocol or behaviour change).
+
 ### Fixes (1.0.1)
 - Settings: About › Updates › Update channel's Stable / Nightly buttons now sit below the row's
   summary instead of drawing over it.
