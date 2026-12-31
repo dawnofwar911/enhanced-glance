@@ -16,7 +16,6 @@
 
 package dev.dawnofwar911.enhancedglance
 
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -35,10 +34,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -58,6 +59,7 @@ import dev.dawnofwar911.core.protocol.GlanceSettings
 import dev.dawnofwar911.core.protocol.Packages
 import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsRules
 import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsRules.Fit
+import dev.dawnofwar911.enhancedglance.launcher.GlanceSizeRequest
 import dev.dawnofwar911.enhancedglance.launcher.OrigamiGlanceHost
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
@@ -65,15 +67,21 @@ import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 /*
  * glance-settings v1 (Origami docs/contracts/glance-settings-v1.md, section 4 state a): while
  * Origami hosts the Glance and speaks glance-settings v1, Appearance shows Origami's part (height,
- * width, placement, plate, wide layouts) read-only with "Change in Origami", and the wide layouts
- * with a mark when they don't fit the Glance Origami draws, and "Make Glance bigger", which asks
- * Origami (it always confirms; nothing changes here). An older Origami (no hostSettings) gets a
+ * width, placement, plate, wide layouts) read-only with "Size and position · Set in Origami ·
+ * Open", and the wide layouts with a mark when they don't fit the Glance Origami draws, and "Make
+ * Glance bigger", which asks Origami (since Origami's settings stage E, PR #74, it opens its Size
+ * and position page; nothing changes here until the user applies it there). An older Origami (no hostSettings) gets a
  * plain "Set the Glance size in Origami" link instead; not hosted, nothing of this shows.
  */
 
 private const val TAG = "GlanceSettings"
 
-/** Opens Origami's Glance settings at [section] (size, look, placement, layout); its settings home on an older Origami. */
+/**
+ * Opens Origami's Glance settings at [section]; its settings home on an older Origami. Since
+ * Origami's settings stage E (PR #74) size, look, placement and layout all open its one **Size and
+ * position** page (the wide layouts follow its Width there), so the section only matters to older
+ * Origami builds.
+ */
 internal fun openOrigamiGlanceSettings(context: Context, section: String) {
     val intent = Intent(GlanceSettings.ACTION_OPEN_GLANCE_SETTINGS)
         .setPackage(Packages.ORIGAMI)
@@ -170,10 +178,31 @@ internal fun OrigamiSetGroup(hs: GlanceSettingsRules.HostSettings) {
             GlanceSettings.SCREEN_INNER,
             GlanceSettings.SECTION_LAYOUT,
         )
+        // Where this app points to Origami: "Size and position · Set in Origami · Open" (Origami stage E).
         ClickablePreference(
-            label = stringResource(R.string.glance_settings_change_in_origami),
-            icon = Icons.AutoMirrored.Rounded.OpenInNew,
+            label = stringResource(R.string.glance_settings_size_and_position),
+            icon = Icons.Rounded.Height,
+            subtitle = stringResource(R.string.glance_settings_set_in_origami),
+            endWidget = { OpenInOrigamiTag() },
         ) { openOrigamiGlanceSettings(context, GlanceSettings.SECTION_SIZE) }
+    }
+}
+
+/** "Open" with the open-in-new mark, at the end of a row that opens Origami. */
+@Composable
+private fun OpenInOrigamiTag() {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            stringResource(R.string.glance_settings_open),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Icon(
+            Icons.AutoMirrored.Rounded.OpenInNew,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 
@@ -218,18 +247,40 @@ private fun layoutTitle(layout: String): String = stringResource(
  * Wide layout while Origami hosts (glance-settings v1): one radio row per layout with its fit mark
  * against Origami's Glance ([host]'s hostSettings and measured inner surface, the contract's
  * section 5 rule), "Showing Card + tiles until then" on the chosen one, and Make Glance bigger,
- * which sends REQUEST_GLANCE_SIZE to Origami: Origami asks the user and, on OK, the layout is chosen.
+ * which sends REQUEST_GLANCE_SIZE to Origami ([GlanceSizeRequest.outcome]): RESULT_OK (an older
+ * Origami that resized in its dialog) chooses the layout; RESULT_CANCELED with
+ * origami_opened_size_page (Origami stage E opened its Size and position page) shows "Finish in
+ * Origami" on that row and waits for GLANCE_HOST_CHANGED: once the Glance fits, the layout is
+ * chosen ([GlanceSizeRequest.afterHostChange]); a plain RESULT_CANCELED is a decline, said nowhere.
  */
 @Composable
 internal fun HostedWideLayoutRows(layout: String, host: OrigamiGlanceHost.State, hs: GlanceSettingsRules.HostSettings) {
     val context = LocalContext.current
+    // The layout a request is out for, and Origami's size when it went out.
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingAsked by rememberSaveable { mutableStateOf<String?>(null) }
+    // The layout waiting on Origami's Size and position page ("Finish in Origami"), and the size then.
+    var awaiting by rememberSaveable { mutableStateOf<String?>(null) }
+    var awaitingAsked by rememberSaveable { mutableStateOf<String?>(null) }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val chosen = pending
+        val asked = pendingAsked
         pending = null
-        if (result.resultCode == Activity.RESULT_OK) {
-            if (chosen != null) setPref(context, GlancePrefs.wideLayout, chosen)
-            OrigamiGlanceHost.refreshAsync(context)
+        pendingAsked = null
+        val opened = result.data?.getBooleanExtra(GlanceSizeRequest.EXTRA_OPENED_SIZE_PAGE, false) == true
+        val outcome = GlanceSizeRequest.outcome(result.resultCode, opened)
+        Log.i(TAG, "REQUEST_GLANCE_SIZE for $chosen: $outcome")
+        when (outcome) {
+            GlanceSizeRequest.Outcome.APPLIED -> {
+                if (chosen != null) setPref(context, GlancePrefs.wideLayout, chosen)
+                OrigamiGlanceHost.refreshAsync(context)
+            }
+            GlanceSizeRequest.Outcome.PENDING_IN_ORIGAMI -> {
+                awaiting = chosen
+                awaitingAsked = asked
+                OrigamiGlanceHost.refreshAsync(context)
+            }
+            GlanceSizeRequest.Outcome.DECLINED -> Unit
         }
     }
     PreferenceTemplate(
@@ -241,6 +292,29 @@ internal fun HostedWideLayoutRows(layout: String, host: OrigamiGlanceHost.State,
         },
     )
     val size = hs.size.let { if (hs.canResize) it else it.copy(placement = GlanceSettingsRules.PLACEMENT_FREE) }
+    // Waiting on Origami's page: every fresh getHost (GLANCE_HOST_CHANGED, resume) decides.
+    LaunchedEffect(awaiting, size, host.inner, hs.wideAllowed) {
+        val waitFor = awaiting ?: return@LaunchedEffect
+        val asked = GlanceSizeRequest.fromKey(awaitingAsked)
+        val wait = if (asked == null) {
+            GlanceSizeRequest.Wait.GIVE_UP
+        } else {
+            GlanceSizeRequest.afterHostChange(asked, size, GlanceSettingsRules.fitLayout(waitFor, size, host.inner, hs.wideAllowed))
+        }
+        if (wait != GlanceSizeRequest.Wait.KEEP_WAITING) Log.i(TAG, "Glance size from Origami for $waitFor: $wait")
+        when (wait) {
+            GlanceSizeRequest.Wait.SELECT -> {
+                setPref(context, GlancePrefs.wideLayout, waitFor)
+                awaiting = null
+                awaitingAsked = null
+            }
+            GlanceSizeRequest.Wait.GIVE_UP -> {
+                awaiting = null
+                awaitingAsked = null
+            }
+            GlanceSizeRequest.Wait.KEEP_WAITING -> Unit
+        }
+    }
     listOf(GlanceWide.LAYOUT_CARD, GlanceWide.LAYOUT_TILES, GlanceWide.LAYOUT_DASHBOARD).forEach { option ->
         val selected = option == layout
         val fit = GlanceSettingsRules.fitLayout(option, size, host.inner, hs.wideAllowed)
@@ -258,7 +332,14 @@ internal fun HostedWideLayoutRows(layout: String, host: OrigamiGlanceHost.State,
         } else {
             null
         }
-        val makeBigger: (@Composable () -> Unit)? = if (fit is Fit.NeedsBigger) {
+        val makeBigger: (@Composable () -> Unit)? = if (fit is Fit.NeedsBigger && awaiting == option) {
+            {
+                // Origami's Size and position page is open (or was): finish there.
+                OutlinedButton(onClick = { openOrigamiGlanceSettings(context, GlanceSettings.SECTION_SIZE) }) {
+                    Text(stringResource(R.string.glance_settings_finish_in_origami))
+                }
+            }
+        } else if (fit is Fit.NeedsBigger) {
             {
                 OutlinedButton(onClick = {
                     val (minW, minH) = GlanceSettingsRules.requires(option)
@@ -268,10 +349,12 @@ internal fun HostedWideLayoutRows(layout: String, host: OrigamiGlanceHost.State,
                         .putExtra(GlanceSettings.EXTRA_REASON, title)
                     if (minH != null) intent.putExtra(GlanceSettings.KEY_MIN_HEIGHT_DP, minH)
                     pending = option
+                    pendingAsked = GlanceSizeRequest.key(size)
                     try {
                         request.launch(intent)
                     } catch (e: ActivityNotFoundException) {
                         pending = null
+                        pendingAsked = null
                         Log.w(TAG, "Origami doesn't take REQUEST_GLANCE_SIZE", e)
                         openOrigamiGlanceSettings(context, GlanceSettings.SECTION_SIZE)
                     }

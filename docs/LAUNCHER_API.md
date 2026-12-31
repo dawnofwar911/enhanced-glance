@@ -647,14 +647,31 @@ unchanged, launcher API stays 2. Enhanced Glance still decides **what** (the lay
   feature-detected (`GlanceSettingsRules.hostSettings` = null) and gets glance-wide v1 behaviour.
   Hosted (Origami home **and** `hosting`, unchanged) with host settings: Appearance shows **Set in
   Origami** (height, width, placement, plate, wide layouts, each with its screen tag) read-only, with
-  **Change in Origami** (`dev.dawnofwar911.origami.action.OPEN_GLANCE_SETTINGS`, `section` size /
-  look / placement / layout); the wide layouts are radio rows with a fit mark computed with the
+  a **Size and position · Set in Origami · Open** row (`dev.dawnofwar911.origami.action.OPEN_GLANCE_SETTINGS`,
+  `section` size / look / placement / layout; since Origami's settings stage E, PR #74, all four open
+  Origami's one **Size and position** page, so the section only matters to an older Origami); the wide layouts are radio rows with a fit mark computed with the
   contract's section 5 rule (`fitLayout`, `grow`, `shownNow`: "Needs 3 rows in Origami (both
-  screens)", "Needs Full width in Origami", "Turn on Wide layouts in Origami", "Resize the Glance on
-  the home screen", and "Showing Card + tiles until then" on the chosen one) and **Make Glance
+  screens)", "Needs Full width in Origami", "Set Width to Full width in Origami", "Resize the Glance
+  on the home screen", and "Showing Card + tiles until then" on the chosen one) and **Make Glance
   bigger**: `startActivityForResult(REQUEST_GLANCE_SIZE)` with `minWidthDp` / `minHeightDp` (floats)
-  and `reason` (the layout's name). Origami always asks; on `RESULT_OK` the layout is selected and
-  `getHost` read again, on `RESULT_CANCELED` nothing changes. This app never resizes anything.
+  and `reason` (the layout's name). This app never resizes anything. The result
+  (`GlanceSizeRequest.outcome`, JVM-tested in `GlanceSizeRequestTest`):
+  - `RESULT_CANCELED` with boolean extra `origami_opened_size_page` = true (Origami stage E, PR #74;
+    the name is not in origami-core, `GlanceSizeRequest.EXTRA_OPENED_SIZE_PAGE`): Origami opened its
+    Size and position page with the size it suggests; nothing has changed yet. **Not a decline**: no
+    message; the row's button becomes **Finish in Origami** (reopens the page) and the app waits for
+    `GLANCE_HOST_CHANGED` (and reads `getHost` on resume). After each fresh read
+    (`GlanceSizeRequest.afterHostChange`): the layout now fits → it is selected; Origami's size
+    unchanged → keep waiting; size changed but still doesn't fit → stop waiting, select nothing.
+  - Plain `RESULT_CANCELED` (no extra): declined, already big enough, can't fit, or EG isn't the
+    source; nothing changes and nothing is said.
+  - `RESULT_OK` (an older Origami that resized in its own dialog): the layout is selected and
+    `getHost` read again.
+- **Wide follows Width** (Origami stage E): Origami's separate "Wide layouts" switch is gone; the
+  host key `glance_wide_inner`, sent as `wideAllowed` (`GlanceHost.KEY_WIDE_ALLOWED` /
+  `GlanceSettings.KEY_WIDE_ALLOWED`), now follows Origami's Width (Full width = wide allowed; Move
+  anywhere keeps the stored value). Same key and meaning on the wire, so no change here beyond the
+  wide-off hint, which now says "Set Width to Full width in Origami".
   Hosted by an older Origami: as before, plus "Set the Glance size in Origami" (its
   `APPLICATION_PREFERENCES`). Not hosted: standalone, as before (one hint line when Origami is
   installed but not home).
@@ -663,6 +680,17 @@ unchanged, launcher API stays 2. Enhanced Glance still decides **what** (the lay
   the caller check for both methods (A4), plus host settings feature detection and deep-link sections.
 
 ## Changelog
+
+### Origami settings stage E: Size and position (2026-12-31)
+
+- `REQUEST_GLANCE_SIZE`: `RESULT_CANCELED` + `origami_opened_size_page` = true means Origami opened
+  its Size and position page; Enhanced Glance shows **Finish in Origami** and picks up the new size
+  from `GLANCE_HOST_CHANGED` (selecting the layout once it fits); a plain `RESULT_CANCELED` stays a
+  decline. `OPEN_GLANCE_SETTINGS` sections size / look / placement / layout all open Origami's Size
+  and position page; Enhanced Glance's link row is "Size and position · Set in Origami · Open".
+  `wideAllowed` (`glance_wide_inner`) now follows Origami's Width (Full width = allowed); wide-off
+  hint "Set Width to Full width in Origami". Section 14. Origami PR #74; no origami-core change, no
+  AIDL change; launcher API stays 2.
 
 ### glance-settings timing and backing (2026-12-31)
 
