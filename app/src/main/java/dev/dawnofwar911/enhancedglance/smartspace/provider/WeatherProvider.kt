@@ -27,7 +27,14 @@ import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceLocation
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceNet
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBackoff
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWeather
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWeatherLog
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWeatherLogStore
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWeatherPlan
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceScores
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
@@ -52,21 +59,87 @@ class WeatherProvider(context: Context) :
 
     override val disabledTargets: List<SmartspaceTarget> get() = listOf(dateTarget(null))
 
+    /** A failed fetch's backoff (this process): no new fetch is asked for before [retryAt]. */
+    private val backoff = GlanceBackoff()
+    @Volatile private var retryAt = 0L
+
+    init {
+        GlanceWeatherLogStore.install(context)
+    }
+
+    /**
+     * Enhanced Glance (weather on the move, 31 Dec 2026): the date card's weather is for the place
+     * of the last good reading until the phone is more than [GlanceWeatherPlan.MOVE_KM] from it;
+     * when the new place can't be fetched yet (a redraw never uses the network) or a fetch fails,
+     * the last good reading stays on the card (up to [GlanceWeatherPlan.KEEP_MS]) and a fetch is
+     * asked for. Every step goes to [GlanceWeatherLog] (no coordinates or places).
+     */
     override suspend fun snapshot(env: Env): Snapshot {
-        val location = GlanceLocation.last(context, env.prefs) ?: return Snapshot(disabledTargets)
+        val kept = withContext(Dispatchers.IO) { loadKept(context) }
+        val fix = GlanceLocation.fix(context, env.prefs, env.now, fresh = env.network)
+        val here = fix?.let { GlanceWeatherPlan.Point(round2(it.lat), round2(it.lon)) }
+        val query = GlanceWeatherPlan.query(here, kept?.point)
+        if (query == null) {
+            GlanceWeatherLog.add("no place: location permission ${GlanceLocation.permissionText(context)}, no fix and no kept reading; date only")
+            return Snapshot(disabledTargets)
+        }
         val fahrenheit = GlanceUnits.fahrenheit()
-        val url = GlanceWeather.url(location.first, location.second, fahrenheit)
-        val current = try {
-            GlanceWeather.parse(GlanceNet.get(context, url, GlanceWeather.MAX_AGE_MS, network = env.network), fahrenheit)
+        val url = GlanceWeather.url(query.point.lat, query.point.lon, fahrenheit)
+        var failure: String? = null
+        val body = try {
+            GlanceNet.get(context, url, GlanceWeather.MAX_AGE_MS, network = env.network)
         } catch (e: CancellationException) {
             throw e
+        } catch (e: GlanceNet.OfflineException) {
+            failure = "not fetched yet (redraw, no network use)"
+            null
         } catch (e: Exception) {
-            if (e !is GlanceNet.OfflineException) Log.d(TAG, "Weather unavailable: ${e.javaClass.simpleName}")
+            failure = "fetch failed: ${e.javaClass.simpleName}${(e as? GlanceNet.HttpException)?.code?.let { " $it" } ?: ""}"
             null
         }
-        val fetchedAt = GlanceNet.fetchedAt(context, url) ?: 0L
-        val shown = current?.takeIf { env.now - fetchedAt < GlanceWeather.STALE_MS }
-        return Snapshot(listOf(dateTarget(shown, env.now)))
+        val fetchedAt = if (body != null) GlanceNet.fetchedAt(context, url) ?: env.now else 0L
+        val parsed = body?.let { runCatching { GlanceWeather.parse(it, fahrenheit) }.getOrNull() }
+        if (body != null && parsed == null) failure = "response without current weather"
+        val fetched = if (body != null && parsed != null) GlanceWeatherPlan.Reading(query.point, fetchedAt, fahrenheit, body) else null
+        // A network run that got nothing new (a stale copy on failure counts as a failure too).
+        val fetchFailed = env.network && (fetched == null || env.now - fetchedAt >= GlanceWeather.MAX_AGE_MS)
+        if (env.network) {
+            if (fetchFailed) {
+                retryAt = env.now + backoff.failure()
+                if (failure == null) failure = "fetch failed: stale copy only"
+            } else {
+                backoff.success()
+                retryAt = 0L
+            }
+        }
+        if (GlanceWeatherPlan.shouldKeep(fetched, kept)) fetched?.let { r -> withContext(Dispatchers.IO) { saveKept(context, r) } }
+        val choice = GlanceWeatherPlan.choose(fetched, kept, env.now, fahrenheit)
+        val current = choice.reading?.let { r -> if (r === fetched) parsed else runCatching { GlanceWeather.parse(r.body, fahrenheit) }.getOrNull() }
+        val shown = if (current != null) choice.shown else GlanceWeatherPlan.Shown.NONE
+        val fetchAt = GlanceWeatherPlan.nextFetch(env.now, query, choice.reading.takeIf { current != null }, retryAt)
+
+        GlanceWeatherLog.add(
+            buildString {
+                append(if (env.network) "refresh " else "redraw ")
+                append(GlanceWeatherPlan.placeLine(fix?.source ?: "none", fix?.ageMs, query))
+                append("; ")
+                append(failure ?: if (fetched != null) "reading ${GlanceWeatherPlan.age(env.now - fetchedAt)} old" else "no reading")
+                append("; shows ")
+                append(
+                    when (shown) {
+                        GlanceWeatherPlan.Shown.FRESH -> "this place's reading"
+                        GlanceWeatherPlan.Shown.LAST_GOOD ->
+                            "last good reading (${GlanceWeatherPlan.age(env.now - (choice.reading?.fetchedAt ?: env.now))} old, " +
+                                "${GlanceWeatherPlan.km(here?.let { h -> choice.reading?.point?.let { GlanceWeatherPlan.distanceKm(h, it) } })} away)"
+                        GlanceWeatherPlan.Shown.NONE ->
+                            "date only (" + (kept?.let { "kept reading ${GlanceWeatherPlan.age(env.now - it.fetchedAt)} old" } ?: "no kept reading") + ")"
+                    },
+                )
+                append("; next fetch in ${GlanceWeatherPlan.age((fetchAt - env.now).coerceAtLeast(0L))}")
+            },
+            key = "${env.network} ${fix?.source} ${query.where} ${failure?.substringBefore(':')} $shown",
+        )
+        return Snapshot(listOf(dateTarget(current, env.now)), fetchAt = fetchAt)
     }
 
     private fun dateTarget(current: GlanceWeather.Current?, now: Long = System.currentTimeMillis()): SmartspaceTarget = SmartspaceTarget(
@@ -156,6 +229,21 @@ class WeatherProvider(context: Context) :
 
     private companion object {
         const val TAG = "WeatherProvider"
+        const val KEPT_FILE = "weather_last_good.json"
+
+        fun round2(v: Double): Double = Math.round(v * 100.0) / 100.0
+
+        /** The last good reading (a private file; its place never leaves it). */
+        fun loadKept(context: Context): GlanceWeatherPlan.Reading? = runCatching {
+            val file = File(context.filesDir, KEPT_FILE)
+            if (file.exists()) GlanceWeatherPlan.decode(file.readText()) else null
+        }.getOrNull()
+
+        fun saveKept(context: Context, reading: GlanceWeatherPlan.Reading) {
+            runCatching { File(context.filesDir, KEPT_FILE).writeText(GlanceWeatherPlan.encode(reading)) }
+                .onFailure { Log.w(TAG, "last good reading not saved: ${it.javaClass.simpleName}") }
+        }
+
         /** Hours after "Now" on the wide panel (the compact one shows fewer). */
         const val HOURS = 6
         const val WEATHER_SEARCH = "https://www.google.com/search?q=weather"

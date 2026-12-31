@@ -139,6 +139,19 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   protocol or behaviour change).
 
 ### Fixes (1.0.1)
+- **The date card keeps its weather on the move**: driving (or anywhere away from the last place
+  the weather was fetched for), the date card could show just the date. The weather was looked up
+  for the exact square kilometre the phone was last in, so on the move every redraw landed on a
+  place it had no forecast for, a redraw can't use the network, and the temperature quietly went
+  blank until the next refresh happened to run in the same spot. Now the last good reading is kept
+  with the place it's for and stays on the card (up to 3 hours) until a newer one arrives; the
+  weather is only looked up again once you're more than 3 km from that place, and then a refresh
+  is asked for at once (retrying with a growing wait if the connection fails) instead of waiting
+  for the next periodic one. A refresh also asks Android for a current location when the last
+  known one is more than 10 minutes old. The debug report has a new **Weather and location**
+  section: where the location came from, how old it was, how far you'd moved (rounded), whether
+  the forecast was fetched, cached or failed, and what the card showed (never coordinates or
+  places).
 - **Changing the Glance's layout from Origami no longer gets stuck**: Origami's Glance & Feed page
   now always gets an answer from Enhanced Glance in well under a second. The change is taken at
   once; saving it and redrawing the widget and Origami's cards happen a moment later in the
