@@ -13,11 +13,69 @@ class GlanceTimersTest {
 
     @Test fun formatRemaining() {
         assertEquals("0:00", GlanceTimers.formatRemaining(0))
-        assertEquals("0:01", GlanceTimers.formatRemaining(1))
-        assertEquals("1:00", GlanceTimers.formatRemaining(59_001))
+        assertEquals("0:00", GlanceTimers.formatRemaining(1))
+        assertEquals("0:00", GlanceTimers.formatRemaining(999))
+        assertEquals("0:01", GlanceTimers.formatRemaining(1_000))
+        assertEquals("0:59", GlanceTimers.formatRemaining(59_999))
+        assertEquals("1:00", GlanceTimers.formatRemaining(60_000))
         assertEquals("1:01", GlanceTimers.formatRemaining(61_000))
         assertEquals("1:02:03", GlanceTimers.formatRemaining(3_723_000))
+        assertEquals("1:02:02", GlanceTimers.formatRemaining(3_722_999))
         assertEquals("0:00", GlanceTimers.formatRemaining(-5_000))
+    }
+
+    /**
+     * android.widget.Chronometer counting down shows `(base - now) / 1000` whole seconds (rounded
+     * down), as Samsung Clock's Now Bar / heads-up do. The card must show the same at every moment.
+     */
+    @Test fun matchesAChronometerCountingDown() {
+        fun chronometerText(base: Long, elapsedNow: Long): String {
+            val seconds = (base - elapsedNow) / 1000 // Chronometer.updateText, count-down branch
+            return "%d:%02d".format(seconds / 60, seconds % 60)
+        }
+        val elapsedNow = 50_000_000L
+        val clocks = GlanceTimers.Clocks(wall = now, elapsed = elapsedNow)
+        val base = elapsedNow + 758_400L // 12:38.4 left: Samsung shows 12:38
+        val endsAt = GlanceTimers.endFromChronometerBase(base, clocks)
+        for (step in 0L..3_000L step 50L) {
+            assertEquals(
+                "at +${step}ms",
+                chronometerText(base, elapsedNow + step),
+                GlanceTimers.formatRemaining(endsAt - (now + step)),
+            )
+        }
+        assertEquals("12:38", GlanceTimers.formatRemaining(endsAt - now))
+    }
+
+    @Test fun chronometerBaseRoundTrips() {
+        val clocks = GlanceTimers.Clocks(wall = 1_767_220_000_000L, elapsed = 123_456_789L)
+        val endsAt = 1_767_220_758_400L
+        val base = GlanceTimers.chronometerBaseFor(endsAt, clocks)
+        assertEquals(123_456_789L + 758_400L, base)
+        assertEquals(endsAt, GlanceTimers.endFromChronometerBase(base, clocks))
+        // Read later with a fresh pair (both clocks moved on together): the same end.
+        val later = GlanceTimers.Clocks(clocks.wall + 4_321L, clocks.elapsed + 4_321L)
+        assertEquals(endsAt, GlanceTimers.endFromChronometerBase(base, later))
+    }
+
+    /**
+     * A wall time read before slow work and an elapsed time read after it put the end early by
+     * however long the work took: why every conversion reads its own [GlanceTimers.Clocks].
+     */
+    @Test fun staleWallClockShiftsTheEnd() {
+        val elapsedBefore = 9_000_000L
+        val base = elapsedBefore + 600_000L
+        val fresh = GlanceTimers.endFromChronometerBase(base, GlanceTimers.Clocks(now + 300L, elapsedBefore + 300L))
+        val stale = GlanceTimers.endFromChronometerBase(base, GlanceTimers.Clocks(now, elapsedBefore + 300L))
+        assertEquals(now + 600_000L, fresh)
+        assertEquals(fresh - 300L, stale)
+    }
+
+    @Test fun shownSeconds() {
+        assertEquals(0L, GlanceTimers.shownSeconds(-1))
+        assertEquals(0L, GlanceTimers.shownSeconds(999))
+        assertEquals(758L, GlanceTimers.shownSeconds(758_999))
+        assertEquals(759L, GlanceTimers.shownSeconds(759_000))
     }
 
     @Test fun states() {

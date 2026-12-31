@@ -18,7 +18,6 @@
 package dev.dawnofwar911.enhancedglance.smartspace.glance
 
 import kotlin.math.abs
-import kotlin.math.ceil
 
 /**
  * Fold Launcher: countdown timers on At a Glance (phone clock apps and Google Home speakers).
@@ -89,9 +88,15 @@ object GlanceTimers {
         }
     }
 
-    /** "4:32", "12:05", "1:02:03". Rounds up so it never shows 0:00 while still running. */
+    /**
+     * "4:32", "12:05", "1:02:03": the whole seconds left, rounded down, exactly as
+     * android.widget.Chronometer counts down (`(base - now) / 1000`) and so as Samsung Clock's
+     * Now Bar / heads-up chip, Google Clock and Enhanced Glance's own widget Chronometers do. The
+     * last second reads 0:00. (Up to 1.0.1 nightly 217 this rounded up, so every card drawn from
+     * this text, and Origami's own copy of it, ran a second behind the phone's timer.)
+     */
     fun formatRemaining(remainingMs: Long): String {
-        val totalSeconds = ceil(remainingMs.coerceAtLeast(0) / 1000.0).toLong()
+        val totalSeconds = shownSeconds(remainingMs)
         val hours = totalSeconds / 3600
         val minutes = (totalSeconds % 3600) / 60
         val seconds = totalSeconds % 60
@@ -101,6 +106,24 @@ object GlanceTimers {
             "%d:%02d".format(minutes, seconds)
         }
     }
+
+    /** The whole seconds a Chronometer counting down shows with [remainingMs] left (floor, never negative). */
+    fun shownSeconds(remainingMs: Long): Long = remainingMs.coerceAtLeast(0L) / 1000L
+
+    /**
+     * The phone's two clocks read at the same moment: [wall] (System.currentTimeMillis) and
+     * [elapsed] (SystemClock.elapsedRealtime, a Chronometer's clock). A chronometer base is only
+     * turned into an end time (or back) with a pair read together, right where it is used: a wall
+     * time read before slow work (inflating a clock app's views) and an elapsed time read after it
+     * would put the end early by however long that work took.
+     */
+    data class Clocks(val wall: Long, val elapsed: Long)
+
+    /** The wall-clock end (epoch ms) of a chronometer counting down to [base] (elapsedRealtime ms). */
+    fun endFromChronometerBase(base: Long, clocks: Clocks): Long = clocks.wall + (base - clocks.elapsed)
+
+    /** The Chronometer base (elapsedRealtime ms) that counts down to wall-clock [endsAt]. */
+    fun chronometerBaseFor(endsAt: Long, clocks: Clocks): Long = clocks.elapsed + (endsAt - clocks.wall)
 
     /** The soonest-ending running timer first, then ringing ones, then paused ones. */
     fun mostUrgent(timers: List<Timer>, now: Long): Timer? = timers
@@ -114,7 +137,10 @@ object GlanceTimers {
         }
         ?.first
 
-    /** Milliseconds until the displayed seconds change, so the ticker lands right on the boundary. */
+    /**
+     * Milliseconds until the displayed seconds change, so the ticker lands right on the boundary
+     * (just after it, so the new second is already true when it is drawn).
+     */
     fun delayToNextSecond(timer: Timer, now: Long): Long {
         val endsAt = timer.endsAt ?: return 1000L
         val remaining = endsAt - now

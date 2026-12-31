@@ -139,6 +139,13 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   protocol or behaviour change).
 
 ### Fixes (1.0.1)
+- **Timer countdown in step with the phone**: a running timer on the card read a second behind
+  Samsung Clock's own countdown (12:39 on the card while the Now Bar and heads-up said 12:38). The
+  card rounded the time left up; Android's countdowns round down. It now shows the same second as
+  Samsung Clock, Google Clock and the widget's own ticking countdowns at every moment, and the last
+  second reads 0:00 as it does on the phone. Reading a timer's end from a clock app's views no
+  longer takes the clock before building them, which could put the end a fraction early. In
+  Origami, the card's ticking digits are drawn by Origami, which needs the same change on its side.
 - **Paused Samsung Clock timers say Paused**: a paused Samsung Clock timer (One UI 9) showed
   "Timer · Running". Its buttons said it was paused, but once paused One UI resets the chip's
   chronometer and no text holds the time, so the card fell through to "Running". A timer whose

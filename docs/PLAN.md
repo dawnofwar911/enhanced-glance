@@ -356,6 +356,13 @@ render. A launcher re-apply on returning home still shows the first card.
   else "Paused" with no time; it stands still with "Paused" in place of "until …". AOSP Clock's
   paused "4:32" text and Google Clock's MetricStyle paused duration are read first, as before. The debug report's "== Phone timers ==" section shows each step
   per notification and, for clock apps, every extras key with its value's type (never a text).
+  Time left is shown the way `android.widget.Chronometer` counts down: whole seconds rounded down
+  (`GlanceTimers.formatRemaining` / `shownSeconds`), so a card reads exactly what Samsung Clock's
+  Now Bar and heads-up show (12:38.4 left reads 12:38; the last second reads 0:00). Builds up to
+  217 rounded up and ran a second behind. A chronometer base becomes an end time (and an end time a
+  widget Chronometer's base) only with `GlanceTimers.Clocks`, the wall and elapsed-realtime clocks
+  read together right where the conversion happens, never a wall time read before inflating a
+  clock app's views. The payload carries the exact end (`countdownEndsAt`, epoch ms).
 - `GLANCE_POST` / `GLANCE_REMOVE` broadcast API kept, under the app's own action names
   (`dev.dawnofwar911.enhancedglance.action.GLANCE_POST`) and Origami's
   (`dev.dawnofwar911.foldlauncher.action.GLANCE_POST`), same extras. The open receiver takes this
@@ -954,6 +961,28 @@ on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested 
   panel; warning region dropped first (and shown as a panel chip); calendar, leave-by, flight, alarm,
   energy, parcels, tasks and travel converted. See "Rendering: subtitles fitted whole". Origami's
   side (fitting the parts itself) is a separate change in Origami.
+
+### Timer countdown in step with Samsung (`timer-countdown-sync`, 31 Dec 2026)
+
+- [x] Bug (nightly 217, hosted in Origami): the Samsung Clock timer card showed 12:39 rolling in from
+  12:40 while Samsung's heads-up and Now Bar showed 12:38. Root cause: `GlanceTimers.formatRemaining`
+  rounded the time left **up** (so it never read 0:00 while running), while a Chronometer counting
+  down, and so Samsung's chip, rounds **down**: one second more at every moment. Origami's
+  `GlanceBold.formatRemaining` / `GlanceCountdown.formatRemaining` are copies of it, and its rolling
+  digits only start rolling at the tick (240 ms), so the old digit is still half visible just after
+  each change: together 1 to 1.25 s behind. The end time itself was right (Samsung's
+  `android.ongoingActivityChronometerBase` + wall clock minus elapsed realtime, read at parse time).
+- [x] Fix (Enhanced Glance): `formatRemaining` rounds down (`shownSeconds`), matching the widget's own
+  Chronometers (title, bold headline, wide rows), which were already right. Every chronometer-base
+  conversion (inflated views, parcel scan, live extras, MetricStyle `zeroElapsedRealtime`, widget
+  Chronometer bases) now reads both clocks together at the conversion (`GlanceTimers.Clocks`,
+  `endFromChronometerBase`, `chronometerBaseFor`): the inflate and parcel-scan paths used a wall time
+  read before inflating views with an elapsed time read after, putting the end early by the inflate
+  time. `GlanceTimersTest` checks the text against a Chronometer's own formula every 50 ms.
+- [ ] Origami (separate change, not here): round down in `GlanceBold.formatRemaining` and
+  `GlanceCountdown.formatRemaining` (`remainingMs.coerceAtLeast(0) / 1000`), update its parity tests
+  that expect 0:01 for 1 ms, and land the roll on the second rather than after it (see the report /
+  docs/LAUNCHER_API.md "Ticking a 1-row title").
 
 ### Weather on the move (`weather-on-the-move`, 31 Dec 2026)
 

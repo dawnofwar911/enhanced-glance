@@ -78,7 +78,9 @@ class GlanceBundlesTest {
 
     @Test fun countdownTitleTicks() {
         val format = "Timer · %s left"
-        assertEquals("Timer · 4:32 left", GlanceBundles.countdownTitle(format, 271_200L))
+        // Rounded down like a Chronometer (and Samsung Clock's chip): 272.8 s left reads 4:32.
+        assertEquals("Timer · 4:32 left", GlanceBundles.countdownTitle(format, 272_800L))
+        assertEquals("Timer · 4:31 left", GlanceBundles.countdownTitle(format, 271_200L))
         assertEquals("Timer · 1:00:00 left", GlanceBundles.countdownTitle(format, 3_600_000L))
         assertEquals("Timer · 0:00 left", GlanceBundles.countdownTitle(format, -5L))
     }
