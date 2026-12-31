@@ -8,6 +8,17 @@ every build in between is on the rolling `glance-nightly` pre-release.
 On the `glance-nightly` build until tested; not in a stable release yet.
 
 ### New
+- **Origami's wide At a Glance**: on an unfolded Fold (or any screen at least 600 dp wide) Origami
+  can now draw Enhanced Glance's cards across the home screen. Enhanced Glance still decides what
+  shows (which cards, their order, the wide layout, pinned or next tiles, each card's detail panel
+  and chart); Origami decides where and how big. Needs Origami's **Full width when unfolded**
+  (At a Glance › Enhanced Glance). Launcher API 2 (origami-core 0.3.0).
+- **Settings while Origami shows your cards**: the widget-only options (height, plate, plate
+  opacity, text colour, paging, rotation, tile plates) are hidden from Appearance and search while
+  Origami draws the cards and no Enhanced Glance widget is placed, and the health check no longer
+  asks you to add a widget. With a widget placed as well they stay, grouped under **Enhanced Glance
+  widget**. Your values are kept either way.
+
 - **Wide layouts** (Appearance › Wide screens): from 600 dp wide, such as an unfolded Fold's inner
   screen or a tablet, the widget uses the extra width. **Wide card** shows one card at a time
   with a detail panel beside it; **Card + tiles** (the default) shows the card with a compact panel

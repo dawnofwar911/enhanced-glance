@@ -62,11 +62,22 @@ object LauncherFeed {
 
     val listeners = RemoteCallbackList<IGlanceListener>()
 
-    /** After a render: keep the cards and, when they changed, tell Smartspacer and the listeners. */
-    fun publish(context: Context, targets: List<SmartspaceTarget>) {
+    /**
+     * The wide settings of the last render (Appearance › Wide screens), for the glance-wide payload
+     * (GlanceWideBundles); null until the first render of this process.
+     */
+    @Volatile var wideSettings: GlanceWideWire.Settings? = null
+        private set
+
+    /**
+     * After a render: keep the cards and, when they changed, tell Smartspacer and the listeners.
+     * [wide] is the render's wide settings: a change there changes a hosting launcher's wide payload.
+     */
+    fun publish(context: Context, targets: List<SmartspaceTarget>, wide: GlanceWideWire.Settings? = null) {
         val app = context.applicationContext
-        val sig = signatureOf(targets) { iconKey(app, it) }
+        val sig = signatureOf(targets) { iconKey(app, it) } + "\nwide:" + wide
         val changed = synchronized(this) {
+            if (wide != null) wideSettings = wide
             latest = targets
             if (sig == signature) {
                 false
@@ -126,6 +137,15 @@ object LauncherFeed {
         GlanceScheduler.ensureJobs(app)
         GlanceWidgetProvider.requestUpdate(app)
         return latest ?: emptyList()
+    }
+
+    /**
+     * The wide payload changed without the cards changing (a launcher sent a new host space,
+     * glance-wide v1): a new generation, and the listeners ask for getTargets again.
+     */
+    fun bump(context: Context) {
+        val gen = synchronized(this) { ++generation }
+        notifyListeners(gen)
     }
 
     /** A launcher (Smartspacer or a native client) asked for the cards. */
@@ -193,6 +213,8 @@ object LauncherFeed {
                 append(b.visualStyle.name).append('|').append(b.numeric).append('|')
                 b.visuals.forEach { icon(it) }
             }
+            // The wide detail panel (glance-wide v1): plain data classes, so their text is their content.
+            t.wide?.let { append(it.toString()).append('|') }
             t.glanceButtons.forEach { b ->
                 append(b.label).append('|').append(b.url).append('|').append(b.confirm).append('|')
                 append(b.media).append('|').append(b.cast).append('|').append(b.homeAssistant).append('|')

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- glance-wide v1: settings while Origami draws the cards (launcher/OrigamiGlanceHost). -->
+<resources>
+    <string name="glance_host_group_widget">Enhanced Glance-widget</string>
+    <string name="glance_host_widget_note">Alleen voor de Enhanced Glance-widget; het overzicht van Origami gebruikt de instellingen van Origami.</string>
+    <string name="glance_host_hosted_note">Origami toont je kaarten in zijn eigen overzicht. Grootte, achtergrond en bladeren stel je in Origami in; welke kaarten verschijnen, hun volgorde en de brede indeling stel je hier in.</string>
+</resources>

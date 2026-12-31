@@ -36,7 +36,11 @@ import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
  * GlanceBundles (v0.1.2), so launchers read the same constants.
  */
 object GlanceBundles {
-    const val API_VERSION = 1
+    /**
+     * The launcher API version this app speaks (origami-core LauncherApi.VERSION): 2 adds
+     * setHostSpace and the glance-wide payload ("wide", GlanceWideBundles); v1 is unchanged.
+     */
+    const val API_VERSION = dev.dawnofwar911.core.protocol.LauncherApi.VERSION
 
     // Feed
     const val KEY_VERSION = "version"
@@ -106,7 +110,16 @@ object GlanceBundles {
     /** Every button id starts with this, so it never collides with a header/base action id. */
     const val BUTTON_ID_PREFIX = "button."
 
-    fun feed(context: Context, targets: List<SmartspaceTarget>, generation: Long): Bundle = Bundle().apply {
+    /**
+     * The cards for a launcher. With [space] (the caller's last setHostSpace, launcher API v2) the
+     * feed also carries the glance-wide payload for it (GlanceWideBundles.addWide).
+     */
+    fun feed(
+        context: Context,
+        targets: List<SmartspaceTarget>,
+        generation: Long,
+        space: GlanceWideWire.HostSpace? = null,
+    ): Bundle = Bundle().apply {
         putInt(KEY_VERSION, API_VERSION)
         putLong(KEY_GENERATION, generation)
         // The app's order is authoritative. Scores are made non-increasing down the list, so a
@@ -118,6 +131,7 @@ object GlanceBundles {
             target(context, t, rank, if (score.isInfinite()) 0f else score)
         }
         putParcelableArrayList(KEY_TARGETS, ArrayList(bundles))
+        GlanceWideBundles.addWide(context, this, targets, space)
     }
 
     /**

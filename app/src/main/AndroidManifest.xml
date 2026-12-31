@@ -53,6 +53,9 @@
         <package android:name="com.kieronquinn.app.smartspacer" />
         <!-- "Use launcher's colours": Origami's published colour scheme (origami-core LauncherColors) -->
         <provider android:authorities="dev.dawnofwar911.foldlauncher.colors" />
+        <!-- glance-wide v1: whether Origami draws this app's cards (origami-core GlanceHost getHost) -->
+        <package android:name="dev.dawnofwar911.foldlauncher" />
+        <provider android:authorities="dev.dawnofwar911.foldlauncher.glancehost" />
         <!-- Tasks & reminders: the task apps' OpenTasks providers -->
         <package android:name="org.tasks" />
         <package android:name="org.dmfs.tasks" />
@@ -164,7 +167,7 @@
                  package or the permission, so debug/test applicationIds work too. -->
             <meta-data
                 android:name="dev.dawnofwar911.enhancedglance.API_VERSION"
-                android:value="1" />
+                android:value="2" />
             <meta-data
                 android:name="dev.dawnofwar911.enhancedglance.PERMISSION"
                 android:value="${applicationId}.permission.READ_GLANCE" />

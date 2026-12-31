@@ -29,6 +29,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import dev.dawnofwar911.enhancedglance.launcher.GlanceHostRule
+import dev.dawnofwar911.enhancedglance.launcher.OrigamiGlanceHost
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,10 +55,23 @@ import androidx.compose.ui.unit.dp
 internal fun SettingsSearchScreen(onOpen: (route: String, title: String) -> Unit) {
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
-    val entries = remember {
-        SettingsSearch.OPTIONS.mapNotNull { option ->
+    // glance-wide v1: while Origami draws the cards, the widget-only options are hidden (no widget
+    // placed) or listed under "Enhanced Glance widget" (one placed too), as on Appearance.
+    val host by OrigamiGlanceHost.state.collectAsState()
+    val tick = LocalResumeTick.current
+    val widgets = remember(tick) { AppHealth.widgetCount(context) }
+    val mode = GlanceHostRule.widgetOptions(host.hosted, widgets)
+    val entries = remember(mode) {
+        SettingsSearch.OPTIONS.filter { GlanceHostRule.searchable(it.id, mode) }.mapNotNull { option ->
             val title = searchTitleRes(option.id) ?: return@mapNotNull null
-            SettingsSearch.Entry(option, context.getString(title), breadcrumb(context, option.route))
+            val crumb = breadcrumb(context, option.route).let { b ->
+                if (mode == GlanceHostRule.WidgetOptions.GROUPED && option.id in GlanceHostRule.WIDGET_ONLY_OPTIONS) {
+                    b + " \u203A " + context.getString(R.string.glance_host_group_widget)
+                } else {
+                    b
+                }
+            }
+            SettingsSearch.Entry(option, context.getString(title), crumb)
         }
     }
     val results = SettingsSearch.filter(entries, query)

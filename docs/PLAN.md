@@ -798,6 +798,12 @@ on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested 
   now and the cheapest / greenest window, rain as bars, the UV scale, golden hour's timeline (all
   framework views) and the battery's ring (one small cached bitmap) (`widget/wide/GlanceWideCharts`,
   `GlanceWideChartModel`, tested). See "Rendering: wide layouts".
+- [x] **Origami's wide At a Glance** (`glance-wide-host`, glance-wide v1 / launcher API 2,
+  origami-core v0.3.0): `setHostSpace` (code 9) stored per caller, layouts per surface from the
+  widget's Wide screens settings (`launcher/GlanceWideWire`, pure, tested against origami-core's
+  shared fixtures), the `wide` payload in `getTargets` (`GlanceWideBundles`), "hosted by Origami"
+  from Origami's `getHost` (`OrigamiGlanceHost`, `GlanceHostRule`) hiding the widget-only settings.
+  See docs/LAUNCHER_API.md section 13. Origami draws; nothing changes for the widget itself.
 
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download
