@@ -26,6 +26,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.SystemClock
@@ -42,9 +44,12 @@ import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCrestContrast
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceSubtitle
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTimers
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
+import dev.dawnofwar911.enhancedglance.smartspace.model.fittableSubtitle
+import dev.dawnofwar911.enhancedglance.smartspace.model.shownSubtitle
 import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWideViews
 import java.util.Locale
@@ -121,9 +126,17 @@ object GlanceRenderer {
         // Enhanced Glance: the wide layouts (GlanceWide) join the 1-row and 2-row sizes when the widget is wide.
         val layout = GlanceWide.layoutOf(prefs[GlancePrefs.wideLayout])
         val points = GlanceWide.breakpoints(layout, sizes.map { it.width to it.height })
-        fun responsive(make: (GlanceWide.Kind) -> RemoteViews) =
-            RemoteViews(points.associate { SizeF(it.width, it.height) to make(it.kind) })
-        if (pages.size == 1) return responsive { kind -> single(context, pages[0], kind, colors, prefs) }
+        // Enhanced Glance: each layout's subtitles are fitted whole to the narrowest size the launcher
+        // shows it at (RemoteViews can't measure when drawn; GlanceTextRoom).
+        val known = sizes.map { it.width to it.height }
+        val fallback = fallbackWidthDp(context)
+        fun responsive(make: (GlanceWide.Kind, Float) -> RemoteViews) =
+            RemoteViews(
+                points.associate {
+                    SizeF(it.width, it.height) to make(it.kind, GlanceTextRoom.widgetWidthDp(it.kind, known, prefs[GlancePrefs.wideLayout], fallback))
+                },
+            )
+        if (pages.size == 1) return responsive { kind, w -> single(context, pages[0], kind, w, colors, prefs) }
         if (prefs[GlancePrefs.widgetPaging] == PAGING_STACK) {
             return RemoteViews(
                 stackSizes(context, sizes).associateWith { size ->
@@ -133,7 +146,7 @@ object GlanceRenderer {
         }
         if (prefs[GlancePrefs.autoRotate]) {
             val seconds = prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30)
-            return responsive { kind -> flipper(context, pages, kind, seconds, colors, prefs) }
+            return responsive { kind, w -> flipper(context, pages, kind, w, seconds, colors, prefs) }
         }
         val ids = pages.map { it?.id ?: DATE_ID }
         val now = System.currentTimeMillis()
@@ -142,7 +155,7 @@ object GlanceRenderer {
             val page = s.page ?: Math.floorMod(current + s.delta, pages.size)
             page.coerceIn(0, pages.size - 1).also { GlancePager.set(context, widgetId, ids[it], now) }
         }
-        return responsive { kind -> paged(context, pages, kind, widgetId, moved ?: current, moved != null, colors, prefs) }
+        return responsive { kind, w -> paged(context, pages, kind, w, widgetId, moved ?: current, moved != null, colors, prefs) }
     }
 
     /**
@@ -176,12 +189,12 @@ object GlanceRenderer {
         }
     }
 
-    private fun single(context: Context, target: SmartspaceTarget?, kind: GlanceWide.Kind, colors: Colors, prefs: Preferences): RemoteViews {
+    private fun single(context: Context, target: SmartspaceTarget?, kind: GlanceWide.Kind, widthDp: Float, colors: Colors, prefs: Preferences): RemoteViews {
         val root = RemoteViews(context.packageName, R.layout.glance_widget_static)
         root.removeAllViews(R.id.glance_pages)
         // One card has no tiles to show: every wide layout draws it as the wide card.
         val shown = if (kind.wide) GlanceWide.Kind.WIDE_CARD else kind
-        root.addView(R.id.glance_pages, cardFor(context, target, 0, 1, shown, colors, Taps.DIRECT))
+        root.addView(R.id.glance_pages, cardFor(context, target, 0, 1, shown, widthDp, colors, Taps.DIRECT))
         plate(root, kind != GlanceWide.Kind.ONE_ROW, colors, prefs)
         return root
     }
@@ -190,6 +203,7 @@ object GlanceRenderer {
         context: Context,
         pages: List<SmartspaceTarget?>,
         kind: GlanceWide.Kind,
+        widthDp: Float,
         seconds: Int,
         colors: Colors,
         prefs: Preferences,
@@ -202,7 +216,7 @@ object GlanceRenderer {
         val root = RemoteViews(context.packageName, layout)
         root.removeAllViews(R.id.glance_pages)
         pages.forEachIndexed { index, target ->
-            root.addView(R.id.glance_pages, cardFor(context, target, index, pages.size, kind, colors, Taps.DIRECT))
+            root.addView(R.id.glance_pages, cardFor(context, target, index, pages.size, kind, widthDp, colors, Taps.DIRECT))
         }
         root.setInt(R.id.glance_pages, "setFlipInterval", seconds * 1000)
         plate(root, kind != GlanceWide.Kind.ONE_ROW, colors, prefs)
@@ -221,6 +235,7 @@ object GlanceRenderer {
         context: Context,
         pages: List<SmartspaceTarget?>,
         kind: GlanceWide.Kind,
+        widthDp: Float,
         widgetId: Int,
         page: Int,
         animate: Boolean,
@@ -238,7 +253,7 @@ object GlanceRenderer {
             root.removeAllViews(slot)
             val target = pages.getOrNull(i)
             if (i < pages.size) {
-                root.addView(slot, cardFor(context, target, i, pages.size, kind, colors, Taps.PAGED, widgetId))
+                root.addView(slot, cardFor(context, target, i, pages.size, kind, widthDp, colors, Taps.PAGED, widgetId))
             }
             if (!animate) root.setViewVisibility(slot, if (i == page) View.VISIBLE else View.GONE)
         }
@@ -269,9 +284,14 @@ object GlanceRenderer {
             .distinctBy { Math.round(it.width) to Math.round(it.height) }
             .take(MAX_STACK_SIZES)
         if (known.isNotEmpty()) return known
-        val metrics = context.resources.displayMetrics
-        val width = (metrics.widthPixels / metrics.density - 32f).coerceAtLeast(MIN_WIDTH_DP)
+        val width = fallbackWidthDp(context)
         return listOf(SizeF(width, ONE_ROW_MIN_HEIGHT_DP), SizeF(width, BOLD_MIN_HEIGHT_DP))
+    }
+
+    /** The screen's width less the usual home-screen margins, for a widget whose sizes aren't known. */
+    private fun fallbackWidthDp(context: Context): Float {
+        val metrics = context.resources.displayMetrics
+        return (metrics.widthPixels / metrics.density - 32f).coerceAtLeast(MIN_WIDTH_DP)
     }
 
     /**
@@ -318,7 +338,7 @@ object GlanceRenderer {
         // front card undrawn until the next swipe (glance_stack_body.xml).
         val body = RemoteViews(context.packageName, R.layout.glance_stack_body)
         body.removeAllViews(R.id.stack_empty)
-        body.addView(R.id.stack_empty, cardFor(context, pages[0], 0, pages.size, kind, colors, Taps.DIRECT))
+        body.addView(R.id.stack_empty, cardFor(context, pages[0], 0, pages.size, kind, widgetSize.width, colors, Taps.DIRECT))
         val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
         val used = HashSet<Long>()
         pages.forEachIndexed { index, target ->
@@ -327,7 +347,7 @@ object GlanceRenderer {
             item.setViewLayoutWidth(R.id.stack_item_root, size.width, TypedValue.COMPLEX_UNIT_DIP)
             item.setViewLayoutHeight(R.id.stack_item_root, size.height, TypedValue.COMPLEX_UNIT_DIP)
             item.removeAllViews(R.id.stack_card)
-            item.addView(R.id.stack_card, cardFor(context, target, index, pages.size, kind, colors, Taps.STACK))
+            item.addView(R.id.stack_card, cardFor(context, target, index, pages.size, kind, widgetSize.width, colors, Taps.STACK))
             item.setOnClickFillInIntent(R.id.stack_item_root, GlanceButtonActivity.openFillIn(id))
             val hash = id.hashCode().toLong()
             val stableId = if (used.add(hash)) hash else (1L shl 40) + index // same id twice: keep both
@@ -415,7 +435,13 @@ object GlanceRenderer {
      * title and subtitle, and the 2-row headline and support line when its source sets them.
      */
     fun shownTexts(target: SmartspaceTarget): List<CharSequence?> =
-        listOf(target.headerAction?.title, target.headerAction?.subtitle, target.bold?.headline, target.bold?.support)
+        listOf(
+            target.headerAction?.title,
+            // Enhanced Glance: a subtitle's low parts may be dropped to fit, so the panel keeps them.
+            target.headerAction?.shownSubtitle,
+            target.bold?.headline,
+            target.bold?.let { b -> GlanceSubtitle.partsFor(b.support, b.supportParts)?.let { GlanceSubtitle.shown(it) } ?: b.support },
+        )
 
     /** The source a page's card came from, for pinned tiles; the plain date card counts as the weather's. */
     private fun sourceOf(target: SmartspaceTarget?): String =
@@ -431,14 +457,15 @@ object GlanceRenderer {
         index: Int,
         count: Int,
         kind: GlanceWide.Kind,
+        widgetWidthDp: Float,
         colors: Colors,
         taps: Taps,
         widgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID,
     ): RemoteViews = when (kind) {
-        GlanceWide.Kind.ONE_ROW -> card(context, target, index, count, false, colors, taps, widgetId)
-        GlanceWide.Kind.BOLD -> card(context, target, index, count, true, colors, taps, widgetId)
-        GlanceWide.Kind.WIDE_TILES -> wideCard(context, target, index, count, compact = true, colors, taps, widgetId)
-        GlanceWide.Kind.WIDE_CARD, GlanceWide.Kind.DASHBOARD -> wideCard(context, target, index, count, compact = false, colors, taps, widgetId)
+        GlanceWide.Kind.ONE_ROW -> card(context, target, index, count, false, widgetWidthDp, colors, taps, widgetId)
+        GlanceWide.Kind.BOLD -> card(context, target, index, count, true, widgetWidthDp, colors, taps, widgetId)
+        GlanceWide.Kind.WIDE_TILES, GlanceWide.Kind.WIDE_CARD, GlanceWide.Kind.DASHBOARD ->
+            wideCard(context, target, index, count, kind, widgetWidthDp, colors, taps, widgetId)
     }
 
     /**
@@ -451,18 +478,21 @@ object GlanceRenderer {
         target: SmartspaceTarget?,
         index: Int,
         count: Int,
-        compact: Boolean,
+        kind: GlanceWide.Kind,
+        widgetWidthDp: Float,
         colors: Colors,
         taps: Taps,
         widgetId: Int,
     ): RemoteViews {
+        val compact = kind == GlanceWide.Kind.WIDE_TILES
         val root = RemoteViews(context.packageName, if (compact) R.layout.glance_wide_card_compact else R.layout.glance_wide_card)
-        root.removeAllViews(R.id.wide_left)
-        root.addView(R.id.wide_left, card(context, target, index, count, true, colors, taps, widgetId))
         val room = if (compact) GlanceWide.ROOM_COMPACT else GlanceWide.ROOM_FULL
         // The panel shows more than the card beside it: what the card's title or subtitle says is left out.
         val detail = target?.let { GlanceWide.dedupe(it.wide, shownTexts(it)) }
         val panel = runCatching { GlanceWideViews.panel(context, detail, colors, room) }.getOrNull()
+        val cardWidth = GlanceTextRoom.cardWidthDp(kind, widgetWidthDp, gapDp(context), panel = panel != null)
+        root.removeAllViews(R.id.wide_left)
+        root.addView(R.id.wide_left, card(context, target, index, count, true, cardWidth, colors, taps, widgetId, wideLeft = true))
         root.removeAllViews(R.id.wide_panel)
         root.setViewVisibility(R.id.wide_panel, if (panel != null) View.VISIBLE else View.GONE)
         panel?.let { root.addView(R.id.wide_panel, it) }
@@ -499,11 +529,15 @@ object GlanceRenderer {
         index: Int,
         count: Int,
         bold: Boolean,
+        widthDp: Float,
         colors: Colors,
         taps: Taps,
         widgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID,
+        wideLeft: Boolean = false,
     ): RemoteViews {
         val isDate = isDateCard(target)
+        // The card's own width: the widget's, or the wide card's left side ([wideCard] works it out).
+        val cardWidth = if (wideLeft) widthDp else GlanceTextRoom.cardWidthDp(if (bold) GlanceWide.Kind.BOLD else GlanceWide.Kind.ONE_ROW, widthDp, 0f, false)
         val layout = when {
             bold && isDate -> R.layout.glance_bold_date
             bold -> R.layout.glance_bold_card
@@ -513,9 +547,9 @@ object GlanceRenderer {
         val views = RemoteViews(context.packageName, layout)
         when {
             bold && isDate -> bindBoldDate(context, views, target, colors)
-            bold -> bindBold(context, views, target!!, colors)
+            bold -> bindBold(context, views, target!!, cardWidth, colors)
             isDate -> bindDate(context, views, target, colors)
-            else -> bindCard(views, target!!, colors)
+            else -> bindCard(context, views, target!!, cardWidth, colors)
         }
         bindPips(context, views, index, count, colors)
         if (!isDate) bindButtons(context, views, target!!, colors, taps)
@@ -542,7 +576,7 @@ object GlanceRenderer {
     }
 
     /** BcSmartspaceCard.setSmartspaceTarget for the 1-row Glance. */
-    private fun bindCard(views: RemoteViews, target: SmartspaceTarget, colors: Colors) {
+    private fun bindCard(context: Context, views: RemoteViews, target: SmartspaceTarget, cardWidthDp: Float, colors: Colors) {
         val header = target.headerAction
         var title: CharSequence? = header?.title
         var subtitle = header?.subtitle
@@ -552,6 +586,12 @@ object GlanceRenderer {
         // The icon goes before the title when there is only one line, else before the subtitle.
         val iconOnTitle = hasTitle != hasSubtitle
         if (!hasTitle || !hasSubtitle) subtitle = null
+        // Enhanced Glance: a subtitle in parts is fitted whole to the row's width (no "…" mid-word).
+        val parts = header?.fittableSubtitle
+        if (subtitle != null && parts != null) {
+            val room = GlanceTextRoom.subtitleRoomDp(cardWidthDp, icon = !iconOnTitle && header?.icon != null, buttonsDp = buttonsWidthDp(context, target))
+            subtitle = fit(context, parts, room, TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, SUBTITLE_SP, context.resources.displayMetrics))
+        }
         views.setTextViewText(R.id.title, title)
         views.setTextColor(R.id.title, colors.primary)
         // A running countdown ("Timer · 4:32 left") is a Chronometer the system ticks.
@@ -587,8 +627,18 @@ object GlanceRenderer {
     }
 
     /** GlanceBoldView.bind for a card. */
-    private fun bindBold(context: Context, views: RemoteViews, target: SmartspaceTarget, colors: Colors) {
+    private fun bindBold(context: Context, views: RemoteViews, target: SmartspaceTarget, cardWidthDp: Float, colors: Colors) {
         val content = GlanceBold.contentOf(context, target)
+        // Enhanced Glance: a support line in parts is fitted whole to its width (no "…" mid-word).
+        val support: CharSequence? = content.supportParts?.let { parts ->
+            val room = GlanceTextRoom.supportRoomDp(
+                cardWidthDp,
+                icon = content.supportIcon != null,
+                visuals = content.visuals.size,
+                tonal = content.visualStyle == GlanceBold.VisualStyle.TONAL,
+            )
+            fit(context, parts, room, context.resources.getDimension(R.dimen.glance_bold_support_size))
+        } ?: content.support
         val eyebrow = listOfNotNull(content.eyebrow, content.sample).joinToString(GlanceBold.SEPARATOR).ifEmpty { null }
         views.setViewVisibility(R.id.eyebrow_row, if (eyebrow != null) View.VISIBLE else View.GONE)
         views.setTextViewText(R.id.eyebrow, eyebrow)
@@ -620,9 +670,9 @@ object GlanceRenderer {
             )
         }
 
-        views.setTextViewText(R.id.support, content.support)
+        views.setTextViewText(R.id.support, support)
         views.setTextColor(R.id.support, colors.secondary)
-        views.setViewVisibility(R.id.support_row, if (content.support.isNullOrEmpty()) View.GONE else View.VISIBLE)
+        views.setViewVisibility(R.id.support_row, if (support.isNullOrEmpty()) View.GONE else View.VISIBLE)
         setIcon(views, R.id.support_icon, content.supportIcon, null, target)
 
         val visuals = content.visuals.take(2)
@@ -665,6 +715,39 @@ object GlanceRenderer {
         header?.contentDescription?.let { views.setContentDescription(R.id.support, it) }
         views.setViewVisibility(R.id.support_row, if (temp == null) View.GONE else View.VISIBLE)
         setIcon(views, R.id.support_icon, if (temp != null) header?.icon else null, null, target)
+    }
+
+    /** GlanceSubtitle (styles_glance.xml): the 1-row subtitle's size. */
+    private const val SUBTITLE_SP = 14f
+
+    /** glance_card.xml / styles_glance.xml GlanceButton: 13sp medium, 12dp padding each side, 6dp apart. */
+    private const val BUTTON_SP = 13f
+    private const val BUTTON_PADDING_DP = 24f
+    private const val BUTTON_GAP_DP = 6f
+
+    /** A little slack for the launcher's own font metrics and the text's shadow. */
+    private const val FIT_SLACK = 0.97f
+
+    /** [parts] fitted whole into [roomDp] at [textSizePx] in the platform's sans-serif (GlanceText). */
+    private fun fit(context: Context, parts: List<GlanceSubtitle.Part>, roomDp: Float, textSizePx: Float): String {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = textSizePx
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        }
+        val room = roomDp * context.resources.displayMetrics.density * FIT_SLACK
+        return GlanceSubtitle.fit(parts, room, { paint.measureText(it) })
+    }
+
+    /** The 1-row card's buttons beside its subtitle (glance_card.xml), in dp. */
+    private fun buttonsWidthDp(context: Context, target: SmartspaceTarget): Float {
+        val buttons = target.glanceButtons.take(2)
+        if (buttons.isEmpty()) return 0f
+        val metrics = context.resources.displayMetrics
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, BUTTON_SP, metrics)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        return buttons.sumOf { (paint.measureText(it.label) / metrics.density + BUTTON_PADDING_DP + BUTTON_GAP_DP).toDouble() }.toFloat()
     }
 
     /**

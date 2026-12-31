@@ -23,10 +23,15 @@ import android.os.Bundle
 import dev.dawnofwar911.core.protocol.GlanceBundles as CoreGlanceBundles
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButton
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceSubtitle
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.util.TypedValue
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTimers
 import java.util.Locale
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
+import dev.dawnofwar911.enhancedglance.smartspace.model.fittableSubtitle
 
 /**
  * Launcher mode, native API: the cards as plain Bundles, field for field Origami's
@@ -82,6 +87,35 @@ object GlanceBundles {
     /** SmartspaceAction.extras key a source fills for [KEY_EMPHASIS]. */
     const val EXTRA_EMPHASIS = "dev.dawnofwar911.enhancedglance.EMPHASIS"
 
+    /**
+     * Action (additive, 2026-12-31): ArrayList<Bundle> of the subtitle's parts, in order, each
+     * [KEY_PART_TEXT] (String), [KEY_PART_SHORT] (String?, a shorter way to say it) and
+     * [KEY_PART_PRIORITY] (int, higher is kept longer), so a launcher can fit the subtitle to its
+     * own width by dropping or shortening whole parts (GlanceSubtitle.fit). Absent when the
+     * subtitle has no parts; [KEY_SUBTITLE] is then the subtitle as ever. Not in origami-core yet.
+     */
+    const val KEY_SUBTITLE_PARTS = "subtitleParts"
+
+    /** Bold (additive, 2026-12-31): [KEY_SUPPORT] as parts, the same shape as [KEY_SUBTITLE_PARTS]. */
+    const val KEY_SUPPORT_PARTS = "supportParts"
+
+    // A part of KEY_SUBTITLE_PARTS / KEY_SUPPORT_PARTS
+    const val KEY_PART_TEXT = "text"
+    const val KEY_PART_SHORT = "short"
+    const val KEY_PART_PRIORITY = "priority"
+
+    /**
+     * While a card has parts, [KEY_SUBTITLE] / [KEY_SUPPORT] carry them already fitted for a narrow
+     * Glance (a launcher that ignores the parts still gets no "…"): the narrowest surface the
+     * launcher sent with setHostSpace, else [FALLBACK_WIDTH_DP], less [FALLBACK_PADDING_DP], at
+     * [FALLBACK_TEXT_SP] (Origami's 2-row support is 16sp), with a 2-row title's rest in front.
+     */
+    const val FALLBACK_WIDTH_DP = 320f
+    const val FALLBACK_PADDING_DP = 32f
+    const val FALLBACK_VISUALS_DP = 80f
+    const val FALLBACK_TEXT_SP = 18f
+    private const val FALLBACK_SLACK = 0.92f
+
     // Bold
     const val KEY_EYEBROW = "eyebrow"
     const val KEY_HEADLINE = "headline"
@@ -125,10 +159,11 @@ object GlanceBundles {
         // The app's order is authoritative. Scores are made non-increasing down the list, so a
         // launcher whose pager (stable-)sorts by score still shows exactly this order.
         var ceiling = Float.POSITIVE_INFINITY
+        val fitter = Fitter.of(context, space)
         val bundles = targets.mapIndexed { rank, t ->
             val score = if (t.score.isNaN()) ceiling else minOf(t.score, ceiling)
             if (!score.isInfinite()) ceiling = score
-            target(context, t, rank, if (score.isInfinite()) 0f else score)
+            target(context, t, rank, if (score.isInfinite()) 0f else score, fitter)
         }
         putParcelableArrayList(KEY_TARGETS, ArrayList(bundles))
         GlanceWideBundles.addWide(context, this, targets, space)
@@ -160,14 +195,60 @@ object GlanceBundles {
         }
     }
 
-    private fun target(context: Context, t: SmartspaceTarget, rank: Int, score: Float): Bundle = Bundle().apply {
+    /**
+     * The conservative fit for [KEY_SUBTITLE] / [KEY_SUPPORT] while a card has parts (see
+     * [FALLBACK_WIDTH_DP]): [roomPx] wide, measured with [paint].
+     */
+    internal class Fitter(private val roomPx: Float, private val visualsPx: Float, private val paint: Paint) {
+        fun fit(parts: List<GlanceSubtitle.Part>, lead: String?, visuals: Boolean): String =
+            GlanceSubtitle.fitAfter(parts, roomPx - (if (visuals) visualsPx else 0f), { paint.measureText(it) }, lead)
+
+        companion object {
+            fun of(context: Context, space: GlanceWideWire.HostSpace?): Fitter {
+                val metrics = context.resources.displayMetrics
+                val width = space?.surfaces?.map { it.widthDp }?.filter { it >= 1f }?.minOrNull() ?: FALLBACK_WIDTH_DP
+                val fontScale = space?.surfaces?.map { it.fontScale }?.filter { it > 0f }?.maxOrNull()
+                val textPx = if (fontScale != null) {
+                    FALLBACK_TEXT_SP * fontScale * metrics.density
+                } else {
+                    TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, FALLBACK_TEXT_SP, metrics)
+                }
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    textSize = textPx
+                    typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                }
+                val room = (width - FALLBACK_PADDING_DP).coerceAtLeast(48f) * metrics.density * FALLBACK_SLACK
+                return Fitter(room, FALLBACK_VISUALS_DP * metrics.density, paint)
+            }
+        }
+    }
+
+    /** A 2-row card's title rest ("Snow from Fri 3 am" of "Yellow warning · Snow from Fri 3 am"), as GlanceBold.contentOf splits it. */
+    internal fun titleRest(t: SmartspaceTarget): String? {
+        if (t.bold?.headline != null || t.bold?.support != null) return null
+        val title = t.headerAction?.title?.toString().orEmpty()
+        val cut = title.indexOf(GlanceBold.SEPARATOR)
+        return if (cut > 0) title.substring(cut + GlanceBold.SEPARATOR.length).takeIf { it.isNotBlank() } else null
+    }
+
+    private fun parts(parts: List<GlanceSubtitle.Part>): ArrayList<Bundle> = ArrayList(
+        parts.map { p ->
+            Bundle().apply {
+                putString(KEY_PART_TEXT, p.text)
+                p.short?.let { putString(KEY_PART_SHORT, it) }
+                putInt(KEY_PART_PRIORITY, p.priority)
+            }
+        },
+    )
+
+    private fun target(context: Context, t: SmartspaceTarget, rank: Int, score: Float, fitter: Fitter? = null): Bundle = Bundle().apply {
         putString(KEY_ID, t.id)
         putInt(KEY_RANK, rank)
         putFloat(KEY_SCORE, score)
         putString(KEY_FEATURE_TYPE, t.featureType.name)
-        t.headerAction?.let { putBundle(KEY_HEADER_ACTION, action(context, t, it)) }
-        t.baseAction?.let { putBundle(KEY_BASE_ACTION, action(context, t, it)) }
-        t.bold?.let { putBundle(KEY_BOLD, bold(it)) }
+        t.headerAction?.let { putBundle(KEY_HEADER_ACTION, action(context, t, it, fitter)) }
+        t.baseAction?.let { putBundle(KEY_BASE_ACTION, action(context, t, it, fitter)) }
+        t.bold?.let { putBundle(KEY_BOLD, bold(it, fitter)) }
         if (t.glanceButtons.isNotEmpty()) {
             val ids = buttonIds(t.glanceButtons)
             putParcelableArrayList(
@@ -191,11 +272,20 @@ object GlanceBundles {
         }
     }
 
-    private fun action(context: Context, t: SmartspaceTarget, a: SmartspaceAction): Bundle = Bundle().apply {
+    private fun action(context: Context, t: SmartspaceTarget, a: SmartspaceAction, fitter: Fitter?): Bundle = Bundle().apply {
         putString(KEY_ID, a.id)
         a.icon?.let { putParcelable(KEY_ICON, it) }
         putCharSequence(KEY_TITLE, a.title)
-        a.subtitle?.let { putCharSequence(KEY_SUBTITLE, it) }
+        val subtitleParts = a.fittableSubtitle
+        if (subtitleParts != null && a.title.isNotEmpty()) {
+            // Fitted for a narrow Glance, with the parts for a launcher that fits them itself
+            val fitted = fitter?.fit(subtitleParts, titleRest(t).takeIf { a === t.headerAction }, !t.bold?.visuals.isNullOrEmpty())
+                ?: GlanceSubtitle.join(subtitleParts)
+            if (fitted.isNotEmpty()) putCharSequence(KEY_SUBTITLE, fitted)
+            putParcelableArrayList(KEY_SUBTITLE_PARTS, parts(subtitleParts))
+        } else {
+            a.subtitle?.let { putCharSequence(KEY_SUBTITLE, it) }
+        }
         a.contentDescription?.let { putCharSequence(KEY_CONTENT_DESCRIPTION, it) }
         LauncherIntents.pendingFor(context, t, a)?.let { putParcelable(KEY_PENDING_INTENT, it) }
         // A running timer: the title's countdown format and when it ends, so a 1-row card ticks
@@ -249,10 +339,17 @@ object GlanceBundles {
     fun countdownTitle(format: String, remainingMs: Long): String =
         String.format(java.util.Locale.ROOT, format, GlanceTimers.formatRemaining(remainingMs.coerceAtLeast(0L)))
 
-    private fun bold(b: GlanceBold.Info): Bundle = Bundle().apply {
+    private fun bold(b: GlanceBold.Info, fitter: Fitter?): Bundle = Bundle().apply {
         b.eyebrow?.let { putCharSequence(KEY_EYEBROW, it) }
         b.headline?.let { putCharSequence(KEY_HEADLINE, it) }
-        b.support?.let { putCharSequence(KEY_SUPPORT, it) }
+        val supportParts = GlanceSubtitle.partsFor(b.support, b.supportParts)
+        if (supportParts != null) {
+            val fitted = fitter?.fit(supportParts, null, b.visuals.isNotEmpty()) ?: GlanceSubtitle.join(supportParts)
+            if (fitted.isNotEmpty()) putCharSequence(KEY_SUPPORT, fitted)
+            putParcelableArrayList(KEY_SUPPORT_PARTS, parts(supportParts))
+        } else {
+            b.support?.let { putCharSequence(KEY_SUPPORT, it) }
+        }
         b.progress?.let { putFloat(KEY_PROGRESS, it) }
         if (b.visuals.isNotEmpty()) putParcelableArrayList(KEY_VISUALS, ArrayList<Icon>(b.visuals))
         putString(KEY_VISUAL_STYLE, b.visualStyle.name)

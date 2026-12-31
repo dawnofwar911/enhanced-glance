@@ -4,7 +4,13 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButton
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCast
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceHomeAssistant
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTimers
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceSubtitle
+import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
+import dev.dawnofwar911.enhancedglance.smartspace.model.fittableSubtitle
+import dev.dawnofwar911.enhancedglance.smartspace.model.shownSubtitle
+import dev.dawnofwar911.enhancedglance.smartspace.model.withSubtitle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -75,5 +81,31 @@ class GlanceBundlesTest {
         assertEquals("Timer · 4:32 left", GlanceBundles.countdownTitle(format, 271_200L))
         assertEquals("Timer · 1:00:00 left", GlanceBundles.countdownTitle(format, 3_600_000L))
         assertEquals("Timer · 0:00 left", GlanceBundles.countdownTitle(format, -5L))
+    }
+
+    private fun warning(bold: GlanceBold.Info? = null) = SmartspaceTarget(
+        id = "w",
+        headerAction = SmartspaceAction(id = "wa", title = "Yellow warning · Snow from Fri 3 am").withSubtitle(
+            listOf(GlanceSubtitle.part("Sample Region", priority = GlanceSubtitle.LOW), GlanceSubtitle.part("+1 more")),
+        ),
+        featureType = SmartspaceTarget.FeatureType.FEATURE_SEVERE_WEATHER_ALERT,
+        bold = bold,
+    )
+
+    @Test fun titleRestIsWhatThe2RowLayoutPutsBeforeTheSubtitle() {
+        assertEquals("Snow from Fri 3 am", GlanceBundles.titleRest(warning()))
+        // A source's own headline or support: the subtitle isn't put after the title's rest
+        assertNull(GlanceBundles.titleRest(warning(GlanceBold.Info(headline = "Yellow warning"))))
+    }
+
+    @Test fun subtitlePartsStayInStepWithTheSubtitle() {
+        val header = warning().headerAction!!
+        assertEquals("Sample Region · +1 more", header.subtitle)
+        assertEquals(2, header.fittableSubtitle?.size)
+        // The low part may be dropped, so the wide panel's dedupe doesn't count it as shown
+        assertEquals("+1 more", header.shownSubtitle)
+        // A subtitle rewritten afterwards loses its parts
+        assertNull(header.copy(subtitle = "Something else").fittableSubtitle)
+        assertNull(SmartspaceAction(id = "x", title = "t").withSubtitle(emptyList()).subtitle)
     }
 }

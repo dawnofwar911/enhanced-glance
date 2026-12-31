@@ -17,6 +17,8 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.smartspace.model.withSubtitle
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceSubtitle
 import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.app.Notification
 import android.app.PendingIntent
@@ -90,10 +92,11 @@ class ParcelProvider(context: Context) :
     private fun card(parcels: List<Parcel>, score: Float, oneRes: Int, manyRes: Int, others: List<Parcel> = emptyList()): SmartspaceTarget? {
         val first = parcels.firstOrNull() ?: return null
         val carriers = parcels.map { it.carrier }.distinct()
-        val (title, subtitle) = if (parcels.size == 1) {
-            context.getString(oneRes, first.carrier) to null
+        // Enhanced Glance: the carriers as parts, so the later ones go whole when room is short.
+        val (title, parts) = if (parcels.size == 1) {
+            context.getString(oneRes, first.carrier) to emptyList()
         } else {
-            context.resources.getQuantityString(manyRes, parcels.size, parcels.size) to carriers.joinToString(" · ")
+            context.resources.getQuantityString(manyRes, parcels.size, parcels.size) to carriers.map { GlanceSubtitle.part(it) }
         }
         val tag = if (first.state == GlanceNotices.ParcelState.DELIVERED) "delivered" else "today"
         return SmartspaceTarget(
@@ -102,9 +105,8 @@ class ParcelProvider(context: Context) :
                 id = "parcelAction-$tag-${first.key}",
                 icon = icon,
                 title = title,
-                subtitle = subtitle,
                 pendingIntent = first.contentIntent,
-            ),
+            ).withSubtitle(parts),
             score = score,
             featureType = SmartspaceTarget.FeatureType.FEATURE_PACKAGE_TRACKING,
             wide = steps(first.state, others),

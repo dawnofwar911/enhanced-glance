@@ -83,7 +83,18 @@ object GlanceBold {
         /** Epoch millis the track starts and ends filling: it then advances smoothly by itself. */
         val progressStartAt: Long? = null,
         val progressEndAt: Long? = null,
-    )
+        /**
+         * Enhanced Glance: [support] as whole pieces ([GlanceSubtitle]), so it is fitted to the
+         * room without "…". Used only while their join is still exactly [support].
+         */
+        val supportParts: List<GlanceSubtitle.Part>? = null,
+    ) {
+        /** This info with [support] set to [parts] joined in full, the parts kept for fitting. */
+        fun withSupport(parts: List<GlanceSubtitle.Part?>): Info {
+            val list = parts.filterNotNull()
+            return copy(support = GlanceSubtitle.join(list).ifEmpty { null }, supportParts = list.ifEmpty { null })
+        }
+    }
 
     /** Everything the bold layout shows for one card. */
     data class Content(
@@ -106,6 +117,11 @@ object GlanceBold {
         /** See [Info.progressStartAt]; both set or neither. */
         val progressStartAt: Long? = null,
         val progressEndAt: Long? = null,
+        /**
+         * Enhanced Glance: [support] as whole pieces to fit to the room ([GlanceSubtitle.fit]), a
+         * 2-row title's rest in front at [GlanceSubtitle.LEAD]; null when it is drawn as it is.
+         */
+        val supportParts: List<GlanceSubtitle.Part>? = null,
     )
 
     fun contentOf(context: Context, target: SmartspaceTarget): Content {
@@ -155,6 +171,10 @@ object GlanceBold {
             ?: (info.support?.toString() ?: listOfNotNull(titleRest, subtitle).joinToString(SEPARATOR))
                 .let { dropRepeat(it, eyebrow?.toString()) }
                 .takeIf { it.isNotBlank() }
+        // Enhanced Glance: the same line as whole pieces, when the source gave them, so it is fitted
+        // to the room instead of cut with "…". Styled text (bold drivers) is drawn as it is.
+        val supportParts = supportPartsOf(info, styled, titleRest, header, sample, eyebrow?.toString())
+            ?.takeIf { support != null && GlanceSubtitle.join(it) == support.toString() }
         val numeric = info.numeric || target.featureType == SmartspaceTarget.FeatureType.FEATURE_SPORTS
         return Content(
             eyebrow = eyebrow,
@@ -173,7 +193,39 @@ object GlanceBold {
             countdownEndsAt = info.countdownEndsAt,
             progressStartAt = info.progressStartAt?.takeIf { info.progressEndAt != null && info.progressEndAt > it },
             progressEndAt = info.progressEndAt?.takeIf { info.progressStartAt != null && it > info.progressStartAt },
+            supportParts = supportParts,
         )
+    }
+
+    /**
+     * Enhanced Glance: the support line's parts: the source's own [Info.supportParts], else the
+     * title's rest (kept, [GlanceSubtitle.LEAD]) and the header's subtitle parts, less a "Sample"
+     * part and parts that only repeat the eyebrow (as [dropRepeat] does to the text).
+     */
+    private fun supportPartsOf(
+        info: Info,
+        styled: Spanned?,
+        titleRest: String?,
+        header: dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction?,
+        sample: String?,
+        eyebrow: String?,
+    ): List<GlanceSubtitle.Part>? {
+        if (styled != null && styled.getSpans(0, styled.length, Any::class.java).isNotEmpty()) return null
+        fun repeat(p: GlanceSubtitle.Part) = !eyebrow.isNullOrBlank() && p.text.trim().equals(eyebrow.trim(), ignoreCase = true)
+        if (info.support != null) {
+            return GlanceSubtitle.partsFor(info.support, info.supportParts)?.filterNot { repeat(it) }?.ifEmpty { null }
+        }
+        val subtitle = header?.subtitle ?: return null
+        val raw = header?.subtitleParts?.takeIf { it.isNotEmpty() } ?: return null
+        // A preview's "Sample · " in front of the subtitle (stripped from the text too)
+        val parts = if (sample != null && raw.firstOrNull()?.text == sample && subtitle.toString() == sample + SEPARATOR + GlanceSubtitle.join(raw.drop(1))) {
+            raw.drop(1)
+        } else {
+            GlanceSubtitle.partsFor(subtitle, raw) ?: return null
+        }
+        return (listOfNotNull(titleRest?.let { GlanceSubtitle.Part(it, priority = GlanceSubtitle.LEAD) }) + parts)
+            .filterNot { repeat(it) }
+            .ifEmpty { null }
     }
 
     /** Labels for card kinds whose source doesn't name one. Null leaves the eyebrow off. */

@@ -1154,4 +1154,7 @@
         <item quantity="one">%d linha</item>
         <item quantity="other">%d linhas</item>
     </plurals>
+    <string name="commute_drive_to_label">%1$s até %2$s</string>
+    <string name="leave_by_drive_only">%1$s de carro</string>
+    <string name="leave_by_drive_only_approx">~%1$s de carro</string>
 </resources>

@@ -17,6 +17,8 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.smartspace.model.withSubtitle
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceSubtitle
 import android.Manifest
 import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import android.content.ContentUris
@@ -207,16 +209,16 @@ class CalendarEventProvider(context: Context) :
 
     private fun toTarget(phase: GlanceTiming.Phase, agenda: GlanceWide.Detail? = null): SmartspaceTarget {
         val event = phase.event
-        val timeFormat = GlanceUnits.timeFormat(context)
         val whenText = when (phase) {
             is GlanceTiming.Phase.Upcoming -> context.getString(R.string.smartspace_calendar_in_minutes, phase.minutesUntil)
             is GlanceTiming.Phase.Now -> context.getString(
                 R.string.smartspace_calendar_now_until,
-                timeFormat.format(Date(event.end)),
+                GlanceUnits.shortTime(context, event.end),
             )
         }
-        val subtitle = listOfNotNull(whenText, event.location?.takeIf { it.isNotBlank() })
-            .joinToString(" · ")
+        // Enhanced Glance: the time is the point; the place goes first when room is short.
+        val location = GlanceSubtitle.part(event.location?.trim()?.replace('\n', ' '), priority = GlanceSubtitle.LOW)
+        val subtitleParts = listOf(GlanceSubtitle.part(whenText, priority = GlanceSubtitle.HIGH), location)
         val openEvent = Intent(Intent.ACTION_VIEW)
             .setData(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.id))
             .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.begin)
@@ -228,9 +230,8 @@ class CalendarEventProvider(context: Context) :
                 id = "calendarEventAction-${event.id}-${event.begin}",
                 icon = icon,
                 title = event.title,
-                subtitle = subtitle,
                 intent = openEvent,
-            ),
+            ).withSubtitle(subtitleParts),
             score = GlanceTiming.score(phase),
             featureType = SmartspaceTarget.FeatureType.FEATURE_CALENDAR,
             wide = agenda,
@@ -240,18 +241,16 @@ class CalendarEventProvider(context: Context) :
                     if (phase is GlanceTiming.Phase.Now) R.string.glance_bold_happening_now else R.string.glance_bold_calendar,
                 ),
                 headline = event.title,
-                support = if (phase is GlanceTiming.Phase.Now) {
-                    listOfNotNull(
-                        context.getString(R.string.glance_bold_until, timeFormat.format(Date(event.end))),
-                        event.location?.takeIf { it.isNotBlank() },
-                    ).joinToString(GlanceBold.SEPARATOR)
-                } else {
-                    subtitle
-                },
                 progress = if (phase is GlanceTiming.Phase.Now && event.end > event.begin) {
                     ((System.currentTimeMillis() - event.begin).toFloat() / (event.end - event.begin)).coerceIn(0f, 1f)
                 } else {
                     null
+                },
+            ).withSupport(
+                if (phase is GlanceTiming.Phase.Now) {
+                    listOf(GlanceSubtitle.part(context.getString(R.string.glance_bold_until, GlanceUnits.shortTime(context, event.end)), priority = GlanceSubtitle.HIGH), location)
+                } else {
+                    subtitleParts
                 },
             ),
         )

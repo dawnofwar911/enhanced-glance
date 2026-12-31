@@ -3,8 +3,13 @@
 <resources>
     <string name="smartspace_commute">Morning commute</string>
     <string name="commute_work">work</string>
-    <!-- "Leave by 07:40 for work · 35 min drive to … · dark until 08:05" -->
-    <string name="commute_sunrise">dark until %1$s</string>
+    <!-- "Leave by 7:40 am for work" · "35 min to work · dark till 8:05 am" -->
+    <string name="commute_sunrise">dark till %1$s</string>
+    <!-- "1 h 6 min to work": the drive and the saved place's name (commute_work) -->
+    <string name="commute_drive_to_label">%1$s to %2$s</string>
+    <!-- A leave-by card's subtitle when there is no room for the place: "35 min drive" -->
+    <string name="leave_by_drive_only">%1$s drive</string>
+    <string name="leave_by_drive_only_approx">~%1$s drive</string>
     <string name="commute_sample_place">Milton Keynes</string>
     <string name="commute_description">Leave by for work on the days you choose, when no calendar event has one</string>
     <string name="commute_needs_address">Add your work address below</string>

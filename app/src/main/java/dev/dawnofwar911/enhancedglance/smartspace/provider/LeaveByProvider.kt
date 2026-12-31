@@ -17,6 +17,8 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.smartspace.model.withSubtitle
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceSubtitle
 import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.units.GlanceUnits
@@ -328,7 +330,7 @@ class LeaveByProvider(context: Context) :
 
     private fun toTarget(plan: GlanceLeaveBy.Plan, now: Long): SmartspaceTarget {
         if (plan.vague) return vagueTarget(plan, now)
-        val time = GlanceUnits.timeFormat(context).format(Date(plan.leaveAt))
+        val time = GlanceUnits.shortTime(context, plan.leaveAt)
         val title = when {
             GlanceLeaveBy.leaveNow(plan, now) -> context.getString(R.string.smartspace_leave_now, plan.title)
             plan.approximate -> context.getString(R.string.smartspace_leave_by_time_approx, time, plan.title)
@@ -347,14 +349,9 @@ class LeaveByProvider(context: Context) :
                 id = "leaveByAction-${plan.key}",
                 icon = icon,
                 title = title,
-                subtitle = if (plan.approximate) {
-                    context.getString(R.string.smartspace_leave_by_drive_approx, drive, plan.place)
-                } else {
-                    context.getString(R.string.smartspace_leave_by_drive, drive, plan.place)
-                },
                 // Only roughly there: let Maps find the real place from the calendar's text.
                 intent = if (plan.approximate) navigationIntent(plan.location) else navigationIntent(plan.lat, plan.lon),
-            ),
+            ).withSubtitle(listOf(drivePart(drive, plan))),
             score = GlanceLeaveBy.score(plan, now),
             featureType = SmartspaceTarget.FeatureType.FEATURE_TIME_TO_LEAVE,
             wide = planDetail(plan, drive),
@@ -379,13 +376,30 @@ class LeaveByProvider(context: Context) :
         )
     }
 
+    /**
+     * Enhanced Glance: "35 min drive to Example Place, High Street" as one part; short of room
+     * "35 min drive to Example Place" (the place's first part), else just "35 min drive". The full
+     * place is in the wide panel.
+     */
+    private fun drivePart(drive: String, plan: GlanceLeaveBy.Plan): GlanceSubtitle.Part? {
+        val res = if (plan.approximate) R.string.smartspace_leave_by_drive_approx else R.string.smartspace_leave_by_drive
+        val full = context.getString(res, drive, plan.place)
+        val place = plan.place.substringBefore(',').trim()
+        val short = if (place.isNotEmpty() && place != plan.place.trim()) {
+            context.getString(res, drive, place)
+        } else {
+            context.getString(if (plan.approximate) R.string.leave_by_drive_only_approx else R.string.leave_by_drive_only, drive)
+        }
+        return GlanceSubtitle.part(full, short, GlanceSubtitle.HIGH)
+    }
+
     /** Only an area matched: "Funivity at 9:20am" · "Near Central Bedfordshire · tap for directions", no drive time. */
     private fun vagueTarget(plan: GlanceLeaveBy.Plan, now: Long): SmartspaceTarget = SmartspaceTarget(
         id = "leaveBy-${plan.key}",
         headerAction = SmartspaceAction(
             id = "leaveByAction-${plan.key}",
             icon = icon,
-            title = context.getString(R.string.smartspace_leave_by_vague_title, plan.title, GlanceUnits.timeFormat(context).format(Date(plan.begin))),
+            title = context.getString(R.string.smartspace_leave_by_vague_title, plan.title, GlanceUnits.shortTime(context, plan.begin)),
             subtitle = context.getString(R.string.smartspace_leave_by_vague_subtitle, plan.place),
             intent = navigationIntent(plan.location),
         ),

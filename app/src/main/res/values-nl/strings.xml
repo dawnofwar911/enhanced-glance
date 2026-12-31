@@ -1131,4 +1131,7 @@
         <item quantity="one">%d rij</item>
         <item quantity="other">%d rijen</item>
     </plurals>
+    <string name="commute_drive_to_label">%1$s naar %2$s</string>
+    <string name="leave_by_drive_only">%1$s rijden</string>
+    <string name="leave_by_drive_only_approx">~%1$s rijden</string>
 </resources>

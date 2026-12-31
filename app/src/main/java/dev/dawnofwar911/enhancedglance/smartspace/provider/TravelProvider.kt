@@ -16,6 +16,8 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.smartspace.model.withSubtitle
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceSubtitle
 import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWidePanels
 import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.app.PendingIntent
@@ -95,23 +97,23 @@ class TravelProvider(context: Context) :
         val weather = current?.let { "${it.text} ${context.getString(conditionFor(it.kind))}" }
 
         val title = listOfNotNull(placeName, rate).joinToString(GlanceBold.SEPARATOR)
-        val support = listOfNotNull(time, weather).joinToString(GlanceBold.SEPARATOR).ifBlank { null }
+        // Enhanced Glance: home time first, the weather goes first when room is short.
+        val timePart = GlanceSubtitle.part(time, priority = GlanceSubtitle.HIGH)
+        val weatherPart = GlanceSubtitle.part(weather, priority = GlanceSubtitle.MEDIUM)
         val target = SmartspaceTarget(
             id = "travel-${here ?: zone}",
             headerAction = SmartspaceAction(
                 id = "travel-action",
                 icon = icon,
                 title = context.getString(R.string.travel_title, title),
-                subtitle = support,
                 pendingIntent = openSettings,
-            ),
+            ).withSubtitle(listOf(timePart, weatherPart)),
             score = SCORE,
             featureType = SmartspaceTarget.FeatureType.FEATURE_TIPS,
             bold = GlanceBold.Info(
                 eyebrow = context.getString(R.string.travel_eyebrow, placeName),
                 headline = rate ?: time ?: placeName,
-                support = listOfNotNull(if (rate != null) time else null, weather).joinToString(GlanceBold.SEPARATOR).ifBlank { null },
-            ),
+            ).withSupport(listOf(if (rate != null) timePart else null, weatherPart)),
             wide = widePanel(money, offset, current, weather),
         )
         return Snapshot(listOf(target), fetchAt = if (rate == null && prefs[GlancePrefs.travelShowRate]) env.now + HOUR else null)

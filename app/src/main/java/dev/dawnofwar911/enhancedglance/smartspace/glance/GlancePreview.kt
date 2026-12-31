@@ -17,6 +17,7 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.glance
 
+import dev.dawnofwar911.enhancedglance.smartspace.model.fittableSubtitle
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
@@ -80,6 +81,8 @@ object GlancePreview {
             headerAction = header.copy(
                 id = "sample-${header.id}",
                 subtitle = subtitle,
+                // Enhanced Glance: "Sample" is a part too, never dropped, so the rest still fits.
+                subtitleParts = header.fittableSubtitle?.let { listOf(GlanceSubtitle.Part(sampleLabel, priority = GlanceSubtitle.LEAD)) + it },
                 intent = null,
                 pendingIntent = null,
                 onClick = null,

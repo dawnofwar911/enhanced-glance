@@ -17,6 +17,8 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.smartspace.model.withSubtitle
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceSubtitle
 import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.app.AlarmManager
 import dev.dawnofwar911.enhancedglance.units.GlanceUnits
@@ -115,6 +117,8 @@ class NextAlarmProvider(context: Context) :
         val time = GlanceUnits.timeFormat(context).format(Date(triggerTime))
         val day = if (isTomorrow(triggerTime, now)) context.getString(R.string.smartspace_alarm_tomorrow) else null
         val subtitle = listOfNotNull(day, app).joinToString(" · ").ifEmpty { null }
+        // Enhanced Glance: "Tomorrow" is the point; the app's name goes first when room is short.
+        val parts = listOf(GlanceSubtitle.part(day, priority = GlanceSubtitle.HIGH), GlanceSubtitle.part(app, priority = GlanceSubtitle.LOW))
         val showAlarms = Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return SmartspaceTarget(
             id = "nextAlarm-$triggerTime",
@@ -122,14 +126,13 @@ class NextAlarmProvider(context: Context) :
                 id = "nextAlarmAction-$triggerTime",
                 icon = icon,
                 title = context.getString(R.string.smartspace_alarm_at, time),
-                subtitle = subtitle,
                 pendingIntent = showIntent,
                 intent = if (showIntent == null) showAlarms else null,
-            ),
+            ).withSubtitle(parts),
             score = GlanceAlarm.SCORE,
             featureType = SmartspaceTarget.FeatureType.FEATURE_UPCOMING_ALARM,
             // Fold: 2-row Glance: "Alarm" above the time in big numerals, the day (and app) under it
-            bold = GlanceBold.Info(headline = time, support = subtitle, numeric = true),
+            bold = GlanceBold.Info(headline = time, numeric = true).withSupport(parts),
             // Enhanced Glance: the wide card's panel: the day and the app, and what a tap does
             wide = GlanceWide.Detail.Note(title = subtitle, body = context.getString(R.string.wide_alarm_tap)),
         )

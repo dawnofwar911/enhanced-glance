@@ -1154,4 +1154,7 @@
         <item quantity="one">%d riga</item>
         <item quantity="other">%d righe</item>
     </plurals>
+    <string name="commute_drive_to_label">%1$s per %2$s</string>
+    <string name="leave_by_drive_only">%1$s in auto</string>
+    <string name="leave_by_drive_only_approx">~%1$s in auto</string>
 </resources>

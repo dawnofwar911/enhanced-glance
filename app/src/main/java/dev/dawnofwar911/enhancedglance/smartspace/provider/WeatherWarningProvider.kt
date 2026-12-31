@@ -17,6 +17,8 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.smartspace.model.withSubtitle
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceSubtitle
 import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.units.GlanceUnits
@@ -206,19 +208,20 @@ class WeatherWarningProvider(context: Context) :
             w.until != null -> context.getString(R.string.smartspace_warning_until, level, w.type, dayTime(w.until))
             else -> context.getString(R.string.smartspace_warning, level, w.type)
         }
-        val subtitle = listOfNotNull(
-            area,
-            if (more > 0) context.resources.getQuantityString(R.plurals.smartspace_warning_more, more, more) else null,
-        ).joinToString(" · ").ifBlank { null }
+        // Enhanced Glance: the area is a detail that goes first when room is short (the wide panel
+        // names it too); "+1 more" stays longer.
+        val subtitle = listOf(
+            GlanceSubtitle.part(area, priority = GlanceSubtitle.LOW),
+            if (more > 0) GlanceSubtitle.part(context.resources.getQuantityString(R.plurals.smartspace_warning_more, more, more)) else null,
+        )
         return SmartspaceTarget(
             id = "metoffice-${w.level}-${w.type}-${w.from}",
             headerAction = SmartspaceAction(
                 id = "metofficeAction-${w.level}-${w.type}-${w.from}-${w.until}",
                 icon = icon,
                 title = title,
-                subtitle = subtitle,
                 intent = Intent(Intent.ACTION_VIEW, Uri.parse(w.link ?: GlanceWarnings.WARNINGS_PAGE)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            ),
+            ).withSubtitle(subtitle),
             score = w.level.score,
             featureType = SmartspaceTarget.FeatureType.FEATURE_SEVERE_WEATHER_ALERT,
             // Enhanced Glance: the wide card's panel, for what the card can't hold: from and until, the
@@ -232,7 +235,7 @@ class WeatherWarningProvider(context: Context) :
                     ),
                     w.until?.let { GlanceWide.Stat(value = dayTime(it), label = context.getString(R.string.wide_until), accent = true) },
                 ),
-                chips = listOfNotNull(w.issuer),
+                chips = listOfNotNull(area?.takeIf { it.isNotBlank() }, w.issuer),
                 caption = w.areas,
             ),
         )
@@ -240,7 +243,7 @@ class WeatherWarningProvider(context: Context) :
 
     /** "18:00" today, else "Tue 18:00". */
     private fun dayTime(t: Long): String {
-        val time = GlanceUnits.timeFormat(context).format(Date(t))
+        val time = GlanceUnits.shortTime(context, t)
         return if (DateUtils.isToday(t)) time else "${DateFormat.format("EEE", t)} $time"
     }
 

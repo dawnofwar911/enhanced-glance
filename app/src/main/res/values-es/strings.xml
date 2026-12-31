@@ -1154,4 +1154,7 @@
         <item quantity="one">%d fila</item>
         <item quantity="other">%d filas</item>
     </plurals>
+    <string name="commute_drive_to_label">%1$s hasta %2$s</string>
+    <string name="leave_by_drive_only">%1$s en coche</string>
+    <string name="leave_by_drive_only_approx">~%1$s en coche</string>
 </resources>
