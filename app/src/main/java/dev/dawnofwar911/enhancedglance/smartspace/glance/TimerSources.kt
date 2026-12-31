@@ -69,8 +69,16 @@ object TimerSources {
     fun mayAffectTimers(packageName: String, category: String?): Boolean =
         isClockApp(packageName) || category == CATEGORY_ALARM || category == CATEGORY_STOPWATCH || category == CATEGORY_PROGRESS
 
-    /** Extras Samsung's One UI live notifications (Now Bar, status bar chip) keep their own text and views under. */
-    const val SAMSUNG_EXTRAS_PREFIX = "ongoingActivityNoti."
+    /**
+     * Extras Samsung's One UI live notifications (Now Bar, status bar chip) keep their own text and
+     * views under. The keys are `android.ongoingActivityNoti.*` (and `android.ongoingActivity*`):
+     * up to build 213 this was matched without the `android.` and so never found anything.
+     */
+    const val SAMSUNG_EXTRAS_PREFIX = "android.ongoingActivityNoti."
+
+    /** Whether [key] is one of One UI's live-notification extras (with or without the `android.`). */
+    fun isSamsungLiveKey(key: String): Boolean =
+        key.startsWith("android.ongoingActivity") || key.startsWith("ongoingActivity")
 
     private val TIME_PATTERN = Regex("""\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b""")
 
@@ -82,6 +90,31 @@ object TimerSources {
         val match = TIME_PATTERN.find(text) ?: return null
         val seconds = match.value.split(":").map { it.toLong() }.fold(0L) { acc, part -> acc * 60 + part }
         return if (seconds > 0) seconds * 1000 else null
+    }
+
+    private val DURATION_PART = Regex(
+        """(?<![\d:])(\d{1,3})\s*(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * Milliseconds in a worded duration ("5 min", "1 h 30 m", "90 seconds", "10-minute"), or null.
+     * Not "4:32" ([remainingFromText]) and not "7:58 am" (an "am" isn't minutes).
+     */
+    fun durationFromText(text: String): Long? {
+        var total = 0L
+        var found = false
+        for (m in DURATION_PART.findAll(text.replace('-', ' '))) {
+            val n = m.groupValues[1].toLong()
+            val unit = m.groupValues[2].lowercase()
+            total += n * when {
+                unit.startsWith("h") -> 3_600_000L
+                unit.startsWith("m") -> 60_000L
+                else -> 1_000L
+            }
+            found = true
+        }
+        return total.takeIf { found && it in 1_000L..DAY_MS }
     }
 
     /**

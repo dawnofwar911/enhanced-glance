@@ -338,11 +338,19 @@ render. A launcher re-apply on returning home still shows the first card.
   Android, now playing via MediaSession, parcels, boarding passes. Each change re-renders the widget.
   Phone timers are read in order: Android 17 MetricStyle (Google Clock), a standard counting-down
   chronometer (`when` = end), a chronometer in the notification's views by inflating them
-  (Google Clock's custom view, Samsung Clock's Now Bar chip `ongoingActivityNoti.chronometerRemoteView`),
+  (Google Clock's custom view, Samsung Clock's Now Bar chip `android.ongoingActivityNoti.chronometerRemoteView`
+  and every other RemoteViews in the extras or the public version),
   the same chronometer read from the RemoteViews' parcel (`TimerViewsScan`: setBase / setCountDown /
-  setStarted reflection actions) when inflating fails, a clock timer's `when` in the next day, then
-  an m:ss in the standard texts. Only when none of those holds a time does a Samsung Clock timer
-  show as "Running". The debug report's "== Phone timers ==" section shows each step per notification.
+  setStarted reflection actions) when inflating fails, then One UI Live Notification / Android 16
+  extras (`LiveTimerExtras`: `android.ongoingActivityChronometerBase` + Countdown / Start, a chip
+  RemoteViews nested in any bundle, an end-time or time-left key, `android.shortCriticalText` or
+  the chip text when it is a time, a worded duration in the info texts), a clock timer's `when` in
+  the next day, an m:ss in the standard texts, One UI's "15 m / 7:58 am" end time, and last a
+  worded duration ("10 min") in a running timer's, its group's or its public version's texts,
+  counted from when it was first seen. One UI's keys all start with `android.` (builds up to 213
+  missed them by looking them up without it). Only when none of those holds a time does a Samsung
+  Clock timer show as "Running". The debug report's "== Phone timers ==" section shows each step
+  per notification and, for clock apps, every extras key with its value's type (never a text).
 - `GLANCE_POST` / `GLANCE_REMOVE` broadcast API kept, under the app's own action names
   (`dev.dawnofwar911.enhancedglance.action.GLANCE_POST`) and Origami's
   (`dev.dawnofwar911.foldlauncher.action.GLANCE_POST`), same extras. The open receiver takes this
