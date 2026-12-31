@@ -1001,6 +1001,20 @@ on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested 
   `weather_log.txt`, tag GlanceWeather) under "== Weather and location ==": location source, fix age,
   distance moved (rounded km), fetched / cached / failed, what the card showed, next fetch. No
   coordinates, places or URLs. Untested on device.
+- [x] **Updates sheet** (`updates-sheet`, ported from Origami @ 619582e1: ChangesDialog.kt,
+  GithubService.kt `compareCommits`, NightlyBuildsRepository `getCommitsSinceCurrentVersion`):
+  About › Updates › Download and install opens `SettingsUpdatesSheet.kt`'s `UpdatesSheet` before downloading.
+  `update/UpdateChanges.kt` (pure, `UpdateChangesTest`): range = installed sha (versionName) ...
+  offered sha (asset `EnhancedGlance-main-<n>-<sha>.apk`); Stable: `v<installed>`...`v<offered>` (an installed
+  nightly: its sha...tag); none for a local build. GitHub compare API unauthenticated, newest first,
+  merge commits kept, at most 30 (Origami's cap) plus "N earlier changes on GitHub". Card: title,
+  "by author • sha7 • age" (Origami's 8m/3h/2d units), first body line. `AppUpdater.changesFor`
+  caches the latest range in memory and `cache/update_changes/<range>.json` (a range between two
+  commits never changes), remembers a 403/429 until `x-ratelimit-reset` / `retry-after`, and falls
+  back to the release notes (`UpdateChanges.releaseNotes`, the nightly's bullets without the build
+  line and marker) with the reason: rate limit, offline, unknown commit, local build. Only fetched
+  when the sheet opens (the daily check makes no compare call). Download, SHA-256 and signing checks
+  unchanged. Strings `strings_update_changes.xml` (7 locales machine-translated).
 
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download

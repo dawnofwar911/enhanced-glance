@@ -70,9 +70,9 @@ internal fun updatesSummary(): String {
 
 /**
  * Settings › About › Updates (Origami's in-app updater), laid out like Enhanced Feed's: Update channel,
- * Check for updates with the installed build, Download and install with progress (then Android's
- * install prompt), What's new (this build's release notes) and the channel's latest release on
- * GitHub; then what happens automatically: What's new after an update, the daily check, and the
+ * Check for updates with the installed build, Download and install (first the Updates sheet: the
+ * commits since the installed build, then Download update) with progress (then Android's install
+ * prompt), What's new (this build's release notes) and the channel's latest release on GitHub; then what happens automatically: What's new after an update, the daily check, and the
  * notification permission the daily check needs to tell you.
  */
 @Composable
@@ -94,6 +94,13 @@ internal fun UpdatesGroup() {
     var notesOpen by remember { mutableStateOf(false) }
     var whatsNewAfterUpdate by remember { mutableStateOf(FirstRunPrefs.whatsNewEnabled(context)) }
     if (notesOpen) WhatsNewSheet(onDismiss = { notesOpen = false })
+    // The Updates sheet (Origami's): the commits since the installed build, then Download update.
+    var changesOpen by remember { mutableStateOf(false) }
+    val availableNow = state as? UpdateState.Available
+    LaunchedEffect(availableNow) { if (availableNow == null) changesOpen = false }
+    if (changesOpen && availableNow != null) {
+        UpdatesSheet(available = availableNow, onDismiss = { changesOpen = false }, onDownload = { updater.downloadAndInstall() })
+    }
 
     PreferenceGroup(
         description = stringResource(R.string.update_unknown_apps_note, stringResource(R.string.app_name)),
@@ -126,7 +133,7 @@ internal fun UpdatesGroup() {
                     R.string.update_download_install_description,
                     listOf(s.latest.display, UpdateVersion.sizeLabel(s.size)).filter { it.isNotEmpty() }.joinToString(" · "),
                 ),
-            ) { updater.downloadAndInstall() }
+            ) { changesOpen = true }
             is UpdateState.Downloading -> ClickablePreference(
                 label = stringResource(R.string.update_download_install),
                 icon = Icons.Rounded.Download,

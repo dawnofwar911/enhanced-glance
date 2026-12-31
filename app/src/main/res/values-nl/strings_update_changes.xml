@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Updates sheet (update/UpdateChanges.kt). Machine translation; corrections welcome. -->
+<resources>
+    <string name="update_changes_builds">Build %1$s → %2$s</string>
+    <string name="update_changes_versions">%1$s → %2$s</string>
+    <string name="update_changes_from_local">Eigen build → %1$s</string>
+    <string name="update_changes_commit_info">door %1$s • %2$s • %3$s</string>
+    <string name="update_changes_loading">Wijzigingen laden…</string>
+    <string name="update_changes_rate_limited">De limiet van GitHub voor het tonen van wijzigingen is voorlopig bereikt, dus hier zijn de releaseopmerkingen.</string>
+    <string name="update_changes_offline">GitHub was niet bereikbaar om de wijzigingen te tonen, dus hier zijn de releaseopmerkingen.</string>
+    <string name="update_changes_unavailable">De lijst met wijzigingen is niet beschikbaar voor deze build, dus hier zijn de releaseopmerkingen.</string>
+    <string name="update_changes_no_range">Dit is een eigen build, dus hier zijn de releaseopmerkingen.</string>
+    <string name="update_changes_no_notes">Geen releaseopmerkingen voor deze build.</string>
+    <string name="update_changes_more">%1$d eerdere wijzigingen op GitHub</string>
+    <string name="update_changes_download">Update downloaden</string>
+    <string name="update_age_now">zojuist</string>
+    <string name="update_age_minutes">%1$d min</string>
+    <string name="update_age_hours">%1$d u</string>
+    <string name="update_age_days">%1$d d</string>
+    <string name="update_age_weeks">%1$d w</string>
+    <string name="update_age_months">%1$d mnd</string>
+    <string name="update_age_years">%1$d j</string>
+</resources>

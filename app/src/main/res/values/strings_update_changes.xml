@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Updates sheet: the commits between the installed and the offered build (update/UpdateChanges.kt) -->
+<resources>
+    <string name="update_changes_builds">Build %1$s → %2$s</string>
+    <string name="update_changes_versions">%1$s → %2$s</string>
+    <string name="update_changes_from_local">Your own build → %1$s</string>
+    <string name="update_changes_commit_info">by %1$s • %2$s • %3$s</string>
+    <string name="update_changes_loading">Loading the changes…</string>
+    <string name="update_changes_rate_limited">GitHub\'s limit for listing changes is reached for now, so here are the release notes.</string>
+    <string name="update_changes_offline">Couldn\'t reach GitHub to list the changes, so here are the release notes.</string>
+    <string name="update_changes_unavailable">The list of changes isn\'t available for this build, so here are the release notes.</string>
+    <string name="update_changes_no_range">This is a build of your own, so here are the release notes.</string>
+    <string name="update_changes_no_notes">No release notes for this build.</string>
+    <string name="update_changes_more">%1$d earlier changes on GitHub</string>
+    <string name="update_changes_download">Download update</string>
+    <string name="update_age_now">just now</string>
+    <string name="update_age_minutes">%1$dm</string>
+    <string name="update_age_hours">%1$dh</string>
+    <string name="update_age_days">%1$dd</string>
+    <string name="update_age_weeks">%1$dw</string>
+    <string name="update_age_months">%1$dmo</string>
+    <string name="update_age_years">%1$dy</string>
+</resources>

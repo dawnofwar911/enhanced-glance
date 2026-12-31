@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /** Where the updater is in its check / download / install. */
@@ -58,6 +59,8 @@ sealed interface UpdateState {
         val url: String,
         val size: Long,
         val sha256: String?,
+        /** The release's notes (the Updates sheet shows them when it can't list the commits). */
+        val notes: String = "",
     ) : UpdateState
     data class Downloading(val latest: UpdateVersion.BuildId, val progress: Float) : UpdateState
     /** Downloaded and verified; handed to the system installer (or waiting to be). */
@@ -114,6 +117,7 @@ class AppUpdater private constructor(private val context: Context) {
                         url = a.optString("browser_download_url"),
                         size = a.optLong("size"),
                         sha256 = UpdateVersion.sha256FromDigest(a.optString("digest").takeIf { it.isNotEmpty() }),
+                        notes = body,
                     )
                     UpdateVersion.Verdict.AHEAD_OF_STABLE -> UpdateState.AheadOfStable(latest)
                     UpdateVersion.Verdict.UP_TO_DATE -> UpdateState.UpToDate(latest)
@@ -175,6 +179,77 @@ class AppUpdater private constructor(private val context: Context) {
                     Triple(latest, byName.getValue(name), body)
                 }
             }
+        }
+    }
+
+    /** The last compare answers by range (the commits between two builds never change). */
+    private val changesMemory = HashMap<String, UpdateChanges.Result.Commits>()
+
+    /** After a rate limit, no compare calls until then (ms); the sheet shows the release notes. */
+    @Volatile private var changesRetryAt = 0L
+
+    /**
+     * The Updates sheet's list (Origami's ChangesDialog): the commits between the installed build
+     * and [available], newest first, from GitHub's public compare API. Cached in memory and on disk
+     * (cache/update_changes, the latest range only), so opening the sheet again costs no request.
+     * Falls back to the release notes when there is no range (a local build), GitHub's rate limit
+     * is reached, the phone is offline or GitHub doesn't know a commit. Never throws.
+     */
+    suspend fun changesFor(available: UpdateState.Available): UpdateChanges.Result = withContext(Dispatchers.IO) {
+        val notes = UpdateChanges.releaseNotes(available.notes)
+        val range = UpdateChanges.range(installed, available.latest)
+            ?: return@withContext UpdateChanges.Result.Fallback(UpdateChanges.Why.NO_RANGE, notes)
+        val key = range.cacheKey
+        synchronized(changesMemory) { changesMemory[key] }?.let { return@withContext it }
+        val dir = File(context.cacheDir, "update_changes")
+        val cached = File(dir, "$key.json")
+        if (cached.isFile) {
+            runCatching { UpdateChanges.parseCompare(cached.readText()) }.getOrNull()?.takeIf { it.commits.isNotEmpty() }?.let {
+                synchronized(changesMemory) { changesMemory[key] = it }
+                return@withContext it
+            }
+        }
+        val now = System.currentTimeMillis()
+        if (now < changesRetryAt) {
+            Log.i(TAG, "changes: rate limited until $changesRetryAt, showing release notes")
+            return@withContext UpdateChanges.Result.Fallback(UpdateChanges.Why.RATE_LIMITED, notes)
+        }
+        var code: Int? = null
+        try {
+            val conn = open(UpdateChanges.compareUrl(OWNER, REPO, range))
+            try {
+                conn.setRequestProperty("Accept", "application/vnd.github+json")
+                val status = conn.responseCode
+                code = status
+                if (status !in 200..299) {
+                    if (status == 403 || status == 429) {
+                        changesRetryAt = UpdateChanges.retryAt(now, conn.getHeaderField("x-ratelimit-reset"), conn.getHeaderField("retry-after"))
+                    }
+                    Log.w(TAG, "changes: compare ${range.base}...${range.head} answered HTTP $status")
+                    return@withContext UpdateChanges.Result.Fallback(UpdateChanges.whyFor(status), notes)
+                }
+                val text = conn.inputStream.bufferedReader().use { it.readText() }
+                val result = UpdateChanges.parseCompare(text)
+                if (result.commits.isEmpty()) {
+                    return@withContext UpdateChanges.Result.Fallback(UpdateChanges.Why.UNAVAILABLE, notes)
+                }
+                runCatching {
+                    dir.mkdirs()
+                    dir.listFiles()?.forEach { it.delete() }
+                    cached.writeText(text)
+                }
+                synchronized(changesMemory) { changesMemory[key] = result }
+                Log.i(TAG, "changes: ${result.commits.size} of ${result.total} commits ${range.base}...${range.head}")
+                result
+            } finally {
+                conn.disconnect()
+            }
+        } catch (e: IOException) {
+            Log.w(TAG, "changes: ${e.javaClass.simpleName}: ${e.message}")
+            UpdateChanges.Result.Fallback(UpdateChanges.whyFor(code), notes)
+        } catch (e: Exception) {
+            Log.w(TAG, "changes: ${e.javaClass.simpleName}: ${e.message}")
+            UpdateChanges.Result.Fallback(UpdateChanges.Why.UNAVAILABLE, notes)
         }
     }
 
