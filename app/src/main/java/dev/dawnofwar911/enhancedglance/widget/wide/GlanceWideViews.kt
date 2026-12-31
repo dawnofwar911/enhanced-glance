@@ -18,6 +18,7 @@ package dev.dawnofwar911.enhancedglance.widget.wide
 
 import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.Icon
@@ -25,16 +26,19 @@ import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
 import dev.dawnofwar911.enhancedglance.R
-import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceSubtitle
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTimers
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
+import dev.dawnofwar911.enhancedglance.smartspace.model.fittableSubtitle
 import dev.dawnofwar911.enhancedglance.widget.GlanceRenderer
+import dev.dawnofwar911.enhancedglance.widget.GlanceTextRoom
 
 /**
  * Enhanced Glance: draws the wide layouts' parts as RemoteViews: a card's detail panel
  * ([GlanceWide.Detail], on the right of the wide card) and the tiles of layouts B and C. The
  * panels are text and small framework views only (rows, figures, hours, steps); charts are drawn
- * with framework views too ([GlanceWideCharts]). Nothing here takes taps: the card's tap zones lie under it.
+ * with framework views too ([GlanceWideCharts]). Panels take no taps (the card's tap zones lie
+ * under them); a tile opens its own card.
  */
 internal object GlanceWideViews {
 
@@ -188,17 +192,21 @@ internal object GlanceWideViews {
     // Tiles
 
     /**
-     * One tile: the card's icon and its 1-row title and subtitle (layout B), or its eyebrow over the
-     * 2-row headline and supporting line ([dashboard], layout C). The date card shows the live date
-     * and the weather. [plateAlpha] (0..255) draws the tile's plate; [open] is what a tap opens.
+     * One tile, as Origami's wide Glance draws it (GlanceWideTilesView) in both layout B and C: the
+     * card's icon, its title and the line under it (the date card: the live date and the weather).
+     * The line is fitted whole to the tile ([widthDp], [GlanceTextRoom.tileTextRoomDp]) when the
+     * card gives it in parts, so it never ends in "…" mid-word. [plateAlpha] (0..255) draws the
+     * tile's plate (a light tint on the widget's plate, or its own soft plate); a tap opens [open],
+     * or in a Stack swipe item sends [openFillIn].
      */
     fun tile(
         context: Context,
         target: SmartspaceTarget?,
-        dashboard: Boolean,
         colors: GlanceRenderer.Colors,
         plateAlpha: Int?,
         open: PendingIntent?,
+        openFillIn: Intent? = null,
+        widthDp: Float = 0f,
         dateFormats: Pair<String, String>,
     ): RemoteViews {
         val v = RemoteViews(context.packageName, R.layout.glance_wide_tile)
@@ -208,55 +216,46 @@ internal object GlanceWideViews {
             v.setInt(R.id.tile_plate, "setImageAlpha", plateAlpha)
         }
         open?.let { v.setOnClickPendingIntent(R.id.tile_root, it) }
+        openFillIn?.let { v.setOnClickFillInIntent(R.id.tile_root, it) }
         val header = target?.headerAction
         val isDate = GlanceRenderer.isDateCard(target)
         val weather = target?.featureType == SmartspaceTarget.FeatureType.FEATURE_WEATHER
         val icon = header?.icon
         val tint = if (icon != null && icon.type == Icon.TYPE_RESOURCE && !weather) colors.accent else Color.TRANSPARENT
+        val room = GlanceTextRoom.tileTextRoomDp(widthDp, icon != null)
+        fun fitted(parts: List<GlanceSubtitle.Part>?, plain: CharSequence?, titleSize: Boolean): CharSequence? {
+            if (parts == null || widthDp <= 0f) return plain
+            val size = context.resources.getDimension(if (titleSize) R.dimen.glance_wide_tile_title else R.dimen.glance_wide_tile_sub)
+            return runCatching { GlanceRenderer.fit(context, parts, room, size, bold = titleSize) }.getOrNull()?.ifEmpty { null } ?: plain
+        }
 
         var title: CharSequence?
         var sub: CharSequence?
-        var eyebrow: CharSequence? = null
         var endsAt: Long? = null
         var chronoFormat: String? = null
         if (isDate) {
             title = null
             sub = header?.subtitle?.takeIf { it.isNotEmpty() }
-            if (dashboard) eyebrow = context.getString(R.string.wide_tile_date)
-        } else if (dashboard) {
-            val content = GlanceBold.contentOf(context, target!!)
-            eyebrow = content.eyebrow
-            title = content.headline.takeIf { it.isNotEmpty() } ?: header?.title
-            sub = content.support
-            endsAt = content.countdownEndsAt
         } else {
             title = header?.title?.takeIf { it.isNotEmpty() }
-            sub = header?.subtitle?.takeIf { it.isNotEmpty() }
+            val parts = header?.fittableSubtitle
             if (title == null) {
-                title = sub
+                // No title: the subtitle is the tile's title line, fitted at the title's size.
+                title = fitted(parts, header?.subtitle?.takeIf { it.isNotEmpty() }, titleSize = true)
                 sub = null
+            } else {
+                sub = fitted(parts, header?.subtitle?.takeIf { it.isNotEmpty() }, titleSize = false)
             }
             chronoFormat = header?.extras?.getString(GlanceTimers.EXTRA_TITLE_FORMAT)
             if (chronoFormat != null) endsAt = target?.bold?.countdownEndsAt
         }
 
-        // B: the icon on the left; C: the icon in the eyebrow.
-        val leftIcon = if (!dashboard) icon else null
-        v.setViewVisibility(R.id.tile_icon, if (leftIcon != null) View.VISIBLE else View.GONE)
-        if (leftIcon != null) {
-            v.setImageViewIcon(R.id.tile_icon, leftIcon)
+        v.setViewVisibility(R.id.tile_icon, if (icon != null) View.VISIBLE else View.GONE)
+        if (icon != null) {
+            v.setImageViewIcon(R.id.tile_icon, icon)
             v.setInt(R.id.tile_icon, "setColorFilter", tint)
         }
-        v.setViewVisibility(R.id.tile_eyebrow_row, if (eyebrow.isNullOrEmpty()) View.GONE else View.VISIBLE)
-        if (!eyebrow.isNullOrEmpty()) {
-            v.setTextViewText(R.id.tile_eyebrow, eyebrow)
-            v.setTextColor(R.id.tile_eyebrow, colors.accent)
-            v.setViewVisibility(R.id.tile_eyebrow_icon, if (icon != null) View.VISIBLE else View.GONE)
-            if (icon != null) {
-                v.setImageViewIcon(R.id.tile_eyebrow_icon, icon)
-                v.setInt(R.id.tile_eyebrow_icon, "setColorFilter", if (weather) Color.TRANSPARENT else colors.accent)
-            }
-        }
+        v.setViewVisibility(R.id.tile_eyebrow_row, View.GONE)
 
         val counting = endsAt != null && endsAt > System.currentTimeMillis()
         v.setViewVisibility(R.id.tile_date, if (isDate) View.VISIBLE else View.GONE)

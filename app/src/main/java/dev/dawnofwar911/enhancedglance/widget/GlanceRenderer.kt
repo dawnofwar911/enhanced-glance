@@ -62,7 +62,11 @@ import java.util.Locale
  *
  * Responsive layouts let the launcher pick 1-row or bold 2-row as the widget is resized. When more
  * than one card is worth showing, the cards are pages, front card first, in Origami's pager order
- * (the ranker's front card, then by score), and each card carries the page dots with its own lit:
+ * (the ranker's front card, then by score). A page ([pageViews], glance_page*.xml) is everything that
+ * changes with the card in front: the card with its detail panel, the tiles of wide layouts B and C,
+ * and the page dots with its own lit (inside the plate at its bottom-left, in line with the text, as
+ * Origami's; the 1-row card keeps its dots beside its text). So in every mode the panel, the tiles
+ * and the dots move with the card, and the one plate (with its frost) stays behind all of them:
  * - paged (default): one card at a time, exactly. Tap the left third for the previous card, the
  *   right third for the next, a dot for that card; the middle opens the card. RemoteViews can't
  *   page by a swipe without either flinging past cards (ListView) or StackView's shrunken,
@@ -194,7 +198,7 @@ object GlanceRenderer {
         root.removeAllViews(R.id.glance_pages)
         // One card has no tiles to show: every wide layout draws it as the wide card.
         val shown = if (kind.wide) GlanceWide.Kind.WIDE_CARD else kind
-        root.addView(R.id.glance_pages, cardFor(context, target, 0, 1, shown, widthDp, colors, Taps.DIRECT))
+        root.addView(R.id.glance_pages, pageViews(context, listOf(target), 0, shown, widthDp, colors, prefs, Taps.DIRECT))
         plate(root, kind != GlanceWide.Kind.ONE_ROW, colors, prefs)
         return root
     }
@@ -208,28 +212,23 @@ object GlanceRenderer {
         colors: Colors,
         prefs: Preferences,
     ): RemoteViews {
-        val layout = when (kind) {
-            GlanceWide.Kind.WIDE_TILES -> R.layout.glance_widget_wide_tiles_flip
-            GlanceWide.Kind.DASHBOARD -> R.layout.glance_widget_wide_dash_flip
-            else -> R.layout.glance_widget_flip
-        }
-        val root = RemoteViews(context.packageName, layout)
+        val root = RemoteViews(context.packageName, R.layout.glance_widget_flip)
         root.removeAllViews(R.id.glance_pages)
-        pages.forEachIndexed { index, target ->
-            root.addView(R.id.glance_pages, cardFor(context, target, index, pages.size, kind, widthDp, colors, Taps.DIRECT))
+        // The app isn't told which card the flipper shows, so each page carries its own tiles and dots.
+        pages.indices.forEach { index ->
+            root.addView(R.id.glance_pages, pageViews(context, pages, index, kind, widthDp, colors, prefs, Taps.DIRECT))
         }
         root.setInt(R.id.glance_pages, "setFlipInterval", seconds * 1000)
         plate(root, kind != GlanceWide.Kind.ONE_ROW, colors, prefs)
-        // The app isn't told which card the flipper shows, so the tiles follow the front card.
-        tiles(context, root, pages, 0, kind, colors, prefs)
         return root
     }
 
     /**
-     * The paged widget: every card in its own slot of a ViewFlipper that never flips by itself,
-     * only [page] visible. A plain render sets the slots' visibility (no animation, so a refresh
-     * never blinks); a page tap ([animate]) calls setDisplayedChild, which fades the old card out
-     * and then the new one in (glance_page_out / glance_page_in), one card per tap.
+     * The paged widget: every page ([pageViews]: the card, its panel, tiles, dots and tap zones) in its
+     * own slot of a ViewFlipper that never flips by itself, only [page] visible. A plain render sets
+     * the slots' visibility (no animation, so a refresh never blinks); a page tap ([animate]) calls
+     * setDisplayedChild, which fades the old page out and then the new one in (glance_page_out /
+     * glance_page_in), one card per tap, its tiles and dots with it.
      */
     private fun paged(
         context: Context,
@@ -242,32 +241,16 @@ object GlanceRenderer {
         colors: Colors,
         prefs: Preferences,
     ): RemoteViews {
-        // Wide B and C: the same slots and tap zones on the card's side, the tiles beside or under it.
-        val layout = when (kind) {
-            GlanceWide.Kind.WIDE_TILES -> R.layout.glance_widget_wide_tiles_pager
-            GlanceWide.Kind.DASHBOARD -> R.layout.glance_widget_wide_dash_pager
-            else -> R.layout.glance_widget_pager
-        }
-        val root = RemoteViews(context.packageName, layout)
+        val root = RemoteViews(context.packageName, R.layout.glance_widget_pager)
         SLOTS.forEachIndexed { i, slot ->
             root.removeAllViews(slot)
-            val target = pages.getOrNull(i)
             if (i < pages.size) {
-                root.addView(slot, cardFor(context, target, i, pages.size, kind, widthDp, colors, Taps.PAGED, widgetId))
+                root.addView(slot, pageViews(context, pages, i, kind, widthDp, colors, prefs, Taps.PAGED, widgetId))
             }
             if (!animate) root.setViewVisibility(slot, if (i == page) View.VISIBLE else View.GONE)
         }
         if (animate) root.setDisplayedChild(R.id.glance_pages, page)
-        root.setOnClickPendingIntent(R.id.zone_prev, scrollIntent(context, widgetId, delta = -1))
-        root.setOnClickPendingIntent(R.id.zone_next, scrollIntent(context, widgetId, delta = 1))
-        // The middle opens the card in view (the date: the calendar); a card with nothing to open pages on.
-        val shown = pages[page]
-        val open = tapIntent(context, shown)
-            ?: if (isDateCard(shown)) calendarIntent(context) else scrollIntent(context, widgetId, delta = 1)
-        root.setOnClickPendingIntent(R.id.zone_open, open)
         plate(root, kind != GlanceWide.Kind.ONE_ROW, colors, prefs)
-        // Paging moves the card in front; the tiles refill with the cards after it.
-        tiles(context, root, pages, page, kind, colors, prefs)
         return root
     }
 
@@ -320,25 +303,18 @@ object GlanceRenderer {
         prefs: Preferences,
     ): RemoteViews {
         val bold = kind != GlanceWide.Kind.ONE_ROW
-        val layout = when (kind) {
-            GlanceWide.Kind.WIDE_TILES -> R.layout.glance_widget_wide_tiles_stack
-            GlanceWide.Kind.DASHBOARD -> R.layout.glance_widget_wide_dash_stack
-            else -> R.layout.glance_widget_stack
-        }
-        // Wide B and C: the stack fills the card's side only, so its cards are that side's size.
-        val size = GlanceWide.heroSize(kind, widgetSize.width, widgetSize.height, gapDp(context))
-            .let { SizeF(it.first, it.second) }
-        val root = RemoteViews(context.packageName, layout)
+        // Every item is a whole page (wide B and C: the card and its tiles), the widget's size, so a
+        // swipe moves the tiles and dots with the card: StackView never tells the app which card it shows.
+        val size = widgetSize
+        val root = RemoteViews(context.packageName, R.layout.glance_widget_stack)
         plate(root, bold, colors, prefs)
-        // StackView never tells the app which card it shows: the tiles follow the front card.
-        tiles(context, root, pages, 0, kind, colors, prefs)
         // The stack is a nested RemoteViews added afresh on every apply (no stable id, so never
         // recycled): a launcher re-applying this render on returning home gets a new StackView
         // (setAdapter -> showOnly(0)) instead of a data change on the old one, which left the
         // front card undrawn until the next swipe (glance_stack_body.xml).
         val body = RemoteViews(context.packageName, R.layout.glance_stack_body)
         body.removeAllViews(R.id.stack_empty)
-        body.addView(R.id.stack_empty, cardFor(context, pages[0], 0, pages.size, kind, widgetSize.width, colors, Taps.DIRECT))
+        body.addView(R.id.stack_empty, pageViews(context, pages, 0, kind, widgetSize.width, colors, prefs, Taps.DIRECT))
         val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
         val used = HashSet<Long>()
         pages.forEachIndexed { index, target ->
@@ -347,7 +323,7 @@ object GlanceRenderer {
             item.setViewLayoutWidth(R.id.stack_item_root, size.width, TypedValue.COMPLEX_UNIT_DIP)
             item.setViewLayoutHeight(R.id.stack_item_root, size.height, TypedValue.COMPLEX_UNIT_DIP)
             item.removeAllViews(R.id.stack_card)
-            item.addView(R.id.stack_card, cardFor(context, target, index, pages.size, kind, widgetSize.width, colors, Taps.STACK))
+            item.addView(R.id.stack_card, pageViews(context, pages, index, kind, widgetSize.width, colors, prefs, Taps.STACK))
             item.setOnClickFillInIntent(R.id.stack_item_root, GlanceButtonActivity.openFillIn(id))
             val hash = id.hashCode().toLong()
             val stableId = if (used.add(hash)) hash else (1L shl 40) + index // same id twice: keep both
@@ -371,14 +347,82 @@ object GlanceRenderer {
         return root
     }
 
-    // Origami's plate is a 2-row Glance option
+    /**
+     * Origami's plate is a 2-row Glance option: one plate behind the whole widget (every page, and
+     * in wide layouts B and C the card and the tiles alike), in the system neutral tone that backs
+     * the text, as Origami's frosted plate (GlanceBoldView.plateDrawable). A widget can't blur what
+     * is behind it (RemoteViews has no render effects), so the frost is a tinted plate at the
+     * plate opacity setting with a sheen and a hairline light edge over it (glance_plate_frost).
+     */
     private fun plate(root: RemoteViews, bold: Boolean, colors: Colors, prefs: Preferences) {
         val plate = bold && prefs[GlancePrefs.boldPlate]
         root.setViewVisibility(R.id.glance_plate, if (plate) View.VISIBLE else View.GONE)
+        root.setViewVisibility(R.id.glance_frost, if (plate) View.VISIBLE else View.GONE)
         if (plate) {
             root.setInt(R.id.glance_plate, "setColorFilter", colors.plate)
             root.setInt(R.id.glance_plate, "setImageAlpha", prefs[GlancePrefs.plateOpacity].coerceIn(0, 100) * 255 / 100)
+            // The frost reads on a dark plate; over a light one (dark text) it is fainter.
+            root.setInt(R.id.glance_frost, "setImageAlpha", if (colors.darkText) FROST_ALPHA_LIGHT_PLATE else 255)
         }
+    }
+
+    /**
+     * One page: the card at [index] of [pages] drawn as [kind], its dots, and in wide layouts B and C
+     * its tiles; with Taps paging the tap zones under the card too. Everything that changes with the
+     * card in front is on its page, so every paging mode moves them together.
+     */
+    private fun pageViews(
+        context: Context,
+        pages: List<SmartspaceTarget?>,
+        index: Int,
+        kind: GlanceWide.Kind,
+        widthDp: Float,
+        colors: Colors,
+        prefs: Preferences,
+        taps: Taps,
+        widgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID,
+    ): RemoteViews {
+        val layout = when (kind) {
+            GlanceWide.Kind.WIDE_TILES -> R.layout.glance_page_tiles
+            GlanceWide.Kind.DASHBOARD -> R.layout.glance_page_dash
+            else -> R.layout.glance_page
+        }
+        val target = pages[index]
+        val views = RemoteViews(context.packageName, layout)
+        views.removeAllViews(R.id.page_card)
+        views.addView(R.id.page_card, cardFor(context, target, index, pages.size, kind, widthDp, colors, taps, widgetId))
+        // The 1-row card keeps its dots beside its text (glance_card.xml); the others' are the page's.
+        dots(context, views, index, if (kind == GlanceWide.Kind.ONE_ROW) 1 else pages.size, colors, taps, widgetId)
+        views.setViewVisibility(R.id.page_zones, if (taps == Taps.PAGED) View.VISIBLE else View.GONE)
+        if (taps == Taps.PAGED) {
+            views.setOnClickPendingIntent(R.id.zone_prev, scrollIntent(context, widgetId, delta = -1))
+            views.setOnClickPendingIntent(R.id.zone_next, scrollIntent(context, widgetId, delta = 1))
+            // The middle opens the card (the date: the calendar); a card with nothing to open pages on.
+            val open = tapIntent(context, target)
+                ?: if (isDateCard(target)) calendarIntent(context) else scrollIntent(context, widgetId, delta = 1)
+            views.setOnClickPendingIntent(R.id.zone_open, open)
+        }
+        tiles(context, views, pages, index, kind, widthDp, colors, prefs, taps)
+        return views
+    }
+
+    /**
+     * The page dots (glance_page*.xml): inside the plate at its bottom-left, in line with the card's
+     * text, as Origami's (build 349); one lit for the page's own card. With Taps paging a dot jumps to
+     * its card; otherwise they only show where you are.
+     */
+    private fun dots(context: Context, views: RemoteViews, index: Int, count: Int, colors: Colors, taps: Taps, widgetId: Int) {
+        val shown = count > 1
+        views.setViewVisibility(R.id.page_dots, if (shown) View.VISIBLE else View.GONE)
+        if (!shown) return
+        DOTS.forEachIndexed { i, id ->
+            views.setViewVisibility(id, if (i < count) View.VISIBLE else View.GONE)
+            if (i >= count) return@forEachIndexed
+            views.setInt(id, "setColorFilter", colors.primary)
+            views.setInt(id, "setImageAlpha", if (i == index) 255 else 90)
+            if (taps == Taps.PAGED && i != index) views.setOnClickPendingIntent(id, scrollIntent(context, widgetId, page = i))
+        }
+        views.setContentDescription(R.id.page_dots, context.getString(R.string.glance_card_position, index + 1, count))
     }
 
     /** The wide layouts' gap between the card and the tiles, in dp. */
@@ -386,9 +430,11 @@ object GlanceRenderer {
         context.resources.getDimension(R.dimen.glance_wide_gap) / context.resources.displayMetrics.density
 
     /**
-     * Wide B and C: the tiles, for the card at [current] in front ([GlanceWide.tiles]): the next
-     * cards, or the pinned sources first. A tile opens its card. Each tile gets a plate with the
-     * plate setting, or a softer one of its own while it is off ("Tile plates", on by default).
+     * Wide B and C: the tiles of the page whose card is [current] ([GlanceWide.tiles]): the next
+     * cards, or the pinned sources first. A tile opens its card. With the plate setting on, the tiles
+     * sit on the widget's one plate as a light tint only (Origami's tint-only small cards on its
+     * frosted plate, never a second plate); while it is off each gets a soft plate of its own
+     * ("Tile plates", on by default). Each tile's line is fitted whole to the tile's width.
      */
     private fun tiles(
         context: Context,
@@ -396,18 +442,21 @@ object GlanceRenderer {
         pages: List<SmartspaceTarget?>,
         current: Int,
         kind: GlanceWide.Kind,
+        widgetWidthDp: Float,
         colors: Colors,
         prefs: Preferences,
+        taps: Taps,
     ) {
         if (kind.tiles == 0) return
         val sources = pages.map { sourceOf(it) }
         val picked = GlanceWide.tiles(sources, current, kind.tiles, prefs[GlancePrefs.wideTiles], prefs[GlancePrefs.widePinned])
         val opacity = prefs[GlancePrefs.plateOpacity].coerceIn(10, 90)
         val plateAlpha = when {
-            prefs[GlancePrefs.boldPlate] -> opacity * 255 / 100
+            prefs[GlancePrefs.boldPlate] -> TILE_TINT_ALPHA
             prefs[GlancePrefs.widePlate] -> opacity * 255 * GlanceWide.SOFT_PLATE_SHARE_PERCENT / 10_000
             else -> null
         }
+        val tileWidth = GlanceTextRoom.tileWidthDp(kind, widgetWidthDp, gapDp(context))
         TILES.take(kind.tiles).forEachIndexed { i, slot ->
             root.removeAllViews(slot)
             val index = picked.getOrNull(i)
@@ -420,10 +469,12 @@ object GlanceRenderer {
                 GlanceWideViews.tile(
                     context,
                     target,
-                    dashboard = kind == GlanceWide.Kind.DASHBOARD,
                     colors = colors,
                     plateAlpha = plateAlpha,
-                    open = openIntent(context, target),
+                    // A Stack swipe item takes taps only through fill-ins on the stack's template.
+                    open = if (taps == Taps.STACK) null else openIntent(context, target),
+                    openFillIn = if (taps == Taps.STACK) GlanceButtonActivity.openFillIn(target?.id ?: DATE_ID) else null,
+                    widthDp = tileWidth,
                     dateFormats = dateFormats,
                 ),
             )
@@ -551,7 +602,8 @@ object GlanceRenderer {
             isDate -> bindDate(context, views, target, colors)
             else -> bindCard(context, views, target!!, cardWidth, colors)
         }
-        bindPips(context, views, index, count, colors)
+        // The 1-row card's dots are its own; the 2-row card's are its page's ([dots]).
+        if (!bold) bindPips(context, views, index, count, colors)
         if (!isDate) bindButtons(context, views, target!!, colors, taps)
         // The card opens its action; the date opens the calendar, like Origami's.
         when (taps) {
@@ -564,7 +616,7 @@ object GlanceRenderer {
                 }
             }
             // Paged: the zone under the card opens it; a dot jumps to its card.
-            Taps.PAGED -> if (count > 1) {
+            Taps.PAGED -> if (count > 1 && !bold) {
                 PIPS.take(count).forEachIndexed { i, id ->
                     if (i != index) views.setOnClickPendingIntent(id, scrollIntent(context, widgetId, page = i))
                 }
@@ -728,11 +780,11 @@ object GlanceRenderer {
     /** A little slack for the launcher's own font metrics and the text's shadow. */
     private const val FIT_SLACK = 0.97f
 
-    /** [parts] fitted whole into [roomDp] at [textSizePx] in the platform's sans-serif (GlanceText). */
-    private fun fit(context: Context, parts: List<GlanceSubtitle.Part>, roomDp: Float, textSizePx: Float): String {
+    /** [parts] fitted whole into [roomDp] at [textSizePx] in the platform's sans-serif (GlanceText), [bold] for a tile's title. */
+    internal fun fit(context: Context, parts: List<GlanceSubtitle.Part>, roomDp: Float, textSizePx: Float, bold: Boolean = false): String {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = textSizePx
-            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
         }
         val room = roomDp * context.resources.displayMetrics.density * FIT_SLACK
         return GlanceSubtitle.fit(parts, room, { paint.measureText(it) })
@@ -911,7 +963,8 @@ object GlanceRenderer {
                 primary = 0xFF1F1F1F.toInt(),
                 secondary = 0xDD1F1F1F.toInt(),
                 accent = context.getColor(android.R.color.system_accent1_700),
-                plate = Color.WHITE,
+                // Origami's plate tone: the system neutral that backs the text (GlanceBoldView.plateDrawable)
+                plate = context.getColor(android.R.color.system_neutral1_50),
                 darkText = true,
             )
         } else {
@@ -919,7 +972,7 @@ object GlanceRenderer {
                 primary = Color.WHITE,
                 secondary = 0xEEFFFFFF.toInt(),
                 accent = context.getColor(android.R.color.system_accent1_100),
-                plate = Color.BLACK,
+                plate = context.getColor(android.R.color.system_neutral1_900),
                 darkText = false,
             )
         }
@@ -937,5 +990,19 @@ object GlanceRenderer {
         R.id.page_0, R.id.page_1, R.id.page_2, R.id.page_3, R.id.page_4, R.id.page_5, R.id.page_6, R.id.page_7,
     )
     private val PIPS = intArrayOf(R.id.pip_0, R.id.pip_1, R.id.pip_2, R.id.pip_3, R.id.pip_4, R.id.pip_5, R.id.pip_6, R.id.pip_7)
+    private val DOTS = intArrayOf(
+        R.id.page_dot_0, R.id.page_dot_1, R.id.page_dot_2, R.id.page_dot_3,
+        R.id.page_dot_4, R.id.page_dot_5, R.id.page_dot_6, R.id.page_dot_7,
+    )
+
+    /**
+     * A tile on the widget's plate: a light tint of the plate's tone (Origami's tint-only small
+     * cards, GlanceWideStyle.plate: 0x5C under its 0x33 frosted plate; a little less here, where the
+     * plate itself is the plate opacity setting, 35% by default).
+     */
+    private const val TILE_TINT_ALPHA = 0x4D
+
+    /** The frost over a light plate (dark text), where its white sheen would wash the text out. */
+    private const val FROST_ALPHA_LIGHT_PLATE = 120
     private const val REQUEST_CALENDAR = 1
 }

@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Enhanced Glance: a tile of the wide layouts (B beside the card, C under it): an optional
-     plate, the card's icon on the left (B) or an eyebrow over the text (C), a title (or the
-     live date, or a ticking countdown) and a line under it. The whole tile opens the card. -->
+<!-- Enhanced Glance: a tile of the wide layouts (B beside the card, C under it), as Origami's
+     (GlanceWideTilesView): an optional plate (a light tint on the widget's plate, or a soft plate
+     of its own while the plate is off), the card's icon on the left, a title (or the live date, or
+     a ticking countdown) and a line under it. The whole tile opens the card. The eyebrow row is
+     kept for older renders and stays gone. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tile_root"
     android:layout_width="match_parent"
@@ -27,7 +29,7 @@
             android:id="@+id/tile_icon"
             android:layout_width="@dimen/glance_wide_tile_icon"
             android:layout_height="@dimen/glance_wide_tile_icon"
-            android:layout_marginEnd="12dp"
+            android:layout_marginEnd="@dimen/glance_wide_tile_icon_gap"
             android:importantForAccessibility="no"
             android:visibility="gone" />
 
@@ -86,7 +88,7 @@
                 style="@style/GlanceWideTileSub"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
+                android:layout_marginTop="2dp"
                 android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>

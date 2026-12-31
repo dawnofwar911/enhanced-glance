@@ -1,16 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Enhanced Glance: the wide layouts (GlanceWide): the detail panel and the tiles. -->
 <resources>
-    <dimen name="glance_wide_gap">8dp</dimen>
+    <!-- As Origami's wide Glance (fold_glance_wide_dimens, GlanceWideTilesView): gap, tile icon and text -->
+    <dimen name="glance_wide_gap">12dp</dimen>
     <dimen name="glance_wide_tile_corner">20dp</dimen>
     <dimen name="glance_wide_tile_padding">14dp</dimen>
-    <dimen name="glance_wide_tile_icon">24dp</dimen>
-    <dimen name="glance_wide_tile_title">17sp</dimen>
-    <dimen name="glance_wide_tile_sub">14sp</dimen>
+    <dimen name="glance_wide_tile_icon">20dp</dimen>
+    <dimen name="glance_wide_tile_icon_gap">10dp</dimen>
+    <dimen name="glance_wide_tile_title">15sp</dimen>
+    <dimen name="glance_wide_tile_sub">13sp</dimen>
     <dimen name="glance_wide_row_title">16sp</dimen>
     <dimen name="glance_wide_row_sub">13sp</dimen>
     <dimen name="glance_wide_stat_value">24sp</dimen>
     <dimen name="glance_wide_stat_label">13sp</dimen>
     <dimen name="glance_wide_panel_padding_end">20dp</dimen>
     <dimen name="glance_wide_ring">72dp</dimen>
+    <!-- The page dots inside the plate (glance_page*.xml): in line with the card's text
+         (glance_bold_plate_padding_horizontal 20dp less the dot's 4dp padding), and above the
+         plate's bottom edge (Origami's glance_tall_indicator_gap) -->
+    <dimen name="glance_page_dots_start">16dp</dimen>
+    <dimen name="glance_page_dots_bottom">8dp</dimen>
 </resources>

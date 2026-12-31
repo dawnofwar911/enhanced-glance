@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Enhanced Glance: the paged widget, one card at a time (docs/PLAN.md, Rendering).
-     Under the cards, three tap zones fill the widget: the left third goes to the previous card,
+<!-- Enhanced Glance: the paged widget, one page at a time (docs/PLAN.md, Rendering).
+     Each slot holds one page (glance_page*.xml): the card, its panel, the tiles and the dots for
+     that card, and under the card its three tap zones: the left third goes to the previous card,
      the right third to the next, the middle opens the card. The cards themselves don't take taps
      (only their dots and buttons), so a tap anywhere else falls through to the zone beneath.
-     The ViewFlipper never flips by itself: the app shows one card by setting which slot is
-     visible, and a page tap is an update with setDisplayedChild (fade out, then fade in). -->
+     The ViewFlipper never flips by itself: the app shows one page by setting which slot is
+     visible, and a page tap is an update with setDisplayedChild (fade out, then fade in), so the
+     tiles and dots fade with the card. The plate is behind every page. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/glance_root"
     android:layout_width="match_parent"
@@ -19,32 +21,18 @@
         android:src="@drawable/glance_plate"
         android:visibility="gone" />
 
-    <LinearLayout
+    <!-- The plate's frost: a soft sheen from the top and a faint light edge over the tinted plate,
+         the nearest a widget gets to Origami's frosted glass (RemoteViews can't blur what is
+         behind it). Shown with the plate. -->
+    <ImageView
+        android:id="@+id/glance_frost"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="horizontal">
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/glance_plate_frost"
+        android:visibility="gone" />
 
-        <FrameLayout
-            android:id="@+id/zone_prev"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:contentDescription="@string/glance_previous_card" />
-
-        <FrameLayout
-            android:id="@+id/zone_open"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:contentDescription="@string/glance_open_card" />
-
-        <FrameLayout
-            android:id="@+id/zone_next"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:contentDescription="@string/glance_next_card" />
-    </LinearLayout>
 
     <ViewFlipper
         android:id="@+id/glance_pages"
