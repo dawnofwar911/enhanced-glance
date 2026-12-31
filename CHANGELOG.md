@@ -139,6 +139,19 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   protocol or behaviour change).
 
 ### Fixes (1.0.1)
+- **Samsung Clock timers count down again**: a Samsung Clock timer (One UI 9, including one a
+  voice assistant set) showed only "Timer · Running" because its time left lives in the Now Bar
+  chip's views, which can't always be built in another app. The phone timers card now also reads
+  the chip's chronometer straight from its parcel, accepts a chronometer counting down to a time
+  in the future even when it isn't flagged as a countdown, and takes a clock timer's `when` in the
+  next day as its end, so the card shows the live countdown ("8:52 left") and its label if set.
+  A stopped chronometer reads as paused. Google Clock and AOSP Clock are read as before, and a tap
+  still opens the app that posted the timer. One UI's own texts aren't read as a time left (they
+  hold the end clock time, "7:58 am", which would read as minutes).
+- **Debug report: phone timer lines** ("== Phone timers =="): each notification the timers card
+  looks at, with its package, category, chronometer flags, `when` and chronometer bases as times
+  from now, which One UI extras it carries, whether a text holds an m:ss time (yes / no, never the
+  text), how it was read (inflated chip, parcel scan, `when`, text) and the result.
 - **The date card keeps its weather on the move**: driving (or anywhere away from the last place
   the weather was fetched for), the date card could show just the date. The weather was looked up
   for the exact square kilometre the phone was last in, so on the move every redraw landed on a

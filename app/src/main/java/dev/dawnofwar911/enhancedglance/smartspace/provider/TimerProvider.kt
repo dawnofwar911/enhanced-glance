@@ -36,6 +36,7 @@ import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTimers
 import dev.dawnofwar911.enhancedglance.smartspace.glance.TimerSources
+import dev.dawnofwar911.enhancedglance.smartspace.glance.TimerViewsScan
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceTarget
 import kotlinx.coroutines.Dispatchers
@@ -119,7 +120,7 @@ class TimerProvider(context: Context) :
         }
     }
 
-    private fun parse(sbn: StatusBarNotification): PhoneTimer? {
+    private fun parse(sbn: StatusBarNotification, trace: MutableList<String>? = null): PhoneTimer? {
         val n = sbn.notification ?: return null
         val extras = n.extras
         // 1.0.1: any clock app (or app named like one) and any app's alarm / stopwatch / timer-like
@@ -133,20 +134,27 @@ class TimerProvider(context: Context) :
         val paused = looksPaused(n)
 
         // 0. Android 17 MetricStyle (Google Clock on SDK 37): the timer is a TimeDifference metric.
-        metricTimer(n, key)?.let { return PhoneTimer(it, n.contentIntent) }
+        metricTimer(n, key)?.let { trace?.add("path=metric"); return PhoneTimer(it, n.contentIntent) }
 
         // 1. A standard counting-down chronometer: `when` is the end time.
         if (extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) &&
             extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN)
         ) {
+            trace?.add("path=chronometer-extras")
             return PhoneTimer(GlanceTimers.Timer(key, label, n.`when`), n.contentIntent)
         }
-        if (!TimerSources.mayDrawTimer(sbn.packageName, category, ongoing, timerWording)) return null
+        if (!TimerSources.mayDrawTimer(sbn.packageName, category, ongoing, timerWording)) {
+            trace?.add("path=none (not a timer source)")
+            return null
+        }
 
         // 2. A custom view with its own chronometer (Google Clock draws one this way).
         val now = System.currentTimeMillis()
-        chronometerEnd(sbn, n, now)?.let { (endsAt, remainingAtPost) ->
-            val timer = if (paused) {
+        val views = viewsOf(n)
+        (chronometerEnd(sbn, views, now, trace) ?: parcelChronometerEnd(sbn, views, now, trace))?.let { found ->
+            val (endsAt, remainingAtPost) = found
+            // A chronometer the app stopped is a paused timer, even where its buttons don't say so.
+            val timer = if (paused || found.stopped) {
                 GlanceTimers.Timer(key, label, endsAt = null, pausedRemaining = remainingAtPost)
             } else {
                 GlanceTimers.Timer(key, label, endsAt)
@@ -156,20 +164,36 @@ class TimerProvider(context: Context) :
 
         // 3. Clock apps only: a remaining time written in an ongoing timer's text.
         // Kept narrow so an alarm ("7:00") or a stopwatch never reads as a timer.
-        if (!isClockApp || !TimerSources.mayWriteTimer(sbn.packageName, category, ongoing, timerWording)) return null
+        if (!isClockApp || !TimerSources.mayWriteTimer(sbn.packageName, category, ongoing, timerWording)) {
+            trace?.add("path=none (no countdown; text not read: clock=$isClockApp ongoing=$ongoing timerWords=$timerWording)")
+            return null
+        }
+        // 3a. A `when` in the next day on a running timer is its end (One UI's status bar chip counts down to it).
+        if (!paused) {
+            TimerSources.endFromWhen(n.`when`, now)?.let {
+                trace?.add("path=when")
+                return PhoneTimer(GlanceTimers.Timer(key, label, it), n.contentIntent)
+            }
+        }
         val remaining = textRemaining(n)
         if (remaining == null && sbn.packageName == SAMSUNG_CLOCK && !paused) {
             // Fallback when the chip can't be inflated: "15 m / 7:58 am" carries the end clock time.
-            samsungEndFromText(n, now)?.let { return PhoneTimer(GlanceTimers.Timer(key, label, it), n.contentIntent) }
+            samsungEndFromText(n, now)?.let {
+                trace?.add("path=samsung-end-text")
+                return PhoneTimer(GlanceTimers.Timer(key, label, it), n.contentIntent)
+            }
         }
         if (remaining == null) {
-            // Samsung Clock (One UI 9) posts a bare "Timer" live notification with no time in it
-            // anywhere a listener can read, so all we can honestly say is that one is running.
+            // Nothing a listener can read says how long is left (the debug report's timer lines
+            // show what was tried), so all we can honestly say is that one is running.
             if (sbn.packageName == SAMSUNG_CLOCK && !(isGroupSummary(n) && hasGroupChildren(sbn))) {
+                trace?.add("path=untimed (running, time left not found)")
                 return PhoneTimer(GlanceTimers.Timer(key, label, endsAt = null), n.contentIntent, untimed = true)
             }
+            trace?.add("path=none (no time found)")
             return null
         }
+        trace?.add("path=text")
         val timer = if (paused) {
             GlanceTimers.Timer(key, label, endsAt = null, pausedRemaining = remaining)
         } else {
@@ -213,25 +237,99 @@ class TimerProvider(context: Context) :
         return GlanceTimers.Timer(key, label, endsAt)
     }
 
-    /** End time (epoch ms) of a counting-down Chronometer in the notification's own views, and what was left when posted. */
+    /** A chronometer's end (epoch ms), what was left when posted, and whether the app stopped it. */
+    private data class Countdown(val endsAt: Long, val remainingAtPost: Long, val stopped: Boolean = false)
+
+    /** The notification's RemoteViews, each with a name for the debug report. */
     @Suppress("DEPRECATION")
-    private fun chronometerEnd(sbn: StatusBarNotification, n: Notification, now: Long): Pair<Long, Long>? {
+    private fun viewsOf(n: Notification): List<Pair<String, android.widget.RemoteViews>> = listOfNotNull(
         // Samsung Clock (One UI 9) keeps its live chronometer in the Now Bar extras, not the content views.
-        val samsungChip = n.extras.get(EXTRA_SAMSUNG_CHRONOMETER) as? android.widget.RemoteViews
-        val views = listOfNotNull(samsungChip, n.contentView, n.bigContentView, n.headsUpContentView)
+        (n.extras.get(EXTRA_SAMSUNG_CHRONOMETER) as? android.widget.RemoteViews)?.let { "samsungChip" to it },
+        n.contentView?.let { "content" to it },
+        n.bigContentView?.let { "big" to it },
+        n.headsUpContentView?.let { "headsUp" to it },
+    )
+
+    /**
+     * End time (epoch ms) of a counting-down Chronometer in the notification's own views, and what
+     * was left when posted, by inflating them (Google Clock's custom view, Samsung's chip).
+     */
+    private fun chronometerEnd(
+        sbn: StatusBarNotification,
+        views: List<Pair<String, android.widget.RemoteViews>>,
+        now: Long,
+        trace: MutableList<String>?,
+    ): Countdown? {
         if (views.isEmpty()) return null
         val parent = FrameLayout(context)
-        for (remoteViews in views) {
-            val root = runCatching { remoteViews.apply(context, parent) }.getOrNull() ?: continue
+        for ((name, remoteViews) in views) {
+            val root = runCatching { remoteViews.apply(context, parent) }
+                .onFailure { trace?.add("inflate $name: ${it.javaClass.simpleName}") }
+                .getOrNull() ?: continue
             val chronometer = findChronometer(root)
-            if (chronometer == null || !chronometer.isCountDown) continue
             val elapsedNow = SystemClock.elapsedRealtime()
-            val endsAt = now + (chronometer.base - elapsedNow)
+            if (chronometer == null) {
+                trace?.add("inflate $name: ok, no chronometer")
+                continue
+            }
+            val delta = chronometer.base - elapsedNow
+            trace?.add("inflate $name: chronometer countDown=${chronometer.isCountDown} base=${rel(delta)}")
+            // A base in the future is a countdown even where the flag isn't set (a count-up from the future makes no sense).
+            if (!chronometer.isCountDown && delta <= 0) continue
+            if (delta > DAY_MS || delta < -DAY_MS) continue
+            val endsAt = now + delta
             val elapsedAtPost = elapsedNow - (now - sbn.postTime)
-            return endsAt to (chronometer.base - elapsedAtPost)
+            trace?.add("path=inflated-$name")
+            return Countdown(endsAt, chronometer.base - elapsedAtPost)
         }
         return null
     }
+
+    /**
+     * The same, read out of the parcelled RemoteViews ([TimerViewsScan]) when inflating them gave
+     * no usable chronometer: Samsung Clock's chip can't always be built in another app.
+     */
+    private fun parcelChronometerEnd(
+        sbn: StatusBarNotification,
+        views: List<Pair<String, android.widget.RemoteViews>>,
+        now: Long,
+        trace: MutableList<String>?,
+    ): Countdown? {
+        for ((name, remoteViews) in views) {
+            val words = runCatching { parcelWords(remoteViews) }
+                .onFailure { trace?.add("scan $name: ${it.javaClass.simpleName}") }
+                .getOrNull() ?: continue
+            val chrono = TimerViewsScan.scan(words)
+            val elapsedNow = SystemClock.elapsedRealtime()
+            if (chrono == null) {
+                trace?.add("scan $name: ${words.size} words, no chronometer")
+                continue
+            }
+            trace?.add("scan $name: base=${rel(chrono.base - elapsedNow)} countDown=${chrono.countDown} started=${chrono.started}")
+            val endsAt = TimerViewsScan.endsAt(chrono, now, elapsedNow) ?: continue
+            val elapsedAtPost = elapsedNow - (now - sbn.postTime)
+            trace?.add("path=scanned-$name")
+            return Countdown(endsAt, chrono.base - elapsedAtPost, stopped = chrono.started == false)
+        }
+        return null
+    }
+
+    /** The RemoteViews' parcel as 32-bit words (a word the parcel won't give up, such as a binder, reads 0). */
+    private fun parcelWords(remoteViews: android.widget.RemoteViews): IntArray {
+        val parcel = android.os.Parcel.obtain()
+        try {
+            remoteViews.writeToParcel(parcel, 0)
+            val count = minOf(parcel.dataSize(), MAX_SCAN_BYTES) / 4
+            return IntArray(count) { i ->
+                parcel.setDataPosition(i * 4)
+                runCatching { parcel.readInt() }.getOrDefault(0)
+            }
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    private fun rel(deltaMs: Long): String = (if (deltaMs >= 0) "+" else "") + "${deltaMs / 1000}s"
 
     /** End time from Samsung's "15 m / 7:58 am" secondary info, to the minute. */
     private fun samsungEndFromText(n: Notification, now: Long): Long? {
@@ -264,18 +362,33 @@ class TimerProvider(context: Context) :
         return null
     }
 
-    private fun textRemaining(n: Notification): Long? {
+    /** The notification's texts a remaining time may be written in (standard and One UI live-notification ones). */
+    private fun timeTexts(n: Notification): List<Pair<String, String>> {
         val extras = n.extras
-        val texts = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_SUB_TEXT)
-            .mapNotNull { extras.getCharSequence(it)?.toString() }
-        for (text in texts) {
-            val match = TIME_PATTERN.find(text) ?: continue
-            val parts = match.value.split(":").map { it.toLong() }
-            val seconds = parts.fold(0L) { acc, part -> acc * 60 + part }
-            if (seconds > 0) return seconds * 1000
-        }
-        return null
+        val standard = listOf(
+            Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_SUB_TEXT,
+            Notification.EXTRA_BIG_TEXT, Notification.EXTRA_INFO_TEXT,
+        ).mapNotNull { k -> extras.getCharSequence(k)?.toString()?.let { k to it } }
+        val samsung = extras.keySet().sorted()
+            .filter { it.startsWith(TimerSources.SAMSUNG_EXTRAS_PREFIX) }
+            .mapNotNull { k -> extrasText(extras, k)?.let { k to it } }
+        return standard + samsung
     }
+
+    @Suppress("DEPRECATION")
+    private fun extrasText(extras: Bundle, key: String): String? = when (val v = runCatching { extras.get(key) }.getOrNull()) {
+        is CharSequence -> v.toString()
+        else -> null
+    }
+
+    /**
+     * A "4:32" left in the standard texts only: One UI's own texts carry the end clock time
+     * ("15 m / 7:58 am", or "19:58"), which would read as minutes and seconds. The debug report
+     * lists which of those hold a time, so a format that does carry the time left can be added.
+     */
+    private fun textRemaining(n: Notification): Long? = timeTexts(n)
+        .filterNot { (key, _) -> key.startsWith(TimerSources.SAMSUNG_EXTRAS_PREFIX) }
+        .firstNotNullOfOrNull { (_, text) -> TimerSources.remainingFromText(text) }
 
     private fun mentionsTimer(n: Notification): Boolean {
         val extras = n.extras
@@ -288,7 +401,7 @@ class TimerProvider(context: Context) :
     private fun labelOf(n: Notification): String? {
         val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()
             ?: return null
-        if (title.isEmpty() || TIME_PATTERN.containsMatchIn(title)) return null
+        if (title.isEmpty() || TimerSources.hasTime(title)) return null
         if (GENERIC_TITLES.any { title.equals(it, ignoreCase = true) }) return null
         return title.take(MAX_LABEL)
     }
@@ -359,6 +472,82 @@ class TimerProvider(context: Context) :
         )
     }
 
+    /**
+     * The "== Phone timers ==" lines of the debug report: each notification the timers card looks
+     * at, what it carries (flags, `when` and chronometer bases as times from now, which extras
+     * there are and whether a text holds an "m:ss" time) and how it was read. Package names,
+     * extra key names, booleans and durations only: never a title, label or other text.
+     */
+    suspend fun debugLines(): List<String> = withContext(Dispatchers.Main) {
+        val now = System.currentTimeMillis()
+        val sbns = GlanceNotifications.current()
+        lastSeen = sbns
+        val candidates = sbns.filter { sbn ->
+            val n = sbn.notification ?: return@filter false
+            TimerSources.mayAffectTimers(sbn.packageName, n.category) ||
+                n.extras?.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN) == true ||
+                n.extras?.containsKey(EXTRA_METRICS) == true
+        }
+        buildList {
+            add("notifications: ${sbns.size}, may hold a timer: ${candidates.size}")
+            candidates.forEachIndexed { i, sbn ->
+                val n = sbn.notification
+                val extras = n.extras
+                val ongoing = (n.flags and Notification.FLAG_ONGOING_EVENT) != 0
+                add(
+                    "#$i ${sbn.packageName} cat=${n.category} ongoing=$ongoing " +
+                        "summary=${isGroupSummary(n)}${if (isGroupSummary(n)) "(children=${hasGroupChildren(sbn)})" else ""} " +
+                        "showChrono=${extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)} " +
+                        "countDown=${extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN)} " +
+                        "when=${rel(n.`when` - now)} posted=${rel(sbn.postTime - now)} " +
+                        "timerWords=${mentionsTimer(n)} pausedButtons=${looksPaused(n)} " +
+                        "label=${if (labelOf(n) != null) "set" else "none"} actions=${n.actions?.size ?: 0}",
+                )
+                val times = timeTexts(n).map { (k, t) -> "${k.removePrefix("android.")}:${if (TimerSources.hasTime(t)) "time" else "no-time"}" }
+                add("   texts: ${times.joinToString(", ").ifEmpty { "none" }}")
+                add("   samsung extras: ${samsungExtrasSummary(extras, now).ifEmpty { "none" }}")
+                val trace = mutableListOf<String>()
+                val parsed = runCatching { parse(sbn, trace) }
+                    .onFailure { trace.add("parse failed: ${it.javaClass.simpleName}") }
+                    .getOrNull()
+                trace.forEach { add("   $it") }
+                val result = when {
+                    parsed == null -> "not a timer"
+                    parsed.untimed -> "running, no time left (card says Running)"
+                    else -> when (val state = GlanceTimers.stateOf(parsed.timer, now)) {
+                        is GlanceTimers.State.Running -> "running, ${state.remainingMs / 1000}s left"
+                        is GlanceTimers.State.Paused -> "paused, ${state.remainingMs / 1000}s left"
+                        GlanceTimers.State.Ringing -> "ringing"
+                        null -> "ended"
+                    }
+                }
+                add("   result: $result")
+            }
+        }
+    }
+
+    /** One UI live-notification extras: key, type, and for a long a time from now (wall clock or uptime) when it is within a day. */
+    @Suppress("DEPRECATION")
+    private fun samsungExtrasSummary(extras: Bundle, now: Long): String {
+        val elapsed = SystemClock.elapsedRealtime()
+        return extras.keySet().sorted().filter { it.startsWith(TimerSources.SAMSUNG_EXTRAS_PREFIX) }.joinToString(", ") { key ->
+            val name = key.removePrefix(TimerSources.SAMSUNG_EXTRAS_PREFIX)
+            when (val v = runCatching { extras.get(key) }.getOrNull()) {
+                null -> "$name=null"
+                is CharSequence -> "$name(text:${if (TimerSources.hasTime(v.toString())) "time" else "no-time"})"
+                is Boolean -> "$name=$v"
+                is Int -> "$name(int)"
+                is Long -> when {
+                    kotlin.math.abs(v - now) < DAY_MS -> "$name(long wall ${rel(v - now)})"
+                    kotlin.math.abs(v - elapsed) < DAY_MS -> "$name(long uptime ${rel(v - elapsed)})"
+                    v in 1..DAY_MS -> "$name(long ${v / 1000}s)"
+                    else -> "$name(long)"
+                }
+                else -> "$name(${v.javaClass.simpleName})"
+            }
+        }
+    }
+
     override fun sample(now: Long): List<SmartspaceTarget> {
         val timer = GlanceTimers.Timer("sample", context.getString(R.string.smartspace_sample_timer), endsAt = now + 4 * 60_000L + 32_000L)
         // Fold: a sample timer shows its track part way through (a real one fills as it runs).
@@ -387,7 +576,8 @@ class TimerProvider(context: Context) :
         /** The built-in clock apps (others are recognised by [TimerSources.isClockApp]). */
         val CLOCK_PACKAGES = TimerSources.KNOWN_CLOCKS
 
-        private val TIME_PATTERN = Regex("""\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b""")
+        private const val DAY_MS = 24 * 60 * 60 * 1000L
+        private const val MAX_SCAN_BYTES = 512 * 1024
         private val GENERIC_TITLES = listOf("Timer", "Timers", "Clock")
         private val RESUME_WORDS = listOf("resume", "start", "continue")
         private val PAUSE_WORDS = listOf("pause", "stop")

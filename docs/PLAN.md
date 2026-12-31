@@ -336,6 +336,13 @@ render. A launcher re-apply on returning home still shows the first card.
   (registered while the process lives, plus a requires-charging job for plugging in).
 - NotificationListenerService (system-bound, no FGS): Google Clock / Samsung Clock timers, Sleep as
   Android, now playing via MediaSession, parcels, boarding passes. Each change re-renders the widget.
+  Phone timers are read in order: Android 17 MetricStyle (Google Clock), a standard counting-down
+  chronometer (`when` = end), a chronometer in the notification's views by inflating them
+  (Google Clock's custom view, Samsung Clock's Now Bar chip `ongoingActivityNoti.chronometerRemoteView`),
+  the same chronometer read from the RemoteViews' parcel (`TimerViewsScan`: setBase / setCountDown /
+  setStarted reflection actions) when inflating fails, a clock timer's `when` in the next day, then
+  an m:ss in the standard texts. Only when none of those holds a time does a Samsung Clock timer
+  show as "Running". The debug report's "== Phone timers ==" section shows each step per notification.
 - `GLANCE_POST` / `GLANCE_REMOVE` broadcast API kept, under the app's own action names
   (`dev.dawnofwar911.enhancedglance.action.GLANCE_POST`) and Origami's
   (`dev.dawnofwar911.foldlauncher.action.GLANCE_POST`), same extras. The open receiver takes this

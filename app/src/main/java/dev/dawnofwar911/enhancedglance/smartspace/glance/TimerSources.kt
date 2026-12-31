@@ -69,6 +69,31 @@ object TimerSources {
     fun mayAffectTimers(packageName: String, category: String?): Boolean =
         isClockApp(packageName) || category == CATEGORY_ALARM || category == CATEGORY_STOPWATCH || category == CATEGORY_PROGRESS
 
+    /** Extras Samsung's One UI live notifications (Now Bar, status bar chip) keep their own text and views under. */
+    const val SAMSUNG_EXTRAS_PREFIX = "ongoingActivityNoti."
+
+    private val TIME_PATTERN = Regex("""\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b""")
+
+    /** Whether a text holds a "4:32" / "1:04:32" shaped time (the debug report says yes/no, never the text). */
+    fun hasTime(text: String): Boolean = TIME_PATTERN.containsMatchIn(text)
+
+    /** Milliseconds in the first "4:32" / "1:04:32" of [text], or null when there is none (or it is 0:00). */
+    fun remainingFromText(text: String): Long? {
+        val match = TIME_PATTERN.find(text) ?: return null
+        val seconds = match.value.split(":").map { it.toLong() }.fold(0L) { acc, part -> acc * 60 + part }
+        return if (seconds > 0) seconds * 1000 else null
+    }
+
+    /**
+     * A clock app's timer notification whose `when` is in the next day is the time it ends (One UI
+     * sets it so its status bar chip can count down). Null for a `when` in the past (when posted)
+     * or more than a day away. Only asked for a clock app's ongoing timer ([mayWriteTimer]).
+     */
+    fun endFromWhen(whenMs: Long, now: Long): Long? =
+        whenMs.takeIf { it > now + 1_000 && it < now + DAY_MS }
+
+    private const val DAY_MS = 24 * 60 * 60 * 1000L
+
     /** "Timer" mentioned, and not "alarm" (an alarm's "7:00" isn't a time left). */
     fun mentionsTimer(text: String): Boolean {
         val t = text.lowercase()
