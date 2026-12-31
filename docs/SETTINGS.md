@@ -197,7 +197,7 @@ two-row"). Re-read on resume and every 5 s.
 | Football with no team picked | Football on, no stored team list or team | Open Cards › Sport › Football (the widget also shows a **Pick a team** card that opens Add a team) |
 | Google Home timers while signed out | timers on | Open Connections › Google Home |
 | Octopus Energy without an API key | Octopus on | Open Connections › Octopus Energy |
-| No widget | none placed and the home app doesn't show the cards through the launcher API | Add (pin) |
+| No widget | none placed, the home app doesn't show the cards through the launcher API and Origami doesn't host them (glance-wide `getHost`) | Add (pin) |
 
 When no widget is placed but the home app holds `READ_GLANCE`, the line says "Shown by your home app".
 A fix that opens a page (`SettingsStatus.fixRoute`, tested) opens it with the pages above it in
@@ -371,6 +371,26 @@ itself, so folding and unfolding switch without an update, with the same card in
 - With the plate on, the card and every tile get the plate; with it off, only the tiles get their
   soft plate (Tile plates). Shown only for layouts with tiles and while the plate is off.
 - In search: `wide_layout`, `wide_tiles`, `wide_pinned`, `wide_plate`.
+- **Origami hosts** (glance-wide v1): these settings also decide what Origami's wide At a Glance
+  shows (layout, tiles, pinned cards). Tile plates is widget-only and follows the rule below.
+
+## While Origami shows the cards (`launcher/OrigamiGlanceHost`, `GlanceHostRule`)
+
+Hosted = Origami is the default home app and its `getHost` (content://dev.dawnofwar911.foldlauncher.glancehost)
+answers version 1 with `hosting` on. Re-read on every resume and on Origami's `GLANCE_HOST_CHANGED`.
+Stored values never change; only what is shown (Origami's contract, section 3.3).
+
+| Hosted? | Widget placed? | Widget-only options |
+|---|---|---|
+| no | any | shown as ever (Widget, Moving between cards, Tile plates) |
+| yes | none | hidden from Appearance and search; a note says Origami's settings own size, background and paging |
+| yes | one or more | kept, in one group **Enhanced Glance widget** with the note "Only for the Enhanced Glance widget; Origami's At a Glance uses Origami's settings"; search adds "› Enhanced Glance widget" to their breadcrumb |
+
+Widget-only options (search ids): Widget › Height (`widget_height`), Plate (`bold_plate`), Plate
+opacity (`plate_opacity`), Text colour (`text_colour`); Moving between cards › Paging (`paging`),
+Rotate automatically (`rotate`), Rotate interval (`rotate_interval`); Wide screens › Tile plates
+(`wide_plate`). Kept always: Wide layout, Tiles show, Pinned cards, every card setting, Date & time,
+units, colours. The health check's "No widget" problem is not raised while hosted.
 - **Charts** (no setting): energy prices and grid carbon show as bars coloured by price band
   (green at or under "Cheap power below", red from "Peak price from", the energy card's settings; carbon: green to
   120 g, red from 200 g) with a dot over now and the cheapest / greenest window underlined; rain as

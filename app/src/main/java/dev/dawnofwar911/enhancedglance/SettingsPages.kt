@@ -119,6 +119,8 @@ import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
 import dev.dawnofwar911.enhancedglance.debug.GlanceDebugReport
 import dev.dawnofwar911.enhancedglance.launcher.GlanceSmartspacer
+import dev.dawnofwar911.enhancedglance.launcher.GlanceHostRule
+import dev.dawnofwar911.enhancedglance.launcher.OrigamiGlanceHost
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.prefs.get
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCast
@@ -750,90 +752,51 @@ internal fun DevicesPage(onOpen: (String) -> Unit) {
 // ---------------------------------------------------------------------------------------------
 // Appearance
 
-/** How the widget looks and moves; the date and time in its header are a page of their own. */
+/**
+ * How the widget looks and moves; the date and time in its header are a page of their own.
+ *
+ * While Origami draws the cards (glance-wide v1, [OrigamiGlanceHost]) the widget-only options
+ * (Origami's contract, section 3.3: height, plate, plate opacity, text colour, paging, rotation,
+ * tile plates) are hidden, or grouped under "Enhanced Glance widget" with a note when a widget is
+ * placed too ([GlanceHostRule.widgetOptions]). Stored values never change; only what is shown.
+ */
 @Composable
 internal fun AppearancePage(onOpen: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = prefsState() ?: return
     val tick = LocalResumeTick.current
+    val host by OrigamiGlanceHost.state.collectAsState()
+    val widgets = remember(tick) { AppHealth.widgetCount(context) }
+    val mode = GlanceHostRule.widgetOptions(host.hosted, widgets)
+    val stack = prefs[GlancePrefs.widgetPaging] == GlanceRenderer.PAGING_STACK
+    val pagingNote = if (stack) stringResource(R.string.settings_paging_stack_note) else stringResource(R.string.settings_rotate_description)
     SettingsPage(label = stringResource(R.string.settings_appearance)) {
         ColoursGroup(prefs[GlancePrefs.colourSource])
-        PreferenceGroup(heading = stringResource(R.string.settings_group_widget)) {
-            val heights = remember(tick) { widgetHeights(context) }
-            val height = SettingsStatus.height(heights, GlanceRenderer.BOLD_MIN_HEIGHT_DP)
-            val now = when (height) {
-                SettingsStatus.Height.NONE -> null
-                SettingsStatus.Height.TWO_ROW -> stringResource(R.string.settings_status_two_row)
-                SettingsStatus.Height.MIXED -> stringResource(R.string.settings_status_mixed)
-                SettingsStatus.Height.ONE_ROW -> stringResource(R.string.settings_status_one_row)
-            }
-            ClickablePreference(
-                label = stringResource(R.string.settings_widget_height),
-                icon = Icons.Rounded.Height,
-                subtitle = listOfNotNull(
-                    now?.let { pluralStringResource(R.plurals.settings_status_widgets, heights.size, heights.size, it) },
-                    stringResource(R.string.settings_widget_height_description),
-                ).joinToString("\n"),
-                onClick = if (height == SettingsStatus.Height.NONE) ({ pinWidget(context) }) else null,
-            )
-            PrefSwitch(
-                GlancePrefs.boldPlate,
-                prefs,
-                stringResource(R.string.glance_bold_plate),
-                Icons.Rounded.CropSquare,
-                description = stringResource(R.string.glance_bold_plate_description),
-            )
-            if (prefs[GlancePrefs.boldPlate]) {
-                IntSliderPreference(
-                    label = stringResource(R.string.settings_plate_opacity),
-                    value = prefs[GlancePrefs.plateOpacity].coerceIn(10, 90),
-                    range = 10..90,
-                    step = 5,
-                    valueText = { "$it%" },
-                    icon = Icons.Rounded.Opacity,
-                ) { setPref(context, GlancePrefs.plateOpacity, it) }
-            }
-            ListPreference(
-                label = stringResource(R.string.settings_text_colour),
-                options = listOf(
-                    "auto" to stringResource(R.string.settings_text_auto),
-                    "light" to stringResource(R.string.settings_text_light),
-                    "dark" to stringResource(R.string.settings_text_dark),
-                ),
-                selected = prefs[GlancePrefs.textColor],
-                icon = Icons.Rounded.FormatColorText,
-            ) { setPref(context, GlancePrefs.textColor, it) }
-        }
-
-        val stack = prefs[GlancePrefs.widgetPaging] == GlanceRenderer.PAGING_STACK
-        PreferenceGroup(
-            heading = stringResource(R.string.settings_group_paging),
-            description = if (stack) stringResource(R.string.settings_paging_stack_note) else stringResource(R.string.settings_rotate_description),
-        ) {
-            SegmentedPreference(
-                label = stringResource(R.string.settings_paging),
-                options = listOf(
-                    GlanceRenderer.PAGING_TAPS to stringResource(R.string.settings_paging_taps_short),
-                    GlanceRenderer.PAGING_STACK to stringResource(R.string.settings_paging_stack_short),
-                ),
-                selected = if (stack) GlanceRenderer.PAGING_STACK else GlanceRenderer.PAGING_TAPS,
-            ) { setPref(context, GlancePrefs.widgetPaging, it) }
-            // Rotation only applies to Taps paging; the setting is kept while Stack swipe is on.
-            if (!stack) {
-                PrefSwitch(GlancePrefs.autoRotate, prefs, stringResource(R.string.settings_rotate), Icons.Rounded.Autorenew)
-                if (prefs[GlancePrefs.autoRotate]) {
-                    IntSliderPreference(
-                        label = stringResource(R.string.settings_rotate_interval),
-                        value = prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30),
-                        range = 3..30,
-                        valueText = { context.getString(R.string.settings_rotate_seconds, it) },
-                        icon = Icons.Rounded.Timer,
-                    ) { setPref(context, GlancePrefs.rotateSeconds, it) }
+        when (mode) {
+            GlanceHostRule.WidgetOptions.SHOWN -> {
+                PreferenceGroup(heading = stringResource(R.string.settings_group_widget)) {
+                    WidgetLookItems(prefs, tick)
+                }
+                PreferenceGroup(heading = stringResource(R.string.settings_group_paging), description = pagingNote) {
+                    PagingItems(prefs, stack)
                 }
             }
+            GlanceHostRule.WidgetOptions.GROUPED -> PreferenceGroup(
+                heading = stringResource(R.string.glance_host_group_widget),
+                description = listOf(stringResource(R.string.glance_host_widget_note), pagingNote).joinToString("\n\n"),
+            ) {
+                WidgetLookItems(prefs, tick)
+                PagingItems(prefs, stack)
+                TilePlatesItem(prefs)
+            }
+            GlanceHostRule.WidgetOptions.HIDDEN -> PreferenceGroupDescription(stringResource(R.string.glance_host_hosted_note))
         }
 
-        WideLayoutGroup(prefs, stack || prefs[GlancePrefs.autoRotate])
+        WideLayoutGroup(
+            prefs,
+            followsFront = mode == GlanceHostRule.WidgetOptions.SHOWN && (stack || prefs[GlancePrefs.autoRotate]),
+            tilePlates = mode == GlanceHostRule.WidgetOptions.SHOWN,
+        )
 
         PreferenceGroup(heading = stringResource(R.string.settings_group_header)) {
             ClickablePreference(
@@ -859,15 +822,104 @@ internal fun AppearancePage(onOpen: (String) -> Unit) {
     }
 }
 
+/** Appearance › Widget: the placed widgets' height (Add when none), plate, plate opacity and text colour. */
+@Composable
+private fun WidgetLookItems(prefs: Preferences, tick: Int) {
+    val context = LocalContext.current
+    val heights = remember(tick) { widgetHeights(context) }
+    val height = SettingsStatus.height(heights, GlanceRenderer.BOLD_MIN_HEIGHT_DP)
+    val now = when (height) {
+        SettingsStatus.Height.NONE -> null
+        SettingsStatus.Height.TWO_ROW -> stringResource(R.string.settings_status_two_row)
+        SettingsStatus.Height.MIXED -> stringResource(R.string.settings_status_mixed)
+        SettingsStatus.Height.ONE_ROW -> stringResource(R.string.settings_status_one_row)
+    }
+    ClickablePreference(
+        label = stringResource(R.string.settings_widget_height),
+        icon = Icons.Rounded.Height,
+        subtitle = listOfNotNull(
+            now?.let { pluralStringResource(R.plurals.settings_status_widgets, heights.size, heights.size, it) },
+            stringResource(R.string.settings_widget_height_description),
+        ).joinToString("\n"),
+        onClick = if (height == SettingsStatus.Height.NONE) ({ pinWidget(context) }) else null,
+    )
+    PrefSwitch(
+        GlancePrefs.boldPlate,
+        prefs,
+        stringResource(R.string.glance_bold_plate),
+        Icons.Rounded.CropSquare,
+        description = stringResource(R.string.glance_bold_plate_description),
+    )
+    if (prefs[GlancePrefs.boldPlate]) {
+        IntSliderPreference(
+            label = stringResource(R.string.settings_plate_opacity),
+            value = prefs[GlancePrefs.plateOpacity].coerceIn(10, 90),
+            range = 10..90,
+            step = 5,
+            valueText = { "$it%" },
+            icon = Icons.Rounded.Opacity,
+        ) { setPref(context, GlancePrefs.plateOpacity, it) }
+    }
+    ListPreference(
+        label = stringResource(R.string.settings_text_colour),
+        options = listOf(
+            "auto" to stringResource(R.string.settings_text_auto),
+            "light" to stringResource(R.string.settings_text_light),
+            "dark" to stringResource(R.string.settings_text_dark),
+        ),
+        selected = prefs[GlancePrefs.textColor],
+        icon = Icons.Rounded.FormatColorText,
+    ) { setPref(context, GlancePrefs.textColor, it) }
+}
+
+/** Appearance › Moving between cards: Taps or Stack swipe, and rotation (Taps only; kept while Stack is on). */
+@Composable
+private fun PagingItems(prefs: Preferences, stack: Boolean) {
+    val context = LocalContext.current
+    SegmentedPreference(
+        label = stringResource(R.string.settings_paging),
+        options = listOf(
+            GlanceRenderer.PAGING_TAPS to stringResource(R.string.settings_paging_taps_short),
+            GlanceRenderer.PAGING_STACK to stringResource(R.string.settings_paging_stack_short),
+        ),
+        selected = if (stack) GlanceRenderer.PAGING_STACK else GlanceRenderer.PAGING_TAPS,
+    ) { setPref(context, GlancePrefs.widgetPaging, it) }
+    if (!stack) {
+        PrefSwitch(GlancePrefs.autoRotate, prefs, stringResource(R.string.settings_rotate), Icons.Rounded.Autorenew)
+        if (prefs[GlancePrefs.autoRotate]) {
+            IntSliderPreference(
+                label = stringResource(R.string.settings_rotate_interval),
+                value = prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30),
+                range = 3..30,
+                valueText = { context.getString(R.string.settings_rotate_seconds, it) },
+                icon = Icons.Rounded.Timer,
+            ) { setPref(context, GlancePrefs.rotateSeconds, it) }
+        }
+    }
+}
+
+/** Wide screens › Tile plates: the tiles' soft plate while the plate is off (B and C only). */
+@Composable
+private fun TilePlatesItem(prefs: Preferences) {
+    if (GlanceWide.layoutOf(prefs[GlancePrefs.wideLayout]) == GlanceWide.LAYOUT_CARD || prefs[GlancePrefs.boldPlate]) return
+    PrefSwitch(
+        GlancePrefs.widePlate,
+        prefs,
+        stringResource(R.string.settings_wide_plate),
+        Icons.Rounded.GridView,
+        description = stringResource(R.string.settings_wide_plate_description),
+    )
+}
+
 /**
  * Appearance › Wide layout: how the widget looks from 600 dp wide (an unfolded Fold's inner screen,
  * a tablet; widget/wide/GlanceWide). Wide card (A), Card + tiles (B, default) or Dashboard (C,
  * from 3 rows tall); for B and C, what the tiles show (the next cards, or pinned cards first) and
- * the tiles' soft plate while the plate is off. With Stack swipe or rotation ([followsFront]) the
- * note says the tiles follow the front card.
+ * the tiles' soft plate while the plate is off ([tilePlates]: not while Origami hosts). With Stack
+ * swipe or rotation ([followsFront]) the note says the tiles follow the front card.
  */
 @Composable
-private fun WideLayoutGroup(prefs: Preferences, followsFront: Boolean) {
+private fun WideLayoutGroup(prefs: Preferences, followsFront: Boolean, tilePlates: Boolean = true) {
     val context = LocalContext.current
     val layout = GlanceWide.layoutOf(prefs[GlancePrefs.wideLayout])
     val tiles = layout != GlanceWide.LAYOUT_CARD
@@ -911,15 +963,9 @@ private fun WideLayoutGroup(prefs: Preferences, followsFront: Boolean) {
                     icon = Icons.Rounded.PushPin,
                 ) { setPref(context, GlancePrefs.widePinned, it) }
             }
-            if (!prefs[GlancePrefs.boldPlate]) {
-                PrefSwitch(
-                    GlancePrefs.widePlate,
-                    prefs,
-                    stringResource(R.string.settings_wide_plate),
-                    Icons.Rounded.GridView,
-                    description = stringResource(R.string.settings_wide_plate_description),
-                )
-            }
+            // Widget only: while Origami hosts, its tiles always sit on its own glass (or under
+            // "Enhanced Glance widget" when a widget is placed too).
+            if (tilePlates) TilePlatesItem(prefs)
         }
     }
 }

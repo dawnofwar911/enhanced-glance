@@ -28,6 +28,7 @@ import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import dev.dawnofwar911.enhancedglance.launcher.GlanceWideBundles
 
 /** Enhanced Glance: one widget update: collect, rank, draw, and book the next redraw and refresh. */
 object GlanceUpdater {
@@ -64,8 +65,8 @@ object GlanceUpdater {
         if (ids.isEmpty() && !launcher) return@withLock
         try {
             val result = SmartspaceProvider.get(app).collect(network, liveNetwork = liveNetwork && scroll == null)
-            if (scroll == null) LauncherFeed.publish(app, result.targets)
             val prefs = GlancePrefs.get(app).snapshot()
+            if (scroll == null) LauncherFeed.publish(app, result.targets, GlanceWideBundles.settingsOf(prefs))
             ids.forEach { id ->
                 val sizes = sizesOf(manager, id)
                 // Stack swipe: an unchanged render is not sent (a new StackView would end a swipe

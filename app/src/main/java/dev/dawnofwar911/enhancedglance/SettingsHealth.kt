@@ -74,6 +74,7 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.PermissionRequestActivi
 import dev.dawnofwar911.enhancedglance.smartspace.glance.googlehome.GoogleHomeCredentials
 import dev.dawnofwar911.enhancedglance.widget.GlanceRenderer
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
+import dev.dawnofwar911.enhancedglance.launcher.OrigamiGlanceHost
 import kotlinx.coroutines.delay
 
 /** The permissions the first-run setup offers, each with its live state and its grant action. */
@@ -223,7 +224,8 @@ internal object AppHealth {
             octopusOn = prefs[GlancePrefs.energy] && prefs[GlancePrefs.energySupplier] == dev.dawnofwar911.enhancedglance.energy.OctopusEnergy.id,
             octopusKeySet = octopusKeySet,
             widgets = widgetCount(context),
-            launcherShowsCards = home?.connected == true,
+            // glance-wide v1: Origami draws the cards itself (its getHost says hosting).
+            launcherShowsCards = home?.connected == true || OrigamiGlanceHost.state.value.hosted,
         )
     }
 }
@@ -245,7 +247,8 @@ internal fun HealthCard(prefs: Preferences, tick: Int, onNavigate: (String) -> U
             clock++
         }
     }
-    val needs = remember(tick, prefs, clock, google, octopus) {
+    val host by OrigamiGlanceHost.state.collectAsState()
+    val needs = remember(tick, prefs, clock, google, octopus, host) {
         AppHealth.needs(context, prefs, google, !octopus?.apiKey.isNullOrEmpty())
     }
     val issues = SettingsStatus.issues(needs)

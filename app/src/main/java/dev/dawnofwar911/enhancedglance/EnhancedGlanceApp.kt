@@ -39,6 +39,8 @@ class EnhancedGlanceApp : Application() {
     override fun onCreate() {
         super.onCreate()
         LauncherColorsReader.install(this)
+        // glance-wide v1: whether Origami draws the cards (the settings hide widget-only options then).
+        dev.dawnofwar911.enhancedglance.launcher.OrigamiGlanceHost.install(this)
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)

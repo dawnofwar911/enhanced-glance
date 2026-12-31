@@ -1,4 +1,4 @@
-# Enhanced Glance launcher API (version 1, final)
+# Enhanced Glance launcher API (version 2: v1 final + setHostSpace)
 
 Enhanced Glance publishes its ranked At a Glance cards to launchers, so a launcher can draw them in
 its own At a Glance (a sideways pager, live countdowns) instead of hosting the widget. There are
@@ -13,8 +13,9 @@ two ways in:
 This document is the contract for the native API, and Enhanced Glance is its source of truth.
 Origami implements against it. What else is shared is listed in [CONTRACT.md](CONTRACT.md).
 
-**Status: v1 final** (2026-12-29). The wire format is frozen: from here on it only grows by
-additions (section 7). The changelog is at the end.
+**Status: v2** (2026-12-31): v1 final (2026-12-29) unchanged, plus method 9 `setHostSpace` and
+the glance-wide payload (section 13, Origami's `docs/contracts/glance-wide-v1.md`). The wire format
+only grows by additions (section 7). The changelog is at the end.
 
 ## 1. Discovery
 
@@ -112,6 +113,7 @@ interface IGlanceProvider {
     void requestUpdate() = 6;
     boolean performActionWithOptions(String targetId, String actionId, in Bundle activityOptions) = 7;
     Bundle getActionIntent(String targetId, String actionId) = 8;
+    void setHostSpace(in Bundle space) = 9; // v2
 }
 ```
 
@@ -127,13 +129,14 @@ oneway interface IGlanceListener {
 
 | Method | What it does |
 | --- | --- |
-| `getVersion()` | The API version the app speaks (`1`). |
+| `getVersion()` | The API version the app speaks (`2`; `1` before 2026-12-31). |
 | `getTargets()` | The cards as a Bundle (schema below), in the app's order, front card first. If Enhanced Glance's process was just started it renders from its caches first (at most ~4 s), so call it off the main thread. |
 | `registerListener(l)` | `l.onTargetsChanged(generation)` is called whenever the cards change (anything a launcher would draw). The listener carries no cards: call `getTargets()` then. Listeners die with the binding (RemoteCallbackList). |
 | `unregisterListener(l)` | Stop notifications. |
 | `performAction(targetId, actionId)` | Runs a card's tap, action or button inside Enhanced Glance (section 5). Returns `false` if the card or action is gone. |
 | `requestUpdate()` | Asks for a fresh render from caches now (the launcher came into view, the screen turned on). Replaces Origami's `LauncherVisibility` hook. Changes arrive through the listener. |
 | `performActionWithOptions(targetId, actionId, options)` | `performAction` with the launcher's own `ActivityOptions.toBundle()` (launch animation, display). Enhanced Glance adds its background-activity-start opt-in on top. `null` options = `performAction`. |
+| `setHostSpace(space)` | v2: the space the launcher draws the cards in (screens, size in dp, rows, posture, whether it allows wide). The app answers through `getTargets()` with a `wide` payload for it (section 13). Never blocks; only call it when `getVersion() >= 2`. |
 | `getActionIntent(targetId, actionId)` | The PendingIntent behind a tap, action or button, for the launcher to send itself: `{"pendingIntent": PendingIntent, "kind": "activity" \| "button"}`, or `null` if the card or action is gone or has nothing to send. |
 
 `"__host__"` is no card: every `"__host__"` action (the removed `set_host_key` and
@@ -313,7 +316,7 @@ never rise down the list.
 ## 7. Versioning
 
 - `getVersion()`, the `version` key and the `API_VERSION` meta-data say what the app speaks. This
-  document is version 1, final.
+  document is version 2 (v1 final plus `setHostSpace` and the `wide` payload).
 - New methods are only added at the end of the AIDL with new transaction codes; existing codes
   never change meaning. A launcher built against v1 keeps working with later versions.
 - New Bundle keys and meta-data may appear at any time; ignore keys you don't know. Keys are never
@@ -542,7 +545,46 @@ unknown `"__host__"` action does, and nothing is read or written. A caller that 
 `writeToParcel`, never an anonymous `object : ResultReceiver(handler) {}` subclass, which the
 receiving process can't unparcel.)
 
+## 13. Wide At a Glance (v2, glance-wide v1)
+
+The full contract is Origami's [`docs/contracts/glance-wide-v1.md`](https://github.com/dawnofwar911/origami/blob/main/docs/contracts/glance-wide-v1.md);
+keys are origami-core `GlanceWide` / `GlanceHost` (v0.3.0) and the shared fixtures are in
+origami-core `fixtures/glance-wide-v1/` (this repo's `core/` submodule). Enhanced Glance decides
+**what** (cards, order, layout A / B / C, tiles next or pinned, panels, charts); the launcher decides
+**where and how big** and draws the payload with its own views.
+
+- **setHostSpace** (code 9): kept per caller (binder uid), in memory only (a launcher sends it again
+  on every connect). The work runs on a worker thread (`GlanceWideBundles.onHostSpace`); when the
+  wide payload it gets would change, the generation is bumped and the listeners are called.
+- **getTargets**: top-level `version` is 2. While the caller's space has `wideAllowed` and an
+  `inner` or `main` surface at least 600 dp wide, the feed carries `wide` (one layout per such
+  surface, active or not, so the inner layout is ready before an unfold; never the cover) and each
+  card with a panel or a pinned source carries its own `wide` (`detail`, `panel`, `pinned`). The
+  layout is the widget's own setting through `GlanceWide.kindFor` (Dashboard under 250 dp tall is
+  Card + tiles; a launcher's 1-row Glance is still wide); `tileCount` 0 / 3 / 4, `tileMode` from
+  Tiles show, `heroShare` 0.6 (B) / 0.625 (C), `room` compact for B and full for A and C. Panels are
+  cut to the contract's limits (8 rows, 4 stats and chips, 12 hours, 6 steps, 48 bars, 12 labels,
+  80 characters) rather than to a layout's room; the host caps each layout to its room. Forecast
+  hours carry a resource `icon` and its `iconName`. The payload is kept under 64 KB (panels dropped
+  from the back of the order if it ever were not). `tileTitle` / `tileSubtitle` and `tileIds` are
+  not sent: the header lines are the tiles' text (the host turns the empty date-card title into the
+  live date) and tiles follow Tiles show.
+- **Hosted by Origami**: `OrigamiGlanceHost` calls Origami's `getHost` on every resume of this
+  app's screens and on `GLANCE_HOST_CHANGED`. Hosted = Origami is home and `getHost` answers
+  version 1 with `hosting` (`GlanceHostRule`, tested). While hosted and no Enhanced Glance widget is
+  placed, Appearance hides the widget-only options (height, plate, plate opacity, text colour,
+  paging, rotation, tile plates) and the health check drops "No widget"; with a widget placed too
+  they stay, grouped under "Enhanced Glance widget" (docs/SETTINGS.md).
+- **Tests**: `GlanceWideFixturesTest` runs every fixture case with this app's rules;
+  `GlanceWideWireTest` encodes the real payload to the fixtures' JSON shape and checks the limits.
+
 ## Changelog
+
+### v2: setHostSpace + wide (2026-12-31)
+
+- Method 9 `setHostSpace(Bundle)`, `getVersion()` / `API_VERSION` meta-data / top-level `version`
+  2, and the glance-wide v1 payload in `getTargets()` (section 13). origami-core v0.3.0. Everything
+  in v1 is unchanged; a v1 launcher never calls code 9 and never gets `wide`.
 
 ### Settings entry point (2026-12-30)
 

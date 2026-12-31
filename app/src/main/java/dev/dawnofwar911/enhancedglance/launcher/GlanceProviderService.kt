@@ -55,11 +55,23 @@ class GlanceProviderService : Service() {
 
         override fun getTargets(): Bundle {
             enforce()
+            val caller = Binder.getCallingUid()
             return withOurIdentity {
                 LauncherFeed.markSeen(this@GlanceProviderService)
                 val targets = LauncherFeed.targets(this@GlanceProviderService)
-                GlanceBundles.feed(this@GlanceProviderService, targets, LauncherFeed.generation)
+                GlanceBundles.feed(this@GlanceProviderService, targets, LauncherFeed.generation, GlanceWideBundles.spaceFor(caller))
             }
+        }
+
+        /**
+         * API v2 (glance-wide v1, Origami docs/contracts/glance-wide-v1.md section 2): the space
+         * the launcher draws the cards in. Kept for this caller; the wide payload is worked out on
+         * a worker thread and, when it changes, the listeners are told (never blocks this call).
+         */
+        override fun setHostSpace(space: Bundle?) {
+            enforce()
+            val caller = Binder.getCallingUid()
+            withOurIdentity { GlanceWideBundles.onHostSpace(this@GlanceProviderService, caller, space) }
         }
 
         override fun registerListener(listener: IGlanceListener?) {

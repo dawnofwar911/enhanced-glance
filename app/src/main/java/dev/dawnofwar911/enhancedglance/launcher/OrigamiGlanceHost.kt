@@ -1,0 +1,97 @@
+/*
+ * Copyright (C) 2026 dawnofwar911
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package dev.dawnofwar911.enhancedglance.launcher
+
+import android.app.Activity
+import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
+import android.os.Bundle
+import androidx.core.content.ContextCompat
+import dev.dawnofwar911.core.protocol.GlanceHost
+import dev.dawnofwar911.enhancedglance.LauncherColorsReader
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import java.util.concurrent.Executors
+
+/**
+ * "Hosted by Origami" (glance-wide v1, section 3): reads Origami's getHost
+ * (content://dev.dawnofwar911.foldlauncher.glancehost) on every resume of this app's screens and on
+ * Origami's GLANCE_HOST_CHANGED broadcast, and keeps the answer in [state]. The settings hide the
+ * widget-only options while hosted ([GlanceHostRule]); stored preferences never change.
+ */
+object OrigamiGlanceHost {
+
+    data class State(val hosted: Boolean = false, val wideAllowed: Boolean = false)
+
+    private val _state = MutableStateFlow(State())
+
+    /** The last answer; starts not hosted until the first read. */
+    val state: StateFlow<State> get() = _state
+
+    private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "OrigamiGlanceHost").apply { isDaemon = true } }
+
+    /** Call once from Application.onCreate. */
+    fun install(app: Application) {
+        app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityResumed(activity: Activity) = refreshAsync(app)
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityStarted(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        })
+        runCatching {
+            // Origami sends it to this package only (setPackage); it only makes us read getHost again.
+            ContextCompat.registerReceiver(
+                app,
+                object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) = refreshAsync(context)
+                },
+                IntentFilter(GlanceHost.ACTION_HOST_CHANGED),
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+        }
+        refreshAsync(app)
+    }
+
+    fun refreshAsync(context: Context) {
+        val app = context.applicationContext
+        worker.execute { refresh(app) }
+    }
+
+    /** Reads it now (not on the main thread: a provider call into Origami). */
+    fun refresh(context: Context): State {
+        val home = LauncherColorsReader.origamiIsHome(context)
+        val reply = if (home) read(context) else null
+        val state = State(GlanceHostRule.hosted(home, reply), GlanceHostRule.wideAllowed(home, reply))
+        _state.value = state
+        return state
+    }
+
+    /** Origami's getHost reply as a map, or null when it doesn't answer (older Origami, not installed). */
+    private fun read(context: Context): Map<String, Any?>? = try {
+        context.contentResolver.call(Uri.parse("content://${GlanceHost.AUTHORITY}"), GlanceHost.METHOD_GET_HOST, null, null)
+            ?.let { GlanceWideBundles.toMap(it) }
+    } catch (e: Exception) {
+        null
+    }
+}
