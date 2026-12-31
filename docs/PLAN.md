@@ -349,7 +349,12 @@ render. A launcher re-apply on returning home still shows the first card.
   worded duration ("10 min") in a running timer's, its group's or its public version's texts,
   counted from when it was first seen. One UI's keys all start with `android.` (builds up to 213
   missed them by looking them up without it). Only when none of those holds a time does a Samsung
-  Clock timer show as "Running". The debug report's "== Phone timers ==" section shows each step
+  Clock timer show as "Running". A timer whose buttons say it's paused is never "Running"
+  (`PausedTimers`): its time left is the end remembered while it ran less when the pause was first
+  seen (kept in private storage, forgotten on resume), else the chip view's setText time ("12:49",
+  `TimerViewsScan.texts`), a stopped chip chronometer, a worded duration in One UI's info texts,
+  else "Paused" with no time; it stands still with "Paused" in place of "until …". AOSP Clock's
+  paused "4:32" text and Google Clock's MetricStyle paused duration are read first, as before. The debug report's "== Phone timers ==" section shows each step
   per notification and, for clock apps, every extras key with its value's type (never a text).
 - `GLANCE_POST` / `GLANCE_REMOVE` broadcast API kept, under the app's own action names
   (`dev.dawnofwar911.enhancedglance.action.GLANCE_POST`) and Origami's

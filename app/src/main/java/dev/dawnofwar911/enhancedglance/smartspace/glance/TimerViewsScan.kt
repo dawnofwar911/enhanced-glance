@@ -37,6 +37,7 @@ object TimerViewsScan {
     const val SET_BASE = "setBase"
     const val SET_COUNT_DOWN = "setCountDown"
     const val SET_STARTED = "setStarted"
+    const val SET_TEXT = "setText"
 
     /** The first chronometer base in [words], with the count-down and started flags if present. */
     fun scan(words: IntArray): Chrono? {
@@ -59,16 +60,52 @@ object TimerViewsScan {
         return nowWall + delta
     }
 
+    /**
+     * The texts set on the views' TextViews (`setText` reflection actions: type CHAR_SEQUENCE, then
+     * TextUtils' parcel form, a kind word (1 plain, 0 spanned) and a String8, or a String16 before
+     * Android 12), in parcel order. Samsung Clock's chip shows a paused timer's time left this way
+     * ("12:49") once its chronometer stops. Never logged: callers only count them.
+     */
+    fun texts(words: IntArray): List<String> = valuesAfter(words, SET_TEXT).mapNotNull { idx ->
+        val kind = words.getOrNull(idx) ?: return@mapNotNull null
+        (if (kind == 0 || kind == 1) readString(words, idx + 1) else null) ?: readString(words, idx)
+    }.toList()
+
+    /** A String8 or String16 whose length word is at [at], or null when the words there aren't one. */
+    private fun readString(words: IntArray, at: Int): String? {
+        val len = words.getOrNull(at) ?: return null
+        if (len <= 0 || len > MAX_TEXT) return null
+        // String8: len bytes with no NUL in them, then a NUL.
+        val dataWords8 = (len + 1 + 3) / 4
+        if (at + dataWords8 < words.size) {
+            val bytes = ByteArray(len) { b -> byteAt(words, at + 1, b).toByte() }
+            if (byteAt(words, at + 1, len) == 0 && bytes.none { it == 0.toByte() }) {
+                val text = String(bytes, Charsets.UTF_8)
+                if (!text.contains('\uFFFD')) return text
+            }
+        }
+        // String16: len UTF-16 units, then a NUL unit.
+        val dataWords16 = ((len + 1) * 2 + 3) / 4
+        if (at + dataWords16 < words.size) {
+            val chars = CharArray(len) { c -> (byteAt(words, at + 1, c * 2) or (byteAt(words, at + 1, c * 2 + 1) shl 8)).toChar() }
+            val end = byteAt(words, at + 1, len * 2) or byteAt(words, at + 1, len * 2 + 1)
+            if (end == 0 && chars.none { it == '\u0000' }) return String(chars)
+        }
+        return null
+    }
+
     /** Index of the value word after the type word that follows [name], or null. */
-    private fun firstValueAfter(words: IntArray, name: String): Int? {
+    private fun firstValueAfter(words: IntArray, name: String): Int? = valuesAfter(words, name).firstOrNull()
+
+    /** The same for every [name] in the parcel, in order. */
+    private fun valuesAfter(words: IntArray, name: String): Sequence<Int> = sequence {
         val utf8 = name.toByteArray(Charsets.UTF_8)
         for (i in words.indices) {
             val len = words[i]
             if (len != utf8.size && len != name.length) continue
-            matchString8(words, i, utf8)?.let { return it + 1 }
-            matchString16(words, i, name)?.let { return it + 1 }
+            val past = matchString8(words, i, utf8) ?: matchString16(words, i, name) ?: continue
+            yield(past + 1)
         }
-        return null
     }
 
     /** Word index just past a String8 [bytes] whose length word is at [at] (the type word), or null. */
@@ -108,4 +145,5 @@ object TimerViewsScan {
     }
 
     private const val DAY_MS = 24 * 60 * 60 * 1000L
+    private const val MAX_TEXT = 200
 }

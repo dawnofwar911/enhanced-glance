@@ -8,6 +8,7 @@
     <string name="smartspace_timer_left">%1$s · %2$s left</string>
     <string name="smartspace_timer_paused">%1$s · Paused · %2$s</string>
     <string name="smartspace_timer_running">%1$s · Running</string>
+    <string name="smartspace_timer_paused_untimed">%1$s · Paused</string>
     <string name="smartspace_torch">Flashlight status</string>
     <string name="torch_action_off">Tap to turn off</string>
     <string name="torch_status_on">Flashlight on</string>

@@ -441,6 +441,7 @@
     <string name="smartspace_timer_left">%1$s · %2$s pozostało</string>
     <string name="smartspace_timer_paused">%1$s · Wstrzymano · %2$s</string>
     <string name="smartspace_timer_running">%1$s · Bieganie</string>
+    <string name="smartspace_timer_paused_untimed">%1$s · Wstrzymano</string>
     <string name="smartspace_torch">Status latarki</string>
     <string name="torch_action_off">Dotknij, aby wyłączyć</string>
     <string name="torch_status_on">Latarka włączona</string>

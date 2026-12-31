@@ -441,6 +441,7 @@
     <string name="smartspace_timer_left">%1$s · %2$s esquerda</string>
     <string name="smartspace_timer_paused">%1$s · Pausado · %2$s</string>
     <string name="smartspace_timer_running">%1$s · Correndo</string>
+    <string name="smartspace_timer_paused_untimed">%1$s · Em pausa</string>
     <string name="smartspace_torch">Status da lanterna</string>
     <string name="torch_action_off">Toque para desligar</string>
     <string name="torch_status_on">Lanterna ligada</string>

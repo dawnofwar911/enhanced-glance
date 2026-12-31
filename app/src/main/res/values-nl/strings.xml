@@ -441,6 +441,7 @@
     <string name="smartspace_timer_left">%1$s · %2$s over</string>
     <string name="smartspace_timer_paused">%1$s · Gepauzeerd · %2$s</string>
     <string name="smartspace_timer_running">%1$s · Hardlopen</string>
+    <string name="smartspace_timer_paused_untimed">%1$s · Gepauzeerd</string>
     <string name="smartspace_torch">Zaklampstatus</string>
     <string name="torch_action_off">Tik om uit te schakelen</string>
     <string name="torch_status_on">Zaklamp aan</string>
