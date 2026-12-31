@@ -49,6 +49,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWeatherLog
+import dev.dawnofwar911.enhancedglance.smartspace.provider.TimerProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -156,6 +157,12 @@ object GlanceDebugReport {
         appendLine()
         appendLine("== Weather and location ==")
         weatherLines(GlanceWeatherLog.lines()).forEach { appendLine(it) }
+
+        appendLine()
+        appendLine("== Phone timers ==")
+        runCatching { TimerProvider(context).debugLines() }
+            .onFailure { appendLine("timer lines failed: ${it.javaClass.simpleName}") }
+            .getOrNull()?.forEach { appendLine(it) }
 
         appendLine()
         appendLine("== Trust and posted cards ==")
