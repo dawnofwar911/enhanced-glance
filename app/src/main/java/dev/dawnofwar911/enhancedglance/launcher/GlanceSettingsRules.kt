@@ -18,7 +18,7 @@ package dev.dawnofwar911.enhancedglance.launcher
 
 import dev.dawnofwar911.core.protocol.GlanceHost
 import dev.dawnofwar911.core.protocol.Packages
-import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsContract as C
+import dev.dawnofwar911.core.protocol.GlanceSettings as C
 import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 
 /**
@@ -65,7 +65,7 @@ object GlanceSettingsRules {
         if (tiles == GlanceWide.TILES_PINNED) GlanceWide.TILES_PINNED else GlanceWide.TILES_NEXT,
     )
 
-    /** What [revision][GlanceSettingsContract.KEY_REVISION] follows: it is bumped whenever this changes. */
+    /** What [revision][C.KEY_REVISION] follows: it is bumped whenever this changes. */
     fun signature(v: Values): String = "${v.layout}|${v.tiles}"
 
     /** The next revision: bumped when the values' [signature] differs from the one last recorded. */

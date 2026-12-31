@@ -16,6 +16,7 @@
 
 package dev.dawnofwar911.enhancedglance.launcher
 
+import dev.dawnofwar911.core.protocol.GlanceSettings
 import dev.dawnofwar911.core.protocol.Packages
 import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsRules.Fit
 import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsRules.HostSize
@@ -82,7 +83,7 @@ class GlanceSettingsRulesTest {
 
     @Test fun a1_schemaThroughTheProviderCall() {
         val backend = FakeBackend(GlanceSettingsRules.Values("dashboard", "next"), 4, texts)
-        val reply = GlanceSettingsRules.call(GlanceSettingsContract.METHOD_GET_SETTINGS, mapOf("version" to 1, "host" to Packages.ORIGAMI), true, backend)
+        val reply = GlanceSettingsRules.call(GlanceSettings.METHOD_GET_SETTINGS, mapOf("version" to 1, "host" to Packages.ORIGAMI), true, backend)
         assertSameJson("", GlanceSettingsFixtures.json("get-settings.json"), GlanceWideFixtures.toJson(reply!!))
         // Limits: <= 6 sections, <= 12 items, <= 6 options, titles <= 80, summaries <= 160.
         @Suppress("UNCHECKED_CAST")
@@ -114,7 +115,7 @@ class GlanceSettingsRulesTest {
         @Suppress("UNCHECKED_CAST")
         val request = f["request"] as Map<String, Any?>
         val backend = FakeBackend(GlanceSettingsRules.Values("dashboard", "next"), 4, texts)
-        val reply = GlanceSettingsRules.call(GlanceSettingsContract.METHOD_SET_SETTING, request, true, backend)!!
+        val reply = GlanceSettingsRules.call(GlanceSettings.METHOD_SET_SETTING, request, true, backend)!!
         assertEquals(true, reply["ok"])
         assertEquals(5L, reply["revision"])
         assertEquals("tiles", backend.v.layout)
@@ -129,7 +130,7 @@ class GlanceSettingsRulesTest {
         @Suppress("UNCHECKED_CAST")
         val request = refused["request"] as Map<String, Any?>
         val backend = FakeBackend(GlanceSettingsRules.Values("dashboard", "next"), 4, texts)
-        val reply = GlanceSettingsRules.call(GlanceSettingsContract.METHOD_SET_SETTING, request, true, backend)!!
+        val reply = GlanceSettingsRules.call(GlanceSettings.METHOD_SET_SETTING, request, true, backend)!!
         assertEquals(false, reply["ok"])
         assertEquals("bad_value", reply["error"])
         assertEquals(4L, reply["revision"])
@@ -140,7 +141,7 @@ class GlanceSettingsRulesTest {
 
     @Test fun a2_otherErrors() {
         val backend = FakeBackend(GlanceSettingsRules.Values("tiles", "next"), 7, texts)
-        fun set(key: String?, value: Any?) = GlanceSettingsRules.call(GlanceSettingsContract.METHOD_SET_SETTING, mapOf("key" to key, "value" to value), true, backend)!!
+        fun set(key: String?, value: Any?) = GlanceSettingsRules.call(GlanceSettings.METHOD_SET_SETTING, mapOf("key" to key, "value" to value), true, backend)!!
         assertEquals("unknown_key", set("glance_wide_hexagon", "x")["error"])
         assertEquals("not_allowed", set("glance_wide_pinned", "x")["error"])
         assertEquals("not_allowed", set("cards", "x")["error"])
@@ -154,7 +155,7 @@ class GlanceSettingsRulesTest {
         assertEquals(0, backend.writes)
         // Tiles show: pinned, revision bumped, a stale revision isn't an error.
         val pinned = GlanceSettingsRules.call(
-            GlanceSettingsContract.METHOD_SET_SETTING,
+            GlanceSettings.METHOD_SET_SETTING,
             mapOf("key" to "glance_wide_tiles", "value" to "pinned", "revision" to 1L),
             true,
             backend,
@@ -264,7 +265,7 @@ class GlanceSettingsRulesTest {
         assertFalse(GlanceSettingsRules.callerIsOrigami(arrayOf("com.example.a", "com.example.b")) { true })
         assertFalse(GlanceSettingsRules.callerIsOrigami(null) { true })
         assertFalse(GlanceSettingsRules.callerIsOrigami(origami) { error("no package") })
-        listOf(GlanceSettingsContract.METHOD_GET_SETTINGS, GlanceSettingsContract.METHOD_SET_SETTING).forEach { method ->
+        listOf(GlanceSettings.METHOD_GET_SETTINGS, GlanceSettings.METHOD_SET_SETTING).forEach { method ->
             val allowed = GlanceSettingsRules.callerIsOrigami(arrayOf("com.example.launcher")) { true }
             assertNull(method, GlanceSettingsRules.call(method, mapOf("key" to "glance_wide_layout", "value" to "card"), allowed, backend))
         }
@@ -371,18 +372,16 @@ class GlanceSettingsRulesTest {
     }
 }
 
-/** origami-core's glance-settings v1 fixtures: core/fixtures/glance-settings-v1 when the submodule has them, else the copy in test resources. */
+/** origami-core's glance-settings v1 fixtures, read from the submodule: core/fixtures/glance-settings-v1. */
 internal object GlanceSettingsFixtures {
     val dir: File by lazy {
         var d: File? = File(System.getProperty("user.dir")).absoluteFile
         while (d != null) {
-            listOf("core/fixtures/glance-settings-v1", "app/src/test/resources/glance-settings-v1", "src/test/resources/glance-settings-v1").forEach {
-                val f = File(d, it)
-                if (f.isDirectory) return@lazy f
-            }
+            val f = File(d, "core/fixtures/glance-settings-v1")
+            if (f.isDirectory) return@lazy f
             d = d.parentFile
         }
-        error("glance-settings-v1 fixtures not found")
+        error("glance-settings-v1 fixtures not found (init the core submodule: git submodule update --init)")
     }
 
     fun json(name: String): JSONObject = JSONObject(File(dir, name).readText())

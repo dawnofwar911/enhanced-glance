@@ -54,8 +54,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.dawnofwar911.core.protocol.GlanceSettings
 import dev.dawnofwar911.core.protocol.Packages
-import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsContract
 import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsRules
 import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsRules.Fit
 import dev.dawnofwar911.enhancedglance.launcher.OrigamiGlanceHost
@@ -75,9 +75,9 @@ private const val TAG = "GlanceSettings"
 
 /** Opens Origami's Glance settings at [section] (size, look, placement, layout); its settings home on an older Origami. */
 internal fun openOrigamiGlanceSettings(context: Context, section: String) {
-    val intent = Intent(GlanceSettingsContract.ACTION_OPEN_GLANCE_SETTINGS)
+    val intent = Intent(GlanceSettings.ACTION_OPEN_GLANCE_SETTINGS)
         .setPackage(Packages.ORIGAMI)
-        .putExtra(GlanceSettingsContract.EXTRA_SECTION, section)
+        .putExtra(GlanceSettings.EXTRA_SECTION, section)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     val opened = runCatching { context.startActivity(intent); true }.getOrDefault(false)
     if (!opened) openOrigamiSettings(context)
@@ -108,7 +108,7 @@ internal fun ScreenTag(text: String) {
 
 @Composable
 private fun tagFor(screen: String): String = stringResource(
-    if (screen == GlanceSettingsContract.SCREEN_INNER) R.string.glance_settings_inner_only else R.string.glance_settings_both_screens,
+    if (screen == GlanceSettings.SCREEN_INNER) R.string.glance_settings_inner_only else R.string.glance_settings_both_screens,
 )
 
 /** One read-only line of "Set in Origami": its name, the value, the screen tag; a tap opens Origami at [section]. */
@@ -136,14 +136,14 @@ internal fun OrigamiSetGroup(hs: GlanceSettingsRules.HostSettings) {
         HostRow(
             stringResource(R.string.glance_settings_height),
             pluralStringResource(R.plurals.glance_settings_rows, hs.rows, hs.rows),
-            GlanceSettingsContract.SCREEN_BOTH,
-            GlanceSettingsContract.SECTION_SIZE,
+            GlanceSettings.SCREEN_BOTH,
+            GlanceSettings.SECTION_SIZE,
         )
         HostRow(
             stringResource(R.string.glance_settings_width),
-            stringResource(if (hs.width == GlanceSettingsContract.WIDTH_FULL) R.string.glance_settings_width_full else R.string.glance_settings_width_normal),
-            GlanceSettingsContract.SCREEN_INNER,
-            GlanceSettingsContract.SECTION_SIZE,
+            stringResource(if (hs.width == GlanceSettings.WIDTH_FULL) R.string.glance_settings_width_full else R.string.glance_settings_width_normal),
+            GlanceSettings.SCREEN_INNER,
+            GlanceSettings.SECTION_SIZE,
         )
         HostRow(
             stringResource(R.string.glance_settings_placement),
@@ -154,26 +154,26 @@ internal fun OrigamiSetGroup(hs: GlanceSettingsRules.HostSettings) {
                     else -> R.string.glance_settings_placement_pinned
                 },
             ),
-            GlanceSettingsContract.SCREEN_BOTH,
-            GlanceSettingsContract.SECTION_PLACEMENT,
+            GlanceSettings.SCREEN_BOTH,
+            GlanceSettings.SECTION_PLACEMENT,
         )
         HostRow(
             stringResource(R.string.glance_settings_plate),
             listOfNotNull(if (hs.plate) on else off, stringResource(R.string.glance_settings_frosted).takeIf { hs.plate && hs.plateFrosted })
                 .joinToString(" \u00b7 "),
-            GlanceSettingsContract.SCREEN_BOTH,
-            GlanceSettingsContract.SECTION_LOOK,
+            GlanceSettings.SCREEN_BOTH,
+            GlanceSettings.SECTION_LOOK,
         )
         HostRow(
             stringResource(R.string.glance_settings_wide_layouts),
             if (hs.wideAllowed) on else off,
-            GlanceSettingsContract.SCREEN_INNER,
-            GlanceSettingsContract.SECTION_LAYOUT,
+            GlanceSettings.SCREEN_INNER,
+            GlanceSettings.SECTION_LAYOUT,
         )
         ClickablePreference(
             label = stringResource(R.string.glance_settings_change_in_origami),
             icon = Icons.AutoMirrored.Rounded.OpenInNew,
-        ) { openOrigamiGlanceSettings(context, GlanceSettingsContract.SECTION_SIZE) }
+        ) { openOrigamiGlanceSettings(context, GlanceSettings.SECTION_SIZE) }
     }
 }
 
@@ -262,18 +262,18 @@ internal fun HostedWideLayoutRows(layout: String, host: OrigamiGlanceHost.State,
             {
                 OutlinedButton(onClick = {
                     val (minW, minH) = GlanceSettingsRules.requires(option)
-                    val intent = Intent(GlanceSettingsContract.ACTION_REQUEST_GLANCE_SIZE)
+                    val intent = Intent(GlanceSettings.ACTION_REQUEST_GLANCE_SIZE)
                         .setPackage(Packages.ORIGAMI)
-                        .putExtra(GlanceSettingsContract.KEY_MIN_WIDTH_DP, minW)
-                        .putExtra(GlanceSettingsContract.EXTRA_REASON, title)
-                    if (minH != null) intent.putExtra(GlanceSettingsContract.KEY_MIN_HEIGHT_DP, minH)
+                        .putExtra(GlanceSettings.KEY_MIN_WIDTH_DP, minW)
+                        .putExtra(GlanceSettings.EXTRA_REASON, title)
+                    if (minH != null) intent.putExtra(GlanceSettings.KEY_MIN_HEIGHT_DP, minH)
                     pending = option
                     try {
                         request.launch(intent)
                     } catch (e: ActivityNotFoundException) {
                         pending = null
                         Log.w(TAG, "Origami doesn't take REQUEST_GLANCE_SIZE", e)
-                        openOrigamiGlanceSettings(context, GlanceSettingsContract.SECTION_SIZE)
+                        openOrigamiGlanceSettings(context, GlanceSettings.SECTION_SIZE)
                     }
                 }) { Text(stringResource(R.string.glance_settings_make_bigger)) }
             }
