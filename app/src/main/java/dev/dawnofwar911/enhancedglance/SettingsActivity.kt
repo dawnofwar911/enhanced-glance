@@ -103,6 +103,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.Preferences
+import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsContract
+import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsRules
 import dev.dawnofwar911.enhancedglance.launcher.GlanceSmartspacer
 import dev.dawnofwar911.enhancedglance.notify.GlanceNotifications
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
@@ -159,7 +161,13 @@ class SettingsActivity : ComponentActivity() {
         runBlocking { glancePrefs.set(GlancePrefs.hasOpenedSettings, true) }
         // A deep link into a page (the update notification opens About › Updates and downloads and
         // installs the new build); any page of the tree but the home and search.
-        val startRoute = SettingsRoutes.deepLink(intent?.getStringExtra(EXTRA_ROUTE))
+        // glance-settings v1: Origami's "open Enhanced Glance at this section" (layout, cards, ...);
+        // an unknown section opens the home.
+        val startRoute = if (intent?.action == GlanceSettingsContract.ACTION_OPEN_EG_SETTINGS) {
+            SettingsRoutes.deepLink(GlanceSettingsRules.routeFor(intent?.getStringExtra(GlanceSettingsContract.EXTRA_SECTION)))
+        } else {
+            SettingsRoutes.deepLink(intent?.getStringExtra(EXTRA_ROUTE))
+        }
         if (savedInstanceState == null && intent?.getBooleanExtra(UpdateLinks.EXTRA_INSTALL_UPDATE, false) == true) {
             AppUpdater.get(this).downloadAndInstall()
         }

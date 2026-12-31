@@ -814,6 +814,15 @@ on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested 
   from (dropped when the title has it) / until, the local areas (`GlanceWarnings.areasOf`, Met Office
   description; MeteoAlarm `cap:areaDesc`) as caption, the issuer as a chip. No contract change
   (glance-wide v1 has no hide-support flag; not needed).
+- [x] **Glance settings across both apps** (`glance-settings-v1`, glance-settings v1, Origami PR #68):
+  `GlanceSettingsProvider` (`<applicationId>.glancesettings`, Origami-only by signature) publishes
+  Wide layout / Tiles show / Pinned cards / Cards / Date & time as a typed schema and takes
+  setSetting; `GlanceSettingsSync` keeps the revision and sends `GLANCE_SETTINGS_CHANGED`;
+  `OPEN_GLANCE_SETTINGS` deep link; hosted Appearance shows Origami's size and look read-only with
+  Change in Origami, fit marks and Make Glance bigger (`REQUEST_GLANCE_SIZE`, always confirmed by
+  Origami) (`launcher/GlanceSettingsRules`, pure, tested against origami-core's fixtures). Older
+  Origami: glance-wide v1 behaviour. Constants and fixtures copied until origami-core v0.4.0 is
+  tagged (TODO in `GlanceSettingsContract`). See docs/LAUNCHER_API.md section 14.
 
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download

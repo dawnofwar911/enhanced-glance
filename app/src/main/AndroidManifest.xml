@@ -99,7 +99,21 @@
                 <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- glance-settings v1: Origami opens these settings at a section (extra "section":
+                 layout, pinned, cards, header; unknown: the settings home). docs/LAUNCHER_API.md. -->
+            <intent-filter>
+                <action android:name="dev.dawnofwar911.enhancedglance.action.OPEN_GLANCE_SETTINGS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
+
+        <!-- glance-settings v1: the wide layout options as a typed schema for Origami's Glance &amp; Feed
+             page (call() only: getSettings / setSetting). The provider answers only Origami signed
+             by its release key; call() isn't covered by a read permission. docs/LAUNCHER_API.md. -->
+        <provider
+            android:name=".launcher.GlanceSettingsProvider"
+            android:authorities="${applicationId}.glancesettings"
+            android:exported="true" />
 
         <activity
             android:name=".smartspace.glance.PermissionRequestActivity"

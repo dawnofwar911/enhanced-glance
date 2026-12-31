@@ -26,6 +26,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.core.content.ContextCompat
 import dev.dawnofwar911.core.protocol.GlanceHost
+import dev.dawnofwar911.core.protocol.Packages
 import dev.dawnofwar911.enhancedglance.LauncherColorsReader
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,12 +35,25 @@ import java.util.concurrent.Executors
 /**
  * "Hosted by Origami" (glance-wide v1, section 3): reads Origami's getHost
  * (content://dev.dawnofwar911.foldlauncher.glancehost) on every resume of this app's screens and on
- * Origami's GLANCE_HOST_CHANGED broadcast, and keeps the answer in [state]. The settings hide the
+ * Origami's GLANCE_HOST_CHANGED broadcast (also sent on Origami size / look changes since
+ * glance-settings v1), and keeps the answer in [state]. The settings hide the
  * widget-only options while hosted ([GlanceHostRule]); stored preferences never change.
  */
 object OrigamiGlanceHost {
 
-    data class State(val hosted: Boolean = false, val wideAllowed: Boolean = false)
+    /**
+     * [hostSettings] and [inner]: Origami's size and look and its last measured inner Glance
+     * (glance-settings v1), only while hosted and only from an Origami that speaks it (null on an
+     * older Origami: the settings keep glance-wide v1 behaviour). [origamiInstalled]: Origami is on
+     * the phone, home or not (the one-line hint while not hosted).
+     */
+    data class State(
+        val hosted: Boolean = false,
+        val wideAllowed: Boolean = false,
+        val hostSettings: GlanceSettingsRules.HostSettings? = null,
+        val inner: GlanceSettingsRules.Measured? = null,
+        val origamiInstalled: Boolean = false,
+    )
 
     private val _state = MutableStateFlow(State())
 
@@ -82,10 +96,22 @@ object OrigamiGlanceHost {
     fun refresh(context: Context): State {
         val home = LauncherColorsReader.origamiIsHome(context)
         val reply = if (home) read(context) else null
-        val state = State(GlanceHostRule.hosted(home, reply), GlanceHostRule.wideAllowed(home, reply))
+        val hosted = GlanceHostRule.hosted(home, reply)
+        val state = State(
+            hosted = hosted,
+            wideAllowed = GlanceHostRule.wideAllowed(home, reply),
+            hostSettings = if (hosted) GlanceSettingsRules.hostSettings(reply) else null,
+            inner = if (hosted) GlanceSettingsRules.measuredInner(reply) else null,
+            origamiInstalled = home || installed(context),
+        )
         _state.value = state
         return state
     }
+
+    private fun installed(context: Context): Boolean = runCatching {
+        context.packageManager.getPackageInfo(Packages.ORIGAMI, 0)
+        true
+    }.getOrDefault(false)
 
     /** Origami's getHost reply as a map, or null when it doesn't answer (older Origami, not installed). */
     private fun read(context: Context): Map<String, Any?>? = try {

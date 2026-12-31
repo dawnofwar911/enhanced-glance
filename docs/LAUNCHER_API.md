@@ -14,8 +14,9 @@ This document is the contract for the native API, and Enhanced Glance is its sou
 Origami implements against it. What else is shared is listed in [CONTRACT.md](CONTRACT.md).
 
 **Status: v2** (2026-12-31): v1 final (2026-12-29) unchanged, plus method 9 `setHostSpace` and
-the glance-wide payload (section 13, Origami's `docs/contracts/glance-wide-v1.md`). The wire format
-only grows by additions (section 7). The changelog is at the end.
+the glance-wide payload (section 13, Origami's `docs/contracts/glance-wide-v1.md`), and the
+glance-settings v1 provider (section 14, no AIDL change). The wire format only grows by additions
+(section 7). The changelog is at the end.
 
 ## 1. Discovery
 
@@ -578,7 +579,67 @@ origami-core `fixtures/glance-wide-v1/` (this repo's `core/` submodule). Enhance
 - **Tests**: `GlanceWideFixturesTest` runs every fixture case with this app's rules;
   `GlanceWideWireTest` encodes the real payload to the fixtures' JSON shape and checks the limits.
 
+## 14. Glance settings across Origami and Enhanced Glance (glance-settings v1)
+
+The full contract is Origami's `docs/contracts/glance-settings-v1.md` (Origami PR #68); keys are
+origami-core `GlanceSettings` and the shared fixtures origami-core `fixtures/glance-settings-v1/`
+(core PR #10, **not tagged yet**: until it is, this app keeps an identical copy of the constants in
+`launcher/GlanceSettingsContract` and of the fixtures in `app/src/test/resources/glance-settings-v1/`;
+swap both for the submodule once core v0.4.0 is tagged). Additive: no AIDL change, glance-wide v1
+unchanged, launcher API stays 2. Enhanced Glance still decides **what** (the layout), Origami
+**where and how big**; while Origami hosts there is one place for both, Origami's Glance & Feed page.
+
+- **Provider** `content://<applicationId>.glancesettings`, exported, `call()` only
+  (`GlanceSettingsProvider`; rules in `GlanceSettingsRules`, pure, JVM-tested). First the caller
+  check: `Binder.getCallingUid()` → `getPackagesForUid` → must be `dev.dawnofwar911.foldlauncher`
+  with `hasSigningCertificate` for Origami's release key (`SigningPins.ORIGAMI_CERT_SHA256`,
+  origami-release-2; the retired public fold-ci key is not accepted). Anything else gets `null`.
+  - `getSettings` (extras `version` 1, `host`): `version` 1, `contract` `glance-settings`,
+    `contractVersion` 1, `revision` (long), `sections`. Section `layout`: `glance_wide_layout`
+    (choice, `screen` inner; `card` / `tiles` need `minWidthDp` 600, `dashboard` 600 × 250 dp with
+    `fallback` `tiles`, the same thresholds as `GlanceWide.kindFor`), `glance_wide_tiles` (choice,
+    `next` / `pinned`, inner), `glance_wide_pinned` (link, target `pinned`). Section `content`: links
+    `cards` (target `cards`) and `header` (target `header`). Texts in the app's language.
+  - `setSetting` (extras `key`, `value`, `revision`): a choice's option is written to the same pref
+    Appearance writes (and the widget redrawn); reply `ok` plus the whole refreshed schema. Errors:
+    `unknown_key`, `bad_value` (not an option, or not a String) with nothing written, `not_allowed`
+    (a link). A stale `revision` isn't an error (last write wins); the same value again is `ok` with
+    the revision unchanged.
+- **Revision and broadcast** (`GlanceSettingsSync`): the revision is bumped whenever the layout or
+  Tiles show changes (Appearance or setSetting) and kept in a small private file;
+  `dev.dawnofwar911.enhancedglance.action.GLANCE_SETTINGS_CHANGED` (extra `revision`) goes to
+  Origami's package only, 500 ms after the last change.
+- **Deep link**: `SettingsActivity` answers `dev.dawnofwar911.enhancedglance.action.OPEN_GLANCE_SETTINGS`
+  (category `DEFAULT`) with extra `section`: `layout` / `pinned` → Appearance, `cards` → Cards,
+  `header` → Date & time, `units` → Units & formats; anything else → the settings home.
+- **Origami's host settings**: `OrigamiGlanceHost` reads `settingsVersion` (≥ 1) and `hostSettings`
+  (version 1) from `getHost`, plus the measured `inner` surface; an older Origami without them is
+  feature-detected (`GlanceSettingsRules.hostSettings` = null) and gets glance-wide v1 behaviour.
+  Hosted (Origami home **and** `hosting`, unchanged) with host settings: Appearance shows **Set in
+  Origami** (height, width, placement, plate, wide layouts, each with its screen tag) read-only, with
+  **Change in Origami** (`dev.dawnofwar911.origami.action.OPEN_GLANCE_SETTINGS`, `section` size /
+  look / placement / layout); the wide layouts are radio rows with a fit mark computed with the
+  contract's section 5 rule (`fitLayout`, `grow`, `shownNow`: "Needs 3 rows in Origami (both
+  screens)", "Needs Full width in Origami", "Turn on Wide layouts in Origami", "Resize the Glance on
+  the home screen", and "Showing Card + tiles until then" on the chosen one) and **Make Glance
+  bigger**: `startActivityForResult(REQUEST_GLANCE_SIZE)` with `minWidthDp` / `minHeightDp` (floats)
+  and `reason` (the layout's name). Origami always asks; on `RESULT_OK` the layout is selected and
+  `getHost` read again, on `RESULT_CANCELED` nothing changes. This app never resizes anything.
+  Hosted by an older Origami: as before, plus "Set the Glance size in Origami" (its
+  `APPLICATION_PREFERENCES`). Not hosted: standalone, as before (one hint line when Origami is
+  installed but not home).
+- **Tests**: `GlanceSettingsRulesTest`: the schema equals `get-settings.json` (A1), setSetting
+  `tiles` / `hexagon` as `set-setting.json` (A2), every `fit-cases.json` case and request (A3), and
+  the caller check for both methods (A4), plus host settings feature detection and deep-link sections.
+
 ## Changelog
+
+### glance-settings v1 (2026-12-31)
+
+- New provider `<applicationId>.glancesettings` (`getSettings` / `setSetting`), broadcast
+  `GLANCE_SETTINGS_CHANGED` to Origami, deep link `OPEN_GLANCE_SETTINGS`, and Origami's
+  `hostSettings` read from `getHost` for the hosted settings (section 14). No AIDL change; launcher
+  API stays 2; glance-wide v1 unchanged. Constants copied locally until origami-core v0.4.0 is tagged.
 
 ### v2: setHostSpace + wide (2026-12-31)
 

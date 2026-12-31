@@ -391,6 +391,34 @@ opacity (`plate_opacity`), Text colour (`text_colour`); Moving between cards ›
 Rotate automatically (`rotate`), Rotate interval (`rotate_interval`); Wide screens › Tile plates
 (`wide_plate`). Kept always: Wide layout, Tiles show, Pinned cards, every card setting, Date & time,
 units, colours. The health check's "No widget" problem is not raised while hosted.
+
+### Glance settings across both apps (glance-settings v1, `SettingsGlanceHosted.kt`, `launcher/GlanceSettingsRules`)
+
+While Origami hosts and speaks glance-settings v1 (its `getHost` has `hostSettings`), Origami's
+Glance & Feed page is the one place to set the Glance: it draws Wide layout and Tiles show from this
+app's schema (`GlanceSettingsProvider`) next to its own size and look. This app's Appearance then
+shows, in place of the hosted note:
+
+- **Set in Origami** (read-only): Height *N rows* (Both screens), Width Normal / Full width (Inner
+  screen only), Placement (Both screens), Plate On / Off · Frosted glass (Both screens), Wide layouts
+  On / Off (Inner screen only); each row and **Change in Origami** open Origami's Glance & Feed (the
+  size sheet; placement / look / layout for those rows).
+- **Wide screens › Wide layout** as three radio rows (still editable) with Origami's fit marks:
+  "Needs N rows in Origami (both screens)", "Needs Full width in Origami", "Needs Full width and N
+  rows in Origami", "Turn on Wide layouts in Origami", "Resize the Glance on the home screen" (Move
+  anywhere), "Too big for the Glance on this screen"; the chosen one also "Showing Card + tiles until
+  then". A layout that would fit a bigger Glance has **Make Glance bigger**: Origami shows its own
+  confirmation (what changes, on which screens) and only its Make bigger changes anything; then the
+  layout is selected here. Tiles show and Pinned cards are unchanged.
+- The widget-only options stay hidden (or grouped when a widget is placed), as above.
+
+| Origami | What Appearance shows while hosted |
+|---|---|
+| speaks glance-settings v1 | Set in Origami + fit marks + Make Glance bigger |
+| glance-wide v1 only (older) | the hosted note + "Set the Glance size in Origami" (Origami's settings); no fit marks, no Make Glance bigger |
+| not home / not hosting | standalone, unchanged; "Origami can draw this Glance on its home screen" under Wide screens when Origami is installed |
+
+Changes made in Origami (setSetting) write the same prefs, so Appearance shows them on resume.
 - **Charts** (no setting): energy prices and grid carbon show as bars coloured by price band
   (green at or under "Cheap power below", red from "Peak price from", the energy card's settings; carbon: green to
   120 g, red from 200 g) with a dot over now and the cheapest / greenest window underlined; rain as
