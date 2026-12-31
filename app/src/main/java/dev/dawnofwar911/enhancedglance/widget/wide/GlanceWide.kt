@@ -249,6 +249,75 @@ object GlanceWide {
     /** Two-line rows take twice the height: a 2-row widget (~200 dp) has room for three. */
     const val ROWS_WITH_SUB = 3
 
+    // -----------------------------------------------------------------------------------------
+    // The panel is for more than the card says: anything the card's own title or subtitle
+    // already shows is left out of it (the wide widget and Origami's wide Glance alike).
+
+    /**
+     * Text as compared for repeats: accents, case and punctuation dropped, words kept, so
+     * "Yellow warning · Snow" and "yellow warning snow" are the same.
+     */
+    fun normalised(text: CharSequence?): String =
+        java.text.Normalizer.normalize(text?.toString().orEmpty(), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "")
+            .lowercase(java.util.Locale.ROOT)
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
+
+    /**
+     * True when [line] says nothing the card doesn't: equal to, or inside (whole words), one of the
+     * card's own texts in [shown] (its title, subtitle, headline, support line) or all of them in a row.
+     */
+    fun repeats(line: CharSequence?, shown: List<CharSequence?>): Boolean {
+        val needle = normalised(line)
+        if (needle.isEmpty()) return false
+        val hay = shown.map { normalised(it) }.filter { it.isNotEmpty() }
+        if (hay.isEmpty()) return false
+        return (hay + hay.joinToString(" ")).any { " $it ".contains(" $needle ") }
+    }
+
+    /** Below this many characters (normalised), a figure only counts as a repeat when its label does too ("3" could be anything). */
+    private const val SHORT_VALUE = 3
+
+    /**
+     * [detail] without the lines that repeat what the card itself shows ([shown]: its title and
+     * subtitle, and its 2-row headline and support line when a source sets them; see [repeats]): a
+     * caption, a row whose every text does, a figure whose value (and line under it) does, a chip,
+     * a note's title or body. Forecast hours, steps and a chart's bars are series and are kept.
+     * Null when nothing new is left, so the panel is left out and the card fills its space.
+     */
+    fun dedupe(detail: Detail?, shown: List<CharSequence?>): Detail? {
+        if (detail == null) return null
+        if (shown.all { normalised(it).isEmpty() }) return detail
+        fun rep(s: CharSequence?) = repeats(s, shown)
+        fun nothingNew(s: CharSequence?) = s.isNullOrBlank() || rep(s)
+        fun caption(c: String?) = c?.takeUnless { rep(it) }
+        fun stats(list: List<Stat>) = list.filterNot { st ->
+            val valueRepeats = rep(st.value) && (normalised(st.value).length >= SHORT_VALUE || nothingNew(st.label))
+            valueRepeats && nothingNew(st.sub)
+        }
+        fun chips(list: List<String>) = list.filterNot { rep(it) }
+        return when (detail) {
+            is Detail.Rows -> detail.copy(
+                rows = detail.rows.filterNot { r -> rep(r.title) && nothingNew(r.sub) && nothingNew(r.lead) && nothingNew(r.trailing) },
+                caption = caption(detail.caption),
+            ).takeIf { it.rows.isNotEmpty() }
+            is Detail.Stats -> detail.copy(stats = stats(detail.stats), chips = chips(detail.chips), caption = caption(detail.caption))
+                .takeIf { it.stats.isNotEmpty() }
+            is Detail.Hourly -> detail
+            is Detail.Steps -> detail.copy(caption = caption(detail.caption))
+            is Detail.Note -> detail.copy(
+                title = detail.title?.takeUnless { rep(it) },
+                body = detail.body?.takeUnless { rep(it) },
+                chips = chips(detail.chips),
+            ).takeIf { !it.title.isNullOrBlank() || !it.body.isNullOrBlank() }
+            is Detail.Chart -> detail.copy(stats = stats(detail.stats), caption = caption(detail.caption))
+        }
+    }
+
+    /** [dedupe] for a card that shows only a [title] and a [subtitle]. */
+    fun dedupe(detail: Detail?, title: CharSequence?, subtitle: CharSequence?): Detail? = dedupe(detail, listOf(title, subtitle))
+
     /** [detail] cut down to what [room] holds; null when nothing is left to show. */
     fun capped(detail: Detail?, room: Room): Detail? = when (detail) {
         null -> null

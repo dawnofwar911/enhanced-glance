@@ -108,6 +108,10 @@ object GlanceWarnings {
         val from: Long?,
         val until: Long?,
         val link: String?,
+        /** The places it covers in more detail than the region ("Buckinghamshire, Oxfordshire, …"), when the feed lists them. */
+        val areas: String? = null,
+        /** Who issued it ("Met Office", "MeteoAlarm"). */
+        val issuer: String? = null,
     )
 
     /** <item>s of a region feed. */
@@ -126,8 +130,19 @@ object GlanceWarnings {
             val until = valid?.let { ukTime(it.groupValues[2], now) }?.let { u -> if (from != null && u < from) plusYear(u) else u }
             val link = tag(body, "link")?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
                 ?.replaceFirst("http://", "https://")
-            Warning(level, type, from, until, link)
+            Warning(level, type, from, until, link, areasOf(description), ISSUER)
         }.toList()
+
+    /** The Met Office's issuing name, shown as it is in every language. */
+    const val ISSUER = "Met Office"
+
+    /**
+     * The local areas a warning's description lists after its region ("…affecting London & South
+     * East England: Buckinghamshire, Oxfordshire valid from …" → "Buckinghamshire, Oxfordshire"), or null.
+     */
+    fun areasOf(description: String): String? =
+        Regex("""affecting [^:]*:\s*(.+?)\s+valid from\b""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+            .find(description)?.groupValues?.get(1)?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() }
 
     /** Warnings still in force or to come, worst (then soonest) first. */
     fun relevant(warnings: List<Warning>, now: Long): List<Warning> =

@@ -410,6 +410,13 @@ object GlanceRenderer {
         }
     }
 
+    /**
+     * What a card itself says, which its wide panel leaves out ([GlanceWide.dedupe]): the header's
+     * title and subtitle, and the 2-row headline and support line when its source sets them.
+     */
+    fun shownTexts(target: SmartspaceTarget): List<CharSequence?> =
+        listOf(target.headerAction?.title, target.headerAction?.subtitle, target.bold?.headline, target.bold?.support)
+
     /** The source a page's card came from, for pinned tiles; the plain date card counts as the weather's. */
     private fun sourceOf(target: SmartspaceTarget?): String =
         target?.source?.ifEmpty { null } ?: if (isDateCard(target)) WEATHER_SOURCE else ""
@@ -453,7 +460,9 @@ object GlanceRenderer {
         root.removeAllViews(R.id.wide_left)
         root.addView(R.id.wide_left, card(context, target, index, count, true, colors, taps, widgetId))
         val room = if (compact) GlanceWide.ROOM_COMPACT else GlanceWide.ROOM_FULL
-        val panel = runCatching { GlanceWideViews.panel(context, target?.wide, colors, room) }.getOrNull()
+        // The panel shows more than the card beside it: what the card's title or subtitle says is left out.
+        val detail = target?.let { GlanceWide.dedupe(it.wide, shownTexts(it)) }
+        val panel = runCatching { GlanceWideViews.panel(context, detail, colors, room) }.getOrNull()
         root.removeAllViews(R.id.wide_panel)
         root.setViewVisibility(R.id.wide_panel, if (panel != null) View.VISIBLE else View.GONE)
         panel?.let { root.addView(R.id.wide_panel, it) }
