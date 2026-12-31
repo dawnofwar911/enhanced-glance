@@ -42,7 +42,7 @@ internal object GlanceWideFixtures {
 
     fun load(name: String): Map<String, Any?> = toMap(JSONObject(File(dir, name).readText()))
 
-    fun toMap(o: JSONObject): Map<String, Any?> = o.keySet().associateWith { k -> toValue(o.get(k)) }
+    fun toMap(o: JSONObject): Map<String, Any?> = o.keys().asSequence().toSet().associateWith { k -> toValue(o.get(k)) }
 
     private fun toValue(v: Any?): Any? = when (v) {
         is JSONObject -> toMap(v)

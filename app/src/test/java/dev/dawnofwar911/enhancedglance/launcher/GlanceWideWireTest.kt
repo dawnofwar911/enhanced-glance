@@ -231,7 +231,7 @@ class GlanceWideWireTest {
     }
 
     private fun limited(o: JSONObject): JSONObject = JSONObject().apply {
-        o.keySet().forEach { k ->
+        o.keys().asSequence().toSet().forEach { k ->
             when (val v = o.get(k)) {
                 is JSONObject -> put(k, limited(v))
                 is JSONArray -> put(k, JSONArray().apply { (0 until minOf(v.length(), limit(k))).forEach { i -> v.get(i).let { e -> put(if (e is JSONObject) limited(e) else e) } } })
@@ -243,7 +243,7 @@ class GlanceWideWireTest {
     private fun walk(value: Any?, key: String = "", visit: (String, Any?) -> Unit) {
         visit(key, value)
         when (value) {
-            is JSONObject -> value.keySet().forEach { walk(value.get(it), it, visit) }
+            is JSONObject -> value.keys().asSequence().toSet().forEach { walk(value.get(it), it, visit) }
             is JSONArray -> (0 until value.length()).forEach { walk(value.get(it), key, visit) }
         }
     }
@@ -252,7 +252,7 @@ class GlanceWideWireTest {
     private fun assertJsonEquals(label: String, expected: Any?, actual: Any?) {
         when {
             expected is JSONObject && actual is JSONObject -> {
-                (expected.keySet() + actual.keySet()).forEach { k ->
+                (expected.keys().asSequence().toSet() + actual.keys().asSequence().toSet()).forEach { k ->
                     val e = expected.opt(k)
                     val a = actual.opt(k)
                     if ((e == null || e == false) && (a == null || a == false)) return@forEach
