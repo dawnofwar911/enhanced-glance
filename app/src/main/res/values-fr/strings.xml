@@ -441,6 +441,7 @@
     <string name="smartspace_timer_left">%1$s · %2$s restant</string>
     <string name="smartspace_timer_paused">%1$s · En pause · %2$s</string>
     <string name="smartspace_timer_running">%1$s · Course à pied</string>
+    <string name="smartspace_timer_paused_untimed">%1$s · En pause</string>
     <string name="smartspace_torch">État de la lampe torche</string>
     <string name="torch_action_off">Appuyez pour éteindre</string>
     <string name="torch_status_on">Lampe torche allumée</string>

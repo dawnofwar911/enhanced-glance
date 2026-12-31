@@ -139,6 +139,18 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   protocol or behaviour change).
 
 ### Fixes (1.0.1)
+- **Paused Samsung Clock timers say Paused**: a paused Samsung Clock timer (One UI 9) showed
+  "Timer · Running". Its buttons said it was paused, but once paused One UI resets the chip's
+  chronometer and no text holds the time, so the card fell through to "Running". A timer whose
+  buttons say it's paused now never shows as Running: the card shows the time left, standing
+  still, with "Paused" where a running timer says "until 9:29 pm". The time left comes from, in
+  order: the timer's end remembered while it was running (end less when the pause was first seen,
+  kept in the app's private storage so a restart keeps it), the time shown in the chip's own view
+  ("12:49"; there a bare m:ss is the time left, unlike Samsung's notification texts, which hold an
+  end clock time), a stopped chip chronometer, a worded duration in One UI's info text. With none
+  of those it says "Timer · Paused" with no time. Resuming counts down from the live chronometer
+  as before. Google Clock (MetricStyle) and AOSP Clock ("4:32" in the text) paused timers are read
+  as before. The debug report's timer lines say which source gave a paused time (never the text).
 - **Samsung Clock timers, second try**: the last fix still showed "Timer · Running" on One UI 9
   because One UI's live-notification extras (Now Bar, status bar chip) were looked up without
   their `android.` prefix (`android.ongoingActivityNoti.*`), so none was ever found. They are now

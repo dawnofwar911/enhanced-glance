@@ -441,6 +441,7 @@
     <string name="smartspace_timer_left">%1$s · %2$s übrig</string>
     <string name="smartspace_timer_paused">%1$s · Angehalten · %2$s</string>
     <string name="smartspace_timer_running">%1$s · Läuft</string>
+    <string name="smartspace_timer_paused_untimed">%1$s · Angehalten</string>
     <string name="smartspace_torch">Taschenlampenstatus</string>
     <string name="torch_action_off">Zum Ausschalten tippen</string>
     <string name="torch_status_on">Taschenlampe an</string>

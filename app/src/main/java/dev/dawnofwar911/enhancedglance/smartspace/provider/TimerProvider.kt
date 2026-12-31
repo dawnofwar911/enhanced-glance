@@ -36,6 +36,7 @@ import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTimers
 import dev.dawnofwar911.enhancedglance.smartspace.glance.LiveTimerExtras
+import dev.dawnofwar911.enhancedglance.smartspace.glance.PausedTimers
 import dev.dawnofwar911.enhancedglance.smartspace.glance.TimerSources
 import dev.dawnofwar911.enhancedglance.smartspace.glance.TimerViewsScan
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
@@ -72,8 +73,10 @@ class TimerProvider(context: Context) :
     private data class PhoneTimer(
         val timer: GlanceTimers.Timer,
         val contentIntent: PendingIntent?,
-        /** Known to be running, but the app doesn't say how long is left. */
+        /** Known to be running (or, with [pausedUntimed], paused), but the app doesn't say how long is left. */
         val untimed: Boolean = false,
+        /** Paused, time left unknown: the card says "Paused" with no time. */
+        val pausedUntimed: Boolean = false,
     )
 
     override suspend fun snapshot(env: Env): Snapshot {
@@ -85,7 +88,7 @@ class TimerProvider(context: Context) :
         val urgent = GlanceTimers.mostUrgent(timers.map { it.timer }, now)
         val phoneTimer = timers.firstOrNull { it.timer == urgent && !it.untimed }
         val target = phoneTimer?.let { buildTarget(it, now) }
-            ?: timers.firstOrNull { it.untimed }?.let { buildUntimedTarget(it) }
+            ?: timers.filter { it.untimed }.minByOrNull { if (it.pausedUntimed) 1 else 0 }?.let { buildUntimedTarget(it) }
         val endsAt = phoneTimer?.timer?.endsAt
         val redrawAt = when {
             endsAt == null -> null
@@ -93,6 +96,21 @@ class TimerProvider(context: Context) :
             else -> endsAt + GlanceTimers.RINGING_GRACE_MS
         }
         return Snapshot(listOfNotNull(target), redrawAt = redrawAt)
+    }
+
+    /**
+     * Runs [block] on the paused-timers memory (loaded from private storage on first use) and
+     * saves it when [block] changed it. Times and notification keys only.
+     */
+    private fun <T> pauseMemory(block: (PausedTimers.Memory) -> T): T = synchronized(PAUSE_LOCK) {
+        val prefs = context.applicationContext.getSharedPreferences(PAUSE_MEMORY_FILE, Context.MODE_PRIVATE)
+        val memory = pauseMemoryLoaded ?: PausedTimers.Memory.decode(prefs.getString(PAUSE_MEMORY_KEY, null))
+            .also { pauseMemoryLoaded = it }
+        val before = memory.encode()
+        val result = block(memory)
+        val after = memory.encode()
+        if (after != before) prefs.edit().putString(PAUSE_MEMORY_KEY, after).apply()
+        result
     }
 
     private fun isGroupSummary(n: Notification) = (n.flags and Notification.FLAG_GROUP_SUMMARY) != 0
@@ -108,6 +126,8 @@ class TimerProvider(context: Context) :
         val live = sbns.mapTo(mutableSetOf()) { it.key }
         parsedCache.keys.retainAll(live)
         synchronized(firstSeen) { firstSeen.keys.retainAll(live) }
+        // Only once the listener has given a list: an empty one may just mean it isn't connected yet.
+        if (sbns.isNotEmpty()) pauseMemory { it.retain(live, System.currentTimeMillis()) }
         return sbns.mapNotNull { sbn ->
             val cached = parsedCache[sbn.key]
             if (cached != null && cached.first == sbn.postTime) {
@@ -122,7 +142,20 @@ class TimerProvider(context: Context) :
         }
     }
 
+    /** [readTimer], and what a running timer's end was, so a later pause can say what was left ([PausedTimers.Memory]). */
     private fun parse(sbn: StatusBarNotification, trace: MutableList<String>? = null): PhoneTimer? {
+        val parsed = readTimer(sbn, trace) ?: return null
+        val timer = parsed.timer
+        when {
+            parsed.pausedUntimed || timer.isPaused && !parsed.untimed -> Unit
+            // Running again (resumed): forget the paused time, the live countdown is read as before.
+            parsed.untimed -> pauseMemory { it.onRunning(sbn.key, null, System.currentTimeMillis()) }
+            else -> pauseMemory { it.onRunning(sbn.key, timer.endsAt, System.currentTimeMillis()) }
+        }
+        return parsed
+    }
+
+    private fun readTimer(sbn: StatusBarNotification, trace: MutableList<String>? = null): PhoneTimer? {
         val n = sbn.notification ?: return null
         val extras = n.extras
         // 1.0.1: any clock app (or app named like one) and any app's alarm / stopwatch / timer-like
@@ -180,6 +213,16 @@ class TimerProvider(context: Context) :
             return PhoneTimer(timer, n.contentIntent)
         }
 
+        // 2c. A paused timer whose notification carries no countdown (Samsung Clock, One UI 9: the
+        // chip's chronometer is reset and the texts hold no time). Never "Running" while the
+        // buttons say it's paused. Not where the standard texts hold an m:ss (AOSP Clock: step 3).
+        if (paused && !stopwatch && !(isGroupSummary(n) && hasGroupChildren(sbn))) {
+            val writes = isClockApp && TimerSources.mayWriteTimer(sbn.packageName, category, ongoing, timerWording)
+            if (!writes || textRemaining(n) == null) {
+                pausedTimer(sbn, n, views, now, key, label, trace)?.let { return it }
+            }
+        }
+
         // 3. Clock apps only: a remaining time written in an ongoing timer's text.
         // Kept narrow so an alarm ("7:00") or a stopwatch never reads as a timer.
         if (!isClockApp || !TimerSources.mayWriteTimer(sbn.packageName, category, ongoing, timerWording)) {
@@ -213,6 +256,10 @@ class TimerProvider(context: Context) :
                 }
             }
         }
+        if (remaining == null && paused) {
+            trace?.add("path=none (paused, no time found)")
+            return null
+        }
         if (remaining == null) {
             // Nothing a listener can read says how long is left (the debug report's timer lines
             // show what was tried), so all we can honestly say is that one is running.
@@ -230,6 +277,66 @@ class TimerProvider(context: Context) :
             GlanceTimers.Timer(key, label, sbn.postTime + remaining)
         }
         return PhoneTimer(timer, n.contentIntent)
+    }
+
+    /**
+     * A paused timer's time left ([PausedTimers.resolve]): remembered from when it was running,
+     * else the chip view's text, a stopped chip chronometer, or a worded duration in One UI's info
+     * texts. With none of those, a Samsung Clock timer still shows as Paused (no time); another
+     * app's falls through to the text steps. The trace names the source, never a text.
+     */
+    private fun pausedTimer(
+        sbn: StatusBarNotification,
+        n: Notification,
+        views: List<Pair<String, android.widget.RemoteViews>>,
+        now: Long,
+        key: String,
+        label: String?,
+        trace: MutableList<String>?,
+    ): PhoneTimer? {
+        val remembered = pauseMemory { it.onPaused(sbn.key, sbn.postTime, now) }
+        var chipTexts = emptyList<String>()
+        var stoppedLeft: Long? = null
+        if (remembered == null) {
+            val elapsedNow = SystemClock.elapsedRealtime()
+            val elapsedAtPost = elapsedNow - (now - sbn.postTime)
+            // The chip's own views (One UI's chronometer / chip / Now Bar RemoteViews), not the expanded notification.
+            val chipViews = views.filter { (name, _) -> CHIP_VIEW_WORDS.any { name.contains(it, ignoreCase = true) } }
+            val texts = mutableListOf<String>()
+            for ((name, remoteViews) in chipViews) {
+                val words = runCatching { parcelWords(remoteViews) }.getOrNull() ?: continue
+                val found = TimerViewsScan.texts(words)
+                trace?.add("paused chip $name: ${found.size} texts, ${found.count { TimerSources.hasTime(it) }} with a time")
+                texts += found
+                if (stoppedLeft == null) {
+                    stoppedLeft = TimerViewsScan.scan(words)?.let { c ->
+                        PausedTimers.stoppedLeft(c.base, c.countDown, c.started, elapsedAtPost)
+                    }
+                }
+            }
+            chipTexts = texts
+        }
+        val info = n.extras.keySet().sorted()
+            .filter { TimerSources.isSamsungLiveKey(it) && it.endsWith("Info") }
+            .mapNotNull { extrasText(n.extras, it) }
+        val result = PausedTimers.resolve(remembered, chipTexts, stoppedLeft, info)
+        val first = if (remembered != null) pauseMemory { it.pausedSource(sbn.key) } else null
+        trace?.add(
+            "paused time from: ${result.source.label}" +
+                if (first != null && first != PausedTimers.Source.REMEMBERED) " (first read from ${first.label})" else "",
+        )
+        val left = result.remainingMs
+        if (left != null) {
+            // Remember a time read now too, so it stays put (and survives a restart) while paused.
+            if (remembered == null) pauseMemory { it.rememberPaused(sbn.key, left, result.source, now) }
+            trace?.add("path=paused (${result.source.name.lowercase()})")
+            return PhoneTimer(GlanceTimers.Timer(key, label, endsAt = null, pausedRemaining = left), n.contentIntent)
+        }
+        if (sbn.packageName == SAMSUNG_CLOCK) {
+            trace?.add("path=paused-untimed")
+            return PhoneTimer(GlanceTimers.Timer(key, label, endsAt = null), n.contentIntent, untimed = true, pausedUntimed = true)
+        }
+        return null
     }
 
     /**
@@ -425,7 +532,8 @@ class TimerProvider(context: Context) :
             val chrono = TimerViewsScan.scan(words)
             val elapsedNow = SystemClock.elapsedRealtime()
             if (chrono == null) {
-                trace?.add("scan $name: ${words.size} words, no chronometer")
+                val texts = TimerViewsScan.texts(words)
+                trace?.add("scan $name: ${words.size} words, no chronometer, ${texts.size} texts (${texts.count { TimerSources.hasTime(it) }} with a time)")
                 continue
             }
             trace?.add("scan $name: base=${rel(chrono.base - elapsedNow)} countDown=${chrono.countDown} started=${chrono.started}")
@@ -541,16 +649,30 @@ class TimerProvider(context: Context) :
     private fun buildUntimedTarget(phoneTimer: PhoneTimer): SmartspaceTarget {
         val timer = phoneTimer.timer
         val name = timer.label ?: context.getString(R.string.smartspace_timer)
+        val paused = phoneTimer.pausedUntimed
         return SmartspaceTarget(
             id = "phoneTimer-${timer.key}",
             headerAction = SmartspaceAction(
                 id = "phoneTimerAction-${timer.key}",
                 icon = icon,
-                title = context.getString(R.string.smartspace_timer_running, name),
+                title = context.getString(
+                    if (paused) R.string.smartspace_timer_paused_untimed else R.string.smartspace_timer_running,
+                    name,
+                ),
                 pendingIntent = phoneTimer.contentIntent,
             ),
             score = GlanceTimers.SCORE,
             featureType = SmartspaceTarget.FeatureType.FEATURE_TIMER,
+            // A paused timer whose time left can't be read: "Timer" / "Paused" (/ its label), never "Running".
+            bold = if (paused) {
+                GlanceBold.Info(
+                    eyebrow = context.getString(R.string.glance_bold_timer),
+                    headline = context.getString(R.string.glance_bold_paused),
+                    support = timer.label,
+                )
+            } else {
+                null
+            },
         )
     }
 
@@ -641,6 +763,7 @@ class TimerProvider(context: Context) :
                 trace.forEach { add("   $it") }
                 val result = when {
                     parsed == null -> "not a timer"
+                    parsed.pausedUntimed -> "paused, no time left (card says Paused)"
                     parsed.untimed -> "running, no time left (card says Running)"
                     else -> when (val state = GlanceTimers.stateOf(parsed.timer, now)) {
                         is GlanceTimers.State.Running -> "running, ${state.remainingMs / 1000}s left"
@@ -740,6 +863,14 @@ class TimerProvider(context: Context) :
         private const val EXTRA_SAMSUNG_SECONDARY = "android.ongoingActivityNoti.secondaryInfo"
         private const val EXTRA_SAMSUNG_SECONDARY_OLD = "ongoingActivityNoti.secondaryInfo"
         private const val FLAG_PROMOTED_ONGOING = 0x00040000 // Notification.FLAG_PROMOTED_ONGOING (API 36)
+
+        /** One UI's chip / Now Bar views among the extras' RemoteViews (by key name). */
+        private val CHIP_VIEW_WORDS = listOf("chronometer", "chip", "nowbar")
+
+        private const val PAUSE_MEMORY_FILE = "phone_timers"
+        private const val PAUSE_MEMORY_KEY = "paused_timers"
+        private var pauseMemoryLoaded: PausedTimers.Memory? = null
+        private val PAUSE_LOCK = Any()
 
         /** Running clock timers' first-seen post time, by notification key (for the duration-text fallback). */
         private val firstSeen = mutableMapOf<String, Long>()
