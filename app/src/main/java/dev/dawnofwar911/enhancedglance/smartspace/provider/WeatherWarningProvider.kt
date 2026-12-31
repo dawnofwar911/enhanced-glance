@@ -221,7 +221,9 @@ class WeatherWarningProvider(context: Context) :
             ),
             score = w.level.score,
             featureType = SmartspaceTarget.FeatureType.FEATURE_SEVERE_WEATHER_ALERT,
-            // Enhanced Glance: the wide card's panel: from and until, the level and kind as a pill, the area
+            // Enhanced Glance: the wide card's panel, for what the card can't hold: from and until, the
+            // local areas covered, who issued it. What the card already says is left out when drawn
+            // (GlanceWide.dedupe), so the start time goes when the title has it.
             wide = GlanceWide.Detail.Stats(
                 stats = listOfNotNull(
                     GlanceWide.Stat(
@@ -230,8 +232,8 @@ class WeatherWarningProvider(context: Context) :
                     ),
                     w.until?.let { GlanceWide.Stat(value = dayTime(it), label = context.getString(R.string.wide_until), accent = true) },
                 ),
-                chips = listOf("$level · ${w.type}"),
-                caption = subtitle,
+                chips = listOfNotNull(w.issuer),
+                caption = w.areas,
             ),
         )
     }

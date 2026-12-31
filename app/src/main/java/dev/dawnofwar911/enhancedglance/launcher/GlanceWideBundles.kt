@@ -104,7 +104,7 @@ object GlanceWideBundles {
         val pkg = context.packageName
         val bundles = targets.map { t ->
             GlanceWideWire.targetWide(
-                GlanceWideWire.Card(t.id, sourceOf(t), t.wide),
+                GlanceWideWire.Card(t.id, sourceOf(t), t.wide, GlanceRenderer.shownTexts(t)),
                 settings,
                 hourIcon = { id -> runCatching { Icon.createWithResource(pkg, id) }.getOrNull() },
                 hourIconName = { id -> GlanceWideWire.iconNameForEntry(runCatching { res.getResourceEntryName(id) }.getOrNull()) },

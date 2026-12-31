@@ -151,6 +151,27 @@ class GlanceWideWireTest {
         assertEquals("rows", GlanceWideWire.panelName("", rows))
     }
 
+    @Test fun targetWideLeavesOutWhatTheCardSays() {
+        val warning = GlanceWide.Detail.Stats(
+            stats = listOf(GlanceWide.Stat("Fri 3:00 am", label = "From"), GlanceWide.Stat("Fri 3:00 pm", label = "Until", accent = true)),
+            chips = listOf("Yellow warning · Snow", "Met Office"),
+            caption = "London & South East England",
+        )
+        val shown = listOf<CharSequence?>("Yellow warning · Snow from Fri 3:00 am", "London & South East England")
+        val wide = GlanceWideWire.targetWide(GlanceWideWire.Card("warn", "WeatherWarningProvider", warning, shown), tilesNext)!!
+        @Suppress("UNCHECKED_CAST")
+        val detail = wide[Wire.KEY_DETAIL] as Map<String, Any?>
+        assertEquals("warning", wide[Wire.KEY_PANEL])
+        assertNull(detail[Wire.DETAIL_CAPTION])
+        assertEquals(listOf("Met Office"), detail[Wire.DETAIL_CHIPS])
+        @Suppress("UNCHECKED_CAST")
+        val stats = detail[Wire.DETAIL_STATS] as List<Map<String, Any?>>
+        assertEquals(listOf("Fri 3:00 pm"), stats.map { it[Wire.STAT_VALUE] })
+        // A panel with nothing new is left out; with no pin there is no wide map at all.
+        val repeat = GlanceWide.Detail.Rows(listOf(GlanceWide.Row("Pasta")))
+        assertNull(GlanceWideWire.targetWide(GlanceWideWire.Card("timer", "TimerProvider", repeat, listOf("Pasta", "4:32 left")), tilesNext))
+    }
+
     @Test fun hourIcons() {
         val hourly = GlanceWide.Detail.Hourly(listOf(GlanceWide.Hour("Now", 7, "7°", now = true), GlanceWide.Hour("10:00", 8, "8°", "10%")))
         val m = GlanceWideWire.encodeDetail(hourly, hourIcon = { "icon$it" }, hourIconName = { if (it == 7) "partly_cloudy" else null })!!

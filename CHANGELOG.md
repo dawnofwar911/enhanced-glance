@@ -80,6 +80,16 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   protocol or behaviour change).
 
 ### Fixes (1.0.1)
+- Wide layouts (the widget's **Wide card**, **Card + tiles** and **Dashboard**, and Origami's wide
+  At a Glance): a card's detail panel no longer repeats what the card beside it already says. Any
+  line, figure, pill or caption whose text is the card's title, subtitle, headline or support line
+  (or part of them, ignoring case and punctuation) is left out, for every card type, and a panel
+  with nothing new left is not shown, so the card takes the space. Forecast hours, parcel steps and
+  chart bars are kept as they are.
+- Weather warnings' wide panel shows what the card can't: the start time only when the card
+  doesn't say it, the end time, the local areas covered (Met Office: the councils listed in the
+  warning, such as "Buckinghamshire, Oxfordshire"; MeteoAlarm: the warning's area) and who issued
+  it (Met Office or MeteoAlarm), instead of repeating the region and "Yellow warning · Snow".
 - Settings: About › Updates › Update channel's Stable / Nightly buttons now sit below the row's
   summary instead of drawing over it.
 - Formula 1: the settings page no longer fetches the standings while Formula 1 is off; tap

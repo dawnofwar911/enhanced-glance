@@ -41,6 +41,9 @@ class GlanceWarningsTest {
     @Test fun parsesMetOfficeAndRanksWorstFirst() {
         val warnings = GlanceWarnings.parse(metOffice, now)
         assertEquals(2, warnings.size)
+        assertEquals("Kent", warnings[0].areas)
+        assertNull(warnings[1].areas)
+        assertEquals("Met Office", warnings[0].issuer)
         assertEquals("Wind", warnings[0].type)
         assertEquals(t("2026-12-30T06:00:00Z"), warnings[0].from)
         assertEquals(t("2026-12-30T21:00:00Z"), warnings[0].until)
@@ -67,5 +70,21 @@ class GlanceWarningsTest {
         assertEquals(GlanceWarnings.Source.MET_OFFICE, GlanceWarnings.chooseSource("auto", "se", null, null, null))
         assertEquals(GlanceWarnings.Source.METEOALARM, GlanceWarnings.chooseSource("meteoalarm", "se", null, 51.5, -0.12))
         assertNull(GlanceWarnings.chooseSource("auto", "auto", null, null, null))
+    }
+
+    @Test fun areasOfTheMetOfficeDescription() {
+        assertEquals(
+            "Bracknell Forest, Buckinghamshire, Greater London, Windsor and Maidenhead, Wokingham",
+            GlanceWarnings.areasOf(
+                "Yellow warning of snow affecting London & South East England: Bracknell Forest, Buckinghamshire, " +
+                    "Greater London, Windsor and Maidenhead, Wokingham valid from 0300 Fri 01 Jan to 1500 Fri 01 Jan",
+            ),
+        )
+        assertEquals(
+            "Dumfries and Galloway, East Lothian",
+            GlanceWarnings.areasOf("Yellow warning of snow, ice affecting Dumfries, Galloway, Lothian & Borders: Dumfries and Galloway, East Lothian valid from 0000 Thu 31 Dec to 1200 Thu 31 Dec"),
+        )
+        assertNull(GlanceWarnings.areasOf("Amber warning of snow, ice valid from 1800 Thu 31 Dec to 1200 Fri 1 Jan"))
+        assertNull(GlanceWarnings.areasOf(""))
     }
 }

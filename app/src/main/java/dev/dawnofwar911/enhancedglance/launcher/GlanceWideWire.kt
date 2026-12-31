@@ -71,7 +71,16 @@ object GlanceWideWire {
     )
 
     /** One card as the wide payload needs it: its id, the source it came from and its panel. */
-    data class Card(val id: String, val source: String, val detail: GlanceWide.Detail?)
+    /**
+     * A card as the payload needs it. [shown] is what the card itself says (its header's title and
+     * subtitle, its 2-row headline and support when set), which its panel leaves out ([GlanceWide.dedupe]).
+     */
+    data class Card(
+        val id: String,
+        val source: String,
+        val detail: GlanceWide.Detail?,
+        val shown: List<CharSequence?> = emptyList(),
+    )
 
     // -----------------------------------------------------------------------------------------
     // Host space
@@ -218,13 +227,15 @@ object GlanceWideWire {
         hourIcon: (Int) -> Any? = { null },
         hourIconName: (Int) -> String? = { null },
     ): Map<String, Any>? {
-        val detail = card.detail?.let { encodeDetail(it, hourIcon, hourIconName) }
+        // The panel is for more than the card says: what its title or subtitle shows is left out.
+        val shown = GlanceWide.dedupe(card.detail, card.shown)
+        val detail = shown?.let { encodeDetail(it, hourIcon, hourIconName) }
         val pinned = card.source.isNotEmpty() && card.source in settings.pinned
         if (detail == null && !pinned) return null
         return buildMap {
             if (detail != null) {
                 put(Wire.KEY_DETAIL, detail)
-                put(Wire.KEY_PANEL, panelName(card.source, card.detail!!))
+                put(Wire.KEY_PANEL, panelName(card.source, shown!!))
             }
             if (pinned) put(Wire.KEY_PINNED, true)
         }

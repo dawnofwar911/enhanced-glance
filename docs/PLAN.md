@@ -804,6 +804,16 @@ on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested 
   shared fixtures), the `wide` payload in `getTargets` (`GlanceWideBundles`), "hosted by Origami"
   from Origami's `getHost` (`OrigamiGlanceHost`, `GlanceHostRule`) hiding the widget-only settings.
   See docs/LAUNCHER_API.md section 13. Origami draws; nothing changes for the widget itself.
+- [x] **Wide panels without repeats** (`eg-wide-dedupe`): `GlanceWide.dedupe(detail, shown)` drops
+  every panel caption, row, figure, chip and note line whose normalised text (accents, case and
+  punctuation ignored, whole words) is inside what the card itself shows (`GlanceRenderer.shownTexts`:
+  header title and subtitle, bold headline and support); a figure under 3 characters goes only with
+  its label; hours, steps and chart bars are kept; nothing new left = no panel. Applied in the
+  widget's wide card (`GlanceRenderer.wideCard`) and Origami's payload (`GlanceWideWire.targetWide`,
+  `Card.shown`), JVM-tested (`GlanceWideDedupeTest`, `GlanceWideWireTest`). Weather warnings' panel:
+  from (dropped when the title has it) / until, the local areas (`GlanceWarnings.areasOf`, Met Office
+  description; MeteoAlarm `cap:areaDesc`) as caption, the issuer as a chip. No contract change
+  (glance-wide v1 has no hide-support flag; not needed).
 
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download

@@ -48,6 +48,9 @@ object GlanceMeteoAlarm {
 
     data class Entry(val area: String, val warning: GlanceWarnings.Warning)
 
+    /** MeteoAlarm's name, shown as it is in every language. */
+    const val ISSUER = "MeteoAlarm"
+
     /** Every warning entry in a country feed, green ones dropped. */
     fun parse(atom: String): List<Entry> =
         Regex("<entry>(.*?)</entry>", RegexOption.DOT_MATCHES_ALL).findAll(atom).mapNotNull { m ->
@@ -73,7 +76,7 @@ object GlanceMeteoAlarm {
             val from = time(tag(body, "cap:onset") ?: tag(body, "cap:effective"))
             val until = time(tag(body, "cap:expires"))
             val link = Regex("<link[^>]*href=\"(https://meteoalarm\\.org\\?geocode=[^\"]+)\"").find(body)?.groupValues?.get(1)
-            Entry(area, GlanceWarnings.Warning(level, type.replaceFirstChar { it.titlecase(Locale.ROOT) }, from, until, link))
+            Entry(area, GlanceWarnings.Warning(level, type.replaceFirstChar { it.titlecase(Locale.ROOT) }, from, until, link, area, ISSUER))
         }.toList()
 
     /**
