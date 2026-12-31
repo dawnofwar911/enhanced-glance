@@ -60,6 +60,8 @@ object OrigamiGlanceHost {
     /** The last answer; starts not hosted until the first read. */
     val state: StateFlow<State> get() = _state
 
+    @Volatile private var logged = false
+
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "OrigamiGlanceHost").apply { isDaemon = true } }
 
     /** Call once from Application.onCreate. */
@@ -104,7 +106,22 @@ object OrigamiGlanceHost {
             inner = if (hosted) GlanceSettingsRules.measuredInner(reply) else null,
             origamiInstalled = home || installed(context),
         )
+        val previous = _state.value
         _state.value = state
+        if (!logged || previous.hosted != state.hosted || previous.wideAllowed != state.wideAllowed ||
+            previous.hostSettings != state.hostSettings
+        ) {
+            logged = true
+            val hs = state.hostSettings
+            GlanceSettingsLog.hosted(
+                hosted = state.hosted,
+                plate = hs?.plate,
+                plateFrosted = hs?.plateFrosted,
+                backing = GlanceHostRule.backing(state.hosted, hs?.plate),
+                detail = "home=$home wideAllowed=${state.wideAllowed} settingsV1=${hs != null}" +
+                    (hs?.let { " rows=${it.rows} width=${it.width} placement=${it.placement}" } ?: ""),
+            )
+        }
         return state
     }
 

@@ -623,6 +623,18 @@ unchanged, launcher API stays 2. Enhanced Glance still decides **what** (the lay
     `unknown_key`, `bad_value` (not an option, or not a String) with nothing written, `not_allowed`
     (a link). A stale `revision` isn't an error (last write wins); the same value again is `ok` with
     the revision unchanged.
+- **Timing** (`GlanceSettingsStore`): every call answers in well under 1 s (Origami waits at most
+  2.5 s). The values come from memory, kept current from the store; setSetting updates that memory
+  and the revision and answers; the store write and the widget / feed redraw run afterwards on a
+  background thread, the redraw once, 500 ms after the last change. Nothing slow (disk, network, a
+  widget update) runs on the binder thread. Each call, and each refused caller with its reason
+  (`not_origami_package`, `origami_signing_pin_mismatch`), is a `GlanceSettings` line in the debug
+  report.
+- **Backing while hosted**: Origami's plate (when on, frosted or not) is the one backing behind the
+  cards and its small cards the one blur. Enhanced Glance sends no plate, blur, scrim or tile plate
+  of its own in anything Origami draws (card Bundles, `wide` layouts, panels, tiles;
+  `GlanceHostRule.backing`, `GlanceHostedBackingTest`). The widget's Plate / Tile plates settings
+  apply to Enhanced Glance's own home screen widget only.
 - **Revision and broadcast** (`GlanceSettingsSync`): the revision is bumped whenever the layout or
   Tiles show changes (Appearance or setSetting) and kept in a small private file;
   `dev.dawnofwar911.enhancedglance.action.GLANCE_SETTINGS_CHANGED` (extra `revision`) goes to
@@ -651,6 +663,13 @@ unchanged, launcher API stays 2. Enhanced Glance still decides **what** (the lay
   the caller check for both methods (A4), plus host settings feature detection and deep-link sections.
 
 ## Changelog
+
+### glance-settings timing and backing (2026-12-31)
+
+- `getSettings` / `setSetting` answer in well under 1 s (store write and redraw deferred, redraw
+  debounced 500 ms); hosted payload rule "no backing of Enhanced Glance's own" written down and
+  tested; `GlanceSettings` debug-report lines (section 14). No contract or AIDL change; launcher
+  API stays 2.
 
 ### Subtitle parts (2026-12-31)
 

@@ -99,6 +99,22 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   protocol or behaviour change).
 
 ### Fixes (1.0.1)
+- **Changing the Glance's layout from Origami no longer gets stuck**: Origami's Glance & Feed page
+  now always gets an answer from Enhanced Glance in well under a second. The change is taken at
+  once; saving it and redrawing the widget and Origami's cards happen a moment later in the
+  background (once, half a second after the last change), instead of while Origami waits. Before,
+  a slow save could make Origami say "Enhanced Glance didn't take the change".
+- **No more "frosted on frosted" on Origami's wide Glance**: while Origami shows your cards with
+  its plate on (frosted or not), Origami's plate is the only backing behind them and its small cards
+  the only frosted glass. Enhanced Glance sends Origami no plate, blur or tint of its own (it never
+  did; this is now a checked rule). Enhanced Glance's own widget keeps its Plate and Tile plates
+  settings as before.
+- **Debug report**: a new "Glance settings (Origami)" section lists whether Origami is hosting the
+  cards, Origami's plate and frosted glass, whose backing is drawn, the current layout and its
+  revision, and the last 80 GlanceSettings events: each call from Origami (what it asked, how long
+  the answer took, the result and revision), any app that was turned away and why, the work done
+  in the background, and each "settings changed" message sent to Origami. The events are kept
+  across restarts of the app and hold no personal data (app names and setting values only).
 - Wide layouts (the widget's **Wide card**, **Card + tiles** and **Dashboard**, and Origami's wide
   At a Glance): a card's detail panel no longer repeats what the card beside it already says. Any
   line, figure, pill or caption whose text is the card's title, subtitle, headline or support line
