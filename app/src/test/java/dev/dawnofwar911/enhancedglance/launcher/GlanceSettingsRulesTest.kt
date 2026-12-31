@@ -352,8 +352,9 @@ class GlanceSettingsRulesTest {
             is JSONObject -> {
                 assertTrue("$path: not an object: $actual", actual is JSONObject)
                 actual as JSONObject
-                assertEquals("$path keys", expected.keySet(), actual.keySet())
-                expected.keySet().forEach { assertSameJson("$path.$it", expected.get(it), actual.get(it)) }
+                val keys = expected.keys().asSequence().toSet()
+                assertEquals("$path keys", keys, actual.keys().asSequence().toSet())
+                keys.forEach { assertSameJson("$path.$it", expected.get(it), actual.get(it)) }
             }
             is JSONArray -> {
                 assertTrue("$path: not an array: $actual", actual is JSONArray)
