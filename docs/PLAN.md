@@ -843,6 +843,21 @@ on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested 
   Change in Origami, fit marks and Make Glance bigger (`REQUEST_GLANCE_SIZE`, always confirmed by
   Origami) (`launcher/GlanceSettingsRules`, pure, tested against origami-core's fixtures). Older
   Origami: glance-wide v1 behaviour. See docs/LAUNCHER_API.md section 14.
+- [x] **glance-settings robustness and double frost** (`glance-settings-fast`, Origami's follow-up
+  of 31 Dec 2026, Origami build 328 / PR #69): every `GlanceSettingsProvider.call` answers in well
+  under 1 s (Origami waits at most 2.5 s). `GlanceSettingsStore` (pure, `GlanceSettingsStoreTest`
+  with a fake worker and a 1 s timing guard) answers from memory (kept current by
+  `GlanceSettingsSync`'s DataStore collector; a first read before that is bounded to 600 ms),
+  setSetting updates memory and the revision (SharedPreferences `apply()`, no `commit()`), and
+  posts the DataStore write and `GlanceWidgetProvider.requestRefresh` (debounced 500 ms) to one
+  background thread. Double frost: `GlanceHostRule.backing` (`HOST_PLATE` / `NONE` while hosted,
+  `WIDGET` otherwise); the hosted payload never carries a backing of this app's
+  (`GlanceHostedBackingTest` walks the real wide payload and the card Bundle keys); Origami draws
+  its plate as a tint and the small cards' glass. Debug report: `GlanceSettingsLog` (tag
+  `GlanceSettings`): provider calls (method, caller uid / package, ms, result, revision),
+  refusals with the reason (`not_origami_package` / `origami_signing_pin_mismatch`), deferred work,
+  change broadcasts, hosted / plate changes; last 80 lines, kept in a private file across process
+  restarts, in a "Glance settings (Origami)" section. No contract change.
 - [x] **origami-core v0.4.0** (`core` submodule pinned to tag v0.4.0, de3c8cc): the copied
   glance-settings v1 constants (`launcher/GlanceSettingsContract`) and fixtures
   (`app/src/test/resources/glance-settings-v1/`) are gone; the app uses core's `GlanceSettings` and

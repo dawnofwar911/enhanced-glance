@@ -73,6 +73,42 @@ object GlanceHostRule {
         "wide_plate",
     )
 
+    /**
+     * Whose backing sits behind the cards Origami draws while it hosts this app (glance-settings
+     * v1, Origami's follow-up of 31 Dec: "hosted + host plate on: EG draws no plate / blur of its
+     * own"). Origami's plate (a tint) is the one backing and its small cards the one blur, so the
+     * hosted payload (card Bundles, the wide layouts, each card's panel and tiles) never carries a
+     * plate, blur, scrim or tile plate of this app's ([HOSTED_BACKING_KEYS] are never sent;
+     * GlanceHostRuleTest checks the real payload). The widget's own Plate / Tile plates settings
+     * apply to this app's home screen widget only, hosted or not.
+     */
+    enum class Backing {
+        /** Not hosted: this app's widget draws its own plate per its settings. */
+        WIDGET,
+
+        /** Hosted, Origami's plate on (frosted or not): Origami's plate is the backing; none of ours. */
+        HOST_PLATE,
+
+        /** Hosted, Origami's plate off: no backing at all (Origami's cards only); none of ours. */
+        NONE,
+    }
+
+    /** [Backing] for [hosted] with Origami's host settings ([plate]; null on an older Origami). */
+    fun backing(hosted: Boolean, plate: Boolean?): Backing = when {
+        !hosted -> Backing.WIDGET
+        plate == true -> Backing.HOST_PLATE
+        else -> Backing.NONE
+    }
+
+    /** Whether this app draws any backing of its own into what it renders for [backing]: only for its widget. */
+    fun drawsOwnBacking(backing: Backing): Boolean = backing == Backing.WIDGET
+
+    /** Payload keys that would be a backing of this app's own; never part of the hosted payload. */
+    val HOSTED_BACKING_KEYS = setOf(
+        "plate", "plateColor", "plateOpacity", "plateFrosted", "background", "backgroundColor",
+        "blur", "blurRadius", "scrim", "frosted", "glass", "tilePlate", "tilePlates", "widePlate",
+    )
+
     /** The search ids shown with [mode]: everything, or everything but [WIDGET_ONLY_OPTIONS] while hidden. */
     fun searchable(id: String, mode: WidgetOptions): Boolean = mode != WidgetOptions.HIDDEN || id !in WIDGET_ONLY_OPTIONS
 }

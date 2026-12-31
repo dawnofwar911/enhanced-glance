@@ -32,7 +32,11 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import dev.dawnofwar911.enhancedglance.BuildConfig
 import dev.dawnofwar911.enhancedglance.R
+import dev.dawnofwar911.enhancedglance.launcher.GlanceHostRule
+import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsLog
+import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsSync
 import dev.dawnofwar911.enhancedglance.launcher.LauncherFeed
+import dev.dawnofwar911.enhancedglance.launcher.OrigamiGlanceHost
 import dev.dawnofwar911.enhancedglance.notify.GlanceNotifications
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCardStore
@@ -145,6 +149,10 @@ object GlanceDebugReport {
         }
 
         appendLine()
+        appendLine("== Glance settings (Origami, glance-settings v1) ==")
+        glanceSettingsLines(context).forEach { appendLine(it) }
+
+        appendLine()
         appendLine("== Trust and posted cards ==")
         val cards = GlanceCardStore.get(context)
         appendLine("allow apps to post: ${cards.allowOpen.value}")
@@ -164,6 +172,35 @@ object GlanceDebugReport {
         appendLine("== Settings (set keys; others are at their defaults) ==")
         val prefs = GlancePrefs.get(context).snapshot().asMap().mapKeys { it.key.name }
         settingsLines(prefs).forEach { appendLine(it) }
+    }
+
+    /**
+     * The hosted state, Origami's plate, whose backing is drawn, the schema values and revision, and
+     * the [GlanceSettingsLog] lines (provider calls, refusals, deferred work, change broadcasts,
+     * hosted / plate changes). Package names, uids, values and revisions only; no personal data.
+     */
+    private fun glanceSettingsLines(context: Context): List<String> = buildList {
+        val host = OrigamiGlanceHost.state.value
+        val hs = host.hostSettings
+        add("hosted: ${host.hosted} (wide allowed ${host.wideAllowed}, Origami installed ${host.origamiInstalled}, host settings v1 ${hs != null})")
+        if (hs != null) {
+            add("origami: rows ${hs.rows}/${hs.maxRows}, width ${hs.width}, placement ${hs.placement}, plate ${hs.plate}, frosted ${hs.plateFrosted}, wide layouts ${hs.wideAllowed}")
+        }
+        val backing = GlanceHostRule.backing(host.hosted, hs?.plate)
+        add("backing: ${backing.name.lowercase(Locale.ROOT)} (this app draws its own: ${GlanceHostRule.drawsOwnBacking(backing)}; hosted payload carries none)")
+        runCatching {
+            val store = GlanceSettingsSync.store(context)
+            if (store.warm) {
+                val v = store.values()
+                add("schema: layout ${v.layout}, tiles ${v.tiles}, revision ${store.revision()}")
+            } else {
+                add("schema: not read yet in this process")
+            }
+        }
+        val lines = GlanceSettingsLog.lines()
+        add("log (${lines.size}, oldest first; tag ${GlanceSettingsLog.TAG}):")
+        if (lines.isEmpty()) add("  none (no provider call, broadcast or hosted change recorded)")
+        lines.forEach { add("  $it") }
     }
 
     /** One "key = value" line per stored setting, sorted, with [PRIVATE_KEYS] redacted. */

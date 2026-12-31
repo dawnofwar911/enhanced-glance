@@ -25,60 +25,60 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import android.util.Log
+import dev.dawnofwar911.core.protocol.GlanceSettings
+import dev.dawnofwar911.core.protocol.Packages
 import dev.dawnofwar911.core.protocol.SigningPins
-import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
-import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
-import kotlinx.coroutines.runBlocking
 
 /**
  * glance-settings v1, section 2: `content://<package>.glancesettings`, call() only. Origami reads
  * the typed schema of the options that decide the wide layout (getSettings) and writes one back
  * (setSetting: the same pref Appearance › Wide screens writes). Only Origami, signed by one of its
  * release pins, gets an answer ([GlanceSettingsRules.callerIsOrigami]); anything else gets null.
- * The rules are pure Kotlin in [GlanceSettingsRules]; [GlanceSettingsSync] keeps the revision and
- * sends the change broadcast.
+ * The rules are pure Kotlin in [GlanceSettingsRules]; [GlanceSettingsSync] keeps the revision,
+ * sends the change broadcast and owns the [GlanceSettingsStore] that keeps every call fast.
  */
 class GlanceSettingsProvider : ContentProvider() {
 
     override fun onCreate(): Boolean = true
 
+    /**
+     * Answers in well under a second (Origami waits at most 2.5 s): the caller check, then values
+     * from memory and, for setSetting, an in-memory update; the store write and the widget / feed
+     * refresh are posted to a background thread ([GlanceSettingsStore]). One [GlanceSettingsLog]
+     * line per call (method, caller, duration, result, revision) or refusal.
+     */
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+        val started = System.nanoTime()
         val context = context ?: return null
         val uid = Binder.getCallingUid()
-        val allowed = GlanceSettingsRules.callerIsOrigami(context.packageManager.getPackagesForUid(uid)) { signedByOrigami(context, it) }
+        val packages = runCatching { context.packageManager.getPackagesForUid(uid) }.getOrNull()
+        val allowed = GlanceSettingsRules.callerIsOrigami(packages) { signedByOrigami(context, it) }
         if (!allowed) {
-            Log.w(TAG, "$method refused for uid $uid (not Origami)")
+            val reason = if (packages?.contains(Packages.ORIGAMI) == true) "origami_signing_pin_mismatch" else "not_origami_package"
+            Log.w(TAG, "$method refused for uid $uid ($reason)")
+            GlanceSettingsLog.refused(method, uid, packages, reason, elapsedMs(started))
             return null
         }
         val token = Binder.clearCallingIdentity()
         return try {
             val request = extras?.let { GlanceWideBundles.toMap(it) }
-            GlanceSettingsRules.call(method, request, true, AndroidBackend(context))?.let { GlanceWideBundles.toBundle(it) }
+            val reply = GlanceSettingsRules.call(method, request, true, GlanceSettingsSync.store(context))
+            GlanceSettingsLog.call(
+                method, uid, Packages.ORIGAMI, elapsedMs(started),
+                if (reply == null) "null(unknown_method)" else GlanceSettingsLog.resultOf(reply, GlanceSettings.KEY_OK, GlanceSettings.KEY_ERROR),
+                (reply?.get(GlanceSettings.KEY_REVISION) as? Number)?.toLong(),
+            )
+            reply?.let { GlanceWideBundles.toBundle(it) }
         } catch (e: Exception) {
             Log.w(TAG, "$method failed", e)
+            GlanceSettingsLog.call(method, uid, Packages.ORIGAMI, elapsedMs(started), "error ${e.javaClass.simpleName}", null)
             null
         } finally {
             Binder.restoreCallingIdentity(token)
         }
     }
 
-    private class AndroidBackend(private val context: Context) : GlanceSettingsRules.Backend {
-        override fun values(): GlanceSettingsRules.Values = GlanceSettingsSync.values(runBlocking { GlancePrefs.get(context).snapshot() })
-
-        override fun revision(): Long = GlanceSettingsSync.record(context, values())
-
-        override fun write(values: GlanceSettingsRules.Values): Long {
-            runBlocking {
-                val prefs = GlancePrefs.get(context)
-                prefs.set(GlancePrefs.wideLayout, values.layout)
-                prefs.set(GlancePrefs.wideTiles, values.tiles)
-            }
-            GlanceWidgetProvider.requestRefresh(context)
-            return GlanceSettingsSync.record(context, values)
-        }
-
-        override fun texts(): GlanceSettingsRules.Texts = GlanceSettingsSync.texts(context)
-    }
+    private fun elapsedMs(startedNanos: Long): Long = (System.nanoTime() - startedNanos) / 1_000_000
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = null
     override fun getType(uri: Uri): String? = null
