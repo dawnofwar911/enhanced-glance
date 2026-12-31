@@ -43,6 +43,8 @@ class EnhancedGlanceApp : Application() {
         dev.dawnofwar911.enhancedglance.launcher.OrigamiGlanceHost.install(this)
         // glance-settings v1: the schema's revision and the change broadcast to Origami.
         dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsSync.install(this)
+        // The weather and location lines of the debug report, read back from the last process.
+        dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWeatherLogStore.install(this)
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)

@@ -32,4 +32,12 @@ class GlanceDebugReportTest {
         assertTrue(s.length < 1_100)
         assertTrue(s.endsWith("(full report in the attached file)\n"))
     }
+
+    @Test fun weatherLinesListTheLogOrSayNone() {
+        assertEquals(listOf("log (0, oldest first; tag GlanceWeather):", "  none (the weather card hasn't been built in this or the last process)"),
+            GlanceDebugReport.weatherLines(emptyList()))
+        val l = GlanceDebugReport.weatherLines(listOf("12-31 13:00:00 redraw place near (location system, fix age 2 min, moved <1 km); shows this place's reading"))
+        assertEquals(2, l.size)
+        assertTrue(l[1], l[1].startsWith("  12-31 13:00:00 redraw place near"))
+    }
 }

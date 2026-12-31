@@ -935,6 +935,24 @@ on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested 
   energy, parcels, tasks and travel converted. See "Rendering: subtitles fitted whole". Origami's
   side (fitting the parts itself) is a separate change in Origami.
 
+### Weather on the move (`weather-on-the-move`, 31 Dec 2026)
+
+- [x] Bug (nightly 209, driving on mobile data, hosted in Origami): the date card showed the date
+  only. Root cause: `WeatherProvider` keyed the forecast to the phone's ~1 km cell (`GlanceWeather.url`
+  rounds to 0.01°) and `GlanceNet` caches per URL; redraws use `network = false`, so every new cell
+  threw `OfflineException` (not logged) and the card got `subtitle = null`. The next periodic refresh
+  only fixed the cell it ran in. The hosted payload and renderers were fine (they hide an empty temp).
+- [x] Fix: `GlanceWeatherPlan` (pure, `GlanceWeatherPlanTest`): the last good reading is kept with its
+  place (`weather_last_good.json`, private); the query stays on that place within `MOVE_KM` (3 km);
+  `choose` shows this place's reading, else the last good one up to `KEEP_MS` (3 h), else date only;
+  `nextFetch` asks for a fetch at once after moving or with nothing to show, never before a failed
+  fetch's `GlanceBackoff`. `GlanceLocation.fix` asks for a current location (fused, else network;
+  6 s) in network refreshes when the last known is over 10 min old.
+- [x] Debug report: `GlanceWeatherLog` ring (60 lines, repeats collapse by key, kept in
+  `weather_log.txt`, tag GlanceWeather) under "== Weather and location ==": location source, fix age,
+  distance moved (rounded km), fetched / cached / failed, what the card showed, next fetch. No
+  coordinates, places or URLs. Untested on device.
+
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download
    `EnhancedGlance-1.0.0.apk`; for every build as it lands, use **glance-nightly** instead (or point

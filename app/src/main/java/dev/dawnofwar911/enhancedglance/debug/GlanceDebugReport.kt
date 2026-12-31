@@ -48,6 +48,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWeatherLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -153,6 +154,10 @@ object GlanceDebugReport {
         glanceSettingsLines(context).forEach { appendLine(it) }
 
         appendLine()
+        appendLine("== Weather and location ==")
+        weatherLines(GlanceWeatherLog.lines()).forEach { appendLine(it) }
+
+        appendLine()
         appendLine("== Trust and posted cards ==")
         val cards = GlanceCardStore.get(context)
         appendLine("allow apps to post: ${cards.allowOpen.value}")
@@ -201,6 +206,16 @@ object GlanceDebugReport {
         add("log (${lines.size}, oldest first; tag ${GlanceSettingsLog.TAG}):")
         if (lines.isEmpty()) add("  none (no provider call, broadcast or hosted change recorded)")
         lines.forEach { add("  $it") }
+    }
+
+    /**
+     * The [GlanceWeatherLog] lines: where the date card's weather place came from, fix age, distance
+     * moved (rounded), fetched / cached / failed, and what the card showed. Never a coordinate or place.
+     */
+    internal fun weatherLines(lines: List<String>): List<String> = buildList {
+        add("log (${lines.size}, oldest first; tag ${GlanceWeatherLog.TAG}):")
+        if (lines.isEmpty()) add("  none (the weather card hasn't been built in this or the last process)")
+        lines.forEach { add("  ${DebugRedaction.scrubAll(it).trimEnd()}") }
     }
 
     /** One "key = value" line per stored setting, sorted, with [PRIVATE_KEYS] redacted. */
