@@ -191,6 +191,7 @@ Action Bundle (`SmartspaceAction`):
 | `titleFormat` | String? | **Header action only** (2026-12-29). While a timer runs (phone or Google Home speaker): the title with the time left as `%s`, e.g. `"Timer · %s left"`. A `java.util.Formatter` format with exactly one `%s` and every literal `%` doubled (the same string Enhanced Glance's own 1-row widget gives its Chronometer). Sent only together with `countdownEndsAt` |
 | `countdownEndsAt` | long? | **Header action only** (2026-12-29). Epoch ms the countdown in `titleFormat` reaches zero. Absent when paused, ringing or not a timer |
 | `emphasis` | ArrayList<String>? | **Header action only** (2026-12-29). Substrings of the title, subtitle or bold support to emphasise (bold or accent), e.g. the F1 card's followed drivers in its top 3 or podium (`["NOR"]`). The CharSequences carry the same as bold `StyleSpan`s. Absent when there is nothing to emphasise |
+| `subtitleParts` | `ArrayList<Bundle>`? | (2026-12-31, additive) the subtitle as whole parts, in order; see **Fitting a subtitle** below. Absent when the card has none: draw `subtitle` as ever |
 
 **Ticking a 1-row title** (Origami's default height): when the header has both keys, draw
 `String.format(titleFormat, GlanceTimers.formatRemaining(countdownEndsAt - now))` once a second
@@ -209,6 +210,7 @@ Bold Bundle (`GlanceBold.Info`, the 2-row layout); every key optional:
 | `eyebrow` | CharSequence | small label above |
 | `headline` | CharSequence | big line; scores may carry `StyleSpan`/`RelativeSizeSpan` |
 | `support` | CharSequence | line under it |
+| `supportParts` | `ArrayList<Bundle>`? | (2026-12-31, additive) `support` as whole parts, the same shape as `subtitleParts` |
 | `progress` | float | 0..1; absent = no track |
 | `visuals` | `ArrayList<Icon>` | up to two (crests, a flag) |
 | `visualStyle` | String | `PLAIN`, `ROUNDED` or `TONAL` (`GlanceBold.VisualStyle`) |
@@ -217,6 +219,23 @@ Bold Bundle (`GlanceBold.Info`, the 2-row layout); every key optional:
 | `progressStartAt`, `progressEndAt` | long | epoch ms; the track fills by itself |
 
 `sample` is never sent (it's for in-app previews).
+
+**Fitting a subtitle** (`subtitleParts` / `supportParts`, additive 2026-12-31; not in origami-core
+yet). Each part is a Bundle: `text` (String), `short` (String?, a shorter way to say the same,
+"1 h 6 min" for "1 h 6 min to work") and `priority` (int, higher is kept longer: 1 a detail that
+goes first, 2 worth showing, 3 the point of the card, 100 never dropped). The parts joined with
+`" · "` are exactly the full subtitle. To fit a width, start from every part in full and, while the
+line is too wide, take the lowest-priority part (the later one of equal priority): use its `short`
+if it has one, else drop it whole; never drop the last part, and never cut inside a part. Then put
+back what still fits: dropped parts (highest priority first, short form when there is one), and
+full text for shortened parts. On the 2-row layout, a launcher that puts the title's rest ("Snow
+from Fri 3 am" of "Yellow warning · Snow from Fri 3 am") in front of the subtitle measures it first
+and fits the parts into what is left. `GlanceSubtitle.fit` / `fitAfter` in Enhanced Glance is the
+reference (JVM-tested). While a card has parts, `subtitle` / `support` carry them **already fitted**
+for a narrow Glance (the narrowest surface from `setHostSpace`, else 320 dp, less 32 dp, at 18 sp,
+with the 2-row title's rest in front), so a launcher that ignores the parts still shows no "…";
+`subtitle` may then be absent when nothing fits after the title's rest. The title is never split:
+a launcher may shrink it one text step before it ellipsizes.
 
 Button Bundle (`GlanceButton`, up to two per card, drawn as Origami's tonal pills):
 
@@ -632,6 +651,13 @@ unchanged, launcher API stays 2. Enhanced Glance still decides **what** (the lay
   the caller check for both methods (A4), plus host settings feature detection and deep-link sections.
 
 ## Changelog
+
+### Subtitle parts (2026-12-31)
+
+- Action `subtitleParts` and bold `supportParts` (additive, optional): the subtitle / support line
+  as whole parts with a priority and an optional short form, so a launcher can fit it to its width
+  without cutting a word (section 4, **Fitting a subtitle**). While a card has parts, `subtitle` /
+  `support` are pre-fitted for a narrow Glance. No AIDL change; launcher API stays 2.
 
 ### glance-settings v1 (2026-12-31)
 

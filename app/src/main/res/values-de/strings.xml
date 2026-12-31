@@ -1131,4 +1131,7 @@
         <item quantity="one">%d Reihe</item>
         <item quantity="other">%d Reihen</item>
     </plurals>
+    <string name="commute_drive_to_label">%1$s bis %2$s</string>
+    <string name="leave_by_drive_only">%1$s Fahrt</string>
+    <string name="leave_by_drive_only_approx">~%1$s Fahrt</string>
 </resources>

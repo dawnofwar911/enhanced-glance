@@ -17,6 +17,8 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.smartspace.model.withSubtitle
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceSubtitle
 import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWidePanels
 import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.content.Context
@@ -488,14 +490,14 @@ class EnergyCardProvider(context: Context) :
         val current = GridCarbon.current(forecast.slots, now)
         if (GridCarbon.isHigh(current)) {
             val greener = GridCarbon.greenerFrom(forecast.slots, now)
-            val subtitle = listOfNotNull(
-                greener?.let { context.getString(R.string.energy_carbon_greener_from, dayTime(it)) },
-                current?.let { context.getString(R.string.energy_grams, it.gramsPerKwh) },
-            ).joinToString(" · ")
+            val parts = listOf(
+                greener?.let { GlanceSubtitle.part(context.getString(R.string.energy_carbon_greener_from, dayTime(it)), priority = GlanceSubtitle.HIGH) },
+                current?.let { GlanceSubtitle.part(context.getString(R.string.energy_grams, it.gramsPerKwh), priority = GlanceSubtitle.LOW) },
+            )
             out += target(
                 "energy-carbon-high",
                 context.getString(R.string.energy_carbon_high),
-                subtitle.ifEmpty { null },
+                null,
                 SCORE_CARBON_HIGH,
                 GridCarbon.PAGE,
                 GlanceBold.Info(
@@ -503,6 +505,7 @@ class EnergyCardProvider(context: Context) :
                     headline = current?.let { context.getString(R.string.energy_grams, it.gramsPerKwh) },
                     support = greener?.let { context.getString(R.string.energy_carbon_greener_from, dayTime(it)) },
                 ),
+                subtitleParts = parts,
             )
         }
         GridCarbon.greenest(forecast.slots, hours, now, GridCarbon.horizon(now, startOfTomorrow))?.let { w ->
@@ -514,20 +517,21 @@ class EnergyCardProvider(context: Context) :
     private fun greenestTarget(w: GridCarbon.Window, region: String?, now: Long): SmartspaceTarget {
         val during = now >= w.from
         val grams = context.getString(R.string.energy_grams, w.averageGrams)
-        val subtitle = listOfNotNull(grams, region).joinToString(" · ")
+        // Enhanced Glance: the grid region is a detail that goes first when room is short.
+        val parts = listOf(GlanceSubtitle.part(grams, priority = GlanceSubtitle.HIGH), GlanceSubtitle.part(region, priority = GlanceSubtitle.LOW))
         val soon = during || w.from - now <= HOUR
         return target(
             "energy-greenest-${w.from}",
             if (during) context.getString(R.string.energy_greenest_now, time(w.to)) else context.getString(R.string.energy_greenest, dayTime(w.from), time(w.to)),
-            subtitle,
+            null,
             if (soon) SCORE_GREENEST_SOON else SCORE_GREENEST,
             GridCarbon.PAGE,
             GlanceBold.Info(
                 eyebrow = context.getString(R.string.energy_bold_greenest),
                 headline = "${dayTime(w.from)}–${time(w.to)}",
-                support = subtitle,
                 progress = if (during) progress(w.from, w.to, now) else null,
-            ),
+            ).withSupport(parts),
+            subtitleParts = parts,
         )
     }
 
@@ -582,6 +586,8 @@ class EnergyCardProvider(context: Context) :
         score: Float,
         url: String,
         bold: GlanceBold.Info? = null,
+        // Enhanced Glance: the subtitle as parts (in place of [subtitle]) to fit without "…"
+        subtitleParts: List<GlanceSubtitle.Part?>? = null,
     ) = SmartspaceTarget(
         id = id,
         headerAction = SmartspaceAction(
@@ -590,7 +596,7 @@ class EnergyCardProvider(context: Context) :
             title = title,
             subtitle = subtitle,
             intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        ),
+        ).let { a -> subtitleParts?.let { a.withSubtitle(it) } ?: a },
         score = score,
         featureType = SmartspaceTarget.FeatureType.FEATURE_REMINDER,
         bold = bold,
@@ -599,7 +605,7 @@ class EnergyCardProvider(context: Context) :
     private fun progress(from: Long, to: Long, now: Long): Float =
         ((now - from).toFloat() / (to - from).coerceAtLeast(1L)).coerceIn(0f, 1f)
 
-    private fun time(t: Long) = GlanceUnits.timeFormat(context).format(Date(t))
+    private fun time(t: Long) = GlanceUnits.shortTime(context, t)
 
     /** "13:00" today, else "Thu 02:00". */
     private fun dayTime(t: Long): String = if (DateUtils.isToday(t)) time(t) else "${DateFormat.format("EEE", t)} ${time(t)}"

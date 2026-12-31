@@ -8,6 +8,15 @@ every build in between is on the rolling `glance-nightly` pre-release.
 On the `glance-nightly` build until tested; not in a stable release yet.
 
 ### New
+- **Subtitles that fit without "…"**: a card's second line is now built from whole pieces that
+  each say how important they are, and the widget fits it to its real width by dropping the least
+  important pieces or using a shorter form, never by cutting a word. Times are shorter too
+  ("Fri 3 am" rather than "Fri 3:00 am" in the 12-hour clock), and long details move to the wide
+  detail panel. The morning commute reads "1 h 6 min to work · dark till 8:05" (the address is in
+  the panel), a weather warning keeps "Snow from Fri 3 am" and drops the region when room is short,
+  and calendar, leave-by, flight, alarm, energy, parcel, tasks and travel cards do the same. Launchers
+  get the pieces too (`subtitleParts` / `supportParts`, launcher API section 4) so Origami can fit
+  them to its own Glance; the plain subtitle they already read comes pre-fitted for a narrow Glance.
 - **One place for the Glance's settings while Origami shows it**: with a matching Origami, its
   Glance & Feed page shows Enhanced Glance's Wide layout and Tiles show next to the Glance's size
   and look, and changing them there changes them here. Enhanced Glance's Appearance shows Origami's

@@ -16,6 +16,7 @@
 
 package dev.dawnofwar911.enhancedglance.launcher
 
+import dev.dawnofwar911.enhancedglance.smartspace.model.fittableSubtitle
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -104,6 +105,12 @@ object GlanceSmartspacer {
         val header = card.headerAction ?: return null
         var title = header.title.toString()
         var subtitle = header.subtitle?.takeIf { it.isNotBlank() }
+        // Enhanced Glance: a subtitle in parts is sent fitted whole for a narrow Glance (no "…" mid-word).
+        if (title.isNotBlank()) {
+            header.fittableSubtitle?.let { parts ->
+                subtitle = GlanceBundles.Fitter.of(context, null).fit(parts, null, visuals = false).ifEmpty { null }
+            }
+        }
         if (title.isBlank()) {
             title = subtitle?.toString().orEmpty()
             subtitle = null

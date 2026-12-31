@@ -63,6 +63,27 @@ object GlanceUnits {
         return SimpleDateFormat(pattern, locale)
     }
 
+    /**
+     * Enhanced Glance: a card's compact time: [timeFormat] without ":00" on the hour in the 12-hour
+     * clock ("3 am", "8:05 am"); the 24-hour clock keeps its minutes ("03:00").
+     */
+    fun shortTime(context: Context, millis: Long): String {
+        val minute = java.util.Calendar.getInstance().apply { timeInMillis = millis }.get(java.util.Calendar.MINUTE)
+        return dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceSubtitle.compactTime(
+            timeFormat(context).format(java.util.Date(millis)),
+            minute,
+            is24Hour(context),
+        )
+    }
+
+    /** [shortTime] without am / pm, for a time whose half of the day is plain ("dark till 8:05"). */
+    fun shortTimeNoMarker(context: Context, millis: Long): String {
+        val text = shortTime(context, millis)
+        if (is24Hour(context)) return text
+        val markers = java.text.DateFormatSymbols.getInstance(formatLocale()).amPmStrings.toList() + listOf("am", "pm", "a.m.", "p.m.")
+        return dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceSubtitle.withoutMarker(text, markers)
+    }
+
     /** "9°C" from a value in the chosen unit. */
     fun temperature(value: Double): String = UnitChoices.temperature(value, fahrenheit())
 

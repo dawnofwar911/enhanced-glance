@@ -1154,4 +1154,7 @@
         <item quantity="one">%d rangée</item>
         <item quantity="other">%d rangées</item>
     </plurals>
+    <string name="commute_drive_to_label">%1$s vers %2$s</string>
+    <string name="leave_by_drive_only">%1$s de route</string>
+    <string name="leave_by_drive_only_approx">~%1$s de route</string>
 </resources>

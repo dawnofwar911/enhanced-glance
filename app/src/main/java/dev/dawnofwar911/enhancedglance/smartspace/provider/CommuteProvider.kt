@@ -16,6 +16,8 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.smartspace.model.withSubtitle
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceSubtitle
 import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.Manifest
 import dev.dawnofwar911.enhancedglance.units.GlanceUnits
@@ -121,24 +123,31 @@ class CommuteProvider(context: Context) :
 
     private suspend fun toTarget(plan: GlanceLeaveBy.Plan, env: Env, now: Long): SmartspaceTarget {
         val leaveBy = SmartspaceProvider.get(context).source<LeaveByProvider>()
-        val time = GlanceUnits.timeFormat(context).format(Date(plan.leaveAt))
+        val time = GlanceUnits.shortTime(context, plan.leaveAt)
         val title = when {
-            plan.vague -> context.getString(R.string.smartspace_leave_by_vague_title, plan.title, GlanceUnits.timeFormat(context).format(Date(plan.begin)))
+            plan.vague -> context.getString(R.string.smartspace_leave_by_vague_title, plan.title, GlanceUnits.shortTime(context, plan.begin))
             GlanceLeaveBy.leaveNow(plan, now) -> context.getString(R.string.smartspace_leave_now, plan.title)
             plan.approximate -> context.getString(R.string.smartspace_leave_by_time_approx, time, plan.title)
             else -> context.getString(R.string.smartspace_leave_by_time, time, plan.title)
         }
         val drive = driveText(plan.driveMinutes)
+        // Enhanced Glance: "1 h 6 min to work" (the saved place's name; the address is in the wide
+        // panel), "1 h 6 min" when short of room, then "dark till 8:05" as a detail that goes first.
         val route = when {
-            plan.vague -> context.getString(R.string.smartspace_leave_by_vague_subtitle, plan.place)
-            plan.approximate -> context.getString(R.string.smartspace_leave_by_drive_approx, drive, plan.place)
-            else -> context.getString(R.string.smartspace_leave_by_drive, drive, plan.place)
+            plan.vague -> GlanceSubtitle.part(context.getString(R.string.smartspace_leave_by_vague_subtitle, plan.place), priority = GlanceSubtitle.HIGH)
+            plan.approximate -> GlanceSubtitle.part(context.getString(R.string.commute_drive_to_label, "~$drive", plan.title), "~$drive", GlanceSubtitle.HIGH)
+            else -> GlanceSubtitle.part(context.getString(R.string.commute_drive_to_label, drive, plan.title), drive, GlanceSubtitle.HIGH)
         }
         val sunrise = sunrise(env, now)
-        val subtitle = if (!plan.vague && GlanceCommute.beforeSunrise(plan.leaveAt, sunrise)) {
-            "$route · ${context.getString(R.string.commute_sunrise, GlanceUnits.timeFormat(context).format(Date(sunrise!!)))}"
+        val dark = if (!plan.vague && GlanceCommute.beforeSunrise(plan.leaveAt, sunrise)) {
+            GlanceSubtitle.part(
+                context.getString(R.string.commute_sunrise, GlanceUnits.shortTime(context, sunrise!!)),
+                // Sunrise is always the morning: "dark till 8:05" when short of room
+                context.getString(R.string.commute_sunrise, GlanceUnits.shortTimeNoMarker(context, sunrise)),
+                GlanceSubtitle.LOW,
+            )
         } else {
-            route
+            null
         }
         val intent = if (plan.vague || plan.approximate) leaveBy?.navigationIntent(plan.location) else leaveBy?.navigationIntent(plan.lat, plan.lon)
         return SmartspaceTarget(
@@ -147,9 +156,8 @@ class CommuteProvider(context: Context) :
                 id = "commuteAction-${plan.begin}",
                 icon = icon,
                 title = title,
-                subtitle = subtitle,
                 intent = intent,
-            ),
+            ).withSubtitle(listOf(route, dark)),
             score = GlanceLeaveBy.score(plan, now),
             featureType = SmartspaceTarget.FeatureType.FEATURE_COMMUTE_TIME,
             wide = leaveBy?.planDetail(plan, drive),
@@ -188,7 +196,7 @@ class CommuteProvider(context: Context) :
             driveMinutes = 35,
             leaveAt = leaveAt,
         )
-        val time = GlanceUnits.timeFormat(context).format(Date(plan.leaveAt))
+        val time = GlanceUnits.shortTime(context, plan.leaveAt)
         return listOf(
             SmartspaceTarget(
                 id = "commute-sample",
@@ -196,7 +204,8 @@ class CommuteProvider(context: Context) :
                     id = "commuteAction-sample",
                     icon = icon,
                     title = context.getString(R.string.smartspace_leave_by_time, time, plan.title),
-                    subtitle = context.getString(R.string.smartspace_leave_by_drive, driveText(35), plan.place),
+                ).withSubtitle(
+                    listOf(GlanceSubtitle.part(context.getString(R.string.commute_drive_to_label, driveText(35), plan.title), driveText(35), GlanceSubtitle.HIGH)),
                 ),
                 score = GlanceLeaveBy.score(plan, now),
                 featureType = SmartspaceTarget.FeatureType.FEATURE_COMMUTE_TIME,

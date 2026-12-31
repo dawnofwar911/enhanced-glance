@@ -190,6 +190,7 @@ object GlanceCardCache {
         info.eyebrow?.let { o.put("eyebrow", it.toString()) }
         info.headline?.let { o.put("headline", it.toString()) }
         info.support?.let { o.put("support", it.toString()) }
+        info.supportParts?.let { writeParts(it) }?.let { o.put("supportParts", it) }
         info.progress?.let { if (!it.isNaN()) o.put("progress", it.toDouble()) }
         if (info.visuals.isNotEmpty()) {
             val visuals = JSONArray()
@@ -209,6 +210,7 @@ object GlanceCardCache {
             eyebrow = if (o.has("eyebrow")) o.optString("eyebrow") else null,
             headline = if (o.has("headline")) o.optString("headline") else null,
             support = if (o.has("support")) o.optString("support") else null,
+            supportParts = readParts(o.optJSONArray("supportParts")),
             progress = if (o.has("progress")) o.optDouble("progress").toFloat().coerceIn(0f, 1f) else null,
             visuals = visuals,
             visualStyle = runCatching { GlanceBold.VisualStyle.valueOf(o.optString("visualStyle")) }
@@ -231,11 +233,30 @@ object GlanceCardCache {
         )
     }
 
+    // Enhanced Glance: a subtitle's or support line's parts (GlanceSubtitle), so cached cards still fit.
+    private fun writeParts(parts: List<GlanceSubtitle.Part>): JSONArray? = JSONArray().apply {
+        parts.forEach { p ->
+            put(JSONObject().put("text", p.text).put("priority", p.priority).apply { p.short?.let { put("short", it) } })
+        }
+    }.takeIf { it.length() > 0 }
+
+    private fun readParts(arr: JSONArray?): List<GlanceSubtitle.Part>? {
+        if (arr == null) return null
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val text = o.optString("text").ifEmpty { null } ?: continue
+                add(GlanceSubtitle.Part(text, if (o.has("short")) o.optString("short").ifEmpty { null } else null, o.optInt("priority", GlanceSubtitle.MEDIUM)))
+            }
+        }.ifEmpty { null }
+    }
+
     private fun writeAction(context: Context, action: SmartspaceAction): JSONObject {
         val o = JSONObject()
             .put("id", action.id)
             .put("title", action.title.toString())
         action.subtitle?.let { o.put("subtitle", it.toString()) }
+        action.subtitleParts?.let { writeParts(it) }?.let { o.put("subtitleParts", it) }
         action.contentDescription?.let { o.put("cd", it.toString()) }
         action.intent?.let { intent ->
             runCatching { intent.toUri(Intent.URI_INTENT_SCHEME) }.getOrNull()?.let { o.put("intent", it) }
@@ -251,6 +272,7 @@ object GlanceCardCache {
             icon = o.optJSONObject("icon")?.let { readIcon(it) },
             title = o.optString("title"),
             subtitle = if (o.has("subtitle")) o.optString("subtitle") else null,
+            subtitleParts = readParts(o.optJSONArray("subtitleParts")),
             contentDescription = if (o.has("cd")) o.optString("cd") else null,
             intent = o.optString("intent").takeIf { it.isNotEmpty() }?.let { uri ->
                 runCatching { Intent.parseUri(uri, Intent.URI_INTENT_SCHEME) }.getOrNull()

@@ -387,7 +387,7 @@ class F1Provider(context: Context) :
 
     private fun dayAndTime(time: Long): String {
         val day = DateFormat.format("EEE", time)
-        return "$day ${GlanceUnits.timeFormat(context).format(Date(time))}"
+        return "$day ${GlanceUnits.shortTime(context, time)}"
     }
 
     /** Qualifying in 2 h 15 min, and the race live. */

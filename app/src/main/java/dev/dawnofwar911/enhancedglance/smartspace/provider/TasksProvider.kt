@@ -16,6 +16,7 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceSubtitle
 import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.content.Context
@@ -104,8 +105,7 @@ class TasksProvider(context: Context) :
             bold = GlanceBold.Info(
                 eyebrow = context.getString(R.string.smartspace_tasks),
                 headline = first.title,
-                support = listOfNotNull(headline, more).joinToString(GlanceBold.SEPARATOR),
-            ),
+            ).withSupport(listOf(GlanceSubtitle.part(headline, priority = GlanceSubtitle.HIGH), GlanceSubtitle.part(more))),
             wide = widePanel(summary),
         )
     }

@@ -196,6 +196,27 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
   few small text views each and tiles are one small layout each. A 48-bar chart adds about 50 small
   child views (a few actions each, a few KB), far under the 1 MB an update may carry.
 
+### Rendering: subtitles fitted whole (`GlanceSubtitle`, `GlanceTextRoom`)
+
+- A card's subtitle (and a 2-row support line) can be a list of parts (`SmartspaceAction.subtitleParts`,
+  `GlanceBold.Info.supportParts`; `withSubtitle` / `withSupport` build them): text, an optional short
+  form and a priority (`LOW` details, `MEDIUM`, `HIGH` the point, `LEAD` never dropped). The plain
+  `subtitle` stays their full join, and the parts are used only while that still holds, so a source
+  that rewrites the subtitle afterwards (Now Playing, previews) just gets its text drawn as before.
+- `GlanceSubtitle.fit` (pure, JVM-tested with a fake measurer): the lowest-priority part is shortened,
+  else dropped whole; then dropped parts and full forms come back where they fit. Never "…" inside a
+  part; the last part is never dropped (the view's ellipsis is the last resort for one part too wide).
+- Widget: RemoteViews can't measure when drawn, so each responsive layout is fitted to the narrowest
+  OPTION_APPWIDGET_SIZES entry drawn as that kind (`GlanceTextRoom.widgetWidthDp`, the screen less
+  margins when unknown), less the layout's paddings, icon, buttons (1-row) or visuals (2-row), Layout
+  B's hero share and the wide card's panel weight; text measured with `Paint.measureText` at the
+  layout's size (14 sp subtitle, `glance_bold_support_size`) with 3% slack.
+- Launchers: `subtitleParts` / `supportParts` in the bundle (LAUNCHER_API section 4), and the plain
+  `subtitle` / `support` pre-fitted for a narrow Glance (`GlanceBundles.Fitter`); the Smartspacer
+  path sends the same pre-fitted subtitle. The wide panel's dedupe counts only the parts above `LOW`
+  as shown, so a detail dropped from the card stays in the panel (the warning's region is now a chip).
+- Times on cards use `GlanceUnits.shortTime` ("3 am", "8:05 am"; the 24-hour clock keeps "03:00").
+
 ### Swipe test: Remote Compose (removed)
 
 A second widget, "Enhanced Glance (swipe test)" (`GlanceSwipeWidgetProvider`, `GlanceSwipeRenderer`,
@@ -826,6 +847,14 @@ on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested 
   glance-settings v1 constants (`launcher/GlanceSettingsContract`) and fixtures
   (`app/src/test/resources/glance-settings-v1/`) are gone; the app uses core's `GlanceSettings` and
   `GlanceSettingsRulesTest` reads `core/fixtures/glance-settings-v1`. No behaviour change.
+
+- [x] **Subtitles fitted whole** (`subtitle-fit`): no mid-word "…" on a card's second line. Parts
+  with priorities and short forms (`GlanceSubtitle`), fitted to the widget's real width per layout
+  (`GlanceTextRoom`), sent to launchers as `subtitleParts` / `supportParts` with a pre-fitted
+  `subtitle`; compact times; commute "1 h 6 min to work · dark till 8:05" with the address in the
+  panel; warning region dropped first (and shown as a panel chip); calendar, leave-by, flight, alarm,
+  energy, parcels, tasks and travel converted. See "Rendering: subtitles fitted whole". Origami's
+  side (fitting the parts itself) is a separate change in Origami.
 
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download

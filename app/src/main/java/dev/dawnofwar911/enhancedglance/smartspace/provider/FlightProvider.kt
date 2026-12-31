@@ -17,6 +17,8 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.provider
 
+import dev.dawnofwar911.enhancedglance.smartspace.model.withSubtitle
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceSubtitle
 import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWidePanels
 import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import android.Manifest
@@ -96,20 +98,22 @@ class FlightProvider(context: Context) :
         val departs = timeIn(phase.departure, event.beginZone)
         val lands = timeIn(phase.arrival, event.endZone ?: event.beginZone)
         val named = flight.to?.let { context.getString(R.string.smartspace_flight_to, flight.code, it) } ?: flight.code
-        val gate = status?.gate?.let { context.getString(R.string.smartspace_flight_gate, it) }
-        val (title, subtitle) = when (phase) {
-            is GlanceFlights.Phase.Later -> named to context.getString(R.string.smartspace_flight_departs, departs)
-            is GlanceFlights.Phase.BoardingIn -> named to listOfNotNull(
-                context.getString(R.string.smartspace_flight_boarding_in, formatMinutes(phase.minutes)),
+        // Enhanced Glance: as parts, so the time to boarding or take-off stays and the departure time
+        // (in the wide panel too) goes first when room is short, then the gate.
+        val gate = status?.gate?.let { GlanceSubtitle.part(context.getString(R.string.smartspace_flight_gate, it), priority = GlanceSubtitle.MEDIUM) }
+        val (title, parts) = when (phase) {
+            is GlanceFlights.Phase.Later -> named to listOf(GlanceSubtitle.part(context.getString(R.string.smartspace_flight_departs, departs), priority = GlanceSubtitle.HIGH))
+            is GlanceFlights.Phase.BoardingIn -> named to listOf(
+                GlanceSubtitle.part(context.getString(R.string.smartspace_flight_boarding_in, formatMinutes(phase.minutes)), priority = GlanceSubtitle.HIGH),
                 gate,
-                context.getString(R.string.smartspace_flight_departs_lower, departs),
-            ).joinToString(" · ")
-            is GlanceFlights.Phase.DepartsIn -> named to listOfNotNull(
-                context.getString(R.string.smartspace_flight_departs_in, formatMinutes(phase.minutes)),
+                GlanceSubtitle.part(context.getString(R.string.smartspace_flight_departs_lower, departs), priority = GlanceSubtitle.LOW),
+            )
+            is GlanceFlights.Phase.DepartsIn -> named to listOf(
+                GlanceSubtitle.part(context.getString(R.string.smartspace_flight_departs_in, formatMinutes(phase.minutes)), priority = GlanceSubtitle.HIGH),
                 gate,
-            ).joinToString(" · ")
+            )
             is GlanceFlights.Phase.InFlight ->
-                context.getString(R.string.smartspace_flight_lands, flight.code, lands) to flight.to
+                context.getString(R.string.smartspace_flight_lands, flight.code, lands) to listOf(GlanceSubtitle.part(flight.to, priority = GlanceSubtitle.HIGH))
         }
         val openEvent = Intent(Intent.ACTION_VIEW)
             .setData(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.id))
@@ -122,12 +126,11 @@ class FlightProvider(context: Context) :
                 id = "flightAction-${event.id}-${event.begin}",
                 icon = icon,
                 title = title,
-                subtitle = subtitle,
                 intent = openEvent,
-            ),
+            ).withSubtitle(parts),
             score = GlanceFlights.score(phase),
             featureType = SmartspaceTarget.FeatureType.FEATURE_FLIGHT,
-            bold = boldInfo(flight, phase, subtitle, lands), // Fold
+            bold = boldInfo(flight, phase, parts, lands), // Fold
             wide = wideInfo(flight, status, phase, departs, lands),
         )
     }
@@ -160,15 +163,16 @@ class FlightProvider(context: Context) :
      * Fold: the 2-row Glance: the flight number above, where it's going as the headline, boarding,
      * gate or landing time under it, and a track across the flight while it's in the air.
      */
-    private fun boldInfo(flight: GlanceFlights.Flight, phase: GlanceFlights.Phase, subtitle: String?, lands: String): GlanceBold.Info {
+    private fun boldInfo(flight: GlanceFlights.Flight, phase: GlanceFlights.Phase, parts: List<GlanceSubtitle.Part?>, lands: String): GlanceBold.Info {
         val inAir = phase is GlanceFlights.Phase.InFlight
         val length = (phase.arrival - phase.departure).coerceAtLeast(1L)
-        return GlanceBold.Info(
+        val info = GlanceBold.Info(
             eyebrow = flight.code,
             headline = flight.to?.let { to -> flight.from?.let { "$it → $to" } ?: to } ?: flight.code,
-            support = if (inAir) context.getString(R.string.smartspace_flight_lands, flight.code, lands).substringAfter(flight.code).trim() else subtitle,
+            support = if (inAir) context.getString(R.string.smartspace_flight_lands, flight.code, lands).substringAfter(flight.code).trim() else null,
             progress = if (inAir) ((System.currentTimeMillis() - phase.departure).toFloat() / length).coerceIn(0f, 1f) else null,
         )
+        return if (inAir) info else info.withSupport(parts)
     }
 
     override fun sample(now: Long): List<SmartspaceTarget> {
