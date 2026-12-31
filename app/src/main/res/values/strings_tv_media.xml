@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Now playing › Leave out: paused TVs and speakers clear after this many minutes. -->
+    <string name="glance_house_idle">Hide paused TVs and speakers after</string>
+    <string name="glance_house_idle_minutes">%1$d min</string>
+</resources>

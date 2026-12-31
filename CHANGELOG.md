@@ -8,6 +8,22 @@ every build in between is on the rolling `glance-nightly` pre-release.
 On the `glance-nightly` build until tested; not in a stable release yet.
 
 ### New
+- **What's on the TV**: a TV's own report, posted by Home Assistant with `kind:media` (cards API,
+  "A TV's Now Playing card"), shows as a Now Playing card: the app (Netflix, YouTube, Live TV),
+  the title when the TV says, the input, "on <TV>". Native TV apps and live TV never reach the
+  phone's media controls, so this is the only way they show. It joins the other Now Playing
+  sources (the same playback is still one card, the one with the most control), and it decides
+  what else may show for that TV: off hides every card for it, the home screen hides anything not
+  playing, and an app on screen hides a paused session of another app (a podcast Spotify Connect
+  left on the TV's Cast receiver). A tap opens the card's link, else Google TV or Google Home
+  (both have a TV remote). The cards API doc has a generic Home Assistant automation.
+- **Stale sessions left out**: a Cast receiver's media found already paused when Enhanced Glance
+  connects no longer shows as if just paused (it used to come back for 10 minutes after every
+  reconnect); paused Cast and Home Assistant players at volume 0 or muted show nothing; a phone
+  session for another device that is paused at volume 0, or "playing" with no position update for
+  the idle time while not moving or at volume 0, is left out. New setting **Now playing › Hide
+  paused TVs and speakers after** (10 minutes by default, 2 to 60) sets how long a paused TV or
+  speaker keeps its card. The phone's own Now Playing card is unchanged.
 - **The widget looks like Origami's Glance**: on a home screen that isn't Origami (One UI Home,
   Pixel Launcher and others) the widget now matches the Glance Origami draws, as far as a widget
   can. With the plate on there is one plate behind everything, in the system's neutral tone with

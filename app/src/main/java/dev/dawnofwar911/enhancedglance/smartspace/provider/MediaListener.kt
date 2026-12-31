@@ -33,6 +33,7 @@ import android.service.notification.StatusBarNotification
 import android.util.Log
 import android.view.KeyEvent
 import androidx.core.os.BundleCompat
+import dev.dawnofwar911.enhancedglance.smartspace.glance.IdleSessions
 import dev.dawnofwar911.enhancedglance.smartspace.glance.PhoneMediaRules
 
 /**
@@ -105,14 +106,14 @@ class MediaListener(private val context: Context, private val onChange: (MediaLi
         handler.removeCallbacks(pausedExpiry)
 
         // The first playing session wins.
-        tracking = controllers.firstOrNull { it.isPlaying() && !isIgnored(it) }
+        tracking = controllers.firstOrNull { it.isPlaying() && !isIgnored(it) && !it.isLeftBehind() }
 
         if (tracking != null) {
             pausedSince = 0L
         } else if (previous != null) {
             // Fold: nothing plays; keep the session we were showing while it is only paused.
             val same = controllers.firstOrNull { it.isSameSession(previous) }
-            if (same != null && same.isPaused && !isIgnored(same)) {
+            if (same != null && same.isPaused && !isIgnored(same) && !same.isLeftBehind()) {
                 val now = SystemClock.elapsedRealtime()
                 val keep = PhoneMediaRules.pausedKeep(pausedSince, now)
                 pausedSince = keep.pausedSince
@@ -244,6 +245,28 @@ class MediaListener(private val context: Context, private val onChange: (MediaLi
             } else {
                 null
             }
+
+        /**
+         * Enhanced Glance: a session on another device left behind (IdleSessions.remoteStale):
+         * paused at volume 0, or "playing" with no position update for the idle time while not
+         * moving or at volume 0 (a Spotify Connect session synced to a TV nobody started).
+         */
+        fun isLeftBehind(): Boolean = runCatching {
+            if (!isRemote) return@runCatching false
+            val state = controller.playbackState ?: return@runCatching false
+            val pi = controller.playbackInfo
+            val updated = state.lastPositionUpdateTime.takeIf { it > 0 }
+            val stale = IdleSessions.remoteStale(
+                remote = true,
+                playing = state.state == PlaybackState.STATE_PLAYING,
+                paused = state.state == PlaybackState.STATE_PAUSED,
+                volumeZero = IdleSessions.volumeZero(pi?.currentVolume, pi?.maxVolume),
+                speed = state.playbackSpeed,
+                sinceUpdateMs = updated?.let { SystemClock.elapsedRealtime() - it },
+            )
+            if (stale) Log.d(TAG, "Left out $packageName session \"${info?.title}\": idle on another device")
+            stale
+        }.getOrDefault(false)
 
         /** Fold: whether this and [other] are the same media session. */
         fun isSameSession(other: MediaNotificationController?): Boolean = try {

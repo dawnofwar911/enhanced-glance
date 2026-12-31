@@ -116,6 +116,8 @@ object GlanceHomeAssistant {
             "\"media_artist\": a.media_artist | default(none), " +
             "\"media_album_name\": a.media_album_name | default(none), " +
             "\"app_name\": a.app_name | default(none), " +
+            "\"volume_level\": a.volume_level | default(none), " +
+            "\"is_volume_muted\": a.is_volume_muted | default(false), " +
             "\"entity_picture\": a.entity_picture | default(none), " +
             "\"supported_features\": a.supported_features | default(0), " +
             "\"group_members\": (a.group_members | default([])) | list}}] -%}" +
@@ -137,6 +139,8 @@ object GlanceHomeAssistant {
         val lastChanged: Long?,
         /** media_album_name, when the player says. */
         val album: String? = null,
+        /** Enhanced Glance: volume 0 or muted (a paused session then is one left behind). */
+        val quiet: Boolean = false,
     ) {
         val playing get() = state == "playing"
         val paused get() = state == "paused"
@@ -380,6 +384,10 @@ object GlanceHomeAssistant {
                 groupMembers = members,
                 lastChanged = GlanceNet.parseInstant(o.optString("last_changed")),
                 album = a.text("media_album_name"),
+                quiet = TvMedia.quiet(
+                    if (a.has("volume_level") && !a.isNull("volume_level")) a.optDouble("volume_level") else null,
+                    a.optBoolean("is_volume_muted", false),
+                ),
             )
         }
         return out
@@ -404,7 +412,8 @@ object GlanceHomeAssistant {
                 p.playing -> true
                 p.paused -> {
                     val since = p.lastChanged ?: pausedSeenAt.getOrPut(p.entityId) { now }
-                    now - since <= PAUSED_KEEP_MS
+                    // Enhanced Glance: for the idle time set in Now playing, and never at volume 0.
+                    IdleSessions.keepPaused(since, p.quiet, now)
                 }
                 else -> false
             }
@@ -420,13 +429,7 @@ object GlanceHomeAssistant {
     }
 
     /** "Living Room TV Television", "Living Room TV 3" and "Living Room TV" are one TV. */
-    fun deviceKey(name: String): String {
-        var key = name.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() || it == ' ' }.trim()
-        repeat(3) {
-            key = key.removeSuffix(" television").trimEnd().replace(Regex("\\s+\\d+$"), "").trimEnd()
-        }
-        return key.replace(" ", "")
-    }
+    fun deviceKey(name: String): String = TvMedia.deviceKey(name)
 
     private fun contentKey(p: Player) = normalize(p.title) + "\u0000" + normalize(p.artist)
 

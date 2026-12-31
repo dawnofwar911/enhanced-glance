@@ -125,6 +125,8 @@ object GlanceCast {
         val updatedAt: Long,
         /** The album the media's metadata names, when it does. */
         val album: String? = null,
+        /** Enhanced Glance: the receiver's volume is 0 or muted (a paused session then is one left behind). */
+        val quiet: Boolean = false,
     ) {
         val hasMedia get() = playerState != null
         val playing get() = playerState == "PLAYING" || playerState == "BUFFERING" || (!hasMedia && app != null)
@@ -412,6 +414,9 @@ object GlanceCast {
         var imageUrl: String? = null
         var album: String? = null
         var pausedSince: Long? = null
+        /** The receiver's volume (0..1) and mute, from RECEIVER_STATUS. */
+        var volumeLevel: Double? = null
+        var volumeMuted = false
 
         fun clearMedia() {
             mediaSessionId = null
@@ -458,6 +463,10 @@ object GlanceCast {
 
     private fun receiverStatus(channel: CastChannel, state: SessionState, body: JSONObject) {
         val status = body.optJSONObject("status") ?: return
+        status.optJSONObject("volume")?.let { v ->
+            if (v.has("level")) state.volumeLevel = v.optDouble("level")
+            if (v.has("muted")) state.volumeMuted = v.optBoolean("muted", false)
+        }
         // No "applications" (or only the idle backdrop) means nothing is running.
         val apps = status.optJSONArray("applications") ?: JSONArray()
         val app = (0 until apps.length()).mapNotNull { apps.optJSONObject(it) }.firstOrNull { a ->
@@ -518,8 +527,9 @@ object GlanceCast {
         }
         state.mediaSessionId = session
         val playerState = entry.optString("playerState").takeIf { it.isNotEmpty() } ?: state.playerState
-        if (playerState == "PAUSED" && state.playerState != "PAUSED") state.pausedSince = System.currentTimeMillis()
-        if (playerState != "PAUSED") state.pausedSince = null
+        // Enhanced Glance: media first seen already paused (after connecting) counts as paused long
+        // ago, so a session left behind never shows as if just paused (IdleSessions).
+        state.pausedSince = IdleSessions.castPausedSince(state.playerState, playerState, state.pausedSince, System.currentTimeMillis())
         state.playerState = playerState
         if (entry.has("supportedMediaCommands")) state.commands = entry.optLong("supportedMediaCommands", 0L)
         // Pushes after the first often leave "media" out; keep what the session already said.
@@ -557,6 +567,7 @@ object GlanceCast {
                     commands = state.commands,
                     pausedSince = state.pausedSince,
                     updatedAt = System.currentTimeMillis(),
+                    quiet = TvMedia.quiet(state.volumeLevel, state.volumeMuted),
                 )
             }
             // An app with no media namespace: shown by name only, and only when it says something.
@@ -602,7 +613,8 @@ object GlanceCast {
         val live = players.filter { p ->
             when {
                 p.displayTitle == null || ignored(p) -> false
-                p.paused -> now - (p.pausedSince ?: now) <= PAUSED_KEEP_MS
+                // Enhanced Glance: for the idle time set in Now playing, and never at volume 0.
+                p.paused -> IdleSessions.keepPaused(p.pausedSince, p.quiet, now)
                 else -> p.playing
             }
         }

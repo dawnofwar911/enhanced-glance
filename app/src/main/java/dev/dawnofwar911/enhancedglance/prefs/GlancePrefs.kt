@@ -109,6 +109,9 @@ class GlancePrefs private constructor(context: Context) {
 
         /** The display names of the ignored devices, so they're hidden from every source (NowPlayingIgnore). */
         val houseIgnoredNames = Pref(stringSetPreferencesKey("smartspace_house_ignored_names"), emptySet())
+
+        /** Enhanced Glance: minutes a paused TV, speaker or posted TV report keeps its card (TvMedia). */
+        val houseIdleMinutes = Pref(intPreferencesKey("smartspace_house_idle_minutes"), 10)
         val phoneTimers = Pref(booleanPreferencesKey("enable_smartspace_phone_timers"), true)
         val googleHomeTimers = Pref(booleanPreferencesKey("enable_smartspace_google_home_timers"), false)
         val walletPasses = Pref(booleanPreferencesKey("enable_smartspace_wallet_passes"), true)
@@ -279,6 +282,7 @@ class GlancePrefs private constructor(context: Context) {
                 houseIgnored,
                 houseAllowed,
                 houseIgnoredNames,
+                houseIdleMinutes,
                 phoneTimers,
                 googleHomeTimers,
                 walletPasses,
