@@ -120,6 +120,7 @@ import androidx.datastore.preferences.core.Preferences
 import dev.dawnofwar911.enhancedglance.debug.GlanceDebugReport
 import dev.dawnofwar911.enhancedglance.launcher.GlanceSmartspacer
 import dev.dawnofwar911.enhancedglance.launcher.GlanceHostRule
+import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsRules
 import dev.dawnofwar911.enhancedglance.launcher.OrigamiGlanceHost
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.prefs.get
@@ -759,6 +760,9 @@ internal fun DevicesPage(onOpen: (String) -> Unit) {
  * (Origami's contract, section 3.3: height, plate, plate opacity, text colour, paging, rotation,
  * tile plates) are hidden, or grouped under "Enhanced Glance widget" with a note when a widget is
  * placed too ([GlanceHostRule.widgetOptions]). Stored values never change; only what is shown.
+ * With an Origami that speaks glance-settings v1, its part shows read-only ("Set in Origami",
+ * [OrigamiSetGroup]) and the wide layouts carry fit marks and Make Glance bigger
+ * ([HostedWideLayoutRows]); an older Origami gets a link to its settings instead.
  */
 @Composable
 internal fun AppearancePage(onOpen: (String) -> Unit) {
@@ -768,6 +772,8 @@ internal fun AppearancePage(onOpen: (String) -> Unit) {
     val host by OrigamiGlanceHost.state.collectAsState()
     val widgets = remember(tick) { AppHealth.widgetCount(context) }
     val mode = GlanceHostRule.widgetOptions(host.hosted, widgets)
+    // glance-settings v1: Origami's size and look, only from an Origami that speaks it, while hosted.
+    val hostSettings = host.hostSettings.takeIf { host.hosted }
     val stack = prefs[GlancePrefs.widgetPaging] == GlanceRenderer.PAGING_STACK
     val pagingNote = if (stack) stringResource(R.string.settings_paging_stack_note) else stringResource(R.string.settings_rotate_description)
     SettingsPage(label = stringResource(R.string.settings_appearance)) {
@@ -781,21 +787,32 @@ internal fun AppearancePage(onOpen: (String) -> Unit) {
                     PagingItems(prefs, stack)
                 }
             }
-            GlanceHostRule.WidgetOptions.GROUPED -> PreferenceGroup(
-                heading = stringResource(R.string.glance_host_group_widget),
-                description = listOf(stringResource(R.string.glance_host_widget_note), pagingNote).joinToString("\n\n"),
-            ) {
-                WidgetLookItems(prefs, tick)
-                PagingItems(prefs, stack)
-                TilePlatesItem(prefs)
+            GlanceHostRule.WidgetOptions.GROUPED -> {
+                if (hostSettings != null) OrigamiSetGroup(hostSettings) else OrigamiSizeLinkGroup()
+                PreferenceGroup(
+                    heading = stringResource(R.string.glance_host_group_widget),
+                    description = listOf(stringResource(R.string.glance_host_widget_note), pagingNote).joinToString("\n\n"),
+                ) {
+                    WidgetLookItems(prefs, tick)
+                    PagingItems(prefs, stack)
+                    TilePlatesItem(prefs)
+                }
             }
-            GlanceHostRule.WidgetOptions.HIDDEN -> PreferenceGroupDescription(stringResource(R.string.glance_host_hosted_note))
+            GlanceHostRule.WidgetOptions.HIDDEN -> if (hostSettings != null) {
+                OrigamiSetGroup(hostSettings)
+            } else {
+                // An older Origami (glance-wide v1 only): as before, plus a link to its settings.
+                PreferenceGroupDescription(stringResource(R.string.glance_host_hosted_note))
+                OrigamiSizeLinkGroup()
+            }
         }
 
         WideLayoutGroup(
             prefs,
             followsFront = mode == GlanceHostRule.WidgetOptions.SHOWN && (stack || prefs[GlancePrefs.autoRotate]),
             tilePlates = mode == GlanceHostRule.WidgetOptions.SHOWN,
+            host = host,
+            hostSettings = hostSettings,
         )
 
         PreferenceGroup(heading = stringResource(R.string.settings_group_header)) {
@@ -919,16 +936,24 @@ private fun TilePlatesItem(prefs: Preferences) {
  * swipe or rotation ([followsFront]) the note says the tiles follow the front card.
  */
 @Composable
-private fun WideLayoutGroup(prefs: Preferences, followsFront: Boolean, tilePlates: Boolean = true) {
+private fun WideLayoutGroup(
+    prefs: Preferences,
+    followsFront: Boolean,
+    tilePlates: Boolean = true,
+    host: OrigamiGlanceHost.State = OrigamiGlanceHost.State(),
+    hostSettings: GlanceSettingsRules.HostSettings? = null,
+) {
     val context = LocalContext.current
     val layout = GlanceWide.layoutOf(prefs[GlancePrefs.wideLayout])
     val tiles = layout != GlanceWide.LAYOUT_CARD
     val description = listOfNotNull(
-        stringResource(R.string.settings_wide_description),
+        stringResource(R.string.settings_wide_description).takeIf { hostSettings == null },
         if (tiles && followsFront) stringResource(R.string.settings_wide_stack_note) else null,
-    ).joinToString("\n\n")
+        // Not hosted, Origami on the phone but not home (glance-settings v1 state d): one hint line.
+        stringResource(R.string.glance_settings_origami_hint).takeIf { !host.hosted && host.origamiInstalled },
+    ).joinToString("\n\n").ifEmpty { null }
     PreferenceGroup(heading = stringResource(R.string.settings_group_wide), description = description) {
-        ListPreference(
+        if (hostSettings != null) HostedWideLayoutRows(layout, host, hostSettings) else ListPreference(
             label = stringResource(R.string.settings_wide_layout),
             options = listOf(
                 GlanceWide.LAYOUT_CARD to stringResource(R.string.settings_wide_card),

@@ -8,6 +8,14 @@ every build in between is on the rolling `glance-nightly` pre-release.
 On the `glance-nightly` build until tested; not in a stable release yet.
 
 ### New
+- **One place for the Glance's settings while Origami shows it**: with a matching Origami, its
+  Glance & Feed page shows Enhanced Glance's Wide layout and Tiles show next to the Glance's size
+  and look, and changing them there changes them here. Enhanced Glance's Appearance shows Origami's
+  part (height, width, placement, plate, wide layouts, with the screens each applies to) read-only
+  with **Change in Origami**. A wide layout that doesn't fit the Glance says what it needs ("Needs 3
+  rows in Origami (both screens) · Showing Card + tiles until then") with **Make Glance bigger**,
+  which asks Origami; Origami always confirms first. Without Origami, or with an older Origami,
+  the settings work as before.
 - **Origami's wide At a Glance**: on an unfolded Fold (or any screen at least 600 dp wide) Origami
   can now draw Enhanced Glance's cards across the home screen. Enhanced Glance still decides what
   shows (which cards, their order, the wide layout, pinned or next tiles, each card's detail panel

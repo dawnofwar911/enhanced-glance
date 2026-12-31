@@ -1109,4 +1109,49 @@
         <item quantity="many">%1$d tarefas hoje</item>
         <item quantity="other">%1$d tarefas hoje</item>
     </plurals>
+    <!-- glance-settings v1: Origami's Glance settings while it hosts (docs/LAUNCHER_API.md) -->
+    <string name="glance_settings_layout_section">Layout</string>
+    <string name="glance_settings_layout_summary">Na tela interna desdobrada</string>
+    <string name="glance_settings_card_summary">O cartão com o detalhe ao lado</string>
+    <string name="glance_settings_tiles_summary">O cartão, o detalhe e três cartões pequenos</string>
+    <string name="glance_settings_dashboard_summary">O cartão em cima, quatro cartões pequenos embaixo</string>
+    <string name="glance_settings_tiles_pinned">Cartões fixados primeiro</string>
+    <string name="glance_settings_pinned_summary">Escolha quais cartões ficam nos blocos</string>
+    <string name="glance_settings_content_section">Cartões</string>
+    <string name="glance_settings_cards">Cartões e ordem</string>
+    <string name="glance_settings_cards_summary">O que aparece e em que ordem</string>
+    <string name="glance_settings_header">Data e hora</string>
+    <string name="glance_settings_set_in_origami">Definido no Origami</string>
+    <string name="glance_settings_set_in_origami_note">O Origami mostra seu Glance na tela inicial dele. O tamanho e a aparência são definidos no Origami; quais cartões aparecem, a ordem e o layout largo são definidos aqui.</string>
+    <string name="glance_settings_height">Altura</string>
+    <string name="glance_settings_width">Largura</string>
+    <string name="glance_settings_width_normal">Normal</string>
+    <string name="glance_settings_width_full">Largura total</string>
+    <string name="glance_settings_placement">Posição</string>
+    <string name="glance_settings_placement_pinned">No topo da primeira página</string>
+    <string name="glance_settings_placement_every_page">Todas as páginas</string>
+    <string name="glance_settings_placement_free">Mover para qualquer lugar</string>
+    <string name="glance_settings_plate">Fundo</string>
+    <string name="glance_settings_frosted">Vidro fosco</string>
+    <string name="glance_settings_wide_layouts">Layouts largos</string>
+    <string name="glance_settings_on">Ativado</string>
+    <string name="glance_settings_off">Desativado</string>
+    <string name="glance_settings_both_screens">Ambas as telas</string>
+    <string name="glance_settings_inner_only">Só a tela interna</string>
+    <string name="glance_settings_change_in_origami">Alterar no Origami</string>
+    <string name="glance_settings_needs_rows">Precisa de %1$d linhas no Origami (ambas as telas)</string>
+    <string name="glance_settings_needs_width">Precisa de largura total no Origami</string>
+    <string name="glance_settings_needs_both">Precisa de largura total e %1$d linhas no Origami</string>
+    <string name="glance_settings_turn_on_wide">Ative os layouts largos no Origami</string>
+    <string name="glance_settings_resize">Redimensione o Glance na tela inicial</string>
+    <string name="glance_settings_too_big">Grande demais para o Glance nesta tela</string>
+    <string name="glance_settings_showing_until">Mostrando %1$s até lá</string>
+    <string name="glance_settings_make_bigger">Aumentar o Glance</string>
+    <string name="glance_settings_size_in_origami">Defina o tamanho do Glance no Origami</string>
+    <string name="glance_settings_size_in_origami_summary">Altura, largura e fundo são configurações do Origami</string>
+    <string name="glance_settings_origami_hint">O Origami pode mostrar este Glance na tela inicial dele.</string>
+    <plurals name="glance_settings_rows">
+        <item quantity="one">%d linha</item>
+        <item quantity="other">%d linhas</item>
+    </plurals>
 </resources>

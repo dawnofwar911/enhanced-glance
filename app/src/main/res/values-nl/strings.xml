@@ -1086,4 +1086,49 @@
         <item quantity="one">%1$d taak vandaag</item>
         <item quantity="other">%1$d taken vandaag</item>
     </plurals>
+    <!-- glance-settings v1: Origami's Glance settings while it hosts (docs/LAUNCHER_API.md) -->
+    <string name="glance_settings_layout_section">Indeling</string>
+    <string name="glance_settings_layout_summary">Op het uitgevouwen binnenscherm</string>
+    <string name="glance_settings_card_summary">De kaart met de details ernaast</string>
+    <string name="glance_settings_tiles_summary">De kaart, de details en drie kleine kaarten</string>
+    <string name="glance_settings_dashboard_summary">De kaart bovenaan, vier kleine kaarten eronder</string>
+    <string name="glance_settings_tiles_pinned">Vastgezette kaarten eerst</string>
+    <string name="glance_settings_pinned_summary">Kies welke kaarten op de tegels blijven</string>
+    <string name="glance_settings_content_section">Kaarten</string>
+    <string name="glance_settings_cards">Kaarten en volgorde</string>
+    <string name="glance_settings_cards_summary">Wat er wordt getoond, en in welke volgorde</string>
+    <string name="glance_settings_header">Datum en tijd</string>
+    <string name="glance_settings_set_in_origami">Ingesteld in Origami</string>
+    <string name="glance_settings_set_in_origami_note">Origami toont je Glance op zijn startscherm. Grootte en uiterlijk stel je in Origami in; welke kaarten verschijnen, hun volgorde en de brede indeling stel je hier in.</string>
+    <string name="glance_settings_height">Hoogte</string>
+    <string name="glance_settings_width">Breedte</string>
+    <string name="glance_settings_width_normal">Normaal</string>
+    <string name="glance_settings_width_full">Volle breedte</string>
+    <string name="glance_settings_placement">Plaatsing</string>
+    <string name="glance_settings_placement_pinned">Bovenaan de eerste pagina</string>
+    <string name="glance_settings_placement_every_page">Elke pagina</string>
+    <string name="glance_settings_placement_free">Overal verplaatsen</string>
+    <string name="glance_settings_plate">Achtergrond</string>
+    <string name="glance_settings_frosted">Matglas</string>
+    <string name="glance_settings_wide_layouts">Brede indelingen</string>
+    <string name="glance_settings_on">Aan</string>
+    <string name="glance_settings_off">Uit</string>
+    <string name="glance_settings_both_screens">Beide schermen</string>
+    <string name="glance_settings_inner_only">Alleen binnenscherm</string>
+    <string name="glance_settings_change_in_origami">Wijzigen in Origami</string>
+    <string name="glance_settings_needs_rows">Heeft %1$d rijen nodig in Origami (beide schermen)</string>
+    <string name="glance_settings_needs_width">Heeft volle breedte nodig in Origami</string>
+    <string name="glance_settings_needs_both">Heeft volle breedte en %1$d rijen nodig in Origami</string>
+    <string name="glance_settings_turn_on_wide">Zet brede indelingen aan in Origami</string>
+    <string name="glance_settings_resize">Wijzig het formaat van de Glance op het startscherm</string>
+    <string name="glance_settings_too_big">Te groot voor de Glance op dit scherm</string>
+    <string name="glance_settings_showing_until">Tot die tijd wordt %1$s getoond</string>
+    <string name="glance_settings_make_bigger">Glance groter maken</string>
+    <string name="glance_settings_size_in_origami">Stel de grootte van de Glance in Origami in</string>
+    <string name="glance_settings_size_in_origami_summary">Hoogte, breedte en achtergrond zijn instellingen van Origami</string>
+    <string name="glance_settings_origami_hint">Origami kan deze Glance op zijn startscherm tonen.</string>
+    <plurals name="glance_settings_rows">
+        <item quantity="one">%d rij</item>
+        <item quantity="other">%d rijen</item>
+    </plurals>
 </resources>
