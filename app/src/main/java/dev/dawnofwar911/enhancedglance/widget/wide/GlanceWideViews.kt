@@ -83,7 +83,7 @@ internal object GlanceWideViews {
         val counting = endsAt != null && endsAt > System.currentTimeMillis()
         v.setViewVisibility(R.id.row_chrono, if (counting) View.VISIBLE else View.GONE)
         if (counting) {
-            v.setChronometer(R.id.row_chrono, SystemClock.elapsedRealtime() + (endsAt!! - System.currentTimeMillis()), null, true)
+            v.setChronometer(R.id.row_chrono, GlanceTimers.chronometerBaseFor(endsAt!!, GlanceTimers.Clocks(System.currentTimeMillis(), SystemClock.elapsedRealtime())), null, true)
             v.setChronometerCountDown(R.id.row_chrono, true)
             v.setTextColor(R.id.row_chrono, colors.primary)
         }
@@ -266,7 +266,7 @@ internal object GlanceWideViews {
             v.setCharSequence(R.id.tile_date, "setFormat24Hour", dateFormats.second)
             v.setTextColor(R.id.tile_date, colors.primary)
         } else if (counting) {
-            v.setChronometer(R.id.tile_chrono, SystemClock.elapsedRealtime() + (endsAt!! - System.currentTimeMillis()), chronoFormat, true)
+            v.setChronometer(R.id.tile_chrono, GlanceTimers.chronometerBaseFor(endsAt!!, GlanceTimers.Clocks(System.currentTimeMillis(), SystemClock.elapsedRealtime())), chronoFormat, true)
             v.setChronometerCountDown(R.id.tile_chrono, true)
             v.setTextColor(R.id.tile_chrono, colors.primary)
         } else {

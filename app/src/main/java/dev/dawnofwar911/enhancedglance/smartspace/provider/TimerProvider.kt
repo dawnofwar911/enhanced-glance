@@ -186,7 +186,7 @@ class TimerProvider(context: Context) :
         // 2. A custom view with its own chronometer (Google Clock draws one this way).
         val now = System.currentTimeMillis()
         val views = viewsOf(n)
-        (chronometerEnd(sbn, views, now, trace) ?: parcelChronometerEnd(sbn, views, now, trace))?.let { found ->
+        (chronometerEnd(sbn, views, trace) ?: parcelChronometerEnd(sbn, views, trace))?.let { found ->
             val (endsAt, remainingAtPost) = found
             // A chronometer the app stopped is a paused timer, even where its buttons don't say so.
             val timer = if (paused || found.stopped) {
@@ -203,7 +203,7 @@ class TimerProvider(context: Context) :
         // Not for a stopwatch: its chip counts up, and its "4:32" isn't a time left.
         val stopwatch = category == TimerSources.CATEGORY_STOPWATCH ||
             extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.contains("stopwatch", ignoreCase = true) == true
-        (if (stopwatch) null else liveExtrasTimer(sbn, n, now, trace))?.let { found ->
+        (if (stopwatch) null else liveExtrasTimer(sbn, n, trace))?.let { found ->
             val timer = if (paused || found.stopped) {
                 val left = found.remaining ?: found.endsAt?.let { it - now } ?: 0L
                 GlanceTimers.Timer(key, label, endsAt = null, pausedRemaining = left.coerceAtLeast(0L))
@@ -368,7 +368,7 @@ class TimerProvider(context: Context) :
         val endsAt = when {
             value.containsKey("zeroTime") -> value.getLong("zeroTime")
             value.containsKey("zeroElapsedRealtime") ->
-                System.currentTimeMillis() + (value.getLong("zeroElapsedRealtime") - SystemClock.elapsedRealtime())
+                GlanceTimers.endFromChronometerBase(value.getLong("zeroElapsedRealtime"), clocksNow())
             else -> return null
         }
         return GlanceTimers.Timer(key, label, endsAt)
@@ -443,16 +443,17 @@ class TimerProvider(context: Context) :
     private fun liveExtrasTimer(
         sbn: StatusBarNotification,
         n: Notification,
-        now: Long,
         trace: MutableList<String>?,
     ): LiveTimerExtras.Found? {
-        val elapsed = SystemClock.elapsedRealtime()
         val sources = listOfNotNull(
             "extras" to n.extras,
             n.publicVersion?.extras?.let { "public" to it },
         )
         for ((name, bundle) in sources) {
-            val found = LiveTimerExtras.find(extrasTree(bundle), now, elapsed, sbn.postTime) ?: continue
+            val tree = extrasTree(bundle)
+            // Both clocks read together, here: never a wall time read before the views were inflated.
+            val clocks = clocksNow()
+            val found = LiveTimerExtras.find(tree, clocks.wall, clocks.elapsed, sbn.postTime) ?: continue
             trace?.add("path=live-extras ($name ${found.source})")
             return found
         }
@@ -487,7 +488,6 @@ class TimerProvider(context: Context) :
     private fun chronometerEnd(
         sbn: StatusBarNotification,
         views: List<Pair<String, android.widget.RemoteViews>>,
-        now: Long,
         trace: MutableList<String>?,
     ): Countdown? {
         if (views.isEmpty()) return null
@@ -497,7 +497,9 @@ class TimerProvider(context: Context) :
                 .onFailure { trace?.add("inflate $name: ${it.javaClass.simpleName}") }
                 .getOrNull() ?: continue
             val chronometer = findChronometer(root)
-            val elapsedNow = SystemClock.elapsedRealtime()
+            // Both clocks read now, after the (slow) inflate: never a wall time from before it.
+            val clocks = clocksNow()
+            val elapsedNow = clocks.elapsed
             if (chronometer == null) {
                 trace?.add("inflate $name: ok, no chronometer")
                 continue
@@ -507,8 +509,8 @@ class TimerProvider(context: Context) :
             // A base in the future is a countdown even where the flag isn't set (a count-up from the future makes no sense).
             if (!chronometer.isCountDown && delta <= 0) continue
             if (delta > DAY_MS || delta < -DAY_MS) continue
-            val endsAt = now + delta
-            val elapsedAtPost = elapsedNow - (now - sbn.postTime)
+            val endsAt = GlanceTimers.endFromChronometerBase(chronometer.base, clocks)
+            val elapsedAtPost = elapsedNow - (clocks.wall - sbn.postTime)
             trace?.add("path=inflated-$name")
             return Countdown(endsAt, chronometer.base - elapsedAtPost)
         }
@@ -522,7 +524,6 @@ class TimerProvider(context: Context) :
     private fun parcelChronometerEnd(
         sbn: StatusBarNotification,
         views: List<Pair<String, android.widget.RemoteViews>>,
-        now: Long,
         trace: MutableList<String>?,
     ): Countdown? {
         for ((name, remoteViews) in views) {
@@ -530,15 +531,16 @@ class TimerProvider(context: Context) :
                 .onFailure { trace?.add("scan $name: ${it.javaClass.simpleName}") }
                 .getOrNull() ?: continue
             val chrono = TimerViewsScan.scan(words)
-            val elapsedNow = SystemClock.elapsedRealtime()
+            val clocks = clocksNow()
+            val elapsedNow = clocks.elapsed
             if (chrono == null) {
                 val texts = TimerViewsScan.texts(words)
                 trace?.add("scan $name: ${words.size} words, no chronometer, ${texts.size} texts (${texts.count { TimerSources.hasTime(it) }} with a time)")
                 continue
             }
             trace?.add("scan $name: base=${rel(chrono.base - elapsedNow)} countDown=${chrono.countDown} started=${chrono.started}")
-            val endsAt = TimerViewsScan.endsAt(chrono, now, elapsedNow) ?: continue
-            val elapsedAtPost = elapsedNow - (now - sbn.postTime)
+            val endsAt = TimerViewsScan.endsAt(chrono, clocks.wall, clocks.elapsed) ?: continue
+            val elapsedAtPost = elapsedNow - (clocks.wall - sbn.postTime)
             trace?.add("path=scanned-$name")
             return Countdown(endsAt, chrono.base - elapsedAtPost, stopped = chrono.started == false)
         }
@@ -559,6 +561,9 @@ class TimerProvider(context: Context) :
             parcel.recycle()
         }
     }
+
+    /** The wall clock and the Chronometer clock, read together ([GlanceTimers.Clocks]). */
+    private fun clocksNow() = GlanceTimers.Clocks(System.currentTimeMillis(), SystemClock.elapsedRealtime())
 
     private fun rel(deltaMs: Long): String = (if (deltaMs >= 0) "+" else "") + "${deltaMs / 1000}s"
 

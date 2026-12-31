@@ -196,7 +196,13 @@ Action Bundle (`SmartspaceAction`):
 **Ticking a 1-row title** (Origami's default height): when the header has both keys, draw
 `String.format(titleFormat, GlanceTimers.formatRemaining(countdownEndsAt - now))` once a second
 (`"4:32"`, `"1:02:03"`; Origami's `GlanceTimers.formatRemaining` is the same function) until
-`countdownEndsAt`, then fall back to `title`. `title` always carries the value at render time, so a
+`countdownEndsAt`, then fall back to `title`. Show **whole seconds rounded down**
+(`(countdownEndsAt - System.currentTimeMillis()).coerceAtLeast(0) / 1000`), exactly as
+`android.widget.Chronometer` counts down and as Samsung Clock's Now Bar / heads-up show it: 758.4 s
+left is `12:38`, and the last second reads `0:00` (2026-12-31; until then this said to round up,
+which ran a second behind the phone's own timer). Redraw just after each whole second
+(`(remaining % 1000)` ms, or 1000 at an exact boundary, plus a few ms); a rolling-digit animation
+should have the new digit in place at the boundary, not start rolling there. `title` always carries the value at render time, so a
 launcher that ignores the keys still shows a correct (minute-fresh) title. Enhanced Glance stops
 sending the keys once the end has passed and re-renders when the timer rings, pauses or is
 dismissed. The 2-row layout keeps using the bold `countdownEndsAt`.
@@ -215,7 +221,7 @@ Bold Bundle (`GlanceBold.Info`, the 2-row layout); every key optional:
 | `visuals` | `ArrayList<Icon>` | up to two (crests, a flag) |
 | `visualStyle` | String | `PLAIN`, `ROUNDED` or `TONAL` (`GlanceBold.VisualStyle`) |
 | `numeric` | boolean | tabular / rolling digits |
-| `countdownEndsAt` | long | epoch ms; the view counts down by itself |
+| `countdownEndsAt` | long | epoch ms (exact, not rounded); the view counts down by itself, whole seconds rounded down like a Chronometer (see "Ticking a 1-row title") |
 | `progressStartAt`, `progressEndAt` | long | epoch ms; the track fills by itself |
 
 `sample` is never sent (it's for in-app previews).

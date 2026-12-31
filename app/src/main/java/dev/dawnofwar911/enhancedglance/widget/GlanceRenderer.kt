@@ -980,7 +980,7 @@ object GlanceRenderer {
 
     /** A Chronometer's base (elapsed-realtime clock) for a countdown ending at wall-clock [endsAt]. */
     private fun chronometerBase(endsAt: Long): Long =
-        SystemClock.elapsedRealtime() + (endsAt - System.currentTimeMillis())
+        GlanceTimers.chronometerBaseFor(endsAt, GlanceTimers.Clocks(System.currentTimeMillis(), SystemClock.elapsedRealtime()))
 
     private fun withAlpha(color: Int, alpha: Int) = (color and 0x00FFFFFF) or (alpha shl 24)
 
