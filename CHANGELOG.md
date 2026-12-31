@@ -8,6 +8,18 @@ every build in between is on the rolling `glance-nightly` pre-release.
 On the `glance-nightly` build until tested; not in a stable release yet.
 
 ### New
+- **The widget looks like Origami's Glance**: on a home screen that isn't Origami (One UI Home,
+  Pixel Launcher and others) the widget now matches the Glance Origami draws, as far as a widget
+  can. With the plate on there is one plate behind everything, in the system's neutral tone with
+  a light frost edge (a widget can't blur the wallpaper behind it, so it isn't real frosted glass);
+  in the wide layouts it spans the card and the tiles, and the tiles and the panel's boxes are a
+  light tint on it rather than plates of their own. The page dots sit inside the plate at its
+  bottom-left, in line with the text. Card + tiles and Dashboard use Origami's proportions and
+  gaps, and Dashboard's tiles now look like Card + tiles' (icon, title, line under it). The tiles
+  and the detail panel now change with the card in every paging mode: tap paging fades the whole
+  page, auto-rotate flips it, and Stack swipe swipes the card and its tiles together. Tile lines
+  are fitted to the tile's width like the card's, so they no longer end in "…" mid-word. Launchers
+  that draw the cards themselves (Origami) are unchanged.
 - **Subtitles that fit without "…"**: a card's second line is now built from whole pieces that
   each say how important they are, and the widget fits it to its real width by dropping the least
   important pieces or using a shorter form, never by cutting a word. Times are shorter too

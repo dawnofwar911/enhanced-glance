@@ -15,6 +15,18 @@
         android:src="@drawable/glance_plate"
         android:visibility="gone" />
 
+    <!-- The plate's frost: a soft sheen from the top and a faint light edge over the tinted plate,
+         the nearest a widget gets to Origami's frosted glass (RemoteViews can't blur what is
+         behind it). Shown with the plate. -->
+    <ImageView
+        android:id="@+id/glance_frost"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/glance_plate_frost"
+        android:visibility="gone" />
+
     <ViewFlipper
         android:id="@+id/glance_pages"
         android:layout_width="match_parent"

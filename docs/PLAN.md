@@ -150,8 +150,22 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
       right edge (and, since the overlap fix, its vertical centre) is off by the same amount.
   - **Swipe test widget**: removed 29 Dec 2026 once the main widget's Stack swipe worked; see
     "Swipe test: Remote Compose (removed)" below.
-- **Pips**: each card carries the row of dots with its own dot lit, so the dots always match the card
-  in view. Tapping a dot jumps to that card.
+- **Pages** (2026-12-31, matching Origami build 349's hosted Glance): every mode draws *pages*, not
+  bare cards (`glance_page.xml`, `glance_page_tiles.xml`, `glance_page_dash.xml`, built by
+  `GlanceRenderer.pageViews`). A page is everything that changes with the card in front: the card
+  with its detail panel, the tiles of layouts B and C (the cards after it), the page dots with its
+  own dot lit, and with Taps paging the tap zones under the card. So the panel, the tiles and the
+  dots always move with the card: Taps fades the whole page out and the next in; Auto-rotate flips
+  whole pages; Stack swipe swipes whole pages (its items are the widget's full size). The plate is
+  the root's and stays put behind every page. This is the only way both halves of a wide widget
+  can follow a swipe: a RemoteViews collection never tells the app which item is showing, so a
+  tile column outside the swiped view could only ever show the first card's neighbours.
+- **Pips**: on the 2-row and wide layouts the dots are the page's (`page_dots`): inside the plate
+  at its bottom-left, in line with the card's text (20dp plate padding less the dot's 4dp padding)
+  and 8dp above the plate's bottom, as Origami's (BcSmartspaceView, dots inside the plate). In
+  Dashboard (C) they sit at the bottom-left of the card, not under the tiles (Origami puts them at
+  the plate's very bottom, which in a widget would sit on the first tile). The 1-row card keeps its
+  own dots beside its text. Tapping a dot jumps to that card (Taps paging only).
 - **Taps**: everything in the paged widget is a direct PendingIntent (no collection, so no fill-in
   template or trampoline activity): the zones and dots are broadcasts to `GlanceWidgetProvider`
   (`ACTION_SCROLL`), the middle zone is the card's own action, buttons go to `GlanceButtonActivity`.
@@ -159,8 +173,15 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
   when on, a `ViewFlipper` (`autoStart`, `flipInterval`, 3 to 30 s, 8 s by default) takes the cards
   in turn instead, with dots and the same fade out, then in; a tap opens the card in view.
 - **Progress** (timers, parcels, battery): `ProgressBar`.
-- **Background plate**: optional rounded plate drawable with adjustable alpha; text colour follows the
-  wallpaper's light/dark hint by default.
+- **Background plate**: one optional rounded plate behind the whole widget (every page; in layouts B
+  and C behind the card and the tiles alike, as Origami's one wide plate), tinted the system neutral
+  that backs the text (`system_neutral1_900` under light text, `system_neutral1_50` under dark), at
+  the Plate opacity setting. Origami's plate is frosted glass; a widget can't blur what is behind
+  it (RemoteViews has no render effects or backdrop access), so `glance_frost` lays a top sheen
+  and a hairline light edge over the tinted plate (`glance_plate_frost.xml`) as the nearest
+  approximation. On the plate the tiles and the panel's boxes are a light tint only (tiles 0x4D of
+  the plate tone, boxes 0x33), never a second plate; with the plate off, tiles get their own soft
+  plate ("Tile plates"). Text colour follows the wallpaper's light/dark hint by default.
 
 ### Rendering: wide layouts (`widget/wide/`)
 
@@ -170,12 +191,16 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
   Dashboard chosen, 600×250. Every layout in the map is sent with every update, so the wide ones are
   left out for widgets that are never wide. Stack swipe draws one layout per reported size and picks
   the kind with `GlanceWide.kindFor`.
-- **Layouts**: Wide card = `glance_wide_card.xml` (the bold card added on the left, the panel on the
-  right) inside the usual roots. Card + tiles / Dashboard = `glance_widget_wide_{tiles,dash}_{pager,
-  flip,stack}.xml`: the card side includes `glance_wide_hero_*` (the same plate, zones, page slots or
-  stack host as the narrow roots, so `paged`, `flipper` and `stack` fill them unchanged) and the
-  tiles are `tile_0..3` slots filled with `glance_wide_tile.xml`. In Stack swipe the stack's cards are
-  sized to the card side (`GlanceWide.heroSize`, layout weights 3:2 and 5:3).
+- **Layouts**: every mode uses the same roots (`glance_widget_{pager,flip,static,stack}.xml`: the
+  plate, its frost and the page slots / flipper / stack) and the same pages (see Pages above). Wide
+  card = `glance_wide_card.xml` (the bold card on the left, the panel on the right, half and half)
+  on `glance_page.xml`. Card + tiles = `glance_page_tiles.xml` (card side 60% with its compact
+  panel at 45% of it, three tiles beside), Dashboard = `glance_page_dash.xml` (card 62.5% of the
+  height, four tiles under it): Origami's shares (`GlanceWideModel.DEFAULT_TILES_SHARE`,
+  `DEFAULT_DASHBOARD_SHARE`, `cardShare`) and its 12dp gap. Tiles (`glance_wide_tile.xml`) are drawn
+  as Origami's in both B and C (`GlanceWideTilesView`): the card's icon (20dp), its title (15sp
+  bold) and its subtitle (13sp), or the live date and the weather. Each sized layout comes from the
+  breakpoints above, so the launcher picks the layout for each reported size bucket by itself.
 - **Panels** (`GlanceWide.Detail`): Rows, Stats, Hourly, Steps, Note and Chart, plain data on
   `SmartspaceTarget.wide`, set by each source (timers and Now Playing are merged across cards in
   `SmartspaceProvider.mergeWideRows`). `GlanceWideViews` draws them with nested RemoteViews (rows,
@@ -192,8 +217,10 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
   battery's ring is a bitmap: ALPHA_8, at most 192 px a side (under 40 KB), tinted by its
   ImageView and cached by size and percent, so every sized layout shares one Bitmap (RemoteViews
   parcels a shared bitmap once); its track is a ring shape.
-- **Cost**: a wide widget's update carries three or four layouts of up to eight cards; panels are a
-  few small text views each and tiles are one small layout each. A 48-bar chart adds about 50 small
+- **Cost**: a wide widget's update carries three or four layouts of up to eight pages; panels are a
+  few small text views each and tiles are one small layout each (each page of B or C repeats its
+  three or four tiles, so up to 32 small tiles per wide layout; tile icons are the cards' own
+  header icons, resource icons in practice). A 48-bar chart adds about 50 small
   child views (a few actions each, a few KB), far under the 1 MB an update may carry.
 
 ### Rendering: subtitles fitted whole (`GlanceSubtitle`, `GlanceTextRoom`)
@@ -210,7 +237,10 @@ Widgets can't run Origami's live views, so each card is rebuilt as RemoteViews:
   OPTION_APPWIDGET_SIZES entry drawn as that kind (`GlanceTextRoom.widgetWidthDp`, the screen less
   margins when unknown), less the layout's paddings, icon, buttons (1-row) or visuals (2-row), Layout
   B's hero share and the wide card's panel weight; text measured with `Paint.measureText` at the
-  layout's size (14 sp subtitle, `glance_bold_support_size`) with 3% slack.
+  layout's size (14 sp subtitle, `glance_bold_support_size`) with 3% slack. Tiles too (since
+  2026-12-31): a tile's subtitle is fitted to the tile's own width (`GlanceTextRoom.tileWidthDp`:
+  B's 40% column, C's quarter row; less 28dp padding and the 30dp icon) at 13 sp, and a tile with no
+  title fits its subtitle as the title line at 15 sp bold, so tiles no longer end in "…" mid-word.
 - Launchers: `subtitleParts` / `supportParts` in the bundle (LAUNCHER_API section 4), and the plain
   `subtitle` / `support` pre-fitted for a narrow Glance (`GlanceBundles.Fitter`); the Smartspacer
   path sends the same pre-fitted subtitle. The wide panel's dedupe counts only the parts above `LOW`

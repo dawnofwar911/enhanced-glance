@@ -47,9 +47,18 @@ object GlanceTextRoom {
     /** glance_bold_dimens.xml: a tonal visual (64dp) and its 16dp gap. */
     const val VISUAL_TONAL_DP = 80f
 
-    /** glance_wide_card.xml / glance_wide_card_compact.xml: the panel's weight beside the card's 1. */
-    const val WIDE_PANEL_WEIGHT = 1.15f
-    const val WIDE_COMPACT_PANEL_WEIGHT = 0.9f
+    /**
+     * glance_wide_card.xml / glance_wide_card_compact.xml: the panel's weight beside the card's 1,
+     * so the card takes Origami's share of its side (GlanceWideModel.cardShare: half, 55% in B).
+     */
+    const val WIDE_PANEL_WEIGHT = 1f
+    const val WIDE_COMPACT_PANEL_WEIGHT = 0.818f
+
+    /** glance_wide_tile.xml: glance_wide_tile_padding (14dp) each side. */
+    const val TILE_PADDING_DP = 28f
+
+    /** glance_wide_tile.xml: the tile's icon (glance_wide_tile_icon, 20dp) and its 10dp gap. */
+    const val TILE_ICON_DP = 30f
 
     /** Glance text is never fitted narrower than this (a tiny or unknown widget still gets a line). */
     const val MIN_ROOM_DP = 48f
@@ -91,4 +100,19 @@ object GlanceTextRoom {
         }
         return (cardWidthDp - BOLD_PADDING_DP - (if (icon) SUPPORT_ICON_DP else 0f) - end).coerceAtLeast(MIN_ROOM_DP)
     }
+
+    /**
+     * One tile's width in a widget [widgetWidthDp] wide drawn as [kind], with [gapDp] between the
+     * boxes: Layout B's column beside the card (its share of the width less the card's), Layout C's
+     * quarter of the row under the card; 0 for layouts without tiles.
+     */
+    fun tileWidthDp(kind: GlanceWide.Kind, widgetWidthDp: Float, gapDp: Float): Float = when (kind) {
+        GlanceWide.Kind.WIDE_TILES -> (widgetWidthDp - gapDp) * (1f - GlanceWide.TILES_HERO_SHARE)
+        GlanceWide.Kind.DASHBOARD -> (widgetWidthDp - gapDp * (kind.tiles - 1)) / kind.tiles
+        else -> 0f
+    }
+
+    /** A tile's text width: the tile less its padding and the icon when shown. */
+    fun tileTextRoomDp(tileWidthDp: Float, icon: Boolean): Float =
+        (tileWidthDp - TILE_PADDING_DP - (if (icon) TILE_ICON_DP else 0f)).coerceAtLeast(MIN_ROOM_DP)
 }

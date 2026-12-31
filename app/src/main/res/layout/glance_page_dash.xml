@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enhanced Glance: one page of wide layout C "Dashboard": the wide card on top (with its panel
+     and the page dots) and four tiles under it, all one page (glance_page.xml). The weights are
+     GlanceWide.DASHBOARD_HERO_SHARE, as Origami's (GlanceWideModel.DEFAULT_DASHBOARD_SHARE). The
+     dots sit at the bottom-left of the card, not under the tiles. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:baselineAligned="false"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:id="@+id/page_hero"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="5">
+        <!-- Taps paging: the card side's thirds (previous / open / next) under the card; gone otherwise. -->
+        <LinearLayout
+            android:id="@+id/page_zones"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:visibility="gone">
+            <FrameLayout
+                android:id="@+id/zone_prev"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:contentDescription="@string/glance_previous_card" />
+            <FrameLayout
+                android:id="@+id/zone_open"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:contentDescription="@string/glance_open_card" />
+            <FrameLayout
+                android:id="@+id/zone_next"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:contentDescription="@string/glance_next_card" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical">
+            <FrameLayout
+                android:id="@+id/page_card"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+            <!-- The page dots: inside the plate at its bottom-left, in line with the card's text
+                 (glance_bold_plate_padding_horizontal less the dot's 4dp padding), as Origami's. -->
+            <LinearLayout
+                android:id="@+id/page_dots"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/glance_page_dots_start"
+                android:layout_marginBottom="@dimen/glance_page_dots_bottom"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+                <ImageView
+                    android:id="@+id/page_dot_0"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:padding="4dp"
+                    android:scaleType="fitCenter"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/glance_pip"
+                    android:visibility="gone" />
+                <ImageView
+                    android:id="@+id/page_dot_1"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:padding="4dp"
+                    android:scaleType="fitCenter"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/glance_pip"
+                    android:visibility="gone" />
+                <ImageView
+                    android:id="@+id/page_dot_2"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:padding="4dp"
+                    android:scaleType="fitCenter"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/glance_pip"
+                    android:visibility="gone" />
+                <ImageView
+                    android:id="@+id/page_dot_3"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:padding="4dp"
+                    android:scaleType="fitCenter"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/glance_pip"
+                    android:visibility="gone" />
+                <ImageView
+                    android:id="@+id/page_dot_4"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:padding="4dp"
+                    android:scaleType="fitCenter"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/glance_pip"
+                    android:visibility="gone" />
+                <ImageView
+                    android:id="@+id/page_dot_5"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:padding="4dp"
+                    android:scaleType="fitCenter"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/glance_pip"
+                    android:visibility="gone" />
+                <ImageView
+                    android:id="@+id/page_dot_6"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:padding="4dp"
+                    android:scaleType="fitCenter"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/glance_pip"
+                    android:visibility="gone" />
+                <ImageView
+                    android:id="@+id/page_dot_7"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:padding="4dp"
+                    android:scaleType="fitCenter"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/glance_pip"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/wide_tiles"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="3"
+        android:layout_marginTop="@dimen/glance_wide_gap"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+        <FrameLayout
+            android:id="@+id/tile_0"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
+        <FrameLayout
+            android:id="@+id/tile_1"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginStart="@dimen/glance_wide_gap" />
+        <FrameLayout
+            android:id="@+id/tile_2"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginStart="@dimen/glance_wide_gap" />
+        <FrameLayout
+            android:id="@+id/tile_3"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginStart="@dimen/glance_wide_gap" />
+    </LinearLayout>
+</LinearLayout>

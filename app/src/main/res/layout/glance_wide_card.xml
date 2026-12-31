@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Enhanced Glance: a card at full width (layouts A and C): the 2-row card on the left, its detail panel on the right.
+<!-- Enhanced Glance: a card at full width (layouts A and C): the 2-row card on the left, its detail panel on the right,
+     half and half as Origami's (GlanceWideModel.cardShare 0.5).
      wide_left takes the 2-row card (glance_bold_card / glance_bold_date, its pips and buttons);
      wide_panel the card's detail panel (GlanceWideViews), gone when the card has none. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -20,7 +21,7 @@
         android:id="@+id/wide_panel"
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_weight="1.15"
+        android:layout_weight="1"
         android:paddingVertical="12dp"
         android:paddingEnd="@dimen/glance_wide_panel_padding_end"
         android:visibility="gone" />

@@ -106,10 +106,10 @@ object GlanceWide {
         return list
     }
 
-    /** Layout B: the card's share of the width (layout weights 3 : 2, glance_widget_wide_tiles_*.xml). */
+    /** Layout B: the card's share of the width (layout weights 3 : 2, glance_page_tiles.xml; Origami's DEFAULT_TILES_SHARE). */
     const val TILES_HERO_SHARE = 3f / 5f
 
-    /** Layout C: the card's share of the height (layout weights 5 : 3, glance_widget_wide_dash_*.xml). */
+    /** Layout C: the card's share of the height (layout weights 5 : 3, glance_page_dash.xml; Origami's DEFAULT_DASHBOARD_SHARE). */
     const val DASHBOARD_HERO_SHARE = 5f / 8f
 
     /** "Tile plates" with the plate setting off: the tiles' plate at this share (percent) of the plate opacity. */
