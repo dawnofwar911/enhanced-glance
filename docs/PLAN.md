@@ -777,6 +777,31 @@ Glance behaviour on its own.
 
 ## After 1.0.0 (nightly only until Alex tests and tags)
 
+### What's on the TV (`tv-now-playing`, 31 Dec 2026)
+
+- [x] Cards API `kind:media` (`GlanceApi.mediaFrom`, `PostedMedia`, stored with the card): a TV's
+  own report (state, app / package, title, artist, input, volume, mute, since, app to open).
+  `GlanceApiProvider` leaves media cards out; `NowPlayingProvider.withTvReports` turns the shown
+  ones into `NowPlayingDedupe.Source.POSTED` entries (rank 3: on a tie the TV's own report wins)
+  and first drops other sources' cards for the same TV (`TvMedia.sameDevice`) that the report rules
+  out (`TvMedia.rulesOut`: off drops all, idle drops non-playing, an app drops non-playing other
+  apps). Tap: `tap_uri`, else `media_open`, else Google TV, else Google Home.
+- [x] `TvMedia.show`: playing / on / buffering with something to name shows; the home screen,
+  screensaver and remote service don't; paused shows for the idle time from `media_since_s`, not
+  at volume 0 or muted; idle / off / standby / unavailable don't. Known TV packages get names.
+  "No state change for N minutes" applies to pauses only: live TV on an input doesn't change state
+  for hours while being watched.
+- [x] Stale sessions (`IdleSessions`): Cast media first seen already paused counts as paused long
+  ago (`castPausedSince`), so it no longer shows for 10 minutes after each reconnect; paused Cast /
+  Home Assistant players at volume 0 or muted are dropped (`keepPaused`, Cast RECEIVER_STATUS
+  volume, HA `volume_level` / `is_volume_muted` added to the template); phone remote sessions paused
+  at volume 0, or playing with no position update for the idle time and speed 0 or volume 0, are
+  never tracked (`MediaListener.isLeftBehind`). Not done: a Cast receiver that says PLAYING with a
+  frozen position (it only pushes status on changes, so a frozen position can't be told from a film).
+- [x] Setting `smartspace_house_idle_minutes` (Now playing › Leave out › Hide paused TVs and speakers
+  after, 2–60, default 10) feeds `TvMedia.idleMs`, used by Cast, Home Assistant and posted reports.
+- Tests: `TvMediaTest`. Home Assistant example automation in docs/GLANCE_API.md.
+
 Agreed roadmap (30 Dec 2026): 1.0.1 fixes, then 1.1 features. Every item merges to main and ships
 on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested it on device.
 

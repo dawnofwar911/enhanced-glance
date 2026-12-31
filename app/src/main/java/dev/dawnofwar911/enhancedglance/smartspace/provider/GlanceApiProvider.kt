@@ -53,7 +53,9 @@ class GlanceApiProvider(context: Context) :
         val cards = store.cards.value
         val live = cards.filter { it.expiresAt == null || it.expiresAt > now }
         if (live.size != cards.size) store.pruneExpired(now)
-        return Snapshot(live.map { toTarget(it) }, redrawAt = live.mapNotNull { it.expiresAt }.minOrNull()?.plus(50))
+        // A kind:media card (a TV's Now Playing report) is shown by NowPlayingProvider instead.
+        val shown = live.filter { it.media == null }
+        return Snapshot(shown.map { toTarget(it) }, redrawAt = shown.mapNotNull { it.expiresAt }.minOrNull()?.plus(50))
     }
 
     private fun toTarget(card: GlanceApi.Card): SmartspaceTarget = SmartspaceTarget(
@@ -63,7 +65,7 @@ class GlanceApiProvider(context: Context) :
             icon = iconFor(card.icon),
             title = card.title,
             subtitle = card.subtitle,
-            intent = card.tapUri?.let { tapIntent(it) },
+            intent = card.tapUri?.let { tapIntent(context, it) },
         ),
         score = card.score,
         featureType = SmartspaceTarget.FeatureType.FEATURE_REMINDER,
@@ -116,24 +118,6 @@ class GlanceApiProvider(context: Context) :
         ),
     )
 
-    /**
-     * Only plain VIEW links (https:, geo:, homeassistant:, …) open from a posted card, and never
-     * one of the launcher's own screens: the launcher must not become a way for another app to
-     * start activities it couldn't start itself.
-     */
-    private fun tapIntent(uri: String): Intent? {
-        val parsed = runCatching { Uri.parse(uri) }.getOrNull() ?: return null
-        val scheme = parsed.scheme?.lowercase() ?: return null
-        if (scheme in BLOCKED_SCHEMES) {
-            Log.d(GlanceApi.TAG, "Ignoring tap_uri with scheme $scheme")
-            return null
-        }
-        val intent = Intent(Intent.ACTION_VIEW, parsed).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val target = runCatching { context.packageManager.resolveActivity(intent, 0)?.activityInfo?.packageName }.getOrNull()
-        if (target == context.packageName) return null
-        return intent
-    }
-
     private fun iconFor(name: String?): Icon = icons.getOrPut(name ?: "") {
         val res = when (name) {
             "event" -> R.drawable.ic_smartspace_event
@@ -150,7 +134,25 @@ class GlanceApiProvider(context: Context) :
         Icon.createWithResource(context, res)
     }
 
-    private companion object {
-        val BLOCKED_SCHEMES = setOf("intent", "android-app", "content", "file", "javascript", "data")
+    companion object {
+        private val BLOCKED_SCHEMES = setOf("intent", "android-app", "content", "file", "javascript", "data")
+
+        /**
+         * Only plain VIEW links (https:, geo:, homeassistant:, …) open from a posted card, and never
+         * one of the launcher's own screens: the launcher must not become a way for another app to
+         * start activities it couldn't start itself.
+         */
+        fun tapIntent(context: Context, uri: String): Intent? {
+            val parsed = runCatching { Uri.parse(uri) }.getOrNull() ?: return null
+            val scheme = parsed.scheme?.lowercase() ?: return null
+            if (scheme in BLOCKED_SCHEMES) {
+                Log.d(GlanceApi.TAG, "Ignoring tap_uri with scheme $scheme")
+                return null
+            }
+            val intent = Intent(Intent.ACTION_VIEW, parsed).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val target = runCatching { context.packageManager.resolveActivity(intent, 0)?.activityInfo?.packageName }.getOrNull()
+            if (target == context.packageName) return null
+            return intent
+        }
     }
 }

@@ -236,6 +236,7 @@ internal fun searchTitleRes(id: String): Int? = when (id) {
     "house_ha" -> R.string.glance_house_source_ha
     "house_nearby" -> R.string.settings_nearby_devices
     "house_ignore" -> R.string.glance_house_ignore
+    "house_idle" -> R.string.glance_house_idle
     "energy" -> R.string.smartspace_octopus
     "energy_supplier" -> R.string.energy_supplier
     "energy_tariff" -> R.string.energy_tariff

@@ -68,6 +68,22 @@ object GlanceApi {
     const val EXTRA_TAP_URI = "tap_uri"
     const val EXTRA_KEY = "key"
 
+    // Enhanced Glance: a TV's (or any player's) Now Playing report, kind:media (PostedMedia).
+    const val EXTRA_KIND = "kind"
+    const val KIND_MEDIA = "media"
+    const val EXTRA_MEDIA_STATE = "media_state"
+    const val EXTRA_MEDIA_APP = "media_app"
+    const val EXTRA_MEDIA_APP_ID = "media_app_id"
+    const val EXTRA_MEDIA_TITLE = "media_title"
+    const val EXTRA_MEDIA_ARTIST = "media_artist"
+    const val EXTRA_MEDIA_SOURCE = "media_source"
+    const val EXTRA_MEDIA_DEVICE = "media_device"
+    const val EXTRA_MEDIA_VOLUME = "media_volume"
+    const val EXTRA_MEDIA_MUTED = "media_muted"
+    const val EXTRA_MEDIA_SINCE_S = "media_since_s"
+    const val EXTRA_MEDIA_OPEN = "media_open"
+    const val MAX_MEDIA_TEXT = 120
+
     const val SCORE_LOW = 2f
     const val SCORE_NORMAL = 6f
     const val SCORE_HIGH = 10.3f
@@ -99,6 +115,8 @@ object GlanceApi {
          * cards stored before this.
          */
         val source: String? = null,
+        /** Enhanced Glance: set on a kind:media card; it shows as a Now Playing card, not a posted one. */
+        val media: PostedMedia? = null,
     )
 
     fun scoreFor(priority: String?): Float = when (priority?.trim()?.lowercase()) {
@@ -111,7 +129,9 @@ object GlanceApi {
     fun cardFrom(extras: Bundle?, now: Long): Card? {
         if (extras == null) return null
         val id = extras.text(EXTRA_ID)?.take(MAX_ID)
-        val title = extras.text(EXTRA_TITLE)?.take(MAX_TITLE)
+        val media = if (extras.text(EXTRA_KIND)?.lowercase() == KIND_MEDIA) mediaFrom(extras) else null
+        // A media card needs no title of its own: its title is what's playing.
+        val title = (extras.text(EXTRA_TITLE) ?: media?.let { it.title ?: it.app ?: it.device ?: KIND_MEDIA })?.take(MAX_TITLE)
         if (id.isNullOrBlank() || title.isNullOrBlank()) {
             Log.d(TAG, "GLANCE_POST needs both id and title")
             return null
@@ -127,6 +147,59 @@ object GlanceApi {
             tapUri = extras.text(EXTRA_TAP_URI)?.takeIf { it.isNotBlank() },
             postedAt = now,
             buttons = GlanceButtons.from(extras),
+            media = media,
+        )
+    }
+
+    /** The media_* extras of a kind:media card. Volume is 0..1 (0..100 is read as a percentage). */
+    private fun mediaFrom(extras: Bundle): PostedMedia {
+        fun t(key: String) = extras.text(key)?.take(MAX_MEDIA_TEXT)?.takeIf { it.isNotBlank() && it != "None" && it != "null" }
+        val volume = extras.text(EXTRA_MEDIA_VOLUME)?.toDoubleOrNull()?.let { if (it > 1.0) it / 100.0 else it }?.coerceIn(0.0, 1.0)
+        return PostedMedia(
+            device = t(EXTRA_MEDIA_DEVICE),
+            state = t(EXTRA_MEDIA_STATE)?.lowercase() ?: "on",
+            app = t(EXTRA_MEDIA_APP),
+            appId = t(EXTRA_MEDIA_APP_ID),
+            title = t(EXTRA_MEDIA_TITLE),
+            artist = t(EXTRA_MEDIA_ARTIST),
+            source = t(EXTRA_MEDIA_SOURCE),
+            volume = volume,
+            muted = extras.text(EXTRA_MEDIA_MUTED)?.lowercase() in setOf("true", "1", "yes", "on"),
+            since = extras.number(EXTRA_MEDIA_SINCE_S)?.takeIf { it > 0 }?.let { it * 1000 },
+            open = t(EXTRA_MEDIA_OPEN)?.takeIf { PACKAGE_NAME.matches(it) },
+        )
+    }
+
+    private val PACKAGE_NAME = Regex("""[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+""")
+
+    fun mediaToJson(m: PostedMedia): JSONObject = JSONObject()
+        .putOpt("device", m.device)
+        .put("state", m.state)
+        .putOpt("app", m.app)
+        .putOpt("appId", m.appId)
+        .putOpt("title", m.title)
+        .putOpt("artist", m.artist)
+        .putOpt("source", m.source)
+        .putOpt("volume", m.volume)
+        .put("muted", m.muted)
+        .putOpt("since", m.since)
+        .putOpt("open", m.open)
+
+    fun mediaFromJson(o: JSONObject?): PostedMedia? {
+        if (o == null) return null
+        fun s(k: String) = if (o.has(k) && !o.isNull(k)) o.optString(k) else null
+        return PostedMedia(
+            device = s("device"),
+            state = s("state") ?: "on",
+            app = s("app"),
+            appId = s("appId"),
+            title = s("title"),
+            artist = s("artist"),
+            source = s("source"),
+            volume = if (o.has("volume")) o.optDouble("volume") else null,
+            muted = o.optBoolean("muted", false),
+            since = if (o.has("since")) o.optLong("since") else null,
+            open = s("open"),
         )
     }
 
@@ -243,7 +316,8 @@ class GlanceCardStore private constructor(context: Context) {
                     .putOpt("tapUri", c.tapUri)
                     .put("postedAt", c.postedAt)
                     .putOpt("source", c.source)
-                    .apply { if (c.buttons.isNotEmpty()) put("buttons", GlanceButtons.toJson(c.buttons)) },
+                    .apply { if (c.buttons.isNotEmpty()) put("buttons", GlanceButtons.toJson(c.buttons)) }
+                    .apply { c.media?.let { put("media", GlanceApi.mediaToJson(it)) } },
             )
         }
         prefs.edit().putString(KEY_CARDS, array.toString()).apply()
@@ -265,6 +339,7 @@ class GlanceCardStore private constructor(context: Context) {
                 postedAt = o.getLong("postedAt"),
                 buttons = GlanceButtons.fromJson(o.optJSONArray("buttons")),
                 source = o.optString("source").takeIf { o.has("source") },
+                media = GlanceApi.mediaFromJson(o.optJSONObject("media")),
             )
         }
     }.getOrElse {

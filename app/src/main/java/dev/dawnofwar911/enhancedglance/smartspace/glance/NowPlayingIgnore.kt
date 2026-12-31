@@ -127,7 +127,8 @@ object NowPlayingIgnore {
  */
 object NowPlayingDedupe {
 
-    enum class Source(val rank: Int) { PHONE(0), HOME_ASSISTANT(1), CAST(2) }
+    /** POSTED: a TV's own report (GLANCE_POST kind:media); on a tie it wins, it knows what's on its screen. */
+    enum class Source(val rank: Int) { PHONE(0), HOME_ASSISTANT(1), CAST(2), POSTED(3) }
 
     /** Play/Pause outweighs every other control together. */
     const val PLAY_PAUSE_WEIGHT = 8

@@ -128,6 +128,7 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCast
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceFootballTeams
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceHomeAssistant
 import dev.dawnofwar911.enhancedglance.smartspace.glance.NowPlayingIgnore
+import dev.dawnofwar911.enhancedglance.smartspace.glance.TvMedia
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlancePreview
 import dev.dawnofwar911.enhancedglance.smartspace.glance.HomeAssistantCredentials
 import dev.dawnofwar911.enhancedglance.smartspace.glance.PermissionRequestActivity
@@ -634,6 +635,14 @@ internal fun NowPlayingPage() {
             }
             PreferenceGroup(heading = stringResource(R.string.settings_group_leave_out)) {
                 HouseIgnoreRow(prefs, scanCast = include && cast, enabled = include)
+                // Enhanced Glance: paused TVs and speakers (and a TV's posted report) clear after this.
+                IntSliderPreference(
+                    label = stringResource(R.string.glance_house_idle),
+                    value = prefs[GlancePrefs.houseIdleMinutes].coerceIn(TvMedia.MIN_IDLE_MINUTES, TvMedia.MAX_IDLE_MINUTES),
+                    range = TvMedia.MIN_IDLE_MINUTES..TvMedia.MAX_IDLE_MINUTES,
+                    valueText = { context.getString(R.string.glance_house_idle_minutes, it) },
+                    icon = Icons.Rounded.Timer,
+                ) { setPref(context, GlancePrefs.houseIdleMinutes, it) }
             }
         }
     }

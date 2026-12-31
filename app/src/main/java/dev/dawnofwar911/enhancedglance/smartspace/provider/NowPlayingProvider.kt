@@ -32,7 +32,11 @@ import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.notify.GlanceNotifications
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.prefs.get
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceApi
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCardStore
+import dev.dawnofwar911.enhancedglance.smartspace.glance.PostedMedia
+import dev.dawnofwar911.enhancedglance.smartspace.glance.TvMedia
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButton
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCast
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceHomeAssistant
@@ -229,6 +233,16 @@ class NowPlayingProvider(context: Context) :
                         }
                     }
             }
+            // Now playing › Hide paused TVs and speakers after (TvMedia.idleMs, read by every source).
+            launch {
+                GlancePrefs.get(context).flow(GlancePrefs.houseIdleMinutes).distinctUntilChanged().collect {
+                    val ms = TvMedia.idleMsFor(it)
+                    if (ms != TvMedia.idleMs) {
+                        TvMedia.idleMs = ms
+                        GlanceWidgetProvider.requestUpdate(context)
+                    }
+                }
+            }
             launch {
                 cast.collect {
                     if (it != castPlayers) {
@@ -271,6 +285,8 @@ class NowPlayingProvider(context: Context) :
         /** What the session lets you do, for picking the card with the most control. */
         val controls: NowPlayingDedupe.Controls = NowPlayingDedupe.Controls(),
         val album: String? = null,
+        /** Enhanced Glance: the session is playing now (not paused), for a TV's own report. */
+        val playing: Boolean = false,
     )
 
     private fun phoneOf(media: MediaListener): Phone {
@@ -311,6 +327,7 @@ class NowPlayingProvider(context: Context) :
                 NowPlayingDedupe.phoneControls(t.actions, t.canPlayPause(), t.volumeAdjustable, opens)
             } ?: NowPlayingDedupe.Controls(),
             album = info?.album?.toString()?.trim()?.takeIf { it.isNotEmpty() },
+            playing = tracking?.isPlayingNow == true,
         )
     }
 
@@ -324,8 +341,14 @@ class NowPlayingProvider(context: Context) :
      * phone's own playback takes the phone card's tap and place. A Home Assistant player Cast
      * already covers is left out; at most three house cards in all.
      */
-    private fun targets(phone: Phone, cast: List<Pair<GlanceCast.Player, Icon?>>, house: List<Pair<GlanceHomeAssistant.Player, Icon?>>): List<SmartspaceTarget> =
-        runCatching { dedupedTargets(phone, cast, house) }
+    private fun targets(
+        phone: Phone,
+        cast: List<Pair<GlanceCast.Player, Icon?>>,
+        house: List<Pair<GlanceHomeAssistant.Player, Icon?>>,
+        posted: List<GlanceApi.Card> = emptyList(),
+        now: Long = System.currentTimeMillis(),
+    ): List<SmartspaceTarget> =
+        runCatching { withTvReports(phone, cast, house, posted, now) }
             .onFailure { Log.w(GlanceHomeAssistant.TAG, "Couldn't build house Now Playing cards", it) }
             .getOrDefault(listOfNotNull(phone.target))
 
@@ -334,16 +357,81 @@ class NowPlayingProvider(context: Context) :
         class OnPhone(val target: SmartspaceTarget, card: NowPlayingDedupe.Card, art: Icon?) : Entry(card, art, null)
         class OnCast(val player: GlanceCast.Player, card: NowPlayingDedupe.Card, art: Icon?, why: String?) : Entry(card, art, why)
         class OnHa(val player: GlanceHomeAssistant.Player, card: NowPlayingDedupe.Card, art: Icon?, why: String?) : Entry(card, art, why)
+        class OnPosted(val tv: Tv, card: NowPlayingDedupe.Card) : Entry(card, null, null)
 
         val label: String
             get() = when (this) {
                 is OnPhone -> "phone"
                 is OnCast -> "cast ${player.deviceName}"
                 is OnHa -> "HA ${player.name}"
+                is OnPosted -> "TV ${tv.media.device ?: tv.card.id}"
             }
     }
 
-    private fun dedupedTargets(phone: Phone, cast: List<Pair<GlanceCast.Player, Icon?>>, house: List<Pair<GlanceHomeAssistant.Player, Icon?>>): List<SmartspaceTarget> {
+    /** Enhanced Glance: a TV's own report (GLANCE_POST kind:media), with what it decided. */
+    private class Tv(val card: GlanceApi.Card, val media: PostedMedia, val label: String?, val show: TvMedia.Show)
+
+    /**
+     * Enhanced Glance: the TVs' own reports first. A TV that says it's off rules out every other
+     * card for it; one that's idle (home screen, a long or muted pause) rules out any that isn't
+     * playing; one that shows an app rules out any that isn't playing and is another app (a paused
+     * podcast left on its Cast receiver by Spotify Connect). What it shows joins the other cards
+     * as one more source (NowPlayingDedupe.Source.POSTED), so the same playback is still one card.
+     */
+    private fun withTvReports(
+        phone: Phone,
+        cast: List<Pair<GlanceCast.Player, Icon?>>,
+        house: List<Pair<GlanceHomeAssistant.Player, Icon?>>,
+        posted: List<GlanceApi.Card>,
+        now: Long,
+    ): List<SmartspaceTarget> {
+        val rule = ignoreRule
+        val tvs = posted.mapNotNull { c ->
+            val m = c.media ?: return@mapNotNull null
+            if (rule.ignoresName(m.device)) return@mapNotNull null
+            val label = TvMedia.appLabel(m) { pkg -> installedLabel(pkg) }
+            Tv(c, m, label, TvMedia.show(m, c.postedAt, now, label = label))
+        }
+        if (tvs.isEmpty()) return dedupedTargets(phone, cast, house, emptyList())
+        fun ruledOut(device: String?, app: String?, playing: Boolean): Tv? =
+            tvs.firstOrNull { tv -> TvMedia.sameDevice(tv.media.device, device) && TvMedia.rulesOut(tv.show, tv.label, app, playing) }
+        val keptCast = cast.filter { (p, _) ->
+            val by = ruledOut(p.deviceName, p.app, p.playing)
+            if (by != null) logRuledOut("cast ${p.deviceName}", p.app, by)
+            by == null
+        }
+        val keptHouse = house.filter { (p, _) ->
+            val by = ruledOut(p.name, p.app, p.playing)
+            if (by != null) logRuledOut("HA ${p.name}", p.app, by)
+            by == null
+        }
+        val phoneBy = if (phone.target != null && phone.remote) ruledOut(phone.device, phone.apps.firstOrNull(), phone.playing) else null
+        if (phoneBy != null) logRuledOut("phone session", phone.apps.firstOrNull(), phoneBy)
+        val keptPhone = if (phoneBy != null) Phone(target = null, title = null, artist = null) else phone
+        return dedupedTargets(keptPhone, keptCast, keptHouse, tvs.filter { it.show == TvMedia.Show.SHOW })
+    }
+
+    @Volatile private var lastRuledOutLog: String? = null
+
+    private fun logRuledOut(what: String, app: String?, by: Tv) {
+        val line = "nowplaying: left out $what (app \"$app\"): the TV says ${by.show} (${by.media.state}, ${by.label})"
+        if (line == lastRuledOutLog) return
+        lastRuledOutLog = line
+        Log.i(GlanceCast.TAG, line)
+    }
+
+    /** The phone's label for a package, or null when it isn't installed. */
+    private fun installedLabel(pkg: String): String? = runCatching {
+        val pm = context.packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    }.getOrNull()
+
+    private fun dedupedTargets(
+        phone: Phone,
+        cast: List<Pair<GlanceCast.Player, Icon?>>,
+        house: List<Pair<GlanceHomeAssistant.Player, Icon?>>,
+        tvs: List<Tv>,
+    ): List<SmartspaceTarget> {
         val castPlayers = cast.map { it.first }
         val haCandidates = house.filterNot { (p, _) -> GlanceCast.coveredByCast(p, castPlayers) }
         val playingCount = cast.count { it.first.playing } + haCandidates.count { it.first.playing }
@@ -399,6 +487,17 @@ class NowPlayingProvider(context: Context) :
                 )
                 add(Entry.OnHa(p, card, art, haWhy[i]))
             }
+            tvs.forEach { tv ->
+                val card = NowPlayingDedupe.Card(
+                    source = NowPlayingDedupe.Source.POSTED,
+                    device = tv.media.device,
+                    title = TvMedia.headline(tv.media, tv.label),
+                    artist = TvMedia.detail(tv.media, tv.label),
+                    controls = NowPlayingDedupe.Controls(openApp = postedIntent(tv) != null, playPause = tv.card.buttons.isNotEmpty()),
+                    hasArt = false,
+                )
+                add(Entry.OnPosted(tv, card))
+            }
         }
         val cards = entries.map { it.card }
         val linked = if (phoneTarget == null) emptySet() else entries.indices.filter { entries[it].why != null }.toSet()
@@ -422,6 +521,9 @@ class NowPlayingProvider(context: Context) :
                 }
                 is Entry.OnHa -> if (houseIndex < GlanceCast.MAX_CARDS) {
                     out += houseTarget(w.player, w.art ?: art, houseIndex++, intent, standsForPhone, album)
+                }
+                is Entry.OnPosted -> if (houseIndex < GlanceCast.MAX_CARDS) {
+                    out += postedTarget(w.tv, art, houseIndex++, intent, standsForPhone, album)
                 }
             }
         }
@@ -650,6 +752,57 @@ class NowPlayingProvider(context: Context) :
         homeAssistant = GlanceHomeAssistant.Call(p.entityId, service),
     )
 
+    /**
+     * Enhanced Glance: a TV's own Now Playing card (GLANCE_POST kind:media): what's on it ("Live
+     * TV", "Netflix", a title), the input or app under it, "on <TV>". A tap opens the card's
+     * tap_uri, else the app it names (media_open), else Google TV / Google Home (both have a TV
+     * remote). Its buttons are the card's own (Home Assistant webhooks).
+     */
+    private fun postedTarget(
+        tv: Tv,
+        art: Icon?,
+        index: Int,
+        phoneIntent: PendingIntent? = null,
+        merged: Boolean = false,
+        albumFill: String? = null,
+    ): SmartspaceTarget {
+        val m = tv.media
+        val title = TvMedia.headline(m, tv.label).orEmpty()
+        val detail = TvMedia.detail(m, tv.label) ?: albumFill
+        val subtitle = m.device?.let { PhoneMediaRules.houseSubtitle(detail, context.getString(R.string.glance_house_on_device, it), merged, GlanceBold.SEPARATOR) }
+            ?: detail
+        val app = tv.label?.takeIf { m.title != null && it != detail }
+        val label = context.getString(R.string.glance_bold_now_playing)
+        return SmartspaceTarget(
+            id = "houseNowPlaying-posted-${tv.card.id}",
+            headerAction = SmartspaceAction(
+                id = "houseNowPlayingAction-posted-${tv.card.id}",
+                icon = defaultIcon,
+                title = title,
+                subtitle = subtitle,
+                pendingIntent = phoneIntent,
+                intent = if (phoneIntent == null) postedIntent(tv) else null,
+            ),
+            score = if (merged) SmartspaceScores.SCORE_MEDIA else SmartspaceScores.SCORE_MEDIA - 0.1f - index * 0.01f,
+            featureType = SmartspaceTarget.FeatureType.FEATURE_MEDIA,
+            glanceButtons = tv.card.buttons,
+            bold = GlanceBold.Info(
+                eyebrow = app?.let { "$label${GlanceBold.SEPARATOR}$it" } ?: label,
+                headline = title,
+                support = subtitle,
+                visuals = listOf(art ?: defaultIcon),
+                visualStyle = if (art != null) GlanceBold.VisualStyle.ROUNDED else GlanceBold.VisualStyle.TONAL,
+            ),
+        )
+    }
+
+    /** Enhanced Glance: what a TV card's tap opens (see [postedTarget]), or null. */
+    private fun postedIntent(tv: Tv): Intent? =
+        tv.card.tapUri?.let { GlanceApiProvider.tapIntent(context, it) }
+            ?: listOfNotNull(tv.media.open, GOOGLE_TV_PACKAGE, GOOGLE_HOME_PACKAGE).firstNotNullOfOrNull { pkg ->
+                runCatching { context.packageManager.getLaunchIntentForPackage(pkg) }.getOrNull()
+            }?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
     /** The Home Assistant app if it's installed, else Home Assistant in the browser. */
     private fun homeAssistantIntent(): Intent? = runCatching {
         context.packageManager.getLaunchIntentForPackage(GlanceHomeAssistant.HA_APP_PACKAGE)
@@ -663,6 +816,7 @@ class NowPlayingProvider(context: Context) :
         runCatching {
             val prefs = GlancePrefs.get(context).data.first()
             ignoreRule = ruleOf(prefs[GlancePrefs.houseIgnored], prefs[GlancePrefs.houseIgnoredNames])
+            TvMedia.idleMs = TvMedia.idleMsFor(prefs[GlancePrefs.houseIdleMinutes])
         }
         mediaListener.update(GlanceNotifications.current())
         val tracking = mediaListener.tracking
@@ -675,7 +829,16 @@ class NowPlayingProvider(context: Context) :
         val redrawAt = mediaListener.pausedKeepUntil?.let { until ->
             System.currentTimeMillis() + (until - SystemClock.elapsedRealtime()).coerceAtLeast(0L) + 50
         }
-        Snapshot(targets(phone, castPlayers, housePlayers), redrawAt = redrawAt)
+        // Enhanced Glance: the TVs' own reports (GLANCE_POST kind:media), redrawn when one expires
+        // or a paused one goes stale.
+        val now = System.currentTimeMillis()
+        val posted = GlanceCardStore.get(context).cards.value.filter { it.media != null && (it.expiresAt == null || it.expiresAt > now) }
+        val tvRedraw = posted.flatMap { c -> listOfNotNull(c.expiresAt?.plus(50), c.media?.let { TvMedia.staleAt(it, c.postedAt) }) }
+            .filter { it > now }.minOrNull()
+        Snapshot(
+            targets(phone, castPlayers, housePlayers, posted, now),
+            redrawAt = listOfNotNull(redrawAt, tvRedraw).minOrNull(),
+        )
     }
 
     /** Enhanced Glance: a Play/Pause/Next button on the phone's own card. Main thread. */
@@ -870,3 +1033,6 @@ private const val EXTRA_SUBSTITUTE_APP_NAME = "android.substName"
 
 /** Fold: the Google Home app, opened from a Cast Now Playing card. */
 private const val GOOGLE_HOME_PACKAGE = "com.google.android.apps.chromecast.app"
+
+/** Enhanced Glance: the Google TV app (it has a TV remote), opened from a TV's own card. */
+private const val GOOGLE_TV_PACKAGE = "com.google.android.videos"

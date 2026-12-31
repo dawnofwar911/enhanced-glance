@@ -225,6 +225,7 @@ internal object SettingsSearch {
             o("house_cast", NOW_PLAYING, "smartspace_house_source_cast", keywords = "chromecast nest"),
             o("house_ha", NOW_PLAYING, "smartspace_house_source_home_assistant", keywords = "media players"),
             o("house_nearby", NOW_PLAYING, keywords = "nearby devices permission wi-fi"),
+            o("house_idle", NOW_PLAYING, "smartspace_house_idle_minutes", keywords = "paused idle stale tv spotify connect minutes"),
             o("house_ignore", NOW_PLAYING, "smartspace_house_ignored", "smartspace_house_allowed", "smartspace_house_ignored_names", keywords = "yoto hide ignore shared controls"),
             // Energy
             o("energy", ENERGY, "enable_smartspace_octopus", keywords = "octopus electricity power"),
