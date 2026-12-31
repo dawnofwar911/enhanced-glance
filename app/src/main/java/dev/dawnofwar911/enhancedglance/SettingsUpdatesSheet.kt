@@ -1,0 +1,291 @@
+/*
+ * Copyright (c) 2024, Lawnchair
+ * Copyright (c) 2026 dawnofwar911 (Origami / Enhanced Glance changes)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package dev.dawnofwar911.enhancedglance
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.dawnofwar911.enhancedglance.R
+import dev.dawnofwar911.enhancedglance.update.AppUpdater
+import dev.dawnofwar911.enhancedglance.update.UpdateChanges
+import dev.dawnofwar911.enhancedglance.update.UpdateState
+
+/**
+ * The Updates sheet (Origami's ChangesDialog, dawnofwar911/origami @ 619582e1): "Updates", the
+ * installed and offered build ("Build #390 → #394", or "1.0.0 → 1.1.0" between stable releases),
+ * then a card per commit between them, newest first, merge commits included: the commit's title,
+ * "by <author> • <short sha> • <age>" and its first body line in grey; a tap opens the commit on
+ * GitHub. When GitHub can't list them ([UpdateChanges.Result.Fallback]) the release notes show
+ * instead, with one grey line saying why. Cancel, or Download update (download, verify, install,
+ * exactly as the Download and install row). Opened from About › Updates when a build is available.
+ */
+@Composable
+internal fun UpdatesSheet(
+    available: UpdateState.Available,
+    onDismiss: () -> Unit,
+    onDownload: () -> Unit,
+) {
+    val context = LocalContext.current
+    val updater = remember { AppUpdater.get(context) }
+    var result by remember(available) { mutableStateOf<UpdateChanges.Result?>(null) }
+    LaunchedEffect(available) { result = updater.changesFor(available) }
+    val installed = updater.installed
+    val header = UpdateChanges.header(installed, available.latest)
+    val range = UpdateChanges.range(installed, available.latest)
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 640.dp),
+        ) {
+            Column(Modifier.padding(horizontal = 24.dp)) {
+                Text(
+                    stringResource(R.string.update_heading),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    headerText(header),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
+                )
+            }
+            LazyColumn(
+                Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                when (val r = result) {
+                    null -> item {
+                        Row(Modifier.padding(horizontal = 8.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Text(
+                                stringResource(R.string.update_changes_loading),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 12.dp),
+                            )
+                        }
+                    }
+                    is UpdateChanges.Result.Commits -> {
+                        itemsIndexed(r.commits, key = { _, c -> c.sha }) { index, commit ->
+                            CommitCard(
+                                commit = commit,
+                                shape = segmentShape(index, r.commits.lastIndex),
+                                onClick = { openLink(context, UpdateChanges.commitUrl(AppUpdater.OWNER, AppUpdater.REPO, commit.sha)) },
+                            )
+                        }
+                        val more = r.total - r.commits.size
+                        if (more > 0 && range != null) {
+                            item {
+                                Text(
+                                    stringResource(R.string.update_changes_more, more),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(MaterialTheme.shapes.small)
+                                        .clickable {
+                                            openLink(
+                                                context,
+                                                "https://github.com/${AppUpdater.OWNER}/${AppUpdater.REPO}/compare/${range.base}...${range.head}",
+                                            )
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 12.dp),
+                                )
+                            }
+                        }
+                    }
+                    is UpdateChanges.Result.Fallback -> {
+                        item {
+                            Text(
+                                stringResource(fallbackReason(r.why)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                            )
+                        }
+                        if (r.notes.isEmpty()) {
+                            item {
+                                NoteCard(stringResource(R.string.update_changes_no_notes), segmentShape(0, 0))
+                            }
+                        } else {
+                            itemsIndexed(r.notes) { index, note -> NoteCard(note, segmentShape(index, r.notes.lastIndex)) }
+                        }
+                    }
+                }
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                OutlinedButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+                Spacer(Modifier.width(8.dp))
+                Button(onClick = {
+                    onDownload()
+                    onDismiss()
+                }) { Text(stringResource(R.string.update_changes_download)) }
+            }
+        }
+    }
+}
+
+/** One commit: title, then "by <author> • <sha> • <age>", then its first body line, both grey. */
+@Composable
+private fun CommitCard(commit: UpdateChanges.Commit, shape: Shape, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text(
+            commit.title,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            stringResource(R.string.update_changes_commit_info, commit.author, commit.shortSha, ageText(commit.date)),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+        if (commit.detail.isNotEmpty()) {
+            Text(
+                commit.detail,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+    }
+}
+
+/** A release-notes line in the fallback, in the same card as a commit. */
+@Composable
+private fun NoteCard(text: String, shape: Shape) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    )
+}
+
+/** Origami's PreferenceGroupItem cut: round outer corners, small inner ones. */
+private fun segmentShape(index: Int, last: Int): Shape {
+    val outer = 20.dp
+    val inner = 4.dp
+    return RoundedCornerShape(
+        topStart = if (index == 0) outer else inner,
+        topEnd = if (index == 0) outer else inner,
+        bottomStart = if (index == last) outer else inner,
+        bottomEnd = if (index == last) outer else inner,
+    )
+}
+
+@Composable
+private fun headerText(header: UpdateChanges.Header): String = when {
+    header.versions -> stringResource(R.string.update_changes_versions, header.from, header.to)
+    header.from.isEmpty() -> stringResource(R.string.update_changes_from_local, header.to)
+    else -> stringResource(R.string.update_changes_builds, header.from, header.to)
+}
+
+private fun fallbackReason(why: UpdateChanges.Why): Int = when (why) {
+    UpdateChanges.Why.RATE_LIMITED -> R.string.update_changes_rate_limited
+    UpdateChanges.Why.OFFLINE -> R.string.update_changes_offline
+    UpdateChanges.Why.UNAVAILABLE -> R.string.update_changes_unavailable
+    UpdateChanges.Why.NO_RANGE -> R.string.update_changes_no_range
+}
+
+/** "8m", "3h", "2d" like Origami's ChangesDialog; the date itself when it can't be read. */
+@Composable
+private fun ageText(iso: String): String {
+    val age = UpdateChanges.age(System.currentTimeMillis(), iso) ?: return iso.substringBefore('T')
+    val n = age.count.toInt()
+    return when (age.unit) {
+        UpdateChanges.AgeUnit.JUST_NOW -> stringResource(R.string.update_age_now)
+        UpdateChanges.AgeUnit.MINUTES -> stringResource(R.string.update_age_minutes, n)
+        UpdateChanges.AgeUnit.HOURS -> stringResource(R.string.update_age_hours, n)
+        UpdateChanges.AgeUnit.DAYS -> stringResource(R.string.update_age_days, n)
+        UpdateChanges.AgeUnit.WEEKS -> stringResource(R.string.update_age_weeks, n)
+        UpdateChanges.AgeUnit.MONTHS -> stringResource(R.string.update_age_months, n)
+        UpdateChanges.AgeUnit.YEARS -> stringResource(R.string.update_age_years, n)
+    }
+}
+
+private fun openLink(context: Context, url: String) {
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}

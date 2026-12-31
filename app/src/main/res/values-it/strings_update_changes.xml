@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Updates sheet (update/UpdateChanges.kt). Machine translation; corrections welcome. -->
+<resources>
+    <string name="update_changes_builds">Build %1$s → %2$s</string>
+    <string name="update_changes_versions">%1$s → %2$s</string>
+    <string name="update_changes_from_local">Build personale → %1$s</string>
+    <string name="update_changes_commit_info">di %1$s • %2$s • %3$s</string>
+    <string name="update_changes_loading">Caricamento delle modifiche…</string>
+    <string name="update_changes_rate_limited">Per ora è stato raggiunto il limite di GitHub per elencare le modifiche, quindi ecco le note di rilascio.</string>
+    <string name="update_changes_offline">Impossibile raggiungere GitHub per elencare le modifiche, quindi ecco le note di rilascio.</string>
+    <string name="update_changes_unavailable">L\'elenco delle modifiche non è disponibile per questa build, quindi ecco le note di rilascio.</string>
+    <string name="update_changes_no_range">Questa è una build personale, quindi ecco le note di rilascio.</string>
+    <string name="update_changes_no_notes">Nessuna nota di rilascio per questa build.</string>
+    <string name="update_changes_more">%1$d modifiche precedenti su GitHub</string>
+    <string name="update_changes_download">Scarica aggiornamento</string>
+    <string name="update_age_now">adesso</string>
+    <string name="update_age_minutes">%1$d min</string>
+    <string name="update_age_hours">%1$d h</string>
+    <string name="update_age_days">%1$d g</string>
+    <string name="update_age_weeks">%1$d sett.</string>
+    <string name="update_age_months">%1$d mesi</string>
+    <string name="update_age_years">%1$d a</string>
+</resources>
