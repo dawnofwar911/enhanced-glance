@@ -1138,11 +1138,13 @@
     <string name="glance_settings_off">Disattivo</string>
     <string name="glance_settings_both_screens">Entrambi gli schermi</string>
     <string name="glance_settings_inner_only">Solo schermo interno</string>
-    <string name="glance_settings_change_in_origami">Modifica in Origami</string>
+    <string name="glance_settings_size_and_position">Dimensioni e posizione</string>
+    <string name="glance_settings_open">Apri</string>
+    <string name="glance_settings_finish_in_origami">Completa in Origami</string>
     <string name="glance_settings_needs_rows">Servono %1$d righe in Origami (entrambi gli schermi)</string>
     <string name="glance_settings_needs_width">Serve la larghezza piena in Origami</string>
     <string name="glance_settings_needs_both">Servono larghezza piena e %1$d righe in Origami</string>
-    <string name="glance_settings_turn_on_wide">Attiva i layout larghi in Origami</string>
+    <string name="glance_settings_turn_on_wide">Imposta la larghezza su Larghezza piena in Origami</string>
     <string name="glance_settings_resize">Ridimensiona il Glance nella schermata Home</string>
     <string name="glance_settings_too_big">Troppo grande per il Glance su questo schermo</string>
     <string name="glance_settings_showing_until">Fino ad allora viene mostrato %1$s</string>

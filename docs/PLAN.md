@@ -917,6 +917,15 @@ on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested 
   glance-settings v1 constants (`launcher/GlanceSettingsContract`) and fixtures
   (`app/src/test/resources/glance-settings-v1/`) are gone; the app uses core's `GlanceSettings` and
   `GlanceSettingsRulesTest` reads `core/fixtures/glance-settings-v1`. No behaviour change.
+- [x] **Origami settings stage E: Size and position** (`eg-origami-size-page`, Origami PR #74):
+  Make Glance bigger now opens Origami's Size and position page (`RESULT_CANCELED` +
+  `origami_opened_size_page`): treated as pending, not declined; the button reads **Finish in
+  Origami** and the layout is selected once Origami's new size (GLANCE_HOST_CHANGED) fits it
+  (`launcher/GlanceSizeRequest`, pure, `GlanceSizeRequestTest`). All OPEN_GLANCE_SETTINGS sections open
+  that page; the link row is "Size and position · Set in Origami · Open" (replaces "Change in
+  Origami"). Origami's wide switch is gone (`glance_wide_inner` follows Width), so the wide-off hint
+  says "Set Width to Full width in Origami" in all 8 languages (7 machine-translated). No
+  origami-core change. See docs/LAUNCHER_API.md section 14. Untested on device.
 
 - [x] **Subtitles fitted whole** (`subtitle-fit`): no mid-word "…" on a card's second line. Parts
   with priorities and short forms (`GlanceSubtitle`), fitted to the widget's real width per layout

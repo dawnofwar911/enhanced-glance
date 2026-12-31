@@ -1115,11 +1115,13 @@
     <string name="glance_settings_off">Uit</string>
     <string name="glance_settings_both_screens">Beide schermen</string>
     <string name="glance_settings_inner_only">Alleen binnenscherm</string>
-    <string name="glance_settings_change_in_origami">Wijzigen in Origami</string>
+    <string name="glance_settings_size_and_position">Grootte en positie</string>
+    <string name="glance_settings_open">Openen</string>
+    <string name="glance_settings_finish_in_origami">Afronden in Origami</string>
     <string name="glance_settings_needs_rows">Heeft %1$d rijen nodig in Origami (beide schermen)</string>
     <string name="glance_settings_needs_width">Heeft volle breedte nodig in Origami</string>
     <string name="glance_settings_needs_both">Heeft volle breedte en %1$d rijen nodig in Origami</string>
-    <string name="glance_settings_turn_on_wide">Zet brede indelingen aan in Origami</string>
+    <string name="glance_settings_turn_on_wide">Zet Breedte op Volle breedte in Origami</string>
     <string name="glance_settings_resize">Wijzig het formaat van de Glance op het startscherm</string>
     <string name="glance_settings_too_big">Te groot voor de Glance op dit scherm</string>
     <string name="glance_settings_showing_until">Tot die tijd wordt %1$s getoond</string>

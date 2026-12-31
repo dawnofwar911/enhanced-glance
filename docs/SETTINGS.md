@@ -402,15 +402,22 @@ shows, in place of the hosted note:
 
 - **Set in Origami** (read-only): Height *N rows* (Both screens), Width Normal / Full width (Inner
   screen only), Placement (Both screens), Plate On / Off · Frosted glass (Both screens), Wide layouts
-  On / Off (Inner screen only); each row and **Change in Origami** open Origami's Glance & Feed (the
-  size sheet; placement / look / layout for those rows).
+  On / Off (Inner screen only; with Origami's settings stage E it follows Origami's Width: Full width
+  = on); each row and the **Size and position · Set in Origami · Open** row open Origami's **Size and
+  position** page (every section since Origami PR #74; an older Origami opens Glance & Feed at that
+  row).
 - **Wide screens › Wide layout** as three radio rows (still editable) with Origami's fit marks:
   "Needs N rows in Origami (both screens)", "Needs Full width in Origami", "Needs Full width and N
-  rows in Origami", "Turn on Wide layouts in Origami", "Resize the Glance on the home screen" (Move
+  rows in Origami", "Set Width to Full width in Origami" (wide off; Origami has no separate wide
+  switch any more), "Resize the Glance on the home screen" (Move
   anywhere), "Too big for the Glance on this screen"; the chosen one also "Showing Card + tiles until
-  then". A layout that would fit a bigger Glance has **Make Glance bigger**: Origami shows its own
-  confirmation (what changes, on which screens) and only its Make bigger changes anything; then the
-  layout is selected here. Tiles show and Pinned cards are unchanged.
+  then". A layout that would fit a bigger Glance has **Make Glance bigger**: Origami (stage E, PR #74)
+  opens its Size and position page with the size it suggests and nothing changes until the user
+  applies it there; meanwhile the row's button reads **Finish in Origami** (it reopens that page), and
+  once Origami's new size arrives (GLANCE_HOST_CHANGED) and the layout fits, it is selected here. If
+  the size changes to one that still doesn't fit, the wait ends and nothing is selected. An older
+  Origami confirms in its own dialog and the layout is selected on its OK; a plain cancel is a
+  decline and shows nothing. Tiles show and Pinned cards are unchanged.
 - The widget-only options stay hidden (or grouped when a widget is placed), as above.
 
 | Origami | What Appearance shows while hosted |

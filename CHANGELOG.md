@@ -120,6 +120,18 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   machine-made (corrections welcome, see the README). On Android 13+ pick the app's language on its
   own in the phone's settings, or from Appearance › Language; otherwise it follows the phone.
 
+### Changed
+- **Make Glance bigger with Origami's new Size and position page**: with an Origami that has its
+  redesigned settings, **Make Glance bigger** opens Origami's **Size and position** page with the
+  size the layout needs, instead of a yes / no dialog. Enhanced Glance no longer treats that as
+  "no": the button reads **Finish in Origami** (tap it to go back there), and once you apply the new
+  size in Origami the layout you picked is chosen by itself. If you apply a size that still doesn't
+  fit, nothing is chosen. The link to Origami in Appearance now reads **Size and position · Set in
+  Origami · Open**, and every row in **Set in Origami** opens that page. Origami no longer has a
+  separate wide layouts switch (Full width turns them on), so a layout that needs it now says
+  **Set Width to Full width in Origami**. The new texts in German, French, Spanish, Italian,
+  Brazilian Portuguese, Dutch and Polish are machine translations (corrections welcome).
+
 ### Under the hood
 - origami-core 0.4.0: the Glance settings shared with Origami now come from origami-core itself
   (its glance-settings v1 names and test fixtures) instead of a copy in this app; no behaviour change.
