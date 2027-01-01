@@ -144,7 +144,7 @@
     <!-- About -->
     <string name="settings_group_help">Help</string>
     <string name="settings_updates_daily">checks daily</string>
-    <string name="settings_developer_summary">Testing tools: F1 replays, live status</string>
+    <string name="settings_developer_summary">Testing tools: motion log, F1 replays, live status</string>
     <string name="settings_group_motion">Motion</string>
     <string name="settings_f1_replay">F1 replay</string>
     <string name="settings_developer_show">Show developer options</string>

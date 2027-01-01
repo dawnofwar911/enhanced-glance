@@ -37,11 +37,19 @@ internal object DeveloperOptions {
         state ?: MutableStateFlow(prefs(context).getBoolean(KEY_SHOWN, false)).also { state = it }
     }
 
-    /** Shows or hides the page. Hiding it also turns the motion log off (its switch is on the page). */
+    /**
+     * Shows or hides the page. Hiding it resets the unlock (About's tap count starts again from
+     * zero, any tap message goes) and turns the motion log off (its switch is on the page).
+     */
     fun set(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean(KEY_SHOWN, on).apply()
         (shown(context) as MutableStateFlow).value = on
-        if (!on) SettingsMotionDebug.set(context, false)
+        if (!on) {
+            SettingsMotionDebug.set(context, false)
+            toast?.cancel()
+            toast = null
+            toastAt = null
+        }
     }
 
     /**

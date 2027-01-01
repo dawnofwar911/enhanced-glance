@@ -1094,3 +1094,50 @@ Matches Enhanced Feed (EF #45 hidden Developer options page, #46 toast that keep
 
 Every build is signed by CI (keys decoded from Actions secrets, none in git; `signing/README.md`: APK Signature Scheme v3 only, by the private `glance-release-2` key, certificate SHA-256 `1D:3E:E5:87:84:24:F6:C7:D0:FD:72:92:B7:DA:20:A0:54:E0:F9:4E:9B:7E:28:EF:9C:71:80:5F:CE:38:DA:40`, with a rotation lineage from the retired `ci` and `glance-release` keys), so updates install over each other.
 Each PR also attaches its APK to the workflow run.
+
+### Readable Updates sheet (`readable-updates`, 1 Jan 2027)
+
+The Updates sheet listed raw commits (on Stable 1.1.0 → 1.1.1: "Merge pull request #54 from
+dawnofwar911/release-1.1.1", "Release 1.1.1", "Merge pull request #53 …" and each branch commit
+again). App-side only, no workflow change; Enhanced Feed gets the same change with the same rules.
+
+- [x] Stable (a stable release offered, or installed in the after-update sheet): the GitHub release
+  notes of each stable release between the two builds, newest first (`update/UpdateReleaseNotes.kt`,
+  pure, `UpdateReleaseNotesTest`). One unauthenticated `releases?per_page=20` call, cached in memory
+  and `cache/update_releases/releases.json`. `between`: no newer than the target; newer than the
+  installed build's stable version (a stable version, or the prefix of a nightly's
+  `<appVersion>-<sha>` name); for a nightly with a build number also built after it (the marker's
+  build), so an old "1.0.0-<sha>" nightly doesn't pull in releases it already had; just the target
+  when nothing else is left. `clean` drops the leading "Enhanced Glance X." line and the
+  `<!-- build: … -->` comment; `parse` gives headings, bullets (wrapped lines joined, nested at 2+
+  spaces, numbered lists too) and paragraphs; `inline` gives **bold** / `code` runs and link text.
+  `ReleaseCard`: version, "Released <date>" (the phone's medium date), blocks; a tap opens the release.
+- [x] Nightly: `UpdateChanges.parseCompare` keeps only main's first-parent line from the newest
+  commit (branch commits of merged pull requests are hidden), one card per "Merge pull request #N
+  from …" merge titled with the message's line after the blank line (the pull request's title;
+  the branch name when missing), subtitle "#N • sha7 • age" (`update_changes_pr_info`), tap opens
+  the pull request (`cardUrl`). Release pull requests ("Release x.y.z", `isReleasePullRequest`) are
+  dropped unless nothing else is left. A commit straight on main shows its first line, "by author •
+  sha7 • age" and its first body line (a squash-merged "Title (#12)" gets its number). `total` counts
+  cards. Old on-disk compare caches still parse (raw JSON is cached).
+- [x] After an update: a stable release with new notes (`AfterUpdate.RELEASE_NOTES`) now opens the
+  same `UpdatedSheet` in release-notes mode (`AppUpdater.changesSinceLastSeen(from, fromVersion, …)`)
+  instead of the bundled-notes `WhatsNewSheet`; About › Updates › What's new is unchanged.
+- [x] Fallback kept: rate limit, offline, unknown range → the release notes with the reason line.
+  `UpdateChanges.releaseNotes` now joins wrapped bullets and drops the title line; the note cards
+  draw bold.
+- [x] Strings `update_changes_pr_info`, `update_changes_release_info` in all 8 languages (7 machine-translated).
+
+### Developer options tidy (`readable-updates`, 1 Jan 2027)
+
+- [x] Audit of About & troubleshooting: Troubleshooting already held only **Share debug log** (user
+  facing) and the hidden Developer options row; Help keeps Backup & restore and Run setup again. The
+  developer-only tools (motion log, F1 replay speeds, F1 live status) were already on the Developer
+  options page; nothing else in the settings is developer-only (Cards API's test card and examples
+  are for users wiring up their own cards; **Preview a race** stays on the F1 page).
+- [x] **Show developer options** moved to the top of the page (its own group, before Motion and
+  Formula 1); turning it off still hides the page, turns the motion log off and goes back. It now
+  also resets the unlock: About's `VersionTaps` is keyed on the shown state (a fresh count of seven)
+  and `DeveloperOptions.set(false)` cancels any tap message.
+- [x] Search lists the switch first among the page's rows (still only while shown); summary
+  "Testing tools: motion log, F1 replays, live status" in all 8 languages.

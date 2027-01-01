@@ -26,7 +26,10 @@ import org.json.JSONObject
  * 619582e1: ui/preferences/about/ChangesDialog.kt for the card text and the age, GithubService.kt
  * `compareCommits` and NightlyBuildsRepository `getCommitsSinceCurrentVersion` for the range):
  * GitHub's public compare API, `repos/{owner}/{repo}/compare/{base}...{head}` with no token,
- * newest first, merge commits included, at most [MAX_COMMITS].
+ * newest first, at most [MAX_COMMITS]: one card per merged pull request (titled with the pull
+ * request's title) and per commit made straight on main; branch commits and release pull requests
+ * are left out ([parseCompare]). A stable release offered shows release notes instead
+ * ([UpdateReleaseNotes], [Result.Releases]).
  *
  * The range: a nightly compares the installed build's commit (the sha in versionName) with the
  * offered nightly's (the sha in its asset name); a stable release compares tags (`v1.0.0...v1.1.0`),
@@ -38,13 +41,18 @@ object UpdateChanges {
     /** Origami's MAX_FALLBACK_COMMITS. */
     const val MAX_COMMITS = 30
 
-    /** One commit card: the first line of the message, its first body line, author, commit, date. */
+    /**
+     * One card: a merged pull request (its title, [pr] its number, [sha] the merge commit) or a
+     * commit made straight on main (its first line, [pr] 0). [detail] is the commit's first body
+     * line, empty for a pull request (the merge message only repeats the title).
+     */
     data class Commit(
         val sha: String,
         val title: String,
         val detail: String,
         val author: String,
         val date: String,
+        val pr: Int = 0,
     ) {
         val shortSha: String get() = sha.take(7)
     }
@@ -65,6 +73,12 @@ object UpdateChanges {
     sealed interface Result {
         /** Newest first; [total] is how many commits GitHub counted (more than shown when over [MAX_COMMITS]). */
         data class Commits(val commits: List<Commit>, val total: Int) : Result
+
+        /**
+         * A stable release offered or installed: the GitHub release notes of each stable release
+         * between the two builds, newest first ([UpdateReleaseNotes]).
+         */
+        data class Releases(val releases: List<UpdateReleaseNotes.Release>) : Result
 
         /** No commit list: the offered build's release notes (bullets), possibly none. */
         data class Fallback(val why: Why, val notes: List<String>) : Result
@@ -100,34 +114,80 @@ object UpdateChanges {
     fun commitUrl(owner: String, repo: String, sha: String): String = "https://github.com/$owner/$repo/commit/$sha"
 
     /**
-     * The compare answer as cards, newest first (GitHub lists oldest first), at most [MAX_COMMITS].
-     * Throws on JSON that isn't a compare answer.
+     * The compare answer as cards, newest first (GitHub lists oldest first), at most [MAX_COMMITS]:
+     * one card per pull request merged into main, titled with the pull request's title (the merge
+     * commit's message after the blank line), and one per commit made straight on main (its first
+     * line). The pull requests' own branch commits are left out: only commits on main's first-parent
+     * line from the newest commit count, so a branch's "fix typo" never shows. Release pull requests
+     * ("Release 1.1.1", the version bump before a tag) are left out too, unless nothing else is left.
+     * [Result.Commits.total] is the number of cards. Throws on JSON that isn't a compare answer.
      */
     fun parseCompare(json: String): Result.Commits {
         val root = JSONObject(json)
         val list = root.getJSONArray("commits")
-        val commits = ArrayList<Commit>(list.length())
+        data class Raw(val sha: String, val parents: List<String>, val message: String, val author: String, val date: String)
+        val raws = ArrayList<Raw>(list.length())
         for (i in 0 until list.length()) {
             val c = list.optJSONObject(i) ?: continue
-            val sha = c.optString("sha")
             val detailObj = c.optJSONObject("commit") ?: continue
-            val message = detailObj.optString("message")
             val gitAuthor = detailObj.optJSONObject("author")
-            // Origami shows the git author's name; fall back to the GitHub login
-            val author = gitAuthor?.optString("name").orEmpty().ifEmpty {
-                c.optJSONObject("author")?.optString("login").orEmpty()
-            }
-            commits += Commit(
-                sha = sha,
-                title = title(message),
-                detail = detail(message),
-                author = author,
+            val parentsJson = c.optJSONArray("parents")
+            val parents = (0 until (parentsJson?.length() ?: 0)).mapNotNull { parentsJson?.optJSONObject(it)?.optString("sha")?.takeIf(String::isNotEmpty) }
+            raws += Raw(
+                sha = c.optString("sha"),
+                parents = parents,
+                message = detailObj.optString("message"),
+                // Origami shows the git author's name; fall back to the GitHub login
+                author = gitAuthor?.optString("name").orEmpty().ifEmpty { c.optJSONObject("author")?.optString("login").orEmpty() },
                 date = gitAuthor?.optString("date").orEmpty(),
             )
         }
-        val total = root.optInt("total_commits", commits.size).coerceAtLeast(commits.size)
-        return Result.Commits(commits.asReversed().take(MAX_COMMITS), total)
+        // Main's line: from the newest commit (the one no other listed commit has as a parent), follow
+        // first parents while they are in the list.
+        val bySha = raws.associateBy { it.sha }
+        val parentOfSomething = raws.flatMap { it.parents }.toSet()
+        val head = raws.lastOrNull { it.sha !in parentOfSomething } ?: raws.lastOrNull()
+        val mainLine = LinkedHashSet<String>()
+        var at = head
+        while (at != null && mainLine.add(at.sha)) at = at.parents.firstOrNull()?.let { bySha[it] }
+        val cards = raws.filter { it.sha in mainLine }.map { r ->
+            val merge = mergedPullRequest(r.message)
+            if (merge != null) {
+                Commit(sha = r.sha, title = merge.second, detail = "", author = r.author, date = r.date, pr = merge.first)
+            } else {
+                Commit(sha = r.sha, title = title(r.message), detail = detail(r.message), author = r.author, date = r.date, pr = squashedPullRequest(r.message))
+            }
+        }
+        val kept = cards.filterNot { it.pr > 0 && isReleasePullRequest(it.title) }.ifEmpty { cards }
+        return Result.Commits(kept.asReversed().take(MAX_COMMITS), kept.size)
     }
+
+    private val MERGE_PR_RE = Regex("""^Merge pull request #(\d+) from \S+""")
+    private val SQUASH_PR_RE = Regex("""\(#(\d+)\)\s*$""")
+    private val RELEASE_PR_RE = Regex("""^(Release|Bump version to|Version) v?\d+(\.\d+)+\.?$""", RegexOption.IGNORE_CASE)
+
+    /**
+     * A GitHub merge commit ("Merge pull request #54 from owner/branch", a blank line, the pull
+     * request's title): its number and title (the branch name when the title is missing), else null.
+     */
+    fun mergedPullRequest(message: String): Pair<Int, String>? {
+        val first = message.substringBefore('\n').trim()
+        val m = MERGE_PR_RE.find(first) ?: return null
+        val number = m.groupValues[1].toIntOrNull() ?: return null
+        val prTitle = detail(message).ifEmpty { first.substringAfter(" from ").substringAfter('/').ifEmpty { first } }
+        return number to prTitle.take(100)
+    }
+
+    /** A squash-merged pull request's number from its title ("Fix timers (#12)"), else 0. */
+    fun squashedPullRequest(message: String): Int =
+        SQUASH_PR_RE.find(title(message))?.groupValues?.get(1)?.toIntOrNull() ?: 0
+
+    /** A release pull request's title: "Release 1.1.1" (the version bump merged before a tag). */
+    fun isReleasePullRequest(title: String): Boolean = RELEASE_PR_RE.matches(title.trim())
+
+    /** GitHub's page for a card's tap: the pull request, or the commit for a commit on main. */
+    fun cardUrl(owner: String, repo: String, commit: Commit): String =
+        if (commit.pr > 0) "https://github.com/$owner/$repo/pull/${commit.pr}" else commitUrl(owner, repo, commit.sha)
 
     /** The first line of a commit message (Origami: up to 100 characters). */
     fun title(message: String): String = message.substringBefore('\n').trim().take(100)
@@ -154,16 +214,18 @@ object UpdateChanges {
     }
 
     /**
-     * The release notes' bullets ("- Title (#12)") without the build line, the heading or the
-     * hidden build marker; any other non-blank line when there are no bullets. "No notes" is none.
+     * The release notes' bullets ("- Title (#12)", a wrapped bullet joined into one line) without
+     * the build line, the headings, the "Enhanced Glance 1.1.1." line or the hidden build marker; the
+     * other lines when there are no bullets. "No notes" is none. Markdown emphasis stays in (the sheet
+     * draws it, [UpdateReleaseNotes.inline]).
      */
     fun releaseNotes(body: String?): List<String> {
-        val lines = UpdateVersion.stripBuildMarker(body).lines().map { it.trim() }.filter { it.isNotEmpty() }
-        val bullets = lines.filter { it.startsWith("- ") || it.startsWith("* ") }.map { it.drop(2).trim() }
+        val blocks = UpdateReleaseNotes.parse(UpdateReleaseNotes.clean(body))
+        val bullets = blocks.filterIsInstance<UpdateReleaseNotes.Block.Bullet>().map { it.text }
         val picked = bullets.ifEmpty {
-            lines.filterNot { it.startsWith("#") || BUILD_LINE_RE.containsMatchIn(it) }
+            blocks.filterIsInstance<UpdateReleaseNotes.Block.Paragraph>().map { it.text }.filterNot { BUILD_LINE_RE.containsMatchIn(it) }
         }
-        return picked.filterNot { it.equals("No notes", ignoreCase = true) || it.isEmpty() }
+        return picked.map { it.trim() }.filterNot { it.equals("No notes", ignoreCase = true) || it.isEmpty() }
     }
 
     private val BUILD_LINE_RE = Regex("""^Build \d+ from [0-9a-fA-F]{7,40}\b""")

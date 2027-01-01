@@ -248,11 +248,13 @@ class SettingsActivity : ComponentActivity() {
                         }
                         if (!setup) {
                             when (sheet) {
-                                FirstRun.AfterUpdate.UPDATES -> UpdatedSheet(
+                                // Both open the Updates sheet: pull requests after a nightly, the
+                                // GitHub release notes since the last build after a stable release.
+                                FirstRun.AfterUpdate.UPDATES, FirstRun.AfterUpdate.RELEASE_NOTES -> UpdatedSheet(
                                     from = updatedFrom,
+                                    fromVersion = updatedFromVersion,
                                     onDismiss = { afterUpdate.value = FirstRun.AfterUpdate.NONE },
                                 )
-                                FirstRun.AfterUpdate.RELEASE_NOTES -> WhatsNewSheet(onDismiss = { afterUpdate.value = FirstRun.AfterUpdate.NONE })
                                 FirstRun.AfterUpdate.NONE -> Unit
                             }
                         }

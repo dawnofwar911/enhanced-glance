@@ -302,9 +302,10 @@ internal object SettingsSearch {
             o("backup_export", BACKUP, keywords = "backup export save settings file json"),
             o("backup_import", BACKUP, keywords = "restore import load settings file json"),
             o("debug_report", ABOUT, keywords = "bug logs report troubleshooting"),
-            o("motion_log", DEVELOPER, keywords = "animation frame debug developer"),
-            o("f1_replay", DEVELOPER, keywords = "formula 1 replay speed developer status"),
-            o("developer_options", DEVELOPER, keywords = "developer options debug hide testing"),
+            // Developer options: the Show developer options switch first, as on the page
+            o("developer_options", DEVELOPER, keywords = "developer options debug hide testing turn off"),
+            o("motion_log", DEVELOPER, keywords = "animation frame debug developer log"),
+            o("f1_replay", DEVELOPER, keywords = "formula 1 replay speed developer status live"),
         )
     }
 

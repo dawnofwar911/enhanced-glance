@@ -827,7 +827,7 @@
     <string name="settings_api_switch">Mostrar tarjetas de otras aplicaciones</string>
     <string name="settings_group_help">Ayuda</string>
     <string name="settings_updates_daily">comprobaciones diarias</string>
-    <string name="settings_developer_summary">Herramientas de prueba: repeticiones de F1, estado en vivo</string>
+    <string name="settings_developer_summary">Herramientas de prueba: registro de movimiento, repeticiones de F1, estado en vivo</string>
     <string name="settings_group_motion">Movimiento</string>
     <string name="settings_f1_replay">Repetición de la F1</string>
     <string name="setup_skip">Saltar</string>

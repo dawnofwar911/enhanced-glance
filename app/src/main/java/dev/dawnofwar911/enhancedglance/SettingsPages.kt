@@ -1288,15 +1288,17 @@ private fun openSmartspacer(context: Context) {
 
 /**
  * The version and source code, Updates (a page: channel, check, What's new, latest release), Run
- * setup again, the debug report and Developer options (a page, listed once the version has been
- * tapped seven times; DeveloperOptions).
+ * setup again, and Troubleshooting: only what anyone may need (Share debug log) plus Developer
+ * options, a page listed once the version has been tapped seven times (DeveloperOptions) that holds
+ * every developer-only tool (motion log, F1 replays and live status).
  */
 @Composable
 internal fun AboutPage(onOpen: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val versionTaps = remember { VersionTaps() }
     val developer by remember { DeveloperOptions.shown(context) }.collectAsState()
+    // A fresh count each time Developer options is hidden again, so it takes seven new taps.
+    val versionTaps = remember(developer) { VersionTaps() }
     SettingsPage(label = stringResource(R.string.settings_about)) {
         PreferenceGroup(heading = stringResource(R.string.app_name)) {
             ClickablePreference(
@@ -1352,8 +1354,9 @@ internal fun AboutPage(onOpen: (String) -> Unit) {
 }
 
 /**
- * About & troubleshooting › Developer options: the motion log, the F1 testing tools and the switch
- * that hides this page again (tap the version seven times to bring it back).
+ * About & troubleshooting › Developer options: the Show developer options switch first (turn it off
+ * to hide the page again and go back; tap the version seven times to bring it back), then the
+ * developer-only tools that aren't in Troubleshooting: the motion log and the F1 testing tools.
  */
 @Composable
 internal fun DeveloperPage() {
@@ -1362,17 +1365,6 @@ internal fun DeveloperPage() {
     val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val back: () -> Unit = LocalSettingsBackButton.current ?: { dispatcher?.onBackPressed() }
     SettingsPage(label = stringResource(R.string.developer_options)) {
-        PreferenceGroup(heading = stringResource(R.string.settings_group_motion)) {
-            SwitchPreference(
-                label = stringResource(R.string.settings_motion_log),
-                checked = SettingsMotionDebug.enabled,
-                onCheckedChange = { SettingsMotionDebug.set(context, it) },
-                description = stringResource(R.string.settings_motion_log_description),
-            )
-        }
-        PreferenceGroup(heading = stringResource(R.string.settings_f1)) {
-            F1DeveloperRows()
-        }
         PreferenceGroup {
             SwitchPreference(
                 label = stringResource(R.string.settings_developer_show),
@@ -1386,6 +1378,17 @@ internal fun DeveloperPage() {
                 },
                 description = stringResource(R.string.settings_developer_show_description),
             )
+        }
+        PreferenceGroup(heading = stringResource(R.string.settings_group_motion)) {
+            SwitchPreference(
+                label = stringResource(R.string.settings_motion_log),
+                checked = SettingsMotionDebug.enabled,
+                onCheckedChange = { SettingsMotionDebug.set(context, it) },
+                description = stringResource(R.string.settings_motion_log_description),
+            )
+        }
+        PreferenceGroup(heading = stringResource(R.string.settings_f1)) {
+            F1DeveloperRows()
         }
     }
 }

@@ -189,22 +189,100 @@ class AppUpdater private constructor(private val context: Context) {
     @Volatile private var changesRetryAt = 0L
 
     /**
-     * The Updates sheet's list (Origami's ChangesDialog): the commits between the installed build
-     * and [available], newest first, from GitHub's public compare API. Cached in memory and on disk
-     * (cache/update_changes, the latest range only), so opening the sheet again costs no request.
-     * Falls back to the release notes when there is no range (a local build), GitHub's rate limit
-     * is reached, the phone is offline or GitHub doesn't know a commit. Never throws.
+     * The Updates sheet's list. A stable release offered: the GitHub release notes of each stable
+     * release from the installed build's to it ([releasesBetween]). A nightly offered: one card per
+     * pull request merged into main since the installed build, plus commits made straight on main,
+     * newest first, from GitHub's public compare API ([UpdateChanges.parseCompare]). Cached in memory
+     * and on disk, so opening the sheet again costs no request. Falls back to the release notes when
+     * there is no range (a local build), GitHub's rate limit is reached, the phone is offline or
+     * GitHub doesn't know a commit. Never throws.
      */
-    suspend fun changesFor(available: UpdateState.Available): UpdateChanges.Result =
-        changesBetween(installed, available.latest, UpdateChanges.releaseNotes(available.notes))
+    suspend fun changesFor(available: UpdateState.Available): UpdateChanges.Result {
+        val notes = UpdateChanges.releaseNotes(available.notes)
+        return if (available.latest.isStable) {
+            releasesBetween(installed, BuildConfig.VERSION_NAME, available.latest, notes)
+        } else {
+            changesBetween(installed, available.latest, notes)
+        }
+    }
 
     /**
-     * The after-update Updates sheet's list: the commits from [from] (the build seen before this one)
-     * to the installed build, with this build's bundled notes as the fallback. No range means the
-     * previous build isn't known (an install from before its versionName was kept).
+     * The after-update Updates sheet's list: from [from] (the build seen before this one, [fromVersion]
+     * its versionName) to the installed build, with this build's bundled notes as the fallback. A
+     * stable release installed: the release notes of the stable releases since [from]; otherwise the
+     * pull requests and commits. No range means the previous build isn't known (an install from
+     * before its versionName was kept).
      */
-    suspend fun changesSinceLastSeen(from: UpdateVersion.BuildId, notes: List<String>): UpdateChanges.Result =
-        changesBetween(from, installed, notes, UpdateChanges.Why.NO_PREVIOUS)
+    suspend fun changesSinceLastSeen(from: UpdateVersion.BuildId, fromVersion: String?, notes: List<String>): UpdateChanges.Result =
+        if (installed.isStable) {
+            releasesBetween(from, fromVersion, installed, notes)
+        } else {
+            changesBetween(from, installed, notes, UpdateChanges.Why.NO_PREVIOUS)
+        }
+
+    /** The last releases answer (the stable releases listed, newest first), kept for this process. */
+    @Volatile private var releasesMemory: List<UpdateReleaseNotes.Release>? = null
+
+    /**
+     * The stable releases' notes between [from] and [to] (a stable release), newest first, from
+     * GitHub's releases list (cached in memory, and on disk in cache/update_releases so an offline
+     * sheet still has them once [to] was listed). Falls back to [notes] when GitHub can't answer.
+     */
+    private suspend fun releasesBetween(
+        from: UpdateVersion.BuildId,
+        fromVersion: String?,
+        to: UpdateVersion.BuildId,
+        notes: List<String>,
+    ): UpdateChanges.Result = withContext(Dispatchers.IO) {
+        fun pick(all: List<UpdateReleaseNotes.Release>): UpdateChanges.Result.Releases? =
+            UpdateReleaseNotes.between(all, from, fromVersion, to).takeIf { it.isNotEmpty() }?.let { UpdateChanges.Result.Releases(it) }
+        releasesMemory?.let { pick(it) }?.let { return@withContext it }
+        val cached = File(File(context.cacheDir, "update_releases"), "releases.json")
+        val fromDisk = if (cached.isFile) runCatching { UpdateReleaseNotes.parseReleases(cached.readText()) }.getOrNull() else null
+        fromDisk?.let { pick(it) }?.let {
+            releasesMemory = fromDisk
+            return@withContext it
+        }
+        val now = System.currentTimeMillis()
+        if (now < changesRetryAt) {
+            Log.i(TAG, "releases: rate limited until $changesRetryAt, showing release notes")
+            return@withContext UpdateChanges.Result.Fallback(UpdateChanges.Why.RATE_LIMITED, notes)
+        }
+        var code: Int? = null
+        try {
+            val conn = open(UpdateReleaseNotes.releasesUrl(OWNER, REPO))
+            try {
+                conn.setRequestProperty("Accept", "application/vnd.github+json")
+                val status = conn.responseCode
+                code = status
+                if (status !in 200..299) {
+                    if (status == 403 || status == 429) {
+                        changesRetryAt = UpdateChanges.retryAt(now, conn.getHeaderField("x-ratelimit-reset"), conn.getHeaderField("retry-after"))
+                    }
+                    Log.w(TAG, "releases: answered HTTP $status")
+                    return@withContext UpdateChanges.Result.Fallback(UpdateChanges.whyFor(status), notes)
+                }
+                val text = conn.inputStream.bufferedReader().use { it.readText() }
+                val all = UpdateReleaseNotes.parseReleases(text)
+                releasesMemory = all
+                runCatching {
+                    cached.parentFile?.mkdirs()
+                    cached.writeText(text)
+                }
+                val result = pick(all) ?: return@withContext UpdateChanges.Result.Fallback(UpdateChanges.Why.UNAVAILABLE, notes)
+                Log.i(TAG, "releases: ${result.releases.joinToString { it.version }} for ${from.label} -> ${to.label}")
+                result
+            } finally {
+                conn.disconnect()
+            }
+        } catch (e: IOException) {
+            Log.w(TAG, "releases: ${e.javaClass.simpleName}: ${e.message}")
+            UpdateChanges.Result.Fallback(UpdateChanges.whyFor(code), notes)
+        } catch (e: Exception) {
+            Log.w(TAG, "releases: ${e.javaClass.simpleName}: ${e.message}")
+            UpdateChanges.Result.Fallback(UpdateChanges.Why.UNAVAILABLE, notes)
+        }
+    }
 
     /** The commits [from] ... [to] (see [changesFor]); [noRange] is the reason shown when there is no range. */
     private suspend fun changesBetween(

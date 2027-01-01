@@ -64,37 +64,78 @@ class UpdateChangesTest {
         assertNull(UpdateChanges.range(BuildId(390, "619582e"), BuildId(394, "619582E")))
     }
 
+    /** A compare answer item: [parents] by sha, [message] as git has it. */
+    private fun item(sha: String, parents: List<String>, message: String, date: String = "2026-12-31T21:30:00Z", name: String = "dawnofwar911"): String {
+        val msg = message.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+        val ps = parents.joinToString(",") { """{"sha": "$it"}""" }
+        return """{"sha": "$sha", "parents": [$ps], "commit": {"message": "$msg", "author": {"name": "$name", "date": "$date"}}, "author": {"login": "someone"}}"""
+    }
+
+    private fun sha(c: Char) = c.toString().repeat(40)
+
     @Test
-    fun compareIsNewestFirstWithMergeCommitsAndFirstBodyLine() {
-        val json = """
-            {"total_commits": 3, "ahead_by": 3, "behind_by": 0, "commits": [
-              {"sha": "16780ecaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-               "commit": {"message": "Dock split: shave time (build 390)\n\nDrop: the drag's task list\nmore", "author": {"name": "dawnofwar911", "date": "2026-12-31T21:30:00Z"}},
-               "author": {"login": "dawnofwar911"}},
-              {"sha": "86408e2bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-               "commit": {"message": "Glance timer: round down", "author": {"name": "", "date": "2026-12-31T22:06:00Z"}},
-               "author": {"login": "someone"}},
-              {"sha": "619582eccccccccccccccccccccccccccccccccc",
-               "parents": [{"sha": "a"}, {"sha": "b"}],
-               "commit": {"message": "Merge Glance timer rounding (#96) into main\n\nGlance timer: round down like Chronometer", "author": {"name": "dawnofwar911", "date": "2026-12-31T22:18:00Z"}}}
-            ]}
-        """.trimIndent()
+    fun compareIsOneCardPerMergedPullRequestWithoutBranchCommitsOrReleaseBumps() {
+        // v1.1.0...v1.1.1 as GitHub lists it (oldest first): each PR's branch commit, then its merge.
+        val base = sha('0')
+        val json = """{"total_commits": 8, "commits": [""" + listOf(
+            item(sha('1'), listOf(base), "After an update: the Updates sheet on nightlies\n\n- details"),
+            item(sha('2'), listOf(base, sha('1')), "Merge pull request #51 from dawnofwar911/after-update-sheet\n\nAfter an update: Updates sheet on nightlies"),
+            item(sha('3'), listOf(sha('2')), "F1: results cards show for at most 7 days"),
+            item(sha('4'), listOf(sha('2'), sha('3')), "Merge pull request #52 from dawnofwar911/f1-results-7-day-cap\n\nF1: results for at most 7 days"),
+            item(sha('5'), listOf(sha('4')), "Direct fix on main\n\nWhy it was needed", date = "2027-01-01T10:00:00Z"),
+            item(sha('6'), listOf(sha('5')), "Release 1.1.1"),
+            item(sha('7'), listOf(sha('5'), sha('6')), "Merge pull request #54 from dawnofwar911/release-1.1.1\n\nRelease 1.1.1"),
+        ).joinToString(",") + "]}"
         val result = UpdateChanges.parseCompare(json)
+        assertEquals(listOf("5555555", "4444444", "2222222"), result.commits.map { it.shortSha })
         assertEquals(3, result.total)
-        assertEquals(listOf("619582e", "86408e2", "16780ec"), result.commits.map { it.shortSha })
-        val merge = result.commits[0]
-        assertEquals("Merge Glance timer rounding (#96) into main", merge.title)
-        assertEquals("Glance timer: round down like Chronometer", merge.detail)
-        assertEquals("dawnofwar911", merge.author)
-        assertEquals("", result.commits[1].detail)
-        assertEquals("someone", result.commits[1].author) // no git name: the GitHub login
-        assertEquals("Drop: the drag's task list", result.commits[2].detail)
+        val direct = result.commits[0]
+        assertEquals("Direct fix on main", direct.title)
+        assertEquals("Why it was needed", direct.detail)
+        assertEquals(0, direct.pr)
+        val pr = result.commits[1]
+        assertEquals("F1: results for at most 7 days", pr.title)
+        assertEquals(52, pr.pr)
+        assertEquals("", pr.detail)
+        assertEquals("After an update: Updates sheet on nightlies", result.commits[2].title)
+        assertEquals("https://github.com/o/r/pull/52", UpdateChanges.cardUrl("o", "r", pr))
+        assertEquals("https://github.com/o/r/commit/${sha('5')}", UpdateChanges.cardUrl("o", "r", direct))
+    }
+
+    @Test
+    fun onlyAReleasePullRequestStillShows() {
+        val json = """{"total_commits": 2, "commits": [""" + listOf(
+            item(sha('6'), listOf(sha('0')), "Release 1.1.1"),
+            item(sha('7'), listOf(sha('0'), sha('6')), "Merge pull request #54 from dawnofwar911/release-1.1.1\n\nRelease 1.1.1"),
+        ).joinToString(",") + "]}"
+        val result = UpdateChanges.parseCompare(json)
+        assertEquals(listOf("Release 1.1.1"), result.commits.map { it.title })
+        assertEquals(54, result.commits[0].pr)
+    }
+
+    @Test
+    fun mergeCommitParsing() {
+        assertEquals(54 to "Release 1.1.1", UpdateChanges.mergedPullRequest("Merge pull request #54 from dawnofwar911/release-1.1.1\n\nRelease 1.1.1"))
+        assertEquals(
+            53 to "Developer options hidden until Version is tapped seven times",
+            UpdateChanges.mergedPullRequest("Merge pull request #53 from dawnofwar911/developer-options-hidden\r\n\r\nDeveloper options hidden until Version is tapped seven times\n\nmore"),
+        )
+        // No title after the blank line: the branch name
+        assertEquals(9 to "some-branch", UpdateChanges.mergedPullRequest("Merge pull request #9 from someone/some-branch"))
+        assertNull(UpdateChanges.mergedPullRequest("Merge branch 'main' into feature"))
+        assertNull(UpdateChanges.mergedPullRequest("Fix timers"))
+        assertEquals(12, UpdateChanges.squashedPullRequest("Fix timers (#12)\n\nbody"))
+        assertEquals(0, UpdateChanges.squashedPullRequest("Fix timers"))
+        assertTrue(UpdateChanges.isReleasePullRequest("Release 1.1.1"))
+        assertTrue(UpdateChanges.isReleasePullRequest("Release v2.0"))
+        assertTrue(!UpdateChanges.isReleasePullRequest("Release notes: markdown in the Updates sheet"))
     }
 
     @Test
     fun compareKeepsTheNewestThirty() {
+        // 40 commits straight on main, each the parent of the next
         val items = (1..40).joinToString(",") { i ->
-            """{"sha": "${"%07x".format(i)}", "commit": {"message": "c$i", "author": {"name": "a", "date": "2026-12-31T00:00:00Z"}}}"""
+            item("%040x".format(i), if (i == 1) emptyList() else listOf("%040x".format(i - 1)), "c$i")
         }
         val result = UpdateChanges.parseCompare("""{"total_commits": 40, "commits": [$items]}""")
         assertEquals(UpdateChanges.MAX_COMMITS, result.commits.size)
@@ -131,6 +172,9 @@ class UpdateChangesTest {
         assertEquals(listOf("Timers: countdown in step (#49)", "Second change (#50)"), UpdateChanges.releaseNotes(body))
         assertEquals(emptyList<String>(), UpdateChanges.releaseNotes("Build 1 from abcdef1. Download.\n\n## What's new\n- No notes"))
         assertEquals(listOf("Plain line"), UpdateChanges.releaseNotes("Plain line"))
+        // A stable release's notes: wrapped bullets joined, title line and marker gone, bold kept
+        val stable = "Enhanced Glance 1.1.1.\n\n### Changed\n- **Developer options are hidden** until you\n  tap Version.\n\n<!-- build: 230 sha: ea0d44b -->"
+        assertEquals(listOf("**Developer options are hidden** until you tap Version."), UpdateChanges.releaseNotes(stable))
         assertEquals(emptyList<String>(), UpdateChanges.releaseNotes(null))
     }
 

@@ -827,7 +827,7 @@
     <string name="settings_api_switch">Exibir cartões de outros aplicativos</string>
     <string name="settings_group_help">Ajuda</string>
     <string name="settings_updates_daily">verificações diárias</string>
-    <string name="settings_developer_summary">Ferramentas de teste: replays da F1, status ao vivo</string>
+    <string name="settings_developer_summary">Ferramentas de teste: registro de animação, replays da F1, status ao vivo</string>
     <string name="settings_group_motion">Movimento</string>
     <string name="settings_f1_replay">Replay da F1</string>
     <string name="setup_skip">Pular</string>

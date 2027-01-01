@@ -5,6 +5,8 @@
     <string name="update_changes_versions">%1$s → %2$s</string>
     <string name="update_changes_from_local">Your own build → %1$s</string>
     <string name="update_changes_commit_info">by %1$s • %2$s • %3$s</string>
+    <string name="update_changes_pr_info">#%1$d • %2$s • %3$s</string>
+    <string name="update_changes_release_info">Released %1$s</string>
     <string name="update_changes_loading">Loading the changes…</string>
     <string name="update_changes_rate_limited">GitHub\'s limit for listing changes is reached for now, so here are the release notes.</string>
     <string name="update_changes_offline">Couldn\'t reach GitHub to list the changes, so here are the release notes.</string>

@@ -152,10 +152,13 @@ Origami's design language, copied from Origami's Compose preference components
   Enhanced Feed: hidden by default, existing installs included. Tap **Version** seven times, each
   within 1.5 s; the last three taps show "You are N taps away from developer options" (one Toast,
   cancelled before the next, so the count keeps up), the seventh "Developer options enabled", and
-  later taps "already enabled" once (not while a message is still showing). The page's **Show
-  developer options** switch hides it again and turns the motion log off. Stored on the phone only
-  (`developer_options` SharedPreferences, not in backups). While hidden, the page isn't in search
-  and a deep link to it opens the home.
+  later taps "already enabled" once (not while a message is still showing). The page opens with
+  the **Show developer options** switch at the top; turning it off hides the page again, turns the
+  motion log off, goes back to About & troubleshooting and resets the unlock (seven fresh taps, no
+  message left on screen). Below it are the developer-only tools: Motion log, then F1 live status
+  and replay speeds. Troubleshooting itself keeps only what anyone may need: **Share debug log**.
+  Stored on the phone only (`developer_options` SharedPreferences, not in backups). While hidden,
+  the page isn't in search and a deep link to it opens the home.
 - No Lawnchair name or logo anywhere in the UI.
 
 ## First-run setup (`SettingsSetup.kt`, `FirstRun.kt`)
@@ -246,7 +249,11 @@ whose summary is the update state and whether it checks daily ("Installed: 1.0.0
 or **Latest nightly build** (Nightly: the `glance-nightly` release), following the channel. Automatic:
 **Show what's new after updates** (`whats_new_enabled` in the `first_run` preferences, on by default),
 **Check for updates daily** with a notification, and **Allow notifications** when the daily check is
-on without the permission. The update notification opens About › Updates. In search: Version,
+on without the permission. The update notification opens About › Updates. **Download and install**
+first opens the **Updates** sheet: a stable release offered shows the release notes of each stable
+release between the installed build and it (headings, bullets, bold; `UpdateReleaseNotes`), a nightly
+one card per merged pull request ("#54 • sha • age"; branch commits and "Release x.y.z" pull
+requests left out, commits straight on main by their first line; `UpdateChanges.parseCompare`). In search: Version,
 Source code, Update channel, Check for updates, What's new, Latest release, Show what's new after
 updates, Check for updates daily.
 
@@ -254,10 +261,11 @@ updates, Check for updates daily.
 
 Once after an update (`FirstRun.afterUpdate`, JVM-tested in `FirstRunTest`), exactly one sheet or
 none. A **nightly**, main or pull request build gets the **Updates** sheet (`UpdatedSheet` in
-`SettingsUpdatesSheet.kt`, Origami's design, Done instead of Download): the commits from the build
-last seen (its sha from the stored versionName) to the installed one, with this build's bundled notes
-when GitHub can't list them or the previous build isn't known. A **stable release** gets the release
-notes sheet (`WhatsNewSheet`) only when its bundled notes differ from the stable notes last shown
+`SettingsUpdatesSheet.kt`, Origami's design, Done instead of Download): one card per pull request
+merged into main from the build last seen (its sha from the stored versionName) to the installed
+one, with this build's bundled notes when GitHub can't list them or the previous build isn't known.
+A **stable release** gets the same sheet with the GitHub release notes of each stable release since
+the build last seen, only when its bundled notes differ from the stable notes last shown
 (`last_seen_notes`, a hash). The launch that decides marks the build seen (`last_seen_build`,
 `last_seen_version` and, on a stable release, `last_seen_notes` in the `first_run` preferences), so
 neither sheet opens again for that build. A fresh install stores its build without a sheet, an
@@ -361,8 +369,9 @@ Enhanced Glance (home)                 [search]
                          Automatic: What's new after updates, Check daily, Allow notifications
     Backup & restore     Include keys and sign-ins (off; password), Export settings (save a JSON file),
                          Import settings (preview, password if it has keys, then Restore / Settings only)
-    Developer options    Motion log; F1 live status, F1 replay speeds (Stop while running);
-                         Show developer options (turn off to hide the page again)
+    Developer options    Show developer options (first; turn off to hide the page again and go
+                         back); Motion: Motion log; Formula 1: F1 live status, F1 replay speeds
+                         (Stop while running)
   Search                 every option, with its breadcrumb
 ```
 
