@@ -7,6 +7,8 @@ every build in between is on the rolling `glance-nightly` pre-release.
 
 On the `glance-nightly` build until tested; not in a stable release yet.
 
+## 1.1.2 (1 January 2027)
+
 ### Added
 - **Stop a finished timer from the Glance**: when a phone timer has finished and is ringing in
   Samsung Clock, Google Clock, the AOSP clock or another clock app Enhanced Glance reads, the timer
