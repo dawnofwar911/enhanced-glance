@@ -7,6 +7,8 @@ every build in between is on the rolling `glance-nightly` pre-release.
 
 On the `glance-nightly` build until tested; not in a stable release yet.
 
+## 1.1.1 (1 January 2027)
+
 ### Changed
 - **Developer options are hidden until you ask for them**, as in Enhanced Feed: tap About &
   troubleshooting › **Version** seven times quickly to show Developer options in Troubleshooting
