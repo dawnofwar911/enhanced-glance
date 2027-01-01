@@ -58,22 +58,29 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.update.AppUpdater
 import dev.dawnofwar911.enhancedglance.update.UpdateChanges
+import dev.dawnofwar911.enhancedglance.update.UpdateReleaseNotes
 import dev.dawnofwar911.enhancedglance.update.UpdateState
 import dev.dawnofwar911.enhancedglance.update.UpdateVersion
 
 /**
  * The Updates sheet (Origami's ChangesDialog, dawnofwar911/origami @ 619582e1): "Updates", the
  * installed and offered build ("Build #390 → #394", or "1.0.0 → 1.1.0" between stable releases),
- * then a card per commit between them, newest first, merge commits included: the commit's title,
- * "by <author> • <short sha> • <age>" and its first body line in grey; a tap opens the commit on
- * GitHub. When GitHub can't list them ([UpdateChanges.Result.Fallback]) the release notes show
- * instead, with one grey line saying why. Cancel, or Download update (download, verify, install,
+ * then what changed between them, newest first. A stable release offered: a card per stable release
+ * with its GitHub release notes (headings, bullets, bold), a tap opens the release. A nightly: a card
+ * per merged pull request, its title and "#54 • <short sha> • <age>", a tap opens the pull request;
+ * a commit made straight on main shows its first line and "by <author> • <short sha> • <age>". When
+ * GitHub can't list them ([UpdateChanges.Result.Fallback]) the release notes show instead, with one
+ * grey line saying why. Cancel, or Download update (download, verify, install,
  * exactly as the Download and install row). Opened from About › Updates when a build is available.
  */
 @Composable
@@ -103,17 +110,18 @@ internal fun UpdatesSheet(
 }
 
 /**
- * The same Updates sheet once after a nightly (or main / pull request) build was installed: the
- * commits from [from], the build seen before, to the installed one ("Build #221 → #222"), with this
- * build's bundled notes when GitHub can't list them or the previous build isn't known. Done closes it.
- * It replaces the release notes sheet after a nightly update (a stable release still gets those).
+ * The same Updates sheet once after an update: from [from], the build seen before ([fromVersion] its
+ * versionName), to the installed one ("Build #221 → #222", "1.1.0 → 1.1.1"): the pull requests
+ * after a nightly, the release notes of each stable release since [from] after a stable release
+ * (only when its notes are new to you, FirstRun.afterUpdate). This build's bundled notes show when
+ * GitHub can't list them or the previous build isn't known. Done closes it.
  */
 @Composable
-internal fun UpdatedSheet(from: UpdateVersion.BuildId, onDismiss: () -> Unit) {
+internal fun UpdatedSheet(from: UpdateVersion.BuildId, fromVersion: String?, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val updater = remember { AppUpdater.get(context) }
     var result by remember(from) { mutableStateOf<UpdateChanges.Result?>(null) }
-    LaunchedEffect(from) { result = updater.changesSinceLastSeen(from, ReleaseNotes.read(context)) }
+    LaunchedEffect(from) { result = updater.changesSinceLastSeen(from, fromVersion, ReleaseNotes.read(context)) }
     val installed = updater.installed
     val header = UpdateChanges.header(from, installed)
     ChangesSheet(
@@ -175,11 +183,14 @@ private fun ChangesSheet(
                         }
                     }
                     is UpdateChanges.Result.Commits -> {
+                        if (r.versionOnly) {
+                            item { NoteCard(stringResource(R.string.update_changes_version_only), segmentShape(0, 0)) }
+                        }
                         itemsIndexed(r.commits, key = { _, c -> c.sha }) { index, commit ->
                             CommitCard(
                                 commit = commit,
                                 shape = segmentShape(index, r.commits.lastIndex),
-                                onClick = { openLink(context, UpdateChanges.commitUrl(AppUpdater.OWNER, AppUpdater.REPO, commit.sha)) },
+                                onClick = { openLink(context, UpdateChanges.cardUrl(AppUpdater.OWNER, AppUpdater.REPO, commit)) },
                             )
                         }
                         val more = r.total - r.commits.size
@@ -201,6 +212,20 @@ private fun ChangesSheet(
                                         .padding(horizontal = 8.dp, vertical = 12.dp),
                                 )
                             }
+                        }
+                    }
+                    is UpdateChanges.Result.Releases -> {
+                        itemsIndexed(r.releases, key = { _, rel -> rel.version }) { index, release ->
+                            ReleaseCard(
+                                release = release,
+                                shape = segmentShape(index, r.releases.lastIndex),
+                                onClick = {
+                                    openLink(
+                                        context,
+                                        release.url.ifEmpty { "https://github.com/${AppUpdater.OWNER}/${AppUpdater.REPO}/releases/tag/v${release.version}" },
+                                    )
+                                },
+                            )
                         }
                     }
                     is UpdateChanges.Result.Fallback -> {
@@ -233,7 +258,10 @@ private fun ChangesSheet(
     }
 }
 
-/** One commit: title, then "by <author> • <sha> • <age>", then its first body line, both grey. */
+/**
+ * One card: a merged pull request (its title, then "#54 • <sha> • <age>") or a commit on main (its
+ * first line, "by <author> • <sha> • <age>" and its first body line), grey under the title.
+ */
 @Composable
 private fun CommitCard(commit: UpdateChanges.Commit, shape: Shape, onClick: () -> Unit) {
     Column(
@@ -252,7 +280,11 @@ private fun CommitCard(commit: UpdateChanges.Commit, shape: Shape, onClick: () -
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            stringResource(R.string.update_changes_commit_info, commit.author, commit.shortSha, ageText(commit.date)),
+            if (commit.pr > 0) {
+                stringResource(R.string.update_changes_pr_info, commit.pr, commit.shortSha, ageText(commit.date))
+            } else {
+                stringResource(R.string.update_changes_commit_info, commit.author, commit.shortSha, ageText(commit.date))
+            },
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 2.dp),
@@ -270,11 +302,69 @@ private fun CommitCard(commit: UpdateChanges.Commit, shape: Shape, onClick: () -
     }
 }
 
-/** A release-notes line in the fallback, in the same card as a commit. */
+/**
+ * A stable release: "Version 1.1.1", then its notes (headings, bullets, **bold**);
+ * a tap opens the release on GitHub.
+ */
+@Composable
+private fun ReleaseCard(release: UpdateReleaseNotes.Release, shape: Shape, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text(
+            stringResource(R.string.update_changes_release, release.version),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        if (release.blocks.isEmpty()) {
+            Text(
+                stringResource(R.string.update_changes_no_notes),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        release.blocks.forEachIndexed { i, block ->
+            when (block) {
+                is UpdateReleaseNotes.Block.Heading -> Text(
+                    markdown(block.text),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = if (i == 0) 8.dp else 14.dp).semantics { heading() },
+                )
+                is UpdateReleaseNotes.Block.Bullet -> Row(Modifier.padding(top = 6.dp, start = (block.level * 16).dp)) {
+                    Text("•", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(markdown(block.text), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 10.dp))
+                }
+                is UpdateReleaseNotes.Block.Paragraph -> Text(
+                    markdown(block.text),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A line's **bold** runs as bold text; `code` and links show as their plain text, as in Enhanced
+ * Feed (UpdateReleaseNotes.inline). Also What's new's notes.
+ */
+internal fun markdown(text: String): AnnotatedString = buildAnnotatedString {
+    UpdateReleaseNotes.inline(text).forEach { span ->
+        if (span.bold) withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(span.text) } else append(span.text)
+    }
+}
+
+/** A release-notes line in the fallback, in the same card as a commit (its **bold** drawn). */
 @Composable
 private fun NoteCard(text: String, shape: Shape) {
     Text(
-        text,
+        markdown(text),
         style = MaterialTheme.typography.bodyLarge,
         modifier = Modifier
             .fillMaxWidth()

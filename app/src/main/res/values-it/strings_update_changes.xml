@@ -5,6 +5,9 @@
     <string name="update_changes_versions">%1$s → %2$s</string>
     <string name="update_changes_from_local">Build personale → %1$s</string>
     <string name="update_changes_commit_info">di %1$s • %2$s • %3$s</string>
+    <string name="update_changes_pr_info">#%1$d • %2$s • %3$s</string>
+    <string name="update_changes_release">Versione %1$s</string>
+    <string name="update_changes_version_only">Niente da elencare: questa build cambia solo il numero di versione.</string>
     <string name="update_changes_loading">Caricamento delle modifiche…</string>
     <string name="update_changes_rate_limited">Per ora è stato raggiunto il limite di GitHub per elencare le modifiche, quindi ecco le note di rilascio.</string>
     <string name="update_changes_offline">Impossibile raggiungere GitHub per elencare le modifiche, quindi ecco le note di rilascio.</string>

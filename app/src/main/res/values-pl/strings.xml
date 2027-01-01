@@ -827,7 +827,7 @@
     <string name="settings_api_switch">Pokaż karty z innych aplikacji</string>
     <string name="settings_group_help">Pomoc</string>
     <string name="settings_updates_daily">sprawdza codziennie</string>
-    <string name="settings_developer_summary">Narzędzia testowe: powtórki F1, transmisje na żywo</string>
+    <string name="settings_developer_summary">Narzędzia testowe: dziennik animacji, powtórki F1, status na żywo</string>
     <string name="settings_group_motion">Ruch</string>
     <string name="settings_f1_replay">Powtórka F1</string>
     <string name="setup_skip">Pominąć</string>

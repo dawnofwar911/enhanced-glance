@@ -827,7 +827,7 @@
     <string name="settings_api_switch">Afficher les cartes provenant d\'autres applications</string>
     <string name="settings_group_help">Aide</string>
     <string name="settings_updates_daily">contrôles quotidiens</string>
-    <string name="settings_developer_summary">Outils de test : rediffusions de F1, statut en direct</string>
+    <string name="settings_developer_summary">Outils de test : journal des animations, rediffusions de F1, statut en direct</string>
     <string name="settings_group_motion">Mouvement</string>
     <string name="settings_f1_replay">Replay de la F1</string>
     <string name="setup_skip">Sauter</string>

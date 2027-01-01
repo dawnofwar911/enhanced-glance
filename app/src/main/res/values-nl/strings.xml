@@ -827,7 +827,7 @@
     <string name="settings_api_switch">Toon kaarten uit andere apps</string>
     <string name="settings_group_help">Hulp</string>
     <string name="settings_updates_daily">dagelijkse controles</string>
-    <string name="settings_developer_summary">Testtools: F1-herhalingen, live status</string>
+    <string name="settings_developer_summary">Testtools: bewegingslog, F1-herhalingen, live status</string>
     <string name="settings_group_motion">Beweging</string>
     <string name="settings_f1_replay">F1 herhaling</string>
     <string name="setup_skip">Overslaan</string>

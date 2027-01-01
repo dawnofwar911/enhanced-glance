@@ -5,6 +5,9 @@
     <string name="update_changes_versions">%1$s → %2$s</string>
     <string name="update_changes_from_local">Eigener Build → %1$s</string>
     <string name="update_changes_commit_info">von %1$s • %2$s • %3$s</string>
+    <string name="update_changes_pr_info">#%1$d • %2$s • %3$s</string>
+    <string name="update_changes_release">Version %1$s</string>
+    <string name="update_changes_version_only">Nichts aufzulisten: Dieser Build ändert nur die Versionsnummer.</string>
     <string name="update_changes_loading">Änderungen werden geladen…</string>
     <string name="update_changes_rate_limited">GitHubs Limit für die Änderungsliste ist vorerst erreicht, daher hier die Versionshinweise.</string>
     <string name="update_changes_offline">GitHub war nicht erreichbar, um die Änderungen aufzulisten, daher hier die Versionshinweise.</string>

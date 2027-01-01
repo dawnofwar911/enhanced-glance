@@ -827,7 +827,7 @@
     <string name="settings_api_switch">Karten aus anderen Apps anzeigen</string>
     <string name="settings_group_help">Helfen</string>
     <string name="settings_updates_daily">prüft täglich</string>
-    <string name="settings_developer_summary">Testwerkzeuge: F1-Wiederholungen, Live-Status</string>
+    <string name="settings_developer_summary">Testwerkzeuge: Bewegungsprotokoll, F1-Wiederholungen, Live-Status</string>
     <string name="settings_group_motion">Bewegung</string>
     <string name="settings_f1_replay">F1-Wiederholung</string>
     <string name="setup_skip">Überspringen</string>

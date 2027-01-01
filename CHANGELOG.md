@@ -7,6 +7,26 @@ every build in between is on the rolling `glance-nightly` pre-release.
 
 On the `glance-nightly` build until tested; not in a stable release yet.
 
+### Changed
+- **Readable Updates sheet** (after an update, and About › Updates before **Download update**): it
+  no longer lists raw commits ("Merge pull request #54 from …", "Release 1.1.1", each branch commit
+  again). Going to or installing a **stable release** now shows the **release notes** of each stable
+  release between your build and the new one, newest first, as written for the release: headings,
+  bullets and bold, without the "Enhanced Glance 1.1.1." line (tap one to open it on GitHub). On
+  **Nightly**, each merged pull request is one card titled with the pull request's title, with "#54 •
+  <commit> • <age>" under it (tap to open the pull request); a pull request's own branch commits
+  and version bumps ("Release 1.1.1") are left out (a build that only bumps the version says
+  "Nothing to list"), and a change made straight on main shows its first line. What's new draws bold
+  too. When GitHub can't be reached the sheet still shows the release notes, with a line saying why.
+  The new lines in German, French, Spanish, Italian, Brazilian Portuguese,
+  Dutch and Polish are machine translations (corrections welcome).
+- **Developer options tidied**: **Show developer options** is now the first switch on the Developer
+  options page, so it's obvious how to hide it again; turning it off goes back to About &
+  troubleshooting and the next unlock needs seven fresh taps on **Version**. Troubleshooting keeps
+  only what anyone may need (**Share debug log**); every developer-only tool (motion log, F1 replay
+  speeds and live status) is on the Developer options page. The page's summary now mentions the
+  motion log (all 8 languages, the 7 translations machine-translated).
+
 ## 1.1.1 (1 January 2027)
 
 ### Changed

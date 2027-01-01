@@ -827,7 +827,7 @@
     <string name="settings_api_switch">Mostra le schede da altre app</string>
     <string name="settings_group_help">Aiuto</string>
     <string name="settings_updates_daily">controlli giornalieri</string>
-    <string name="settings_developer_summary">Strumenti di test: replay di F1, stato in diretta</string>
+    <string name="settings_developer_summary">Strumenti di test: registro animazioni, replay di F1, stato in diretta</string>
     <string name="settings_group_motion">Movimento</string>
     <string name="settings_f1_replay">Replay della F1</string>
     <string name="setup_skip">Saltare</string>

@@ -73,7 +73,10 @@ internal object FirstRun {
         /** A nightly, pull request or main build: the Updates sheet, the commits since the build last seen. */
         UPDATES,
 
-        /** A stable release whose bundled notes weren't seen yet: the What's new sheet (release notes). */
+        /**
+         * A stable release whose bundled notes weren't seen yet: the Updates sheet with the GitHub
+         * release notes of each stable release since the build last seen.
+         */
         RELEASE_NOTES,
     }
 

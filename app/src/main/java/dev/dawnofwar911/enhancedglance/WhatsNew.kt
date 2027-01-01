@@ -141,7 +141,7 @@ internal fun WhatsNewSheet(onDismiss: () -> Unit) {
                 notes.forEach { note ->
                     Row {
                         Text("•", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
-                        Text(note, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+                        Text(markdown(note), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
                     }
                 }
             }
