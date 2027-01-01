@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Machine translation (corrections welcome) -->
+    <!-- Enhanced Glance: a phone timer's buttons, the clock app's own actions (TimerActions) -->
+    <string name="timer_action_stop">Arrêter</string>
+    <string name="timer_action_pause">Pause</string>
+    <string name="timer_action_resume">Reprendre</string>
+    <string name="timer_action_cancel">Annuler</string>
+    <string name="timer_action_reset">Réinitialiser</string>
+    <string name="timer_action_restart">Relancer</string>
+    <string name="timer_action_add_minute">+1:00</string>
+    <!-- Toast: the clock app no longer offers that button (the timer was stopped or changed meanwhile) -->
+    <string name="timer_action_gone">Ce minuteur a déjà changé</string>
+    <!-- A ringing timer's card: when it ended ("Ended 14:02") -->
+    <string name="glance_bold_timer_ended">Terminé à %1$s</string>
+</resources>

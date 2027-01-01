@@ -7,6 +7,18 @@ every build in between is on the rolling `glance-nightly` pre-release.
 
 On the `glance-nightly` build until tested; not in a stable release yet.
 
+### Added
+- **Stop a finished timer from the Glance**: when a phone timer has finished and is ringing in
+  Samsung Clock, Google Clock, the AOSP clock or another clock app Enhanced Glance reads, the timer
+  card now says **Time's up** with when it ended ("Ended 14:02") and a **Stop** button (in bold) that
+  stops it, using the clock app's own notification button, plus **+1:00** or **Restart** when the
+  clock app offers one. A running timer gets **Pause** and **Cancel**, a paused one **Resume** and
+  **Cancel**, where the clock app has them (Google and AOSP Clock offer Pause and +1:00). A clock
+  app with no buttons keeps the old behaviour: tapping the card opens it. Works in the widget and
+  when Origami hosts the Glance. The debug report's Phone timers section lists each timer
+  notification's buttons. The new words in German, French, Spanish, Italian, Brazilian Portuguese,
+  Dutch and Polish are machine translations (corrections welcome).
+
 ### Changed
 - **Readable Updates sheet** (after an update, and About › Updates before **Download update**): it
   no longer lists raw commits ("Merge pull request #54 from …", "Release 1.1.1", each branch commit

@@ -34,6 +34,13 @@ object GlanceTimers {
     /** A timer still ringing after this long is dropped, in case its source forgot to clear it. */
     const val RINGING_GRACE_MS = 10 * 60_000L
 
+    /**
+     * Enhanced Glance: a timer its clock app still shows as ringing ([Timer.ringing]) stays
+     * "Time's up" this long after it ended (Samsung Clock rings for 5 minutes; this covers a longer
+     * alert setting), so Stop is there for as long as the clock app's notification is.
+     */
+    const val RINGING_HOLD_MS = 60 * 60_000L
+
     /** Two timers ending this close together are taken to be the same timer seen twice. */
     const val SAME_TIMER_MS = 3_000L
 
@@ -65,6 +72,12 @@ object GlanceTimers {
         val endsAt: Long?,
         /** Remaining millis while paused. */
         val pausedRemaining: Long? = null,
+        /**
+         * Enhanced Glance: its clock app says it is ringing (a finished timer's notification, with
+         * Stop / Dismiss and no Pause / Resume), whatever [endsAt] says. [endsAt] is then when it
+         * ended, as far as it is known.
+         */
+        val ringing: Boolean = false,
     ) {
         val isPaused get() = endsAt == null
     }
@@ -76,6 +89,10 @@ object GlanceTimers {
     }
 
     fun stateOf(timer: Timer, now: Long): State? {
+        if (timer.ringing) {
+            val ended = timer.endsAt ?: return State.Ringing
+            return if (now - ended < RINGING_HOLD_MS) State.Ringing else null
+        }
         val endsAt = timer.endsAt
         if (endsAt == null) {
             return timer.pausedRemaining?.takeIf { it > 0 }?.let { State.Paused(it) }

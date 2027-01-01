@@ -61,9 +61,30 @@ data class GlanceButton(
      * Next on the media session it shows ([MediaCall]).
      */
     val media: MediaCall? = null,
+    /**
+     * Enhanced Glance: set instead of [url] on a phone timer's card: one of its clock app's own
+     * notification actions (Stop, Pause, Resume, Cancel...), fired by [PhoneTimerActions].
+     */
+    val timer: TimerCall? = null,
+    /** Enhanced Glance: the button to press (a ringing timer's Stop): drawn with more weight. */
+    val primary: Boolean = false,
 ) {
     /** Enhanced Glance: a press on the phone's own media session (by its app's package). */
     data class MediaCall(val packageName: String, val command: GlanceCast.Command)
+
+    /**
+     * Enhanced Glance: the clock app notification [notificationKey]'s action [actionIndex], titled
+     * [actionTitle], picked for [role]. Looked up again when pressed (TimerActions.resolve), so a
+     * timer that moved on never fires the wrong action. [opensActivity]: its PendingIntent opens
+     * an activity, so a widget press goes through GlanceButtonActivity (allowed to start one).
+     */
+    data class TimerCall(
+        val notificationKey: String,
+        val role: TimerActions.Role,
+        val actionIndex: Int,
+        val actionTitle: String,
+        val opensActivity: Boolean = false,
+    )
 }
 
 object GlanceButtons {
@@ -85,6 +106,11 @@ object GlanceButtons {
      * [confirmed]). Must run on the main thread.
      */
     fun press(context: Context, button: GlanceButton, confirmed: Boolean = false) {
+        button.timer?.let { call ->
+            runCatching { PhoneTimerActions.press(context, call) }
+                .onFailure { Log.w(PhoneTimerActions.TAG, "Timer button failed", it) }
+            return
+        }
         button.media?.let { call ->
             runCatching {
                 SmartspaceProvider.get(context.applicationContext).source<NowPlayingProvider>()?.press(call)

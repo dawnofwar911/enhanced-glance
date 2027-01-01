@@ -295,7 +295,10 @@ object GlanceBold {
                 context.getString(R.string.glance_bold_until, dev.dawnofwar911.enhancedglance.units.GlanceUnits.timeFormat(context).format(java.util.Date(it)))
             }
             is GlanceTimers.State.Paused -> context.getString(R.string.glance_bold_paused)
-            GlanceTimers.State.Ringing -> null
+            // Enhanced Glance: when it ended, so Stop makes sense and how long it has rung is plain
+            GlanceTimers.State.Ringing -> ends?.takeIf { it <= now }?.let {
+                context.getString(R.string.glance_bold_timer_ended, dev.dawnofwar911.enhancedglance.units.GlanceUnits.timeFormat(context).format(java.util.Date(it)))
+            }
         }
         return Info(
             eyebrow = context.getString(R.string.glance_bold_timer),
