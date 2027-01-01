@@ -113,7 +113,9 @@ sealed interface F1Card {
  *   score 3, rising to 9 over its last hour (like calendar events).
  * - Live: from the start until live timing says it's over (a red flag can run past the
  *   schedule; capped at [OVERRUN_MS] past the scheduled end); score 9.4.
- * - Results: from the finish for the chosen hours; score 6 for the first hour, then 3.5.
+ * - Results: from the finish for the chosen hours; score 6 for the first hour, then 3.5. Never
+ *   more than [RESULTS_MAX_MS] (7 days) after the finish, whatever the stored setting says: after
+ *   that nothing results-related shows until the next countdown or session applies.
  * Countdown and results can show together (qualifying's results, the race tomorrow); the ranker
  * puts the one that matters more in front.
  */
@@ -125,6 +127,15 @@ object F1Plan {
     const val SCORE_RESULTS = 3.5f
     const val LAST_HOUR_MS = HOUR
     const val OVERRUN_MS = 3 * HOUR
+
+    /** The longest any results card shows after its session, for every race (2027-01-01). */
+    const val RESULTS_MAX_MS = 7 * F1Settings.DAY
+
+    /** The results window actually used: the chosen hours, capped at [RESULTS_MAX_MS]; 0 = off. */
+    fun resultsWindowMs(settings: F1Settings): Long = settings.resultsMs.coerceIn(0L, RESULTS_MAX_MS)
+
+    /** Whether results for a session that finished at [finishedAt] may still show at [now] (at most 7 days). */
+    fun resultsFresh(finishedAt: Long, now: Long): Boolean = now >= finishedAt && now - finishedAt < RESULTS_MAX_MS
 
     /** How long before a session the live connection opens (to catch the start). */
     const val LIVE_LEAD_MS = 5 * MINUTE
@@ -144,12 +155,13 @@ object F1Plan {
         if (liveNow != null && settings.liveCard) out += F1Card.Live(liveNow.first, liveNow.second)
 
         // Results: the latest finished session within the results window.
-        if (settings.resultsMs > 0) {
+        val resultsMs = resultsWindowMs(settings)
+        if (resultsMs > 0) {
             sessions.filter { (_, s) -> s != liveNow?.second }
                 .mapNotNull { (w, s) -> finishedAt(s, now, live)?.let { Triple(w, s, it) } }
-                .filter { (_, _, finished) -> now >= finished && now < finished + settings.resultsMs }
+                .filter { (_, _, finished) -> now >= finished && now < finished + resultsMs && resultsFresh(finished, now) }
                 .maxByOrNull { it.third }
-                ?.let { (w, s, finished) -> out += F1Card.Results(w, s, finished, finished + settings.resultsMs) }
+                ?.let { (w, s, finished) -> out += F1Card.Results(w, s, finished, finished + resultsMs) }
         }
 
         // Countdown: the next shown session starting within the lead.

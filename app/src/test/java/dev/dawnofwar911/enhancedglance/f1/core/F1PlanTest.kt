@@ -91,6 +91,39 @@ class F1PlanTest {
     }
 
     @Test
+    fun resultsShowAtMostSevenDaysAfterTheRace() {
+        // A stored setting past the cap (a restored backup, an old build) still stops at 7 days.
+        val long = defaults.copy(resultsMs = 30 * F1Settings.DAY, countdownLeadMs = 0)
+        assertEquals(F1Plan.RESULTS_MAX_MS, F1Plan.resultsWindowMs(long))
+        val within = F1Plan.cards(listOf(abuDhabi), race.end + 6 * F1Settings.DAY, long).single() as F1Card.Results
+        assertEquals(race, within.session)
+        assertEquals(race.end + F1Plan.RESULTS_MAX_MS, within.until)
+        assertTrue(F1Plan.cards(listOf(abuDhabi), race.end + 7 * F1Settings.DAY - MINUTE, long).single() is F1Card.Results)
+        assertTrue(F1Plan.cards(listOf(abuDhabi), race.end + 7 * F1Settings.DAY, long).isEmpty())
+        assertTrue(F1Plan.cards(listOf(abuDhabi), race.end + 8 * F1Settings.DAY, long).isEmpty())
+        assertTrue(F1Plan.resultsFresh(race.end, race.end + 6 * F1Settings.DAY))
+        assertTrue(!F1Plan.resultsFresh(race.end, race.end + 7 * F1Settings.DAY))
+        assertTrue(!F1Plan.resultsFresh(race.end, race.end - MINUTE))
+        // Live timing's late chequered flag counts from the flag, still capped.
+        val finished = F1Plan.LiveInfo(F1Kind.RACE, race.start, SessionPhase.FINISHED, race.end + HOUR)
+        assertTrue(F1Plan.cards(listOf(abuDhabi), race.end + HOUR + 7 * F1Settings.DAY, long, finished).isEmpty())
+        // Shorter settings are unchanged.
+        assertEquals(3 * HOUR, F1Plan.resultsWindowMs(defaults))
+        assertEquals(0L, F1Plan.resultsWindowMs(defaults.copy(resultsMs = -HOUR)))
+    }
+
+    @Test
+    fun offSeasonShowsNothingResultsRelated() {
+        // 1 Jan 2027: Abu Dhabi 2026 finished on 6 Dec, the 2027 calendar isn't out (empty season).
+        val newYear = F1Time.parse("Fri 2027-01-01 12:36 PM GMT (UTC+00:00)")!!
+        val long = defaults.copy(resultsMs = 30 * F1Settings.DAY)
+        assertTrue(F1Plan.cards(season, newYear, long).isEmpty())
+        assertTrue(F1Plan.cards(season, newYear, defaults.copy(resultsMs = 12 * HOUR, countdownLeadMs = F1Settings.countdownLead("1w"))).isEmpty())
+        assertTrue(F1Plan.cards(emptyList(), newYear, long).isEmpty())
+        assertTrue(F1Plan.cards(season + Jolpica.parseSchedule(F1Fixtures.text("jolpica_next_empty.json")), newYear, long).isEmpty())
+    }
+
+    @Test
     fun resultsAndTheNextCountdownTogether() {
         val now = quali.end + 30 * MINUTE
         val cards = F1Plan.cards(season, now, defaults)

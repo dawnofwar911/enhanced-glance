@@ -20,6 +20,7 @@ import android.content.Context
 import android.util.Log
 import dev.dawnofwar911.enhancedglance.f1.core.F1DriverStanding
 import dev.dawnofwar911.enhancedglance.f1.core.F1Kind
+import dev.dawnofwar911.enhancedglance.f1.core.F1Plan
 import dev.dawnofwar911.enhancedglance.f1.core.F1Results
 import dev.dawnofwar911.enhancedglance.f1.core.F1TeamStanding
 import dev.dawnofwar911.enhancedglance.f1.core.F1Weekend
@@ -30,7 +31,8 @@ import kotlinx.coroutines.CancellationException
 /**
  * Jolpica, cached in GlanceNet's disk cache: the season's schedule (6 h; once the season is
  * over, next season's too), standings (1 h) and the last results (10 min). A redraw
- * ([network] false) only reads the cache.
+ * ([network] false) only reads the cache. A 404 for the last results (the current season has none
+ * yet, as every January) is no data: null, never an exception that stops the other F1 cards.
  */
 object F1Repository {
     private const val TAG = "F1Repository"
@@ -62,7 +64,37 @@ object F1Repository {
             F1Kind.QUALIFYING -> Jolpica.LAST_QUALIFYING_URL
             else -> return null
         }
-        return fetch(context, url, RESULTS_MAX_AGE_MS, network)?.let { Jolpica.parseResults(it, kind) }
+        return try {
+            fetchResults(context, url, network)?.let { Jolpica.parseResults(it, kind) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.d(TAG, "Jolpica results unreadable: ${e.javaClass.simpleName}")
+            null
+        }
+    }
+
+    /**
+     * The last results' body: fresh when it can be, the cached copy when the network fails, and
+     * null when Jolpica says 404, so an empty season never brings back last season's results. (A
+     * redraw still reads the cache; [F1Plan]'s 7-day window and the season/round match drop it.)
+     */
+    private suspend fun fetchResults(context: Context, url: String, network: Boolean): String? = try {
+        GlanceNet.get(context, url, RESULTS_MAX_AGE_MS, staleOk = false, network = network)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: GlanceNet.HttpException) {
+        if (Jolpica.isNoData(e.code)) {
+            null
+        } else {
+            Log.d(TAG, "Jolpica results unavailable: HTTP ${e.code}")
+            fetch(context, url, RESULTS_MAX_AGE_MS, network = false)
+        }
+    } catch (e: GlanceNet.OfflineException) {
+        null
+    } catch (e: Exception) {
+        Log.d(TAG, "Jolpica results unavailable: ${e.javaClass.simpleName}")
+        fetch(context, url, RESULTS_MAX_AGE_MS, network = false)
     }
 
     private suspend fun fetch(context: Context, url: String, maxAgeMs: Long, network: Boolean): String? = try {
