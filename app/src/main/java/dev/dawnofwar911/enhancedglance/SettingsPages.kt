@@ -16,6 +16,7 @@
  */
 package dev.dawnofwar911.enhancedglance
 
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Dashboard
@@ -1285,11 +1286,17 @@ private fun openSmartspacer(context: Context) {
 // ---------------------------------------------------------------------------------------------
 // About & troubleshooting
 
-/** The version and source code, Updates (a page: channel, check, What's new, latest release), Run setup again, the debug report and Developer options (a page). */
+/**
+ * The version and source code, Updates (a page: channel, check, What's new, latest release), Run
+ * setup again, the debug report and Developer options (a page, listed once the version has been
+ * tapped seven times; DeveloperOptions).
+ */
 @Composable
 internal fun AboutPage(onOpen: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val versionTaps = remember { VersionTaps() }
+    val developer by remember { DeveloperOptions.shown(context) }.collectAsState()
     SettingsPage(label = stringResource(R.string.settings_about)) {
         PreferenceGroup(heading = stringResource(R.string.app_name)) {
             ClickablePreference(
@@ -1297,7 +1304,8 @@ internal fun AboutPage(onOpen: (String) -> Unit) {
                 icon = Icons.Rounded.Info,
                 // "1.1.0" for a stable release; "1.1.0-abc1234 (151)" for a nightly (appVersion-sha)
                 subtitle = UpdateVersion.versionText(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME),
-                onClick = null,
+                // Tapping the version seven times shows Developer options (Troubleshooting).
+                onClick = { DeveloperOptions.versionTapped(context, versionTaps) },
             )
             ClickablePreference(
                 label = stringResource(R.string.settings_about_source),
@@ -1331,19 +1339,28 @@ internal fun AboutPage(onOpen: (String) -> Unit) {
                 icon = Icons.Rounded.BugReport,
                 subtitle = stringResource(R.string.debug_report_share_description),
             ) { scope.launch { GlanceDebugReport.share(context) } }
-            ClickablePreference(
-                label = stringResource(R.string.developer_options),
-                icon = Icons.Rounded.DeveloperMode,
-                subtitle = stringResource(R.string.settings_developer_summary),
-            ) { onOpen(SettingsRoutes.DEVELOPER) }
+            // Hidden until the version is tapped seven times (DeveloperOptions).
+            if (developer) {
+                ClickablePreference(
+                    label = stringResource(R.string.developer_options),
+                    icon = Icons.Rounded.DeveloperMode,
+                    subtitle = stringResource(R.string.settings_developer_summary),
+                ) { onOpen(SettingsRoutes.DEVELOPER) }
+            }
         }
     }
 }
 
-/** About & troubleshooting › Developer options: the motion log and the F1 testing tools. */
+/**
+ * About & troubleshooting › Developer options: the motion log, the F1 testing tools and the switch
+ * that hides this page again (tap the version seven times to bring it back).
+ */
 @Composable
 internal fun DeveloperPage() {
     val context = LocalContext.current
+    val shown by remember { DeveloperOptions.shown(context) }.collectAsState()
+    val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val back: () -> Unit = LocalSettingsBackButton.current ?: { dispatcher?.onBackPressed() }
     SettingsPage(label = stringResource(R.string.developer_options)) {
         PreferenceGroup(heading = stringResource(R.string.settings_group_motion)) {
             SwitchPreference(
@@ -1355,6 +1372,20 @@ internal fun DeveloperPage() {
         }
         PreferenceGroup(heading = stringResource(R.string.settings_f1)) {
             F1DeveloperRows()
+        }
+        PreferenceGroup {
+            SwitchPreference(
+                label = stringResource(R.string.settings_developer_show),
+                checked = shown,
+                onCheckedChange = { on ->
+                    // Turned off: hidden again (and out of search), and back to About & troubleshooting.
+                    if (!on) {
+                        DeveloperOptions.set(context, false)
+                        back()
+                    }
+                },
+                description = stringResource(R.string.settings_developer_show_description),
+            )
         }
     }
 }

@@ -7,6 +7,15 @@ every build in between is on the rolling `glance-nightly` pre-release.
 
 On the `glance-nightly` build until tested; not in a stable release yet.
 
+### Changed
+- **Developer options are hidden until you ask for them**, as in Enhanced Feed: tap About &
+  troubleshooting › **Version** seven times quickly to show Developer options in Troubleshooting
+  (the last few taps say how many are left, and the count keeps up with fast taps). **Show developer
+  options** on the page hides it again. It starts hidden on existing installs too; it only holds
+  testing tools (motion log, F1 replay speeds and live status), and **Preview a race** stays in the
+  F1 settings. While hidden, settings search doesn't list it. The new lines in German, French,
+  Spanish, Italian, Brazilian Portuguese, Dutch and Polish are machine translations (corrections welcome).
+
 ### Fixed
 - **Formula 1 results never linger**: a race, sprint or qualifying results card now shows for at
   most 7 days after the session, for every race, then stays hidden until the next countdown or

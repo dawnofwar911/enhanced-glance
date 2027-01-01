@@ -545,7 +545,7 @@ What is still shared (wire values and the launcher contract, not logic) is in [C
       GP"); the ongoing notification reads "Previewing Abu Dhabi GP" with a Replay label and Stop,
       and alerts it fires carry the Replay label too. It ends by itself 45 s after the results
       card appears; Stop on the row or the notification ends it at once.
-    - **Developer options** (Settings > About & troubleshooting, collapsed until tapped): the replay at
+    - **Developer options** (Settings > About & troubleshooting, hidden until Version is tapped seven times): the replay at
       10x / 30x / 60x, Stop, why it failed, and the live tracker's raw status. Nothing
       debug-looking is left on the F1 settings page.
   - [x] Settings keys: Origami's `enable_smartspace_f1` kept (the old provider's only key); new
@@ -1053,6 +1053,30 @@ About › Updates › Download and install.
   untouched).
 - [x] R8 / ML Kit `ComponentRegistrar` keep rules: not needed, Enhanced Glance has no ML Kit or Firebase.
 - [x] CHANGELOG: the Unreleased section that shipped in v1.1.0 is now "1.1.0 (1 January 2027)".
+
+### Developer options hidden until unlocked (`developer-options-hidden`, 1 Jan 2027)
+
+Matches Enhanced Feed (EF #45 hidden Developer options page, #46 toast that keeps up).
+
+- [x] About & troubleshooting › Troubleshooting › **Developer options** is listed only after
+  **Version** is tapped seven times, each within 1.5 s (`VersionTaps`, pure, `VersionTapsTest`; a
+  slower tap starts the count again). Stored in its own `developer_options` SharedPreferences on
+  the phone (off by default, not in backups), read through `DeveloperOptions.shown` (a StateFlow).
+- [x] Messages: one Toast reference, cancelled before each new one, so the count never lags fast
+  taps; "You are N taps away from developer options" for the last three, then "Developer options
+  enabled" once; later taps say "already enabled" once, and taps while a message is still on
+  screen are ignored (`VersionTaps.sayAlready`).
+- [x] Developer options page gains **Show developer options** (on); turning it off hides the page
+  again, turns the motion log off and goes back to About & troubleshooting.
+- [x] Hidden: search lists none of the page's rows (`SettingsSearch.searchable`, tested in
+  `SettingsSearchTest`; the switch itself is indexed as `developer_options`), and a deep link to
+  `about/developer` opens the home instead.
+- [x] Existing installs start hidden too (the page was always listed before). Checked: nothing
+  there is needed in normal use. It holds only the motion log (settings animation debugging) and
+  the F1 developer replay speeds and live status; **Preview a race** stays on the F1 settings page
+  and the debug report stays in Troubleshooting. A motion log left on while the page is hidden is
+  switched off when the settings open, so its overlay can't be stranded.
+- [x] New strings in all 8 languages (the 7 translations machine-translated).
 
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download

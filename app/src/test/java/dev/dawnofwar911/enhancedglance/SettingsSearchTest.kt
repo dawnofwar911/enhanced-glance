@@ -63,6 +63,18 @@ class SettingsSearchTest {
         assertTrue("pages search never reaches: $empty", empty.isEmpty())
     }
 
+    @Test
+    fun `developer options rows are only searchable while the page is shown`() {
+        val developerRows = options.filter { it.route == SettingsRoutes.DEVELOPER }.map { it.id }.toSet()
+        assertEquals(setOf("motion_log", "f1_replay", "developer_options"), developerRows)
+        // Hidden (the default): search lists none of the page's rows, and everything else as before.
+        val hidden = options.filter { SettingsSearch.searchable(it, developerShown = false) }
+        assertTrue(hidden.none { it.route == SettingsRoutes.DEVELOPER })
+        assertEquals(options.size - developerRows.size, hidden.size)
+        // Shown (after seven taps on the version): all of them, the Show developer options switch included.
+        assertEquals(options, options.filter { SettingsSearch.searchable(it, developerShown = true) })
+    }
+
     private fun entry(id: String, title: String, crumb: String) =
         SettingsSearch.Entry(options.first { it.id == id }, title, crumb)
 

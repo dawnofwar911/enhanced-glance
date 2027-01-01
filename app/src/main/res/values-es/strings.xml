@@ -1160,4 +1160,13 @@
     <string name="commute_drive_to_label">%1$s hasta %2$s</string>
     <string name="leave_by_drive_only">%1$s en coche</string>
     <string name="leave_by_drive_only_approx">~%1$s en coche</string>
+    <string name="settings_developer_show">Mostrar opciones para desarrolladores</string>
+    <string name="settings_developer_show_description">Desactívalo para volver a ocultar esta página; toca Versión siete veces para recuperarla</string>
+    <string name="settings_developer_enabled">Opciones para desarrolladores activadas</string>
+    <string name="settings_developer_already">Las opciones para desarrolladores ya están activadas</string>
+    <plurals name="settings_developer_taps_left">
+        <item quantity="one">Te falta %1$d toque para las opciones para desarrolladores</item>
+        <item quantity="many">Te faltan %1$d toques para las opciones para desarrolladores</item>
+        <item quantity="other">Te faltan %1$d toques para las opciones para desarrolladores</item>
+    </plurals>
 </resources>

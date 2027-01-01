@@ -146,7 +146,16 @@ Origami's design language, copied from Origami's Compose preference components
   search, with the row scrolled into view and flashed once (`LocalSearchHighlight`); back returns to
   the results. `SettingsSearchTest` fails when a stored setting (any `GlancePrefs` key but the
   app's own bookkeeping) isn't indexed, when an option has no name or an unknown page, and when a
-  page with options can't be reached.
+  page with options can't be reached. While Developer options is hidden, search lists none of its
+  rows (`SettingsSearch.searchable`).
+- **Developer options** (About › Troubleshooting; `SettingsDeveloper.kt`, `VersionTaps.kt`), as in
+  Enhanced Feed: hidden by default, existing installs included. Tap **Version** seven times, each
+  within 1.5 s; the last three taps show "You are N taps away from developer options" (one Toast,
+  cancelled before the next, so the count keeps up), the seventh "Developer options enabled", and
+  later taps "already enabled" once (not while a message is still showing). The page's **Show
+  developer options** switch hides it again and turns the motion log off. Stored on the phone only
+  (`developer_options` SharedPreferences, not in backups). While hidden, the page isn't in search
+  and a deep link to it opens the home.
 - No Lawnchair name or logo anywhere in the UI.
 
 ## First-run setup (`SettingsSetup.kt`, `FirstRun.kt`)
@@ -346,13 +355,14 @@ Enhanced Glance (home)                 [search]
   Launcher mode          Smartspacer steps; native API note
   About & troubleshooting  Enhanced Glance: Version, Source code; Updates ▸;
                          Help: Backup & restore ▸, Run setup again; Troubleshooting: Share debug log,
-                         Developer options ▸
+                         Developer options ▸ (only after tapping Version seven times)
     Updates              Update channel (Stable / Nightly), Check for updates (Download and
                          install with progress), What's new, Latest release / Latest nightly build;
                          Automatic: What's new after updates, Check daily, Allow notifications
     Backup & restore     Include keys and sign-ins (off; password), Export settings (save a JSON file),
                          Import settings (preview, password if it has keys, then Restore / Settings only)
-    Developer options    Motion log; F1 live status, F1 replay speeds (Stop while running)
+    Developer options    Motion log; F1 live status, F1 replay speeds (Stop while running);
+                         Show developer options (turn off to hide the page again)
   Search                 every option, with its breadcrumb
 ```
 
@@ -490,7 +500,7 @@ went (the page tree above has the rest):
 | Date, calendar, time, time format | Appearance › Date & time group | Appearance › Header › Date & time page |
 | Home Assistant, Google Home | Connections, groups | Connections › a page each |
 | Updates | About › Updates group | About › Updates page |
-| Developer options | About, collapsed | About › Developer options page |
+| Developer options | About, collapsed | About › Developer options page, hidden until Version is tapped seven times |
 
 Renamed: Cards & sources → Cards, Weather → Weather & sky, Phone & apps → Phone & devices, F1's
 Cards + When you tap the card → On the widget, the main switches "Show Formula 1" / "Show
