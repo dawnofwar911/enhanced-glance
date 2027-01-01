@@ -63,14 +63,14 @@ object PhoneTimerActions {
         lastAt = now
         val n = GlanceNotifications.current().firstOrNull { it.key == call.notificationKey }?.notification
         val action = n?.let { TimerActions.resolve(actionsOf(it), call.role, call.actionIndex, call.actionTitle) }
-        val pending = action?.let { n?.actions?.getOrNull(it.index)?.actionIntent }
+        val pending = action?.let { n.actions?.getOrNull(it.index)?.actionIntent }
         if (pending == null) {
             Log.i(TAG, "Timer ${call.role} not sent: the clock app no longer offers it")
             Toast.makeText(app, R.string.timer_action_gone, Toast.LENGTH_SHORT).show()
         } else {
             try {
                 pending.send(context, 0, null, null, null, null, options())
-                Log.i(TAG, "Sent the clock app's ${call.role} (action ${action?.index})")
+                Log.i(TAG, "Sent the clock app's ${call.role} (action ${action.index})")
             } catch (e: Exception) {
                 // PendingIntent.CanceledException: the clock app withdrew it (the timer moved on).
                 Log.w(TAG, "Timer ${call.role} failed: ${e.javaClass.simpleName}")
