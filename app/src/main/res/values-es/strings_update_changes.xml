@@ -10,6 +10,7 @@
     <string name="update_changes_offline">No se pudo conectar con GitHub para listar los cambios, así que aquí tienes las notas de la versión.</string>
     <string name="update_changes_unavailable">La lista de cambios no está disponible para esta compilación, así que aquí tienes las notas de la versión.</string>
     <string name="update_changes_no_range">Es una compilación propia, así que aquí tienes las notas de la versión.</string>
+    <string name="update_changes_no_previous">No se conoce la compilación desde la que actualizaste, así que aquí tienes las notas de esta versión.</string>
     <string name="update_changes_no_notes">No hay notas de la versión para esta compilación.</string>
     <string name="update_changes_more">%1$d cambios anteriores en GitHub</string>
     <string name="update_changes_download">Descargar actualización</string>

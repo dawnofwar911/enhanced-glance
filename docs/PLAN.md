@@ -802,7 +802,7 @@ Glance behaviour on its own.
 - [ ] Rolling digits: a `Chronometer` changes its text, it can't animate it.
 - [ ] Crest contrast (darkening a crest against the wallpaper): needs the launcher's view and wallpaper colours per pixel.
 
-## After 1.0.0 (nightly only until Alex tests and tags)
+## 1.1.0 (1 January 2027, tag `v1.1.0`): after 1.0.0
 
 ### What's on the TV (`tv-now-playing`, 31 Dec 2026)
 
@@ -1015,6 +1015,38 @@ on `glance-nightly`; a stable `v*` release is tagged only after Alex has tested 
   line and marker) with the reason: rate limit, offline, unknown commit, local build. Only fetched
   when the sheet opens (the daily check makes no compare call). Download, SHA-256 and signing checks
   unchanged. Strings `strings_update_changes.xml` (7 locales machine-translated).
+
+## After 1.1.0 (nightly only until tested and tagged)
+
+### One sheet after an update (`after-update-sheet`, 1 Jan 2027)
+
+Reported in Enhanced Feed (a nightly update showed the old release notes sheet before the Updates
+sheet); Enhanced Glance checked: it had half of it. After a nightly update it opened the old
+`WhatsNewSheet` (the bundled notes) and never the Origami-style commit list, which only opened from
+About › Updates › Download and install.
+
+- [x] `FirstRun.afterUpdate` (pure, `FirstRunTest`) returns NONE, UPDATES or RELEASE_NOTES, never
+  both: a nightly / main / PR build (sha in versionName, build > 0) gets UPDATES; a stable release
+  gets RELEASE_NOTES only when `FirstRun.notesKey` of its bundled notes differs from
+  `last_seen_notes`; a fresh install NONE, a pre-sheet install once, a local build never, the switch
+  off NONE. "Updated" = stored versionName differs and versionCode not lower (code only when no
+  versionName was stored).
+- [x] `FirstRunPrefs.markSeen` stores `last_seen_build`, `last_seen_version` (new) and, on a stable
+  release, `last_seen_notes` (new) at the launch that decides, so neither sheet reappears;
+  `SettingsActivity` keeps the chosen sheet and the previous build across recreation.
+- [x] `UpdatedSheet` (`SettingsUpdatesSheet.kt`) shares `ChangesSheet` with `UpdatesSheet`: header
+  "Build #221 → #222" (`UpdateChanges.header(lastSeen, installed)`, "Installed: …" when the previous
+  build is unknown), commits via `AppUpdater.changesSinceLastSeen` (`changesBetween`, same cache,
+  rate-limit memory and fallbacks), bundled notes as the fallback, `Why.NO_PREVIOUS` with its own
+  line (`update_changes_no_previous`, 7 locales machine-translated) when the stored build has no
+  versionName (the first update after this change). Done closes it.
+- [x] Nightly versionName from `appVersion` in gradle.properties (1.1.0): `<appVersion>-<sha>`, as
+  in Enhanced Feed; `UpdateVersion.installed` reads only the sha after the last '-'
+  (`UpdateVersionTest.nightlyNamedFromAppVersion_updaterReadsOnlyTheSha`). Bump `appVersion` when
+  a stable release is tagged. The comments in release.yml still say "1.0.0-<sha>" (workflows left
+  untouched).
+- [x] R8 / ML Kit `ComponentRegistrar` keep rules: not needed, Enhanced Glance has no ML Kit or Firebase.
+- [x] CHANGELOG: the Unreleased section that shipped in v1.1.0 is now "1.1.0 (1 January 2027)".
 
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download

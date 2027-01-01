@@ -195,10 +195,26 @@ class AppUpdater private constructor(private val context: Context) {
      * Falls back to the release notes when there is no range (a local build), GitHub's rate limit
      * is reached, the phone is offline or GitHub doesn't know a commit. Never throws.
      */
-    suspend fun changesFor(available: UpdateState.Available): UpdateChanges.Result = withContext(Dispatchers.IO) {
-        val notes = UpdateChanges.releaseNotes(available.notes)
-        val range = UpdateChanges.range(installed, available.latest)
-            ?: return@withContext UpdateChanges.Result.Fallback(UpdateChanges.Why.NO_RANGE, notes)
+    suspend fun changesFor(available: UpdateState.Available): UpdateChanges.Result =
+        changesBetween(installed, available.latest, UpdateChanges.releaseNotes(available.notes))
+
+    /**
+     * The after-update Updates sheet's list: the commits from [from] (the build seen before this one)
+     * to the installed build, with this build's bundled notes as the fallback. No range means the
+     * previous build isn't known (an install from before its versionName was kept).
+     */
+    suspend fun changesSinceLastSeen(from: UpdateVersion.BuildId, notes: List<String>): UpdateChanges.Result =
+        changesBetween(from, installed, notes, UpdateChanges.Why.NO_PREVIOUS)
+
+    /** The commits [from] ... [to] (see [changesFor]); [noRange] is the reason shown when there is no range. */
+    private suspend fun changesBetween(
+        from: UpdateVersion.BuildId,
+        to: UpdateVersion.BuildId,
+        notes: List<String>,
+        noRange: UpdateChanges.Why = UpdateChanges.Why.NO_RANGE,
+    ): UpdateChanges.Result = withContext(Dispatchers.IO) {
+        val range = UpdateChanges.range(from, to)
+            ?: return@withContext UpdateChanges.Result.Fallback(noRange, notes)
         val key = range.cacheKey
         synchronized(changesMemory) { changesMemory[key] }?.let { return@withContext it }
         val dir = File(context.cacheDir, "update_changes")

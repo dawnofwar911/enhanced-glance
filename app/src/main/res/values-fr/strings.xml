@@ -994,7 +994,7 @@
     <string name="settings_updates_automatic">Automatique</string>
     <string name="settings_updates_no_daily_check">pas de vérification quotidienne</string>
     <string name="whats_new_switch">Afficher les nouveautés après les mises à jour</string>
-    <string name="whats_new_switch_description">Ouvre les notes de version une fois après chaque mise à jour.</string>
+    <string name="whats_new_switch_description">S\'ouvre une fois après chaque mise à jour : les changements depuis votre dernière build pour les nightlies, les notes de version pour une version stable</string>
     <plurals name="backup_preview_settings">
         <item quantity="one">%1$d réglage</item>
         <item quantity="many">%1$d paramètres</item>

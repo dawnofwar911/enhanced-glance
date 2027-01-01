@@ -227,7 +227,7 @@ release without the build line is never offered. Logic in `UpdateVersion` (`Chan
 ## About and Updates (`SettingsPages.kt` AboutPage, `SettingsUpdates.kt`)
 
 The same layout, labels and strings as Enhanced Feed's (its `AboutSettings`, `UpdateSettings`).
-About: Enhanced Glance › **Version** ("1.0.0" on a stable release; "1.0.0-abc1234 (151)", versionName
+About: Enhanced Glance › **Version** ("1.1.0" on a stable release; "1.1.0-abc1234 (151)", versionName `<appVersion>-<sha>`
 and build, on any other build; `UpdateVersion.versionText`), **Source code**; then **Updates ▸**,
 whose summary is the update state and whether it checks daily ("Installed: 1.0.0 · checks daily",
 "Version 1.0.1 is available · checks daily"). About › Updates: Update channel; Check for updates
@@ -243,9 +243,18 @@ updates, Check for updates daily.
 
 ## What's new (`WhatsNew.kt`)
 
-After an update (versionCode above the last one seen), a bottom sheet shows that build's release
-notes once; a fresh install stores its build without a sheet, and an install from before the sheet
-existed gets it once (unless About › Updates › Show what's new after updates is off). Also in Settings › About › Updates › What's new. The notes are
+Once after an update (`FirstRun.afterUpdate`, JVM-tested in `FirstRunTest`), exactly one sheet or
+none. A **nightly**, main or pull request build gets the **Updates** sheet (`UpdatedSheet` in
+`SettingsUpdatesSheet.kt`, Origami's design, Done instead of Download): the commits from the build
+last seen (its sha from the stored versionName) to the installed one, with this build's bundled notes
+when GitHub can't list them or the previous build isn't known. A **stable release** gets the release
+notes sheet (`WhatsNewSheet`) only when its bundled notes differ from the stable notes last shown
+(`last_seen_notes`, a hash). The launch that decides marks the build seen (`last_seen_build`,
+`last_seen_version` and, on a stable release, `last_seen_notes` in the `first_run` preferences), so
+neither sheet opens again for that build. A fresh install stores its build without a sheet, an
+install from before the sheet existed gets one once, a local build never does, and About › Updates ›
+Show what's new after updates turns both off. Settings › About › Updates › What's new still opens the
+installed build's notes by hand. The notes are
 bundled by CI: build.yml's "Release notes" step lists the titles of the pull requests merged into
 main since the previous `glance-nightly` (a pull request build lists its own first), writes them to
 `assets/release_notes.txt` and uses them as the nightly release's notes. A local build keeps the

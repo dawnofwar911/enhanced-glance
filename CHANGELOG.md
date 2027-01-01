@@ -7,6 +7,20 @@ every build in between is on the rolling `glance-nightly` pre-release.
 
 On the `glance-nightly` build until tested; not in a stable release yet.
 
+### Fixed
+- **After a nightly update, the Updates sheet instead of the old release notes**: a nightly no longer
+  opens the old What's new sheet of release notes. A nightly now opens only the **Updates** sheet, once: the commits from the
+  build you last had to the one now installed ("Build #221 → #222"), newest first, with **Done** to
+  close it (this build's notes show instead when GitHub can't list the commits, with a line saying
+  why). A stable release opens its release notes only when they're new to you. Neither comes back
+  for the same build. About › Updates › What's new still shows this build's notes whenever you like.
+  The new line and the reworded "Show what's new after updates" in German, French, Spanish, Italian,
+  Brazilian Portuguese, Dutch and Polish are machine translations (corrections welcome).
+- **Nightly version name**: nightly builds are now named after the latest stable release
+  ("1.1.0-abc1234" in About › Version), not "1.0.0-abc1234". Updates are unaffected.
+
+## 1.1.0 (1 January 2027)
+
 ### Updates sheet: what changed since your build
 - **About › Updates › Download and install** now opens an **Updates** sheet first, like Origami's:
   "Build #390 → #394" (or "1.0.0 → 1.1.0" between stable releases), then a card for every commit

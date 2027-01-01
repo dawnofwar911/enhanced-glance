@@ -16,6 +16,8 @@
 
 package dev.dawnofwar911.enhancedglance
 
+import dev.dawnofwar911.enhancedglance.update.UpdateVersion
+
 /**
  * The pure rules behind the first-run setup and the "What's new" sheet (docs/SETTINGS.md): who
  * sees the setup by themselves, which of its steps show, and when a new build's notes pop up.
@@ -63,17 +65,69 @@ internal object FirstRun {
         add(Step.WIDGET)
     }
 
-    /**
-     * Whether "What's new" pops up after this launch. [lastSeen] is the build whose notes were last
-     * shown or skipped (0 = never stored), [current] this build (versionCode). A fresh install
-     * stores its build without a sheet; an install from before the sheet existed ([existing]) gets
-     * the sheet once; a local build (versionCode 1, no notes) never pops up.
-     */
-    fun shouldShowWhatsNew(lastSeen: Int, current: Int, existing: Boolean, hasNotes: Boolean): Boolean {
-        if (!hasNotes || current <= 1) return false
-        if (lastSeen <= 0) return existing
-        return current > lastSeen
+    /** What opens by itself after this launch ([afterUpdate]); never more than one sheet. */
+    enum class AfterUpdate {
+        /** Nothing: a fresh install, the same build as last time, a local build, or the switch is off. */
+        NONE,
+
+        /** A nightly, pull request or main build: the Updates sheet, the commits since the build last seen. */
+        UPDATES,
+
+        /** A stable release whose bundled notes weren't seen yet: the What's new sheet (release notes). */
+        RELEASE_NOTES,
     }
+
+    /**
+     * What pops up after this launch. [lastSeenBuild] and [lastSeenVersion] are the versionCode and
+     * versionName stored at the last launch (0 / null = never stored; an install from before the
+     * versionName was kept has only the code), [lastSeenNotesKey] the key ([notesKey]) of the stable
+     * release notes last shown. [current] is this build, [currentCode] and [currentVersion] its
+     * versionCode and versionName, [currentNotesKey] the key of its bundled notes ("" = none).
+     *
+     * A fresh install stores its build without a sheet; an install from before What's new existed
+     * ([existing]) gets one once. A nightly gets only the Updates sheet (the old release notes sheet
+     * showed a stable release's or the previous nightly's notes); a stable release gets only the
+     * release notes, and only when they differ from the ones last shown. A local build never pops up.
+     */
+    fun afterUpdate(
+        lastSeenBuild: Int,
+        lastSeenVersion: String?,
+        lastSeenNotesKey: String?,
+        current: UpdateVersion.BuildId,
+        currentCode: Int,
+        currentVersion: String,
+        currentNotesKey: String,
+        existing: Boolean,
+        enabled: Boolean,
+    ): AfterUpdate {
+        if (!enabled) return AfterUpdate.NONE
+        // A build of your own (versionCode 1, no commit) never pops up.
+        if (!current.isStable && (current.build <= 0 || current.sha.isEmpty())) return AfterUpdate.NONE
+        val updated = when {
+            lastSeenBuild <= 0 && lastSeenVersion.isNullOrEmpty() -> existing
+            !lastSeenVersion.isNullOrEmpty() -> lastSeenVersion.trim() != currentVersion.trim() && currentCode >= lastSeenBuild
+            else -> currentCode > lastSeenBuild
+        }
+        if (!updated) return AfterUpdate.NONE
+        if (!current.isStable) return AfterUpdate.UPDATES
+        return if (currentNotesKey.isNotEmpty() && currentNotesKey != lastSeenNotesKey) AfterUpdate.RELEASE_NOTES else AfterUpdate.NONE
+    }
+
+    /** A short key for a set of release notes, to tell whether a stable release's notes changed; "" for none. */
+    fun notesKey(notes: List<String>): String =
+        if (notes.isEmpty()) "" else Integer.toHexString(notes.joinToString("\n").hashCode())
+
+    /**
+     * The build last seen, for the Updates sheet's range: its sha comes from the stored versionName
+     * ("1.1.0-abc1234"); an install from before that was stored has only the build number (no range,
+     * so the sheet shows this build's notes).
+     */
+    fun lastSeen(lastSeenBuild: Int, lastSeenVersion: String?): UpdateVersion.BuildId =
+        if (lastSeenVersion.isNullOrEmpty()) {
+            UpdateVersion.BuildId(lastSeenBuild.coerceAtLeast(0), "")
+        } else {
+            UpdateVersion.installed(lastSeenBuild, lastSeenVersion)
+        }
 
     /**
      * The release notes bundled by CI (app/src/main/assets/release_notes.txt): one change per

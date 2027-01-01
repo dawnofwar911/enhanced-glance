@@ -50,7 +50,17 @@ object UpdateChanges {
     }
 
     /** Why the sheet shows release notes instead of commits. */
-    enum class Why { RATE_LIMITED, OFFLINE, UNAVAILABLE, NO_RANGE }
+    enum class Why {
+        RATE_LIMITED,
+        OFFLINE,
+        UNAVAILABLE,
+
+        /** The installed build is one of your own: no commit to compare. */
+        NO_RANGE,
+
+        /** After an update: the build updated from isn't known (stored before its versionName was kept). */
+        NO_PREVIOUS,
+    }
 
     sealed interface Result {
         /** Newest first; [total] is how many commits GitHub counted (more than shown when over [MAX_COMMITS]). */

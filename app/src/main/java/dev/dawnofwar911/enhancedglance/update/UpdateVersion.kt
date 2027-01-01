@@ -22,8 +22,9 @@ package dev.dawnofwar911.enhancedglance.update
  * that one is newer. No Android calls, so it runs in JVM unit tests (UpdateVersionTest).
  *
  * CI names each APK `EnhancedGlance-<branch>-<build number>-<short sha>.apk` (build number = run number + BUILD_NUMBER_OFFSET) and bakes the same run
- * number into versionCode and the short sha into versionName ("1.0.0-<sha>"; the 0.1.0 builds before it read the same). A local build has
- * versionCode 1 and versionName "1.0.0-local", which counts as "unknown", so any nightly is offered.
+ * number into versionCode and the short sha into versionName ("<appVersion>-<sha>", appVersion from gradle.properties, e.g. "1.1.0-abc1234";
+ * earlier builds read "1.0.0-<sha>" or "0.1.0-<sha>": only the sha after the last "-" counts). A local build has
+ * versionCode 1 and versionName "<appVersion>-local", which counts as "unknown", so any nightly is offered.
  * A stable release (release.yml, built on its v1.2.3 tag) has versionName exactly "1.2.3", no sha, and
  * its own build number as versionCode; the app shows it as "1.2.3" with no build number or commit.
  */
@@ -98,7 +99,7 @@ object UpdateVersion {
         return installed.build == 0 || latest.build > installed.build
     }
 
-    /** About's Version row: "1.0.0" for a stable release, "1.0.0-abc1234 (151)" for any other build. */
+    /** About's Version row: "1.0.0" for a stable release, "1.1.0-abc1234 (151)" for any other build. */
     fun versionText(versionCode: Int, versionName: String): String =
         if (installed(versionCode, versionName).isStable) versionName.trim() else "$versionName ($versionCode)"
 

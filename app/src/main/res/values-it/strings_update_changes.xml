@@ -10,6 +10,7 @@
     <string name="update_changes_offline">Impossibile raggiungere GitHub per elencare le modifiche, quindi ecco le note di rilascio.</string>
     <string name="update_changes_unavailable">L\'elenco delle modifiche non è disponibile per questa build, quindi ecco le note di rilascio.</string>
     <string name="update_changes_no_range">Questa è una build personale, quindi ecco le note di rilascio.</string>
+    <string name="update_changes_no_previous">La build da cui hai aggiornato non è nota, quindi ecco le note di rilascio di questa build.</string>
     <string name="update_changes_no_notes">Nessuna nota di rilascio per questa build.</string>
     <string name="update_changes_more">%1$d modifiche precedenti su GitHub</string>
     <string name="update_changes_download">Scarica aggiornamento</string>

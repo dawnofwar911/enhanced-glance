@@ -10,6 +10,7 @@
     <string name="update_changes_offline">GitHub war nicht erreichbar, um die Änderungen aufzulisten, daher hier die Versionshinweise.</string>
     <string name="update_changes_unavailable">Die Änderungsliste ist für diesen Build nicht verfügbar, daher hier die Versionshinweise.</string>
     <string name="update_changes_no_range">Dies ist ein eigener Build, daher hier die Versionshinweise.</string>
+    <string name="update_changes_no_previous">Der Build, von dem aus aktualisiert wurde, ist unbekannt, daher hier die Versionshinweise dieses Builds.</string>
     <string name="update_changes_no_notes">Keine Versionshinweise für diesen Build.</string>
     <string name="update_changes_more">%1$d frühere Änderungen auf GitHub</string>
     <string name="update_changes_download">Update herunterladen</string>

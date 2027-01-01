@@ -994,7 +994,7 @@
     <string name="settings_updates_automatic">Automático</string>
     <string name="settings_updates_no_daily_check">Sin control diario</string>
     <string name="whats_new_switch">Muestra las novedades tras las actualizaciones.</string>
-    <string name="whats_new_switch_description">Abre las notas de la versión una vez después de cada actualización.</string>
+    <string name="whats_new_switch_description">Se abre una vez después de cada actualización: en las nightly, los cambios desde tu última compilación; en una versión estable, las notas de la versión</string>
     <plurals name="backup_preview_settings">
         <item quantity="one">Configuración %1$d</item>
         <item quantity="many">Configuración %1$d</item>
