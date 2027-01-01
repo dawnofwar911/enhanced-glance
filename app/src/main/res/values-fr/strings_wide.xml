@@ -94,4 +94,8 @@
     <string name="settings_wide_plate">Fond des vignettes</string>
     <string name="settings_wide_plate_description">Un fond discret derrière chaque vignette quand le fond est désactivé</string>
     <string name="settings_wide_stack_note">Avec le balayage en pile ou la rotation automatique, les vignettes affichent les cartes après la première carte, pas après celle affichée.</string>
+    <!-- Tasks' sample card (Preview cards): more tasks for the wide panel's list -->
+    <string name="wide_sample_task_bins">Sortir les poubelles</string>
+    <string name="wide_sample_task_dentist">Prendre rendez-vous chez le dentiste</string>
+    <string name="wide_sample_task_parcel">Renvoyer le colis</string>
 </resources>

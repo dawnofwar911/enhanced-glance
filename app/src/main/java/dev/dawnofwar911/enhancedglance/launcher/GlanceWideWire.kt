@@ -146,9 +146,82 @@ object GlanceWideWire {
         else -> Wire.LAYOUT_TILES
     }
 
-    /** The detail panel's room in each layout: B is compact beside its tiles, A and C full. */
+    /** The detail panel's room in each layout when the size isn't known: B is compact beside its tiles, A and C full. */
     fun roomFor(kind: GlanceWide.Kind): GlanceWide.Room =
         if (kind == GlanceWide.Kind.WIDE_TILES) GlanceWide.ROOM_COMPACT else GlanceWide.ROOM_FULL
+
+    /** The gap the host keeps between the card, its panel and the tiles (section 5.3). */
+    const val HOST_GAP_DP = 12f
+
+    /** The card's share of the hero in A and C, and in B's hero (section 5.3: card 50 % | panel; B 55 % | 45 %). */
+    private const val PANEL_SHARE_CARD = 0.5f
+    private const val PANEL_SHARE_TILES = 0.45f
+
+    /** What one panel item takes on the host (Origami's sizes at font scale 1), for [roomFor]. */
+    const val ROW_DP = 26f
+    const val CAPTION_DP = 18f
+    const val HOUR_DP = 44f
+    const val STAT_DP = 68f
+    const val CHIP_DP = 80f
+    const val BAR_DP = 4f
+
+    /** A panel needs this much height for figures above its chart, or a caption above the hours. */
+    const val TALL_PANEL_DP = 120f
+
+    /** B's tiles are stacked beside the hero: one tile needs about this much height (two lines on a plate). */
+    const val TILE_DP = 40f
+
+    /**
+     * The size of the detail panel (width to height, dp) of a [kind] layout drawn [width] x
+     * [height] dp, as the host lays it out (section 5.3): A the card's half of the width; B 45 % of
+     * the hero's [GlanceWide.TILES_HERO_SHARE] of the width; C half the width of the hero's
+     * [GlanceWide.DASHBOARD_HERO_SHARE] of the height.
+     */
+    fun panelSize(kind: GlanceWide.Kind, width: Float, height: Float): Pair<Float, Float> = when (kind) {
+        GlanceWide.Kind.WIDE_TILES -> {
+            val hero = (width - HOST_GAP_DP) * GlanceWide.TILES_HERO_SHARE
+            (hero - HOST_GAP_DP) * PANEL_SHARE_TILES to height
+        }
+        GlanceWide.Kind.DASHBOARD -> (width - HOST_GAP_DP) * PANEL_SHARE_CARD to (height - HOST_GAP_DP) * GlanceWide.DASHBOARD_HERO_SHARE
+        else -> (width - HOST_GAP_DP) * PANEL_SHARE_CARD to height
+    }
+
+    /**
+     * The detail panel's room for a [kind] layout on a surface [width] x [height] dp at
+     * [fontScale]: as many hours, figures, chips and bars as the panel's width holds, and as many
+     * rows as its height holds (never fewer than [roomFor]'s: the host shows only the rows that
+     * fit, whole). Figures above a chart only on a panel [TALL_PANEL_DP] tall. So a full-width
+     * Glance fills its width (9 forecast hours in A at 830 dp rather than 7) and a tall one its
+     * height (8 rows rather than 4 or 5).
+     */
+    fun roomFor(kind: GlanceWide.Kind, width: Float, height: Float, fontScale: Float = 1f): GlanceWide.Room {
+        val base = roomFor(kind)
+        if (width <= 0f || height <= 0f) return base
+        val scale = fontScale.takeIf { it > 0f } ?: 1f
+        val (w, h) = panelSize(kind, width, height)
+        fun fit(space: Float, each: Float) = (space / (each * scale)).toInt()
+        val stats = fit(w, STAT_DP).coerceIn(1, Wire.MAX_STATS)
+        return GlanceWide.Room(
+            rows = fit(h - CAPTION_DP * scale, ROW_DP).coerceIn(base.rows, Wire.MAX_ROWS),
+            stats = stats,
+            hours = fit(w, HOUR_DP).coerceIn(2, Wire.MAX_HOURS),
+            chips = fit(w, CHIP_DP).coerceIn(1, Wire.MAX_CHIPS),
+            bars = (w / BAR_DP).toInt().coerceIn(12, Wire.MAX_BARS),
+            chartStats = if (h >= TALL_PANEL_DP * scale) minOf(2, stats) else 0,
+        )
+    }
+
+    /**
+     * The tiles a [kind] layout [height] dp tall shows: B stacks them beside the hero, so a short
+     * (1-row) Glance gets as many as fit ([TILE_DP] each, at least 1, at most 3) rather than three
+     * slivers; A none; C its row of 4.
+     */
+    fun tileCountFor(kind: GlanceWide.Kind, height: Float, fontScale: Float = 1f): Int {
+        if (kind != GlanceWide.Kind.WIDE_TILES || height <= 0f) return kind.tiles
+        val scale = fontScale.takeIf { it > 0f } ?: 1f
+        val each = TILE_DP * scale + HOST_GAP_DP / 2
+        return ((height + HOST_GAP_DP / 2) / each).toInt().coerceIn(1, kind.tiles)
+    }
 
     /**
      * The layouts this app wants for [space] (empty: no wide payload): only while the launcher
@@ -168,14 +241,14 @@ object GlanceWideWire {
                     layout = layoutName(kind),
                     forWidthDp = s.widthDp,
                     forHeightDp = s.heightDp,
-                    tileCount = kind.tiles,
+                    tileCount = tileCountFor(kind, s.heightDp, s.fontScale),
                     tileMode = tileMode,
                     heroShare = when (kind) {
                         GlanceWide.Kind.WIDE_TILES -> GlanceWide.TILES_HERO_SHARE
                         GlanceWide.Kind.DASHBOARD -> GlanceWide.DASHBOARD_HERO_SHARE
                         else -> null
                     },
-                    room = roomFor(kind),
+                    room = roomFor(kind, s.widthDp, s.heightDp, s.fontScale),
                 )
             }
             .take(Wire.MAX_SURFACES)
@@ -226,9 +299,10 @@ object GlanceWideWire {
         settings: Settings,
         hourIcon: (Int) -> Any? = { null },
         hourIconName: (Int) -> String? = { null },
+        layouts: List<Layout> = emptyList(),
     ): Map<String, Any>? {
         // The panel is for more than the card says: what its title or subtitle shows is left out.
-        val shown = GlanceWide.dedupe(card.detail, card.shown)
+        val shown = fitHeight(GlanceWide.dedupe(card.detail, card.shown), layouts)
         val detail = shown?.let { encodeDetail(it, hourIcon, hourIconName) }
         val pinned = card.source.isNotEmpty() && card.source in settings.pinned
         if (detail == null && !pinned) return null
@@ -239,6 +313,23 @@ object GlanceWideWire {
             }
             if (pinned) put(Wire.KEY_PINNED, true)
         }
+    }
+
+    /**
+     * [detail] with what a short panel has no height for left out: the forecast's caption when
+     * any of [layouts] has a panel under [TALL_PANEL_DP] (a 1-row Glance: the hours alone fill it).
+     */
+    fun fitHeight(detail: GlanceWide.Detail?, layouts: List<Layout>): GlanceWide.Detail? {
+        if (detail !is GlanceWide.Detail.Hourly || detail.caption == null || layouts.isEmpty()) return detail
+        val short = layouts.any { l ->
+            val kind = when (l.layout) {
+                Wire.LAYOUT_CARD -> GlanceWide.Kind.WIDE_CARD
+                Wire.LAYOUT_DASHBOARD -> GlanceWide.Kind.DASHBOARD
+                else -> GlanceWide.Kind.WIDE_TILES
+            }
+            panelSize(kind, l.forWidthDp, l.forHeightDp).second < TALL_PANEL_DP
+        }
+        return if (short) detail.copy(caption = null) else detail
     }
 
     /** What the panel is (informational): "agenda", "hourly", "f1_standings", "timers"… */
@@ -332,6 +423,7 @@ object GlanceWideWire {
                     }
                 }.take(Wire.MAX_HOURS)
                 if (hours.size < 2) return null
+                m.text(Wire.DETAIL_CAPTION, detail.caption)
                 m[Wire.DETAIL_HOURS] = hours
             }
             is GlanceWide.Detail.Steps -> {

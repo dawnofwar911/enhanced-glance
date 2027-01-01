@@ -94,4 +94,8 @@
     <string name="settings_wide_plate">Fundo dos blocos</string>
     <string name="settings_wide_plate_description">Um fundo suave atrás de cada bloco enquanto o fundo está desativado</string>
     <string name="settings_wide_stack_note">Com o deslize em pilha ou a rotação automática, os blocos mostram os cartões depois do principal, não do que está à vista.</string>
+    <!-- Tasks' sample card (Preview cards): more tasks for the wide panel's list -->
+    <string name="wide_sample_task_bins">Levar o lixo para fora</string>
+    <string name="wide_sample_task_dentist">Marcar o dentista</string>
+    <string name="wide_sample_task_parcel">Devolver o pacote</string>
 </resources>

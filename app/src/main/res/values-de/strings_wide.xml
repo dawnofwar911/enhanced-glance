@@ -93,4 +93,8 @@
     <string name="settings_wide_plate">Kachel-Hintergrund</string>
     <string name="settings_wide_plate_description">Ein dezenter Hintergrund hinter jeder Kachel, solange der Hintergrund aus ist</string>
     <string name="settings_wide_stack_note">Mit Stapel-Wischen oder automatischem Wechsel zeigen die Kacheln die Karten nach der vordersten Karte, nicht nach der angezeigten.</string>
+    <!-- Tasks' sample card (Preview cards): more tasks for the wide panel's list -->
+    <string name="wide_sample_task_bins">Mülltonnen rausstellen</string>
+    <string name="wide_sample_task_dentist">Zahnarzttermin buchen</string>
+    <string name="wide_sample_task_parcel">Paket zurückschicken</string>
 </resources>

@@ -95,4 +95,8 @@
     <string name="settings_wide_plate">Tło kafelków</string>
     <string name="settings_wide_plate_description">Delikatne tło pod każdym kafelkiem, gdy tło jest wyłączone</string>
     <string name="settings_wide_stack_note">Przy przesuwaniu stosu lub automatycznej zmianie kafelki pokazują karty po pierwszej karcie, a nie po widocznej.</string>
+    <!-- Tasks' sample card (Preview cards): more tasks for the wide panel's list -->
+    <string name="wide_sample_task_bins">Wystawić śmieci</string>
+    <string name="wide_sample_task_dentist">Umówić dentystę</string>
+    <string name="wide_sample_task_parcel">Odesłać paczkę</string>
 </resources>

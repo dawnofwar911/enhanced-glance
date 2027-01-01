@@ -94,4 +94,8 @@
     <string name="settings_wide_plate">Sfondo dei riquadri</string>
     <string name="settings_wide_plate_description">Uno sfondo leggero dietro ogni riquadro quando lo sfondo è disattivato</string>
     <string name="settings_wide_stack_note">Con lo scorrimento a pila o la rotazione automatica, i riquadri mostrano le schede dopo quella in primo piano, non dopo quella visibile.</string>
+    <!-- Tasks' sample card (Preview cards): more tasks for the wide panel's list -->
+    <string name="wide_sample_task_bins">Portare fuori la spazzatura</string>
+    <string name="wide_sample_task_dentist">Prenotare il dentista</string>
+    <string name="wide_sample_task_parcel">Restituire il pacco</string>
 </resources>

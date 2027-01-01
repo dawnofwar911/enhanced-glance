@@ -283,20 +283,12 @@ class F1Provider(context: Context) :
      */
     private fun widePanel(card: F1Card, live: F1Live?, settings: F1Settings, standings: List<F1DriverStanding>, results: F1Results?): GlanceWide.Detail? {
         return when (card) {
-            is F1Card.Countdown -> {
-                val sessions = card.weekend.sessions.filter { it.end > card.session.start - 1 }.sortedBy { it.start }.take(3)
-                val leader = standings.firstOrNull()
-                GlanceWide.Detail.Rows(
-                    sessions.map { s ->
-                        GlanceWide.Row(title = F1Text.sessionName(context, s.kind), trailing = dayAndTime(s.start), accent = s == card.session, trailingAccent = s == card.session)
-                    } + listOfNotNull(
-                        leader?.let { GlanceWide.Row(title = context.getString(R.string.wide_f1_standings), trailing = context.getString(R.string.wide_f1_leader, it.code, it.points)) },
-                    ),
-                )
-            }
+            is F1Card.Countdown -> weekendRows(card.weekend, card.session, settings, standings)
             is F1Card.Live -> {
-                val cars = live?.order?.take(5).orEmpty()
-                if (cars.isEmpty()) return null
+                // Enhanced Glance: before live timing has cars (or without it), the weekend's
+                // sessions and the standings, so the wide panel is never left empty.
+                val cars = live?.order?.take(GlanceWide.MAX_PANEL_ROWS).orEmpty()
+                if (cars.isEmpty()) return weekendRows(card.weekend, card.session, settings, standings)
                 val lapText = live?.lap?.let { lap -> live.totalLaps?.let { context.getString(R.string.wide_f1_lap_of, lap, it) } ?: context.getString(R.string.wide_f1_lap, lap) }
                 GlanceWide.Detail.Rows(
                     cars.mapIndexed { i, car ->
@@ -314,7 +306,7 @@ class F1Provider(context: Context) :
             is F1Card.Results -> {
                 if (standings.isNotEmpty()) {
                     GlanceWide.Detail.Rows(
-                        standings.take(4).map { d ->
+                        standings.take(GlanceWide.MAX_PANEL_ROWS).map { d ->
                             GlanceWide.Row(
                                 lead = d.position.toString(),
                                 title = d.code,
@@ -325,7 +317,7 @@ class F1Provider(context: Context) :
                         caption = context.getString(R.string.wide_f1_drivers_standings),
                     )
                 } else {
-                    val rows = results?.rows?.take(4).orEmpty()
+                    val rows = results?.rows?.take(GlanceWide.MAX_PANEL_ROWS).orEmpty()
                     if (rows.isEmpty()) return null
                     GlanceWide.Detail.Rows(
                         rows.mapIndexed { i, r ->
@@ -335,6 +327,28 @@ class F1Provider(context: Context) :
                 }
             }
         }
+    }
+
+    /**
+     * Enhanced Glance: the weekend's sessions from [session] on (up to 3: name and day / time,
+     * [session] marked), then the top 3 of the drivers' standings (position, code, points; your
+     * driver marked): the countdown's panel, and the live card's until timing has cars. Null
+     * when there is neither.
+     */
+    private fun weekendRows(weekend: F1Weekend, session: F1Session, settings: F1Settings, standings: List<F1DriverStanding>): GlanceWide.Detail? {
+        val sessions = weekend.sessions.filter { it.end > session.start - 1 }.sortedBy { it.start }.take(3)
+        val rows = sessions.map { s ->
+            GlanceWide.Row(title = F1Text.sessionName(context, s.kind), trailing = dayAndTime(s.start), accent = s == session, trailingAccent = s == session)
+        } + standings.take(3).mapIndexed { i, d ->
+            val yours = settings.follow.matches(d.code, d.number, d.team)
+            if (i == 0) {
+                // The leader's row says what the list is ("Standings  P1 NOR · 230 pts"); the rest follow it.
+                GlanceWide.Row(title = context.getString(R.string.wide_f1_standings), trailing = context.getString(R.string.wide_f1_leader, d.code, d.points), accent = yours)
+            } else {
+                GlanceWide.Row(lead = d.position.toString(), title = d.code, trailing = d.points, accent = yours)
+            }
+        }
+        return if (rows.isEmpty()) null else GlanceWide.Detail.Rows(rows)
     }
 
     /** The podium and your drivers: from live timing when it followed the session, else Jolpica's results. */
@@ -405,7 +419,7 @@ class F1Provider(context: Context) :
         val live = F1Card.Live(weekend, race)
         return listOf(
             toTarget(countdown, null, settings, now).copy(wide = widePanel(countdown, null, settings, sampleStandings, null)),
-            toTarget(live, null, settings, now),
+            toTarget(live, null, settings, now).copy(wide = widePanel(live, null, settings, sampleStandings, null)),
         )
     }
 

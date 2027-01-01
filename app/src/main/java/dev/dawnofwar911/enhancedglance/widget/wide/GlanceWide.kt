@@ -163,8 +163,11 @@ object GlanceWide {
             val boxed: Boolean = false,
         ) : Detail()
 
-        /** The next hours' forecast. */
-        data class Hourly(val hours: List<Hour>) : Detail()
+        /**
+         * The next hours' forecast. [caption]: a line above the hours (today's conditions and
+         * range), left out on a wide Glance too short for it (GlanceWideWire.targetWide).
+         */
+        data class Hourly(val hours: List<Hour>, val caption: String? = null) : Detail()
 
         /** A row of steps with the current one marked (a parcel's progress). */
         data class Steps(val steps: List<String>, val current: Int, val caption: String? = null) : Detail()
@@ -246,6 +249,12 @@ object GlanceWide {
     val ROOM_FULL = Room(rows = 5, stats = 4, hours = 7, chips = 3, bars = 48, chartStats = 2)
     val ROOM_COMPACT = Room(rows = 4, stats = 3, hours = 4, chips = 2, bars = 24, chartStats = 0)
 
+    /**
+     * The most rows a source puts in a panel (the contract's limit, glance-wide v1 section 4.4):
+     * each layout then shows as many as its room holds, so a tall Glance isn't left half empty.
+     */
+    const val MAX_PANEL_ROWS = 8
+
     /** Two-line rows take twice the height: a 2-row widget (~200 dp) has room for three. */
     const val ROWS_WITH_SUB = 3
 
@@ -304,7 +313,8 @@ object GlanceWide {
             ).takeIf { it.rows.isNotEmpty() }
             is Detail.Stats -> detail.copy(stats = stats(detail.stats), chips = chips(detail.chips), caption = caption(detail.caption))
                 .takeIf { it.stats.isNotEmpty() }
-            is Detail.Hourly -> detail
+            // The hours are a series and stay; a caption the card already says goes.
+            is Detail.Hourly -> if (detail.caption != null && rep(detail.caption)) detail.copy(caption = null) else detail
             is Detail.Steps -> detail.copy(caption = caption(detail.caption))
             is Detail.Note -> detail.copy(
                 title = detail.title?.takeUnless { rep(it) },

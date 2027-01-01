@@ -68,13 +68,89 @@ class GlanceWideWireTest {
         assertTrue(s.surfaces.isEmpty())
     }
 
-    /** Fixture 01's feed-level wide Bundle is exactly what this app sends for its space with B, tiles next. */
+    /**
+     * Fixture 01's feed-level wide Bundle is what this app sends for its space with B, tiles next,
+     * except `room`: the fixture pins the v1 defaults (compact), this app sizes the room to the
+     * panel it gets (roomAtFixtureSpace). `room` stays optional for hosts, so both are valid.
+     */
     @Test fun layoutsMatchFixture01() {
         val s = space("01-tiles-next.json")
         val wide = GlanceWideWire.feedWide(s, GlanceWideWire.layouts(s, tilesNext))!!
         @Suppress("UNCHECKED_CAST")
         val expected = ((GlanceWideFixtures.load("01-tiles-next.json")["feed"] as Map<String, Any?>)[Wire.KEY_WIDE]) as Map<String, Any?>
-        assertJsonEquals("01 wide", JSONObject(expected), GlanceWideFixtures.toJson(wide))
+        val expectedJson = JSONObject(expected)
+        val actualJson = GlanceWideFixtures.toJson(wide)
+        fun dropRoom(j: JSONObject) = j.optJSONArray(Wire.KEY_LAYOUTS)?.let { a -> (0 until a.length()).forEach { a.getJSONObject(it).remove(Wire.KEY_ROOM) } }
+        dropRoom(expectedJson)
+        dropRoom(actualJson)
+        assertJsonEquals("01 wide", expectedJson, actualJson)
+    }
+
+    /** At fixture 01's 828 x 236 dp, B's panel (~215 x 236 dp) keeps the compact width figures but fills its height. */
+    @Test fun roomAtFixtureSpace() {
+        val room = GlanceWideWire.roomFor(GlanceWide.Kind.WIDE_TILES, 828f, 236f)
+        assertEquals(GlanceWide.ROOM_COMPACT.stats, room.stats)
+        assertEquals(GlanceWide.ROOM_COMPACT.hours, room.hours)
+        assertEquals(GlanceWide.ROOM_COMPACT.chips, room.chips)
+        assertEquals(Wire.MAX_ROWS, room.rows)
+        assertEquals(2, room.chartStats)
+        // A at the same size: half the width for the panel, so more hours and every figure.
+        val card = GlanceWideWire.roomFor(GlanceWide.Kind.WIDE_CARD, 828f, 236f)
+        assertEquals(9, card.hours)
+        assertEquals(Wire.MAX_STATS, card.stats)
+        assertEquals(Wire.MAX_BARS, card.bars)
+    }
+
+    /**
+     * Size classes (layout selection per size): a 1-row full-width Glance (~830 x 88 dp, an
+     * unfolded Fold) keeps B with two stacked tiles and no figures over charts; a 2-row one B with
+     * three; a 3-row Dashboard four tiles; unknown sizes fall back to the v1 rooms; a big font
+     * scale fits fewer.
+     */
+    @Test fun sizeClasses() {
+        val s = space("01-tiles-next.json")
+        fun at(w: Float, h: Float, layout: String = Wire.LAYOUT_TILES, font: Float = 1f) = GlanceWideWire.layouts(
+            s.copy(surfaces = listOf(s.surfaces.first { it.surface == Wire.SURFACE_INNER }.copy(widthDp = w, heightDp = h, fontScale = font))),
+            tilesNext.copy(layout = layout),
+        ).single()
+        at(830f, 88f).let {
+            assertEquals(Wire.LAYOUT_TILES, it.layout)
+            assertEquals(2, it.tileCount)
+            assertEquals(0, it.room.chartStats)
+            assertEquals(GlanceWide.ROOM_COMPACT.rows, it.room.rows)
+        }
+        at(830f, 88f, Wire.LAYOUT_CARD).let {
+            assertEquals(0, it.tileCount)
+            assertEquals(9, it.room.hours)
+            assertEquals(Wire.MAX_STATS, it.room.stats)
+        }
+        assertEquals(3, at(830f, 236f).tileCount)
+        at(830f, 350f, Wire.LAYOUT_DASHBOARD).let {
+            assertEquals(Wire.LAYOUT_DASHBOARD, it.layout)
+            assertEquals(4, it.tileCount)
+            assertTrue(it.room.rows > GlanceWide.ROOM_FULL.rows)
+        }
+        assertTrue(at(830f, 88f, Wire.LAYOUT_CARD, font = 1.5f).room.hours < 9)
+        assertEquals(GlanceWide.ROOM_COMPACT, GlanceWideWire.roomFor(GlanceWide.Kind.WIDE_TILES, 0f, 0f))
+        assertEquals(GlanceWide.ROOM_FULL, GlanceWideWire.roomFor(GlanceWide.Kind.WIDE_CARD, 0f, 0f))
+    }
+
+    /** The forecast's caption goes on a panel with room for it and is left out on a 1-row Glance. */
+    @Test fun hourlyCaptionFitsHeight() {
+        val hourly = GlanceWide.Detail.Hourly(
+            listOf(GlanceWide.Hour("Now", 0, "9°", now = true), GlanceWide.Hour("10:00", 0, "10°")),
+            caption = "Cloudy · H 10° L 3°",
+        )
+        val s = space("01-tiles-next.json")
+        val inner = s.surfaces.first { it.surface == Wire.SURFACE_INNER }
+        val tall = GlanceWideWire.layouts(s, tilesNext)
+        val short = GlanceWideWire.layouts(s.copy(surfaces = listOf(inner.copy(heightDp = 88f))), tilesNext)
+        val card = GlanceWideWire.Card("weather", "WeatherProvider", hourly)
+        @Suppress("UNCHECKED_CAST")
+        fun caption(layouts: List<GlanceWideWire.Layout>) =
+            (GlanceWideWire.targetWide(card, tilesNext, layouts = layouts)!![Wire.KEY_DETAIL] as Map<String, Any?>)[Wire.DETAIL_CAPTION]
+        assertEquals("Cloudy · H 10° L 3°", caption(tall))
+        assertNull(caption(short))
     }
 
     @Test fun layoutsPerSetting() {
@@ -86,7 +162,7 @@ class GlanceWideWireTest {
             assertEquals(Wire.LAYOUT_CARD, it.layout)
             assertEquals(0, it.tileCount)
             assertNull(it.heroShare)
-            assertEquals(GlanceWide.ROOM_FULL, it.room)
+            assertEquals(GlanceWideWire.roomFor(GlanceWide.Kind.WIDE_CARD, 828f, 236f), it.room)
         }
         // Dashboard at 236 dp is Card + tiles (fixture 02); at 300 dp a Dashboard with 4 tiles.
         assertEquals(Wire.LAYOUT_TILES, only(Wire.LAYOUT_DASHBOARD).layout)

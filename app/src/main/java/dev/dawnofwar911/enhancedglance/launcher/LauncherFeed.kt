@@ -118,7 +118,7 @@ object LauncherFeed {
     private suspend fun coldRender(app: Context): List<SmartspaceTarget> {
         latest?.let { return it }
         val cold = try {
-            withTimeoutOrNull(COLD_TIMEOUT_MS) { SmartspaceProvider.get(app).collect(network = false).targets }
+            withTimeoutOrNull(COLD_TIMEOUT_MS) { SmartspaceProvider.get(app).collect(network = false).let { it.launcherTargets ?: it.targets } }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
