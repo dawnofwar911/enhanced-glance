@@ -68,7 +68,17 @@ object UpdateChanges {
 
         /** After an update: the build updated from isn't known (stored before its versionName was kept). */
         NO_PREVIOUS,
+
+        /** GitHub didn't answer within [SHEET_WAIT_MS], so the sheet opened with the notes (the answer is cached when it comes). */
+        SLOW,
     }
+
+    /**
+     * How long a tap on Download and install (or the after-update sheet) waits for the changes
+     * before the sheet opens anyway with the release notes: the sheet opens already filled, so it
+     * rises once to its final height instead of opening short with a spinner and jumping up.
+     */
+    const val SHEET_WAIT_MS = 3_000L
 
     sealed interface Result {
         /**

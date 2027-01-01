@@ -8,9 +8,10 @@
     <string name="update_changes_pr_info">#%1$d • %2$s • %3$s</string>
     <string name="update_changes_release">Versione %1$s</string>
     <string name="update_changes_version_only">Niente da elencare: questa build cambia solo il numero di versione.</string>
-    <string name="update_changes_loading">Caricamento delle modifiche…</string>
+    <string name="update_changes_loading">Controllo delle novità…</string>
     <string name="update_changes_rate_limited">Per ora è stato raggiunto il limite di GitHub per elencare le modifiche, quindi ecco le note di rilascio.</string>
     <string name="update_changes_offline">Impossibile raggiungere GitHub per elencare le modifiche, quindi ecco le note di rilascio.</string>
+    <string name="update_changes_slow">GitHub è lento a elencare le modifiche in questo momento, quindi ecco le note di rilascio.</string>
     <string name="update_changes_unavailable">L\'elenco delle modifiche non è disponibile per questa build, quindi ecco le note di rilascio.</string>
     <string name="update_changes_no_range">Questa è una build personale, quindi ecco le note di rilascio.</string>
     <string name="update_changes_no_previous">La build da cui hai aggiornato non è nota, quindi ecco le note di rilascio di questa build.</string>

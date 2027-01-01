@@ -1232,3 +1232,22 @@ Restart are drawn inside its custom view, not as actions; the card fell to the c
   fallback a press used.
 - [ ] Device retest (Samsung Clock): 10 s timer, let it ring, Stop on the card, debug report within a
   minute. If Stop still fails, the event history shows what Samsung posted.
+
+### Updates sheet rises once (`fix/updates-sheet-rise`, 1 Jan 2027)
+
+The Updates sheet opened with a spinner row ("Loading the changes…") and grew when the list arrived
+about 0.3 s later, so the `ModalBottomSheet` (already `skipPartiallyExpanded`) re-anchored mid-rise:
+a jerky double swipe-up with an overshoot (seen in Enhanced Feed, same sheet here). App-side only;
+Enhanced Feed gets the same fix.
+
+- [x] Content fetched before the sheet opens and never changed after: `AppUpdater.changesForSheet` /
+  `changesSinceLastSeenForSheet` run `changesFor` / `changesSinceLastSeen` in the updater's own scope
+  (`withinSheetWait`: `async` + `withTimeoutOrNull`, since a blocking request isn't cancelled by a
+  timeout) for at most `UpdateChanges.SHEET_WAIT_MS` (3 s), else the release notes with `Why.SLOW`
+  (`update_changes_slow`). The late answer still lands in the memory and disk cache, so the next open
+  is instant.
+- [x] Download and install says "Checking what's new…" (`update_changes_loading`, reworded) with a
+  small spinner and is disabled while it fetches; `UpdatesSheet` takes the result, `UpdatedSheet`
+  (after an update) composes nothing until its list is loaded; `ChangesSheet` has no loading state.
+  What's new reads bundled notes synchronously, so it needed no change.
+- [x] Strings in all 8 languages (7 machine-translated, the same wording as Enhanced Feed's).
