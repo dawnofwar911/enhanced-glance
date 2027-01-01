@@ -71,8 +71,12 @@ object UpdateChanges {
     }
 
     sealed interface Result {
-        /** Newest first; [total] is how many commits GitHub counted (more than shown when over [MAX_COMMITS]). */
-        data class Commits(val commits: List<Commit>, val total: Int) : Result
+        /**
+         * Newest first; [total] is how many cards there are (more than shown when over [MAX_COMMITS]).
+         * [versionOnly]: GitHub listed commits but they only bump the version (no cards; the sheet
+         * says "Nothing to list").
+         */
+        data class Commits(val commits: List<Commit>, val total: Int, val versionOnly: Boolean = false) : Result
 
         /**
          * A stable release offered or installed: the GitHub release notes of each stable release
@@ -118,8 +122,9 @@ object UpdateChanges {
      * one card per pull request merged into main, titled with the pull request's title (the merge
      * commit's message after the blank line), and one per commit made straight on main (its first
      * line). The pull requests' own branch commits are left out: only commits on main's first-parent
-     * line from the newest commit count, so a branch's "fix typo" never shows. Release pull requests
-     * ("Release 1.1.1", the version bump before a tag) are left out too, unless nothing else is left.
+     * line from the newest commit count, so a branch's "fix typo" never shows. Release bumps
+     * ("Release 1.1.1", the version bump before a tag, as a pull request or a commit) are left out
+     * too; when nothing else is left the answer is [Result.Commits.versionOnly].
      * [Result.Commits.total] is the number of cards. Throws on JSON that isn't a compare answer.
      */
     fun parseCompare(json: String): Result.Commits {
@@ -158,8 +163,8 @@ object UpdateChanges {
                 Commit(sha = r.sha, title = title(r.message), detail = detail(r.message), author = r.author, date = r.date, pr = squashedPullRequest(r.message))
             }
         }
-        val kept = cards.filterNot { it.pr > 0 && isReleasePullRequest(it.title) }.ifEmpty { cards }
-        return Result.Commits(kept.asReversed().take(MAX_COMMITS), kept.size)
+        val kept = cards.filterNot { isReleaseBump(it.title) }
+        return Result.Commits(kept.asReversed().take(MAX_COMMITS), kept.size, versionOnly = kept.isEmpty() && cards.isNotEmpty())
     }
 
     private val MERGE_PR_RE = Regex("""^Merge pull request #(\d+) from \S+""")
@@ -182,8 +187,8 @@ object UpdateChanges {
     fun squashedPullRequest(message: String): Int =
         SQUASH_PR_RE.find(title(message))?.groupValues?.get(1)?.toIntOrNull() ?: 0
 
-    /** A release pull request's title: "Release 1.1.1" (the version bump merged before a tag). */
-    fun isReleasePullRequest(title: String): Boolean = RELEASE_PR_RE.matches(title.trim())
+    /** A release bump's title: "Release 1.1.1" (the version bump merged before a tag). */
+    fun isReleaseBump(title: String): Boolean = RELEASE_PR_RE.matches(title.trim())
 
     /** GitHub's page for a card's tap: the pull request, or the commit for a commit on main. */
     fun cardUrl(owner: String, repo: String, commit: Commit): String =

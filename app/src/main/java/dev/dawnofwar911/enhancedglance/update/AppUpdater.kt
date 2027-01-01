@@ -298,7 +298,7 @@ class AppUpdater private constructor(private val context: Context) {
         val dir = File(context.cacheDir, "update_changes")
         val cached = File(dir, "$key.json")
         if (cached.isFile) {
-            runCatching { UpdateChanges.parseCompare(cached.readText()) }.getOrNull()?.takeIf { it.commits.isNotEmpty() }?.let {
+            runCatching { UpdateChanges.parseCompare(cached.readText()) }.getOrNull()?.takeIf { it.commits.isNotEmpty() || it.versionOnly }?.let {
                 synchronized(changesMemory) { changesMemory[key] = it }
                 return@withContext it
             }
@@ -324,7 +324,7 @@ class AppUpdater private constructor(private val context: Context) {
                 }
                 val text = conn.inputStream.bufferedReader().use { it.readText() }
                 val result = UpdateChanges.parseCompare(text)
-                if (result.commits.isEmpty()) {
+                if (result.commits.isEmpty() && !result.versionOnly) {
                     return@withContext UpdateChanges.Result.Fallback(UpdateChanges.Why.UNAVAILABLE, notes)
                 }
                 runCatching {

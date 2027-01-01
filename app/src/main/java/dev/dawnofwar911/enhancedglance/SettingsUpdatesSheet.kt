@@ -21,9 +21,6 @@ package dev.dawnofwar911.enhancedglance
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import java.text.DateFormat
-import java.time.Instant
-import java.util.Date
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -64,7 +61,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -187,6 +183,9 @@ private fun ChangesSheet(
                         }
                     }
                     is UpdateChanges.Result.Commits -> {
+                        if (r.versionOnly) {
+                            item { NoteCard(stringResource(R.string.update_changes_version_only), segmentShape(0, 0)) }
+                        }
                         itemsIndexed(r.commits, key = { _, c -> c.sha }) { index, commit ->
                             CommitCard(
                                 commit = commit,
@@ -304,7 +303,7 @@ private fun CommitCard(commit: UpdateChanges.Commit, shape: Shape, onClick: () -
 }
 
 /**
- * A stable release: its version, "Released <date>", then its notes (headings, bullets, **bold**);
+ * A stable release: "Version 1.1.1", then its notes (headings, bullets, **bold**);
  * a tap opens the release on GitHub.
  */
 @Composable
@@ -317,15 +316,11 @@ private fun ReleaseCard(release: UpdateReleaseNotes.Release, shape: Shape, onCli
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Text(release.version, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        releaseDate(release.date)?.let {
-            Text(
-                stringResource(R.string.update_changes_release_info, it),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
+        Text(
+            stringResource(R.string.update_changes_release, release.version),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
         if (release.blocks.isEmpty()) {
             Text(
                 stringResource(R.string.update_changes_no_notes),
@@ -355,21 +350,15 @@ private fun ReleaseCard(release: UpdateReleaseNotes.Release, shape: Shape, onCli
     }
 }
 
-/** A line's **bold** and `code` runs as styled text (UpdateReleaseNotes.inline). */
-private fun markdown(text: String): AnnotatedString = buildAnnotatedString {
+/**
+ * A line's **bold** runs as bold text; `code` and links show as their plain text, as in Enhanced
+ * Feed (UpdateReleaseNotes.inline). Also What's new's notes.
+ */
+internal fun markdown(text: String): AnnotatedString = buildAnnotatedString {
     UpdateReleaseNotes.inline(text).forEach { span ->
-        when {
-            span.bold -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(span.text) }
-            span.code -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(span.text) }
-            else -> append(span.text)
-        }
+        if (span.bold) withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(span.text) } else append(span.text)
     }
 }
-
-/** A release's publish date in the phone's format ("1 Jan 2027"); null when it can't be read. */
-private fun releaseDate(iso: String): String? = runCatching {
-    DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date.from(Instant.parse(iso)))
-}.getOrNull()
 
 /** A release-notes line in the fallback, in the same card as a commit (its **bold** drawn). */
 @Composable

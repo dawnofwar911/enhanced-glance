@@ -103,14 +103,17 @@ class UpdateChangesTest {
     }
 
     @Test
-    fun onlyAReleasePullRequestStillShows() {
+    fun onlyAReleaseBumpIsNothingToList() {
         val json = """{"total_commits": 2, "commits": [""" + listOf(
             item(sha('6'), listOf(sha('0')), "Release 1.1.1"),
             item(sha('7'), listOf(sha('0'), sha('6')), "Merge pull request #54 from dawnofwar911/release-1.1.1\n\nRelease 1.1.1"),
         ).joinToString(",") + "]}"
         val result = UpdateChanges.parseCompare(json)
-        assertEquals(listOf("Release 1.1.1"), result.commits.map { it.title })
-        assertEquals(54, result.commits[0].pr)
+        assertEquals(emptyList<Any>(), result.commits)
+        assertTrue(result.versionOnly)
+        // A release bump made straight on main is left out too
+        val direct = UpdateChanges.parseCompare("""{"commits": [""" + item(sha('6'), listOf(sha('0')), "Release 1.1.2") + "]}")
+        assertTrue(direct.versionOnly)
     }
 
     @Test
@@ -126,9 +129,9 @@ class UpdateChangesTest {
         assertNull(UpdateChanges.mergedPullRequest("Fix timers"))
         assertEquals(12, UpdateChanges.squashedPullRequest("Fix timers (#12)\n\nbody"))
         assertEquals(0, UpdateChanges.squashedPullRequest("Fix timers"))
-        assertTrue(UpdateChanges.isReleasePullRequest("Release 1.1.1"))
-        assertTrue(UpdateChanges.isReleasePullRequest("Release v2.0"))
-        assertTrue(!UpdateChanges.isReleasePullRequest("Release notes: markdown in the Updates sheet"))
+        assertTrue(UpdateChanges.isReleaseBump("Release 1.1.1"))
+        assertTrue(UpdateChanges.isReleaseBump("Release v2.0"))
+        assertTrue(!UpdateChanges.isReleaseBump("Release notes: markdown in the Updates sheet"))
     }
 
     @Test

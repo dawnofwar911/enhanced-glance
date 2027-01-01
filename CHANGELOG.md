@@ -15,9 +15,10 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   bullets and bold, without the "Enhanced Glance 1.1.1." line (tap one to open it on GitHub). On
   **Nightly**, each merged pull request is one card titled with the pull request's title, with "#54 •
   <commit> • <age>" under it (tap to open the pull request); a pull request's own branch commits
-  and the release pull requests ("Release 1.1.1") are left out, and a change made straight on main
-  shows its first line. When GitHub can't be reached the sheet still shows the release notes, with a
-  line saying why. The two new lines in German, French, Spanish, Italian, Brazilian Portuguese,
+  and version bumps ("Release 1.1.1") are left out (a build that only bumps the version says
+  "Nothing to list"), and a change made straight on main shows its first line. What's new draws bold
+  too. When GitHub can't be reached the sheet still shows the release notes, with a line saying why.
+  The new lines in German, French, Spanish, Italian, Brazilian Portuguese,
   Dutch and Polish are machine translations (corrections welcome).
 - **Developer options tidied**: **Show developer options** is now the first switch on the Developer
   options page, so it's obvious how to hide it again; turning it off goes back to About &

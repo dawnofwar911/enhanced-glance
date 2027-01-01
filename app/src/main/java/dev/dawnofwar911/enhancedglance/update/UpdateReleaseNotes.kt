@@ -54,6 +54,8 @@ object UpdateReleaseNotes {
     /** A run of text: plain, **bold** or `code`. */
     data class Span(val text: String, val bold: Boolean = false, val code: Boolean = false)
 
+    /** CI's "Build 219 from e28e6fb. Download the APK …" line at the top of a nightly's notes. */
+    private val BUILD_LINE_RE = Regex("""^Build \d+ from [0-9a-fA-F]{7,40}\b""")
     private val COMMENT_RE = Regex("""<!--.*?-->""", RegexOption.DOT_MATCHES_ALL)
     private val TITLE_LINE_RE = Regex("""^Enhanced Glance v?\d+(\.\d+)*\.?$""")
     private val HEADING_RE = Regex("""^#{1,6}\s+(.*?)\s*#*\s*$""")
@@ -62,11 +64,12 @@ object UpdateReleaseNotes {
     private val STABLE_TAG_RE = Regex("""^v(\d+(?:\.\d+)*)$""")
 
     /**
-     * The notes without the hidden build marker (any HTML comment) and the leading "Enhanced Glance
-     * 1.1.1." line, with Windows line ends made plain.
+     * The notes without the hidden build marker (any HTML comment), CI's "Build N from sha" line and
+     * the leading "Enhanced Glance 1.1.1." line, with Windows line ends made plain.
      */
     fun clean(body: String?): String {
-        val text = COMMENT_RE.replace(body.orEmpty().replace("\r\n", "\n"), "").trim()
+        val text = COMMENT_RE.replace(body.orEmpty().replace("\r\n", "\n"), "")
+            .lines().filterNot { BUILD_LINE_RE.containsMatchIn(it.trim()) }.joinToString("\n").trim()
         val lines = text.lines()
         val first = lines.indexOfFirst { it.isNotBlank() }
         if (first >= 0 && TITLE_LINE_RE.matches(lines[first].trim())) {
@@ -78,7 +81,7 @@ object UpdateReleaseNotes {
     /**
      * Simple markdown to blocks: "#" headings, "-", "*", "+" or "1." bullets (indented two or more
      * spaces: nested), paragraphs. A wrapped line continues the bullet or paragraph before it; a
-     * blank line ends it.
+     * blank line ends it. Bullets saying "No notes" and headings with nothing under them are dropped.
      */
     fun parse(text: String): List<Block> {
         val out = ArrayList<Block>()
@@ -87,7 +90,7 @@ object UpdateReleaseNotes {
         val buf = StringBuilder()
         fun flush() {
             val t = buf.toString().trim()
-            if (t.isNotEmpty()) out += if (kind == 1) Block.Bullet(t, level) else Block.Paragraph(t)
+            if (t.isNotEmpty() && !t.equals("No notes", ignoreCase = true)) out += if (kind == 1) Block.Bullet(t, level) else Block.Paragraph(t)
             buf.setLength(0)
             kind = 0
         }
@@ -116,7 +119,8 @@ object UpdateReleaseNotes {
             buf.append(line.trim())
         }
         flush()
-        return out
+        // A heading with nothing under it (before the next heading or the end) is dropped
+        return out.filterIndexed { i, b -> b !is Block.Heading || (out.getOrNull(i + 1)?.let { it !is Block.Heading } ?: false) }
     }
 
     /**

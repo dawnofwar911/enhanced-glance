@@ -6,7 +6,8 @@
     <string name="update_changes_from_local">Własna kompilacja → %1$s</string>
     <string name="update_changes_commit_info">autor: %1$s • %2$s • %3$s</string>
     <string name="update_changes_pr_info">#%1$d • %2$s • %3$s</string>
-    <string name="update_changes_release_info">Wydano %1$s</string>
+    <string name="update_changes_release">Wersja %1$s</string>
+    <string name="update_changes_version_only">Nic do pokazania: ta kompilacja zmienia tylko numer wersji.</string>
     <string name="update_changes_loading">Wczytywanie zmian…</string>
     <string name="update_changes_rate_limited">Limit GitHuba na wyświetlanie zmian został na razie osiągnięty, więc oto informacje o wydaniu.</string>
     <string name="update_changes_offline">Nie udało się połączyć z GitHubem, aby wyświetlić zmiany, więc oto informacje o wydaniu.</string>

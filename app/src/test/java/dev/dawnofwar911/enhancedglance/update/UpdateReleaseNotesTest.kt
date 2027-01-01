@@ -46,6 +46,8 @@ class UpdateReleaseNotesTest {
         assertEquals("Enhanced Glance is great.", UpdateReleaseNotes.clean("Enhanced Glance is great."))
         assertEquals("- a", UpdateReleaseNotes.clean("\r\nEnhanced Glance 2.0\r\n\r\n- a\r\n<!-- build: 1 sha: abcdef1 -->"))
         assertEquals("", UpdateReleaseNotes.clean(null))
+        // CI's build line on a nightly's notes goes too
+        assertEquals("## What's new\n- a", UpdateReleaseNotes.clean("Build 219 from e28e6fb. Download the APK.\n\n## What's new\n- a"))
     }
 
     @Test
@@ -65,11 +67,13 @@ class UpdateReleaseNotesTest {
 
     @Test
     fun parseParagraphsNestedBulletsAndNumbers() {
-        val blocks = UpdateReleaseNotes.parse("First line\nsecond line\n\n1. one\n   - nested\n## Heading ##")
+        val blocks = UpdateReleaseNotes.parse("## Heading ##\nFirst line\nsecond line\n\n1. one\n   - nested\n### Empty\n## Also empty")
         assertEquals(
-            listOf(Block.Paragraph("First line second line"), Block.Bullet("one"), Block.Bullet("nested", 1), Block.Heading("Heading")),
+            listOf(Block.Heading("Heading"), Block.Paragraph("First line second line"), Block.Bullet("one"), Block.Bullet("nested", 1)),
             blocks,
         )
+        // "No notes" and the headings left empty go
+        assertEquals(emptyList<Block>(), UpdateReleaseNotes.parse("## What's new\n- No notes"))
     }
 
     @Test

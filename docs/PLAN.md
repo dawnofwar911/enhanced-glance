@@ -1111,13 +1111,16 @@ again). App-side only, no workflow change; Enhanced Feed gets the same change wi
   when nothing else is left. `clean` drops the leading "Enhanced Glance X." line and the
   `<!-- build: … -->` comment; `parse` gives headings, bullets (wrapped lines joined, nested at 2+
   spaces, numbered lists too) and paragraphs; `inline` gives **bold** / `code` runs and link text.
-  `ReleaseCard`: version, "Released <date>" (the phone's medium date), blocks; a tap opens the release.
+  CI's "Build N from sha" line, "No notes" bullets and headings left empty are dropped too.
+  `ReleaseCard`: "Version 1.1.1" (`update_changes_release`), blocks (bold drawn; code and links as
+  plain text, as in Enhanced Feed); a tap opens the release.
 - [x] Nightly: `UpdateChanges.parseCompare` keeps only main's first-parent line from the newest
   commit (branch commits of merged pull requests are hidden), one card per "Merge pull request #N
   from …" merge titled with the message's line after the blank line (the pull request's title;
   the branch name when missing), subtitle "#N • sha7 • age" (`update_changes_pr_info`), tap opens
-  the pull request (`cardUrl`). Release pull requests ("Release x.y.z", `isReleasePullRequest`) are
-  dropped unless nothing else is left. A commit straight on main shows its first line, "by author •
+  the pull request (`cardUrl`). Version bumps ("Release x.y.z", `isReleaseBump`, as a pull request
+  or a commit) are dropped; a range of only a bump is `versionOnly` and the sheet says "Nothing to
+  list: this build only changes the version number." (`update_changes_version_only`). A commit straight on main shows its first line, "by author •
   sha7 • age" and its first body line (a squash-merged "Title (#12)" gets its number). `total` counts
   cards. Old on-disk compare caches still parse (raw JSON is cached).
 - [x] After an update: a stable release with new notes (`AfterUpdate.RELEASE_NOTES`) now opens the
@@ -1125,8 +1128,9 @@ again). App-side only, no workflow change; Enhanced Feed gets the same change wi
   instead of the bundled-notes `WhatsNewSheet`; About › Updates › What's new is unchanged.
 - [x] Fallback kept: rate limit, offline, unknown range → the release notes with the reason line.
   `UpdateChanges.releaseNotes` now joins wrapped bullets and drops the title line; the note cards
-  draw bold.
-- [x] Strings `update_changes_pr_info`, `update_changes_release_info` in all 8 languages (7 machine-translated).
+  and What's new draw bold (`markdown`).
+- [x] Strings `update_changes_pr_info`, `update_changes_release`, `update_changes_version_only` in
+  all 8 languages (7 machine-translated, the same wording as Enhanced Feed's).
 
 ### Developer options tidy (`readable-updates`, 1 Jan 2027)
 
