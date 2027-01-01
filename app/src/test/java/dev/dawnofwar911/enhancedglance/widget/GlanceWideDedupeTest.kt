@@ -114,6 +114,10 @@ class GlanceWideDedupeTest {
     @Test fun `series stay, captions and repeated figures go`() {
         val hourly = Detail.Hourly(listOf(GlanceWide.Hour("Now", 0, "8°", now = true), GlanceWide.Hour("11:00", 0, "9°")))
         assertSame(hourly, GlanceWide.dedupe(hourly, "8°", "Cloudy"))
+        val captioned = hourly.copy(caption = "Cloudy")
+        assertEquals(hourly, GlanceWide.dedupe(captioned, "8°", "Cloudy"))
+        val range = hourly.copy(caption = "H 10° L 3°")
+        assertSame(range, GlanceWide.dedupe(range, "8°", "Cloudy"))
         val steps = Detail.Steps(listOf("Ordered", "Shipped", "Delivered"), 1, caption = "Arriving today")
         assertEquals(steps.copy(caption = null), GlanceWide.dedupe(steps, "Parcel", "Arriving today"))
         val chart = Detail.Chart(

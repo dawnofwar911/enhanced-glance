@@ -313,7 +313,8 @@ object GlanceWide {
             ).takeIf { it.rows.isNotEmpty() }
             is Detail.Stats -> detail.copy(stats = stats(detail.stats), chips = chips(detail.chips), caption = caption(detail.caption))
                 .takeIf { it.stats.isNotEmpty() }
-            is Detail.Hourly -> detail.copy(caption = caption(detail.caption))
+            // The hours are a series and stay; a caption the card already says goes.
+            is Detail.Hourly -> if (detail.caption != null && rep(detail.caption)) detail.copy(caption = null) else detail
             is Detail.Steps -> detail.copy(caption = caption(detail.caption))
             is Detail.Note -> detail.copy(
                 title = detail.title?.takeUnless { rep(it) },
