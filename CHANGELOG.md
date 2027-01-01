@@ -8,6 +8,11 @@ every build in between is on the rolling `glance-nightly` pre-release.
 On the `glance-nightly` build until tested; not in a stable release yet.
 
 ### Fixed
+- **Formula 1 results never linger**: a race, sprint or qualifying results card now shows for at
+  most 7 days after the session, for every race, then stays hidden until the next countdown or
+  session card applies (the 1 / 3 / 12 h setting is unchanged; a larger stored value, say from an
+  old backup, is capped). Between seasons, when Jolpica has no results for the new season yet and
+  answers 404, that's treated as no data: no results card, no error, and the other F1 cards carry on.
 - **After a nightly update, the Updates sheet instead of the old release notes**: a nightly no longer
   opens the old What's new sheet of release notes. A nightly now opens only the **Updates** sheet, once: the commits from the
   build you last had to the one now installed ("Build #221 → #222"), newest first, with **Done** to

@@ -21,6 +21,7 @@ import androidx.datastore.preferences.core.Preferences
 import dev.dawnofwar911.enhancedglance.f1.core.F1AlertKind
 import dev.dawnofwar911.enhancedglance.f1.core.F1Follow
 import dev.dawnofwar911.enhancedglance.f1.core.F1LiveField
+import dev.dawnofwar911.enhancedglance.f1.core.F1Plan
 import dev.dawnofwar911.enhancedglance.f1.core.F1Settings
 import dev.dawnofwar911.enhancedglance.f1.core.F1Tap
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
@@ -35,7 +36,7 @@ object F1Config {
         sessions = prefs[GlancePrefs.f1Sessions],
         countdownLeadMs = F1Settings.countdownLead(prefs[GlancePrefs.f1Countdown]),
         liveCard = prefs[GlancePrefs.f1LiveCard],
-        resultsMs = prefs[GlancePrefs.f1ResultsHours].coerceAtLeast(0) * HOUR,
+        resultsMs = (prefs[GlancePrefs.f1ResultsHours].coerceAtLeast(0) * HOUR).coerceAtMost(F1Plan.RESULTS_MAX_MS),
         liveFields = prefs[GlancePrefs.f1LiveFields].mapNotNull { F1LiveField.of(it) }.toSet(),
         alerts = prefs[GlancePrefs.f1Alerts].mapNotNull { F1AlertKind.of(it) }.toSet(),
         tap = F1Tap.of(prefs[GlancePrefs.f1Tap]),

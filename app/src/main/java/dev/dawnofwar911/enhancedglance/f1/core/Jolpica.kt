@@ -88,6 +88,13 @@ object Jolpica {
     const val LAST_SPRINT_URL = "$BASE/current/last/sprint.json"
     const val LAST_QUALIFYING_URL = "$BASE/current/last/qualifying.json"
 
+    /**
+     * Whether an HTTP status from Jolpica means "nothing there" rather than a failure: the last
+     * results, sprint and qualifying answer 404 while the current season has none yet (every New
+     * Year until round 1). Treated as no data: no card, and never an error that stops the other F1 cards.
+     */
+    fun isNoData(httpCode: Int): Boolean = httpCode == 404
+
     /** Every race weekend in MRData.RaceTable.Races (the season, or just `next`), sessions in order. */
     fun parseSchedule(json: String): List<F1Weekend> {
         val races = runCatching { parseJson(json)["MRData"]["RaceTable"]["Races"].children() }.getOrDefault(emptyList())
@@ -159,7 +166,9 @@ object Jolpica {
     }
 
     /** `last/results.json`, `last/sprint.json` or `last/qualifying.json`. */
-    fun parseResults(json: String, kind: F1Kind): F1Results? {
+    fun parseResults(json: String, kind: F1Kind): F1Results? = runCatching { parseResultsOrThrow(json, kind) }.getOrNull()
+
+    private fun parseResultsOrThrow(json: String, kind: F1Kind): F1Results? {
         val race = runCatching { parseJson(json)["MRData"]["RaceTable"]["Races"].children().firstOrNull() }.getOrNull() ?: return null
         val rows = (race["Results"] ?: race["SprintResults"] ?: race["QualifyingResults"]).children().mapNotNull { row ->
             val driver = row["Driver"] ?: return@mapNotNull null

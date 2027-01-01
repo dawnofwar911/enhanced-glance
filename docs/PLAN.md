@@ -514,7 +514,13 @@ What is still shared (wire values and the launcher contract, not logic) is in [C
     a one-shot Subscribe snapshot, falling back to OpenF1
   - [x] Cards in the ranking (`F1Provider`): countdown (off / 1 h / 1 day / 1 week; score 3 rising to
     9 in the last hour), live card with the chosen fields (9.4), results card for 1 / 3 / 12 h
-    (6 for the first hour, then 3.5; live timing's classification, else Jolpica's)
+    (6 for the first hour, then 3.5; live timing's classification, else Jolpica's). Hard cap
+    (2027-01-01): a results card, and the wide panel that goes with it, shows for at most 7 days
+    after its session (`F1Plan.RESULTS_MAX_MS`), for every race, whatever the stored hours say;
+    after that nothing results-related shows until the next countdown or session applies. A 404
+    from `current/last/results` (or sprint / qualifying), as between seasons, is no data
+    (`Jolpica.isNoData`): the repository returns null instead of throwing or serving last season's
+    copy, so the schedule, countdown and standings carry on
   - [x] Settings (own page under the Formula 1 switch): drivers and teams to follow (any number, or
     none), sessions (race, sprint, qualifying, sprint qualifying, practice), countdown, live card,
     live fields (leader + gap, followed positions + gaps, lap count, SC/VSC/red flags, fastest lap,

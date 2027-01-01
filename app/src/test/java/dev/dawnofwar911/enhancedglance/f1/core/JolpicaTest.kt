@@ -59,6 +59,21 @@ class JolpicaTest {
     }
 
     @Test
+    fun emptySeasonResultsAreNoData() {
+        // current/last/results.json answers 404 between seasons: no data, not an error.
+        assertTrue(Jolpica.isNoData(404))
+        assertTrue(!Jolpica.isNoData(500))
+        assertTrue(!Jolpica.isNoData(429))
+        // A 200 with an empty RaceTable, an error page or a truncated body: no results, never a throw.
+        val empty = """{"MRData":{"RaceTable":{"season":"2027","Races":[]}}}"""
+        assertNull(Jolpica.parseResults(empty, F1Kind.RACE))
+        assertNull(Jolpica.parseResults("<html><body>404 Not Found</body></html>", F1Kind.RACE))
+        assertNull(Jolpica.parseResults("", F1Kind.QUALIFYING))
+        assertNull(Jolpica.parseResults(F1Fixtures.text("jolpica_last_results.json").take(200), F1Kind.SPRINT))
+        assertTrue(Jolpica.parseSchedule(empty).isEmpty())
+    }
+
+    @Test
     fun driverStandings() {
         val standings = Jolpica.parseDriverStandings(F1Fixtures.text("jolpica_driver_standings.json"))
         assertEquals(25, standings.size)
