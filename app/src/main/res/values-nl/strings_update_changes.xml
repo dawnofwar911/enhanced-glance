@@ -8,9 +8,10 @@
     <string name="update_changes_pr_info">#%1$d • %2$s • %3$s</string>
     <string name="update_changes_release">Versie %1$s</string>
     <string name="update_changes_version_only">Niets te tonen: deze build verandert alleen het versienummer.</string>
-    <string name="update_changes_loading">Wijzigingen laden…</string>
+    <string name="update_changes_loading">Nieuwe wijzigingen controleren…</string>
     <string name="update_changes_rate_limited">De limiet van GitHub voor het tonen van wijzigingen is voorlopig bereikt, dus hier zijn de releaseopmerkingen.</string>
     <string name="update_changes_offline">GitHub was niet bereikbaar om de wijzigingen te tonen, dus hier zijn de releaseopmerkingen.</string>
+    <string name="update_changes_slow">GitHub is nu traag met het tonen van de wijzigingen, dus hier zijn de releaseopmerkingen.</string>
     <string name="update_changes_unavailable">De lijst met wijzigingen is niet beschikbaar voor deze build, dus hier zijn de releaseopmerkingen.</string>
     <string name="update_changes_no_range">Dit is een eigen build, dus hier zijn de releaseopmerkingen.</string>
     <string name="update_changes_no_previous">De build waarvan je hebt bijgewerkt is onbekend, dus hier zijn de releaseopmerkingen van deze build.</string>

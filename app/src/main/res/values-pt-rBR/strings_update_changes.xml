@@ -8,9 +8,10 @@
     <string name="update_changes_pr_info">#%1$d • %2$s • %3$s</string>
     <string name="update_changes_release">Versão %1$s</string>
     <string name="update_changes_version_only">Nada para listar: esta compilação só muda o número da versão.</string>
-    <string name="update_changes_loading">Carregando as mudanças…</string>
+    <string name="update_changes_loading">Verificando as novidades…</string>
     <string name="update_changes_rate_limited">O limite do GitHub para listar mudanças foi atingido por enquanto, então aqui estão as notas da versão.</string>
     <string name="update_changes_offline">Não foi possível acessar o GitHub para listar as mudanças, então aqui estão as notas da versão.</string>
+    <string name="update_changes_slow">O GitHub está demorando para listar as mudanças agora, então aqui estão as notas da versão.</string>
     <string name="update_changes_unavailable">A lista de mudanças não está disponível para este build, então aqui estão as notas da versão.</string>
     <string name="update_changes_no_range">Este é um build próprio, então aqui estão as notas da versão.</string>
     <string name="update_changes_no_previous">O build de onde você atualizou é desconhecido, então aqui estão as notas desta versão.</string>
