@@ -253,7 +253,7 @@ Button Bundle (`GlanceButton`, up to two per card, drawn as Origami's tonal pill
 | `confirm` | boolean | the sender asked for "Are you sure?" before pressing |
 | `house` | boolean | a Now Playing button (the phone's session, Cast or Home Assistant: play, pause, next) or a phone timer's button: no url, Enhanced Glance sends it |
 | `primary` | boolean? | additive (1 Jan 2027): the one button to press, a ringing phone timer's **Stop**; draw it with more weight (Enhanced Glance's widget sets it in bold; a filled pill suits a launcher). Absent = false |
-| `role` | String? | additive (1 Jan 2027), phone timer buttons only: `stop` / `pause` / `resume` / `cancel` / `reset` / `add_time` / `restart` / `other`, for an icon or accessibility text. Pressed like any other button |
+| `role` | String? | additive (1 Jan 2027), phone timer buttons only: `stop` / `pause` / `resume` / `cancel` / `reset` / `add_time` / `restart` / `other` / `open` (a ringing timer whose notification has nothing that stops it: opens the clock app's ringing screen), for an icon or accessibility text. Pressed like any other button |
 | `pendingIntent` | PendingIntent | opens Enhanced Glance's own confirm dialog when `confirm` is set, then presses; send it while you are in front. Kept for compatibility |
 
 The date card is a normal target with `featureType = FEATURE_WEATHER`, an empty title and the

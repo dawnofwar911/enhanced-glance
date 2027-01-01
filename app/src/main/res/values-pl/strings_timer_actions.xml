@@ -9,6 +9,8 @@
     <string name="timer_action_reset">Resetuj</string>
     <string name="timer_action_restart">Uruchom ponownie</string>
     <string name="timer_action_add_minute">+1:00</string>
+    <!-- A ringing timer whose notification has no button that stops it: opens the clock app's ringing screen -->
+    <string name="timer_action_open">Otwórz</string>
     <!-- Toast: the clock app no longer offers that button (the timer was stopped or changed meanwhile) -->
     <string name="timer_action_gone">Ten minutnik już się zmienił</string>
     <!-- A ringing timer's card: when it ended ("Ended 14:02") -->

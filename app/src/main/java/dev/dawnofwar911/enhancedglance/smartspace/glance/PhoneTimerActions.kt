@@ -62,7 +62,12 @@ object PhoneTimerActions {
         lastKey = key
         lastAt = now
         val n = GlanceNotifications.current().firstOrNull { it.key == call.notificationKey }?.notification
-        val action = n?.let { TimerActions.resolve(actionsOf(it), call.role, call.actionIndex, call.actionTitle) }
+        // A ringing timer whose actions don't stop it (TimerActions.Fallback)
+        if (call.actionIndex < 0 && n != null && pressFallback(context, n, call)) {
+            GlanceWidgetProvider.requestUpdate(app)
+            return
+        }
+        val action = n?.takeIf { call.actionIndex >= 0 }?.let { TimerActions.resolve(actionsOf(it), call.role, call.actionIndex, call.actionTitle) }
         val pending = action?.let { n.actions?.getOrNull(it.index)?.actionIntent }
         if (pending == null) {
             Log.i(TAG, "Timer ${call.role} not sent: the clock app no longer offers it")
@@ -79,6 +84,64 @@ object PhoneTimerActions {
         }
         GlanceWidgetProvider.requestUpdate(app)
     }
+
+    /**
+     * Fires a fallback button: a Stop / Dismiss drawn in the notification's views (clicked in an
+     * inflated copy), its delete intent, or its content intent (Open). True when it was sent.
+     */
+    private fun pressFallback(context: Context, n: Notification, call: GlanceButton.TimerCall): Boolean {
+        val index = call.actionIndex
+        return try {
+            when {
+                TimerActions.isViewIndex(index) -> {
+                    val ok = PhoneTimerEvents.pressViewButton(context, n, index, call.actionTitle, call.role)
+                    Log.i(TAG, if (ok) "Sent the clock app's ${call.role} (button drawn in its notification)" else "Timer ${call.role} not sent: the button in its notification is gone")
+                    ok
+                }
+                index == TimerActions.DELETE_INTENT_INDEX -> {
+                    val pending = n.deleteIntent ?: return false.also { Log.i(TAG, "Timer ${call.role} not sent: no delete intent any more") }
+                    pending.send(context, 0, null, null, null, null, options())
+                    Log.i(TAG, "Sent the clock app's ${call.role} (the notification's delete intent, as a swipe would)")
+                    true
+                }
+                index == TimerActions.CONTENT_INTENT_INDEX -> {
+                    val pending = n.contentIntent ?: return false.also { Log.i(TAG, "Timer ${call.role} not sent: no content intent any more") }
+                    pending.send(context, 0, null, null, null, null, options())
+                    Log.i(TAG, "Sent the clock app's ${call.role} (opens its ringing screen: the content intent)")
+                    true
+                }
+                else -> false
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Timer ${call.role} failed: ${e.javaClass.simpleName}")
+            false
+        }
+    }
+
+    private var lastCardKey: String? = null
+    private var lastCardText: String? = null
+
+    /** Logs "card shows ..." when a timer card's buttons change, and keeps it for the debug report. */
+    fun noteCard(key: String, state: TimerActions.State, picks: List<TimerActions.Pick>) {
+        val text = "${state.name.lowercase()}: " + picks.joinToString(" + ") { p ->
+            val source = when {
+                p.action.index == TimerActions.DELETE_INTENT_INDEX -> "delete intent"
+                p.action.index == TimerActions.CONTENT_INTENT_INDEX -> "content intent"
+                TimerActions.isViewIndex(p.action.index) -> "button in its view"
+                else -> "action ${p.action.index}"
+            }
+            "${p.role}${if (p.primary) "*" else ""} ($source)"
+        }.ifEmpty { "no buttons" }
+        synchronized(this) {
+            if (key == lastCardKey && text == lastCardText) return
+            lastCardKey = key
+            lastCardText = text
+        }
+        Log.i(TAG, "card shows $text")
+    }
+
+    /** The last "card shows ..." line, for the debug report. */
+    fun lastCard(): String? = synchronized(this) { lastCardText }
 
     /** An action that opens one of the clock app's screens may start it from here (Android 14+ opt-in). */
     private fun options(): Bundle? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {

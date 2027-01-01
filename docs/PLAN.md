@@ -1192,5 +1192,43 @@ PendingIntent (Notification.actions, from the notification listener), as a tap i
 - [x] Debug report, Phone timers: each candidate's `actions:` (index, title for clock apps only,
   semantic action, role, input / activity flags, ringing-style, fullScreen, timer channel), the
   `path=ringing (evidence)` trace and `buttons:` picked (`*` = primary).
-- [ ] Device test (Samsung Clock on the Fold): finished timer shows Time's up + Stop and Stop
-  silences it; running Pause / Cancel; paused Resume / Cancel; hosted in Origami too.
+- [x] Device test, nightly 235 (Samsung Clock, Z Fold8 Ultra, Android 17): Pause, Resume and Cancel
+  from the card work. Stop on a finished timer did **not**: the card said "Time's up" with no
+  buttons, and nothing was sent (follow-up below).
+
+### Samsung ringing timer: broader detection, Stop fallbacks, event history (`samsung-ringing-timer`, 1 Jan 2027)
+
+Device test of nightly 235: when a Samsung Clock timer finished, the card showed "Time's up" with no
+buttons and no Stop was ever sent, so the finished notification either wasn't recognised as ringing
+or had no `Notification.actions` that stop it (a later debug report only said "may hold a timer: 0").
+Likely: Samsung updates the running timer's notification (same id) or posts an alert whose Dismiss /
+Restart are drawn inside its custom view, not as actions; the card fell to the chronometer-only
+"Time's up" (past end) with nothing to pick.
+
+- [x] `TimerRinging` (pure, `TimerRingingTest`): ringing = no Pause / Resume (actions or view
+  buttons), no Snooze, not an alarm (alarm channel or alarm wording unless something strong says
+  timer) **and** a ring sign (Stop / Dismiss / Close action or view button, full-screen intent,
+  `FLAG_INSISTENT`, an alert-style channel, "Time's up" text, or for a notification that was a timer a
+  moment ago: alarm category or only end-a-timer buttons left) **and** a timer sign (posted at a
+  timer's end, same key read as a running / paused timer before, "Time's up", timer words in 8
+  languages, timer channel). No longer needs EG to have seen the timer running first. Replaces the
+  narrower check in `TimerProvider.ringingTimer`; "Close" is a Stop word; a "Restart" no longer makes
+  a notification look paused.
+- [x] Stop fallbacks (`TimerActions.Fallback`, a ringing card only, when the actions have nothing that
+  stops it): a Stop / Dismiss button drawn in the notification's own views (`PhoneTimerEvents.viewButtons`:
+  the heads-up / big / content RemoteViews inflated, clickable views with a known word; pressed by
+  inflating again and `performClick()`, which sends the clock app's own PendingIntent), else the
+  notification's delete intent (what a swipe sends), else its content intent, labelled **Open**
+  (`timer_action_open`, 8 languages; role `open` added to LAUNCHER_API.md). Pseudo action indexes
+  -1 (delete), -2 (content), -10 and down (view buttons).
+- [x] Diagnostics: `TimerEventLog` (pure, `TimerEventLogTest`) keeps the last 20 clock-app / timer-like
+  notification events (posted / updated / removed) from the listener: time, package, id, channel,
+  category, flags (ongoing / insistent / no-clear / fgs), full-screen, delete / content intent, `when`,
+  chronometer, action titles + semantic + role, view buttons, texts described generically
+  (times-up / timer / alarm / time / text), the `TimerRinging` verdict and what the card made of it.
+  Printed at the end of the debug report's Phone timers section, with "last card buttons". Each
+  candidate also lists insistent, channel (clock apps), delete / content intent and its `fallback:`.
+  Logcat `PhoneTimerActions: card shows …` whenever a timer card's buttons change, and which
+  fallback a press used.
+- [ ] Device retest (Samsung Clock): 10 s timer, let it ring, Stop on the card, debug report within a
+  minute. If Stop still fails, the event history shows what Samsung posted.

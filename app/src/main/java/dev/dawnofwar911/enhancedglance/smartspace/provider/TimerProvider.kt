@@ -37,6 +37,9 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButton
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButtons
 import dev.dawnofwar911.enhancedglance.smartspace.glance.PhoneTimerActions
+import dev.dawnofwar911.enhancedglance.smartspace.glance.PhoneTimerEvents
+import dev.dawnofwar911.enhancedglance.smartspace.glance.TimerEventLog
+import dev.dawnofwar911.enhancedglance.smartspace.glance.TimerRinging
 import dev.dawnofwar911.enhancedglance.smartspace.glance.TimerActions
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTimers
 import dev.dawnofwar911.enhancedglance.smartspace.glance.LiveTimerExtras
@@ -84,6 +87,8 @@ class TimerProvider(context: Context) :
         /** Enhanced Glance: the notification's key and actions, for the card's buttons ([TimerActions]). */
         val notificationKey: String? = null,
         val actions: List<TimerActions.Action> = emptyList(),
+        /** What a ringing timer's Stop falls back to when [actions] has none ([TimerActions.Fallback]). */
+        val fallback: TimerActions.Fallback = TimerActions.Fallback(),
     )
 
     override suspend fun snapshot(env: Env): Snapshot {
@@ -151,25 +156,73 @@ class TimerProvider(context: Context) :
 
     /** [readTimer], and what a running timer's end was, so a later pause can say what was left ([PausedTimers.Memory]). */
     private fun parse(sbn: StatusBarNotification, trace: MutableList<String>? = null): PhoneTimer? {
-        val read = readTimer(sbn, trace) ?: return null
+        val read = readTimer(sbn, trace)
+        if (read == null) {
+            TimerEventLog.verdict(sbn.key, sbn.postTime, "not a timer (${trace?.lastOrNull { it.startsWith("path=") } ?: "no countdown found"})")
+            return null
+        }
         // Enhanced Glance: the clock app's own actions, for Stop / Pause / Resume / Cancel on the card
+        val n = sbn.notification
+        val actions = n?.let { PhoneTimerActions.actionsOf(it) }.orEmpty()
         val parsed = read.copy(
             notificationKey = sbn.key,
-            actions = sbn.notification?.let { PhoneTimerActions.actionsOf(it) }.orEmpty(),
+            actions = actions,
+            fallback = n?.let { fallbackOf(sbn, it, actions, read.fallback) } ?: TimerActions.Fallback(),
         )
         val timer = parsed.timer
+        val now = System.currentTimeMillis()
         when {
             timer.ringing -> Unit
-            parsed.pausedUntimed || timer.isPaused && !parsed.untimed -> Unit
+            parsed.pausedUntimed || timer.isPaused && !parsed.untimed -> PhoneTimerEvents.markTimer(sbn.key, now)
             // Running again (resumed): forget the paused time, the live countdown is read as before.
-            parsed.untimed -> pauseMemory { it.onRunning(sbn.key, null, System.currentTimeMillis()) }
+            parsed.untimed -> {
+                PhoneTimerEvents.markTimer(sbn.key, now)
+                pauseMemory { it.onRunning(sbn.key, null, now) }
+            }
             else -> {
-                pauseMemory { it.onRunning(sbn.key, timer.endsAt, System.currentTimeMillis()) }
+                if (timer.endsAt == null || timer.endsAt > now) PhoneTimerEvents.markTimer(sbn.key, now)
+                pauseMemory { it.onRunning(sbn.key, timer.endsAt, now) }
                 // So the clock app's "time's up" notification can be told apart from an alarm's
-                timer.endsAt?.let { end -> synchronized(recentEnds) { recentEnds[sbn.packageName] = RecentEnd(end, timer.label) } }
+                timer.endsAt?.let { end -> PhoneTimerEvents.noteTimerEnd(sbn.packageName, end, timer.label) }
             }
         }
+        TimerEventLog.verdict(sbn.key, sbn.postTime, describe(parsed, now))
         return parsed
+    }
+
+    /**
+     * A ringing timer's Stop when the notification's actions have none: a Stop / Dismiss drawn in
+     * its views (read only for a clock app whose actions don't stop it), its delete intent, then
+     * its content intent (Open). Main thread (inflates the views).
+     */
+    private fun fallbackOf(
+        sbn: StatusBarNotification,
+        n: Notification,
+        actions: List<TimerActions.Action>,
+        known: TimerActions.Fallback,
+    ): TimerActions.Fallback {
+        val stops = actions.filterNot { it.needsInput }.any {
+            it.role == TimerActions.Role.STOP || it.role == TimerActions.Role.CANCEL || it.role == TimerActions.Role.RESET
+        }
+        val views = when {
+            known.viewButtons.isNotEmpty() -> known.viewButtons
+            stops || !TimerSources.isClockApp(sbn.packageName) -> emptyList()
+            else -> runCatching { PhoneTimerEvents.viewButtons(context, n) }.getOrDefault(emptyList())
+        }
+        return TimerActions.Fallback(views, n.deleteIntent != null, n.contentIntent != null)
+    }
+
+    /** The event log's words for what the card made of a timer. */
+    private fun describe(parsed: PhoneTimer, now: Long): String = when {
+        parsed.timer.ringing -> "ringing"
+        parsed.pausedUntimed -> "paused (no time)"
+        parsed.untimed -> "running (no time)"
+        else -> when (val st = GlanceTimers.stateOf(parsed.timer, now)) {
+            is GlanceTimers.State.Running -> "running, ${st.remainingMs / 1000}s left"
+            is GlanceTimers.State.Paused -> "paused, ${st.remainingMs / 1000}s left"
+            GlanceTimers.State.Ringing -> "finished by its countdown (time's up, not marked ringing by the app)"
+            null -> "ended"
+        }
     }
 
     private fun readTimer(sbn: StatusBarNotification, trace: MutableList<String>? = null): PhoneTimer? {
@@ -299,16 +352,12 @@ class TimerProvider(context: Context) :
         return PhoneTimer(timer, n.contentIntent)
     }
 
-    /** When a clock app's timer was last seen running to ([recentEnds]), and its label. */
-    private data class RecentEnd(val endsAt: Long, val label: String?)
-
     /**
-     * Enhanced Glance: a timer that has finished and is still ringing. Its notification offers
-     * Stop / Dismiss (often +1:00 or Restart) and no Pause, Resume or Snooze
-     * ([TimerActions.looksRinging]), and something says it is a timer, not an alarm: it was posted
-     * when a timer this app was running ended ([recentEnds]), its texts say "Time's up", mention
-     * a timer, or its channel is a timer channel (AOSP's "TimerModelNotification"). It ended at
-     * that timer's end, else the notification's `when` (in the last hour), else when first seen.
+     * Enhanced Glance: a timer that has finished and is still ringing ([TimerRinging.classify]:
+     * no Pause / Resume / Snooze, something says it rings, something says it is a timer). It ended
+     * at that timer's end, else the notification's `when` (in the last hour), else when first seen.
+     * The buttons drawn in its views are read (for the classification and Stop) when its actions
+     * don't stop it.
      */
     private fun ringingTimer(
         sbn: StatusBarNotification,
@@ -318,30 +367,40 @@ class TimerProvider(context: Context) :
         key: String,
         trace: MutableList<String>?,
     ): PhoneTimer? {
-        if (!isClockApp && n.category != TimerSources.CATEGORY_ALARM) return null
-        if (!TimerActions.looksRinging(PhoneTimerActions.actionsOf(n))) return null
+        if (!isClockApp && n.category != TimerSources.CATEGORY_ALARM && n.fullScreenIntent == null) return null
         val now = System.currentTimeMillis()
-        val recent = synchronized(recentEnds) { recentEnds[sbn.packageName] }
-            ?.takeIf { sbn.postTime >= it.endsAt - RINGING_POST_SLACK_MS && sbn.postTime - it.endsAt < RINGING_POST_WINDOW_MS }
-        val texts = ringingTexts(n)
-        val timesUp = texts.any { isTimesUp(it) }
-        val timerChannel = n.channelId?.contains("timer", ignoreCase = true) == true
-        val evidence = listOfNotNull(
-            "posted at a timer's end".takeIf { recent != null },
-            "times-up text".takeIf { timesUp },
-            "timer words".takeIf { timerWording || texts.any { TimerSources.mentionsTimer(it) } },
-            "timer channel".takeIf { timerChannel },
-        )
-        if (evidence.isEmpty()) {
-            trace?.add("ringing-style actions, but nothing says it is a timer (an alarm?)")
+        val actions = PhoneTimerActions.actionsOf(n).filterNot { it.needsInput }
+        if (actions.any { it.role == TimerActions.Role.PAUSE || it.role == TimerActions.Role.RESUME || it.role == TimerActions.Role.SNOOZE }) {
             return null
         }
+        val actionStops = actions.any { it.role == TimerActions.Role.STOP }
+        val views = if (isClockApp && !actionStops) {
+            runCatching { PhoneTimerEvents.viewButtons(context, n) }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+        val texts = ringingTexts(n)
+        val base = PhoneTimerEvents.signals(sbn, views, now)
+        val signals = base.copy(
+            timesUpText = base.timesUpText || texts.any { isTimesUp(it) },
+            timerWords = base.timerWords || timerWording || texts.any { TimerSources.mentionsTimer(it) || TimerRinging.hasTimerWords(it) },
+        )
+        val verdict = TimerRinging.classify(signals)
+        if (!verdict.ringing) {
+            trace?.add("ringing? no: ${verdict.reason}")
+            return null
+        }
+        val recent = PhoneTimerEvents.recentEnd(sbn.packageName, sbn.postTime)
         val endsAt = recent?.endsAt
             ?: n.`when`.takeIf { it in (now - GlanceTimers.RINGING_HOLD_MS)..now }
             ?: synchronized(firstSeen) { firstSeen.getOrPut(sbn.key) { sbn.postTime } }
         val label = labelOf(n)?.takeUnless { isTimesUp(it) } ?: recent?.label
-        trace?.add("path=ringing (${evidence.joinToString()}; fullScreen=${n.fullScreenIntent != null})")
-        return PhoneTimer(GlanceTimers.Timer(key, label, endsAt, ringing = true), n.contentIntent)
+        trace?.add("path=ringing (${verdict.reason}; view buttons=${views.size})")
+        return PhoneTimer(
+            GlanceTimers.Timer(key, label, endsAt, ringing = true),
+            n.contentIntent,
+            fallback = TimerActions.Fallback(views, n.deleteIntent != null, n.contentIntent != null),
+        )
     }
 
     /** The texts a ringing timer's notification shows: the standard and One UI ones, and its content view's. */
@@ -353,10 +412,7 @@ class TimerProvider(context: Context) :
         return timeTexts(n).map { it.second } + views
     }
 
-    private fun isTimesUp(text: String): Boolean {
-        val t = TimerActions.normalise(text).replace('\u2019', '\'')
-        return TIMES_UP.any { t.contains(it) }
-    }
+    private fun isTimesUp(text: String): Boolean = TimerRinging.isTimesUp(text)
 
     /**
      * A paused timer's time left ([PausedTimers.resolve]): remembered from when it was running,
@@ -724,7 +780,9 @@ class TimerProvider(context: Context) :
 
     /** Clock apps offer "Resume"/"Start" on a paused timer and "Pause" on a running one. */
     private fun looksPaused(n: Notification): Boolean {
-        val titles = n.actions?.mapNotNull { it.title?.toString()?.lowercase() } ?: return false
+        // Enhanced Glance: a finished timer's "Restart" holds "start" but doesn't make it paused
+        val titles = n.actions?.mapNotNull { it.title?.toString()?.lowercase() }
+            ?.filterNot { TimerActions.classify(it) == TimerActions.Role.RESTART } ?: return false
         val canResume = titles.any { t -> RESUME_WORDS.any { t.contains(it) } }
         val canPause = titles.any { t -> PAUSE_WORDS.any { t.contains(it) } }
         return canResume && !canPause
@@ -819,8 +877,11 @@ class TimerProvider(context: Context) :
      */
     private fun buttonsFor(phoneTimer: PhoneTimer, state: TimerActions.State): List<GlanceButton> {
         val key = phoneTimer.notificationKey ?: return emptyList()
-        return TimerActions.pick(state, phoneTimer.actions).map { pick ->
+        val picks = TimerActions.pick(state, phoneTimer.actions, phoneTimer.fallback)
+        PhoneTimerActions.noteCard(key, state, picks)
+        return picks.map { pick ->
             val res = when {
+                pick.role == TimerActions.Role.OPEN -> R.string.timer_action_open
                 pick.primary -> R.string.timer_action_stop
                 else -> when (pick.role) {
                     TimerActions.Role.STOP -> R.string.timer_action_stop
@@ -869,6 +930,7 @@ class TimerProvider(context: Context) :
         }
         buildList {
             add("notifications: ${sbns.size}, may hold a timer: ${candidates.size}")
+            add("last card buttons: ${PhoneTimerActions.lastCard() ?: "none shown since start"}")
             candidates.forEachIndexed { i, sbn ->
                 val n = sbn.notification
                 val extras = n.extras
@@ -893,7 +955,8 @@ class TimerProvider(context: Context) :
                             (if (a.needsInput) " input" else "") + (if (a.opensActivity) " activity" else "")
                     }.ifEmpty { "none" } +
                         " | ringing-style=${TimerActions.looksRinging(acts)} fullScreen=${n.fullScreenIntent != null} " +
-                        "timerChannel=${n.channelId?.contains("timer", ignoreCase = true) == true}",
+                        "insistent=${(n.flags and Notification.FLAG_INSISTENT) != 0} channel=${if (clock) n.channelId else "(hidden)"} " +
+                        "delete=${n.deleteIntent != null} content=${n.contentIntent != null}",
                 )
                 val times = timeTexts(n).map { (k, t) -> "${k.removePrefix("android.")}:${if (TimerSources.hasTime(t)) "time" else "no-time"}" }
                 add("   texts: ${times.joinToString(", ").ifEmpty { "none" }}")
@@ -918,8 +981,13 @@ class TimerProvider(context: Context) :
                             null -> null
                         }
                     }
-                    val picks = state?.let { TimerActions.pick(it, acts) }.orEmpty()
-                    add("   buttons: " + picks.joinToString { "${it.role.name.lowercase()}#${it.action.index}${if (it.primary) "*" else ""}" }.ifEmpty { "none (tap opens the clock app)" })
+                    val picks = state?.let { TimerActions.pick(it, acts, parsed.fallback) }.orEmpty()
+                    val fb = parsed.fallback
+                    add(
+                        "   fallback: view buttons=${fb.viewButtons.joinToString { "'${it.title.take(24)}'=${it.role.name.lowercase()}" }.ifEmpty { "none" }} " +
+                            "delete=${fb.deleteIntent} content=${fb.contentIntent}",
+                    )
+                    add("   buttons: " + picks.joinToString { "${it.role.name.lowercase()}#${buttonSource(it.action.index)}${if (it.primary) "*" else ""}" }.ifEmpty { "none (tap opens the clock app)" })
                 }
                 val result = when {
                     parsed == null -> "not a timer"
@@ -934,7 +1002,17 @@ class TimerProvider(context: Context) :
                 }
                 add("   result: $result")
             }
+            // Enhanced Glance: what the clock apps posted lately, and how it was read (TimerEventLog)
+            addAll(TimerEventLog.lines(now))
         }
+    }
+
+    /** A button's source for the debug report: its action index, or the fallback it uses. */
+    private fun buttonSource(index: Int): String = when {
+        index == TimerActions.DELETE_INTENT_INDEX -> "delete-intent"
+        index == TimerActions.CONTENT_INTENT_INDEX -> "content-intent"
+        TimerActions.isViewIndex(index) -> "view${TimerActions.VIEW_INDEX_BASE - index}"
+        else -> index.toString()
     }
 
     /**
@@ -1031,22 +1109,6 @@ class TimerProvider(context: Context) :
         private const val PAUSE_MEMORY_KEY = "paused_timers"
         private var pauseMemoryLoaded: PausedTimers.Memory? = null
         private val PAUSE_LOCK = Any()
-
-        /** A clock app's timer seen running, by package: when it ends (for telling its "time's up" from an alarm). */
-        private val recentEnds = mutableMapOf<String, RecentEnd>()
-
-        /** A "time's up" notification is the timer's when posted from 5 s before its end to 2 min after. */
-        private const val RINGING_POST_SLACK_MS = 5_000L
-        private const val RINGING_POST_WINDOW_MS = 2 * 60_000L
-
-        /** "Time's up" in the app's 8 languages (lower case, accents off, as TimerActions.normalise). */
-        private val TIMES_UP = listOf(
-            "time's up", "times up", "time is up", "timer done", "timer finished", "timer expired",
-            "zeit abgelaufen", "zeit ist um", "timer abgelaufen", "temps ecoule", "minuteur termine",
-            "tiempo agotado", "se acabo el tiempo", "tiempo terminado", "tempo scaduto", "tempo finito",
-            "tijd is om", "tijd voorbij", "timer afgelopen", "czas minal", "czas uplynal", "koniec czasu",
-            "tempo esgotado", "acabou o tempo", "tempo acabou",
-        )
 
         /** Running clock timers' first-seen post time, by notification key (for the duration-text fallback). */
         private val firstSeen = mutableMapOf<String, Long>()
