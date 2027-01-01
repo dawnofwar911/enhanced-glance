@@ -1185,4 +1185,14 @@
     <string name="commute_drive_to_label">%1$s do %2$s</string>
     <string name="leave_by_drive_only">%1$s jazdy</string>
     <string name="leave_by_drive_only_approx">~%1$s jazdy</string>
+    <string name="settings_developer_show">Pokaż opcje programistyczne</string>
+    <string name="settings_developer_show_description">Wyłącz, aby znów ukryć tę stronę; stuknij Wersja siedem razy, aby ją przywrócić</string>
+    <string name="settings_developer_enabled">Opcje programistyczne włączone</string>
+    <string name="settings_developer_already">Opcje programistyczne są już włączone</string>
+    <plurals name="settings_developer_taps_left">
+        <item quantity="one">Jeszcze %1$d stuknięcie do opcji programistycznych</item>
+        <item quantity="few">Jeszcze %1$d stuknięcia do opcji programistycznych</item>
+        <item quantity="many">Jeszcze %1$d stuknięć do opcji programistycznych</item>
+        <item quantity="other">Jeszcze %1$d stuknięcia do opcji programistycznych</item>
+    </plurals>
 </resources>

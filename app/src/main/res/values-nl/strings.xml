@@ -1137,4 +1137,12 @@
     <string name="commute_drive_to_label">%1$s naar %2$s</string>
     <string name="leave_by_drive_only">%1$s rijden</string>
     <string name="leave_by_drive_only_approx">~%1$s rijden</string>
+    <string name="settings_developer_show">Ontwikkelaarsopties tonen</string>
+    <string name="settings_developer_show_description">Zet uit om deze pagina weer te verbergen; tik zeven keer op Versie om hem terug te halen</string>
+    <string name="settings_developer_enabled">Ontwikkelaarsopties ingeschakeld</string>
+    <string name="settings_developer_already">Ontwikkelaarsopties zijn al ingeschakeld</string>
+    <plurals name="settings_developer_taps_left">
+        <item quantity="one">Nog %1$d tik tot de ontwikkelaarsopties</item>
+        <item quantity="other">Nog %1$d tikken tot de ontwikkelaarsopties</item>
+    </plurals>
 </resources>

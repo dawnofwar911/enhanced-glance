@@ -61,18 +61,22 @@ internal fun SettingsSearchScreen(onOpen: (route: String, title: String) -> Unit
     val tick = LocalResumeTick.current
     val widgets = remember(tick) { AppHealth.widgetCount(context) }
     val mode = GlanceHostRule.widgetOptions(host.hosted, widgets)
-    val entries = remember(mode) {
-        SettingsSearch.OPTIONS.filter { GlanceHostRule.searchable(it.id, mode) }.mapNotNull { option ->
-            val title = searchTitleRes(option.id) ?: return@mapNotNull null
-            val crumb = breadcrumb(context, option.route).let { b ->
-                if (mode == GlanceHostRule.WidgetOptions.GROUPED && option.id in GlanceHostRule.WIDGET_ONLY_OPTIONS) {
-                    b + " \u203A " + context.getString(R.string.glance_host_group_widget)
-                } else {
-                    b
+    // Developer options' rows are left out while that page is hidden (DeveloperOptions).
+    val developer by remember { DeveloperOptions.shown(context) }.collectAsState()
+    val entries = remember(mode, developer) {
+        SettingsSearch.OPTIONS
+            .filter { GlanceHostRule.searchable(it.id, mode) && SettingsSearch.searchable(it, developer) }
+            .mapNotNull { option ->
+                val title = searchTitleRes(option.id) ?: return@mapNotNull null
+                val crumb = breadcrumb(context, option.route).let { b ->
+                    if (mode == GlanceHostRule.WidgetOptions.GROUPED && option.id in GlanceHostRule.WIDGET_ONLY_OPTIONS) {
+                        b + " \u203A " + context.getString(R.string.glance_host_group_widget)
+                    } else {
+                        b
+                    }
                 }
+                SettingsSearch.Entry(option, context.getString(title), crumb)
             }
-            SettingsSearch.Entry(option, context.getString(title), crumb)
-        }
     }
     val results = SettingsSearch.filter(entries, query)
     val focus = remember { FocusRequester() }
@@ -306,5 +310,6 @@ internal fun searchTitleRes(id: String): Int? = when (id) {
     "debug_report" -> R.string.debug_report_share
     "motion_log" -> R.string.settings_motion_log
     "f1_replay" -> R.string.settings_f1_replay
+    "developer_options" -> R.string.settings_developer_show
     else -> null
 }

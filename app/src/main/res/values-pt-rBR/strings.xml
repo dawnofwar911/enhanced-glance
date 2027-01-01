@@ -1160,4 +1160,13 @@
     <string name="commute_drive_to_label">%1$s até %2$s</string>
     <string name="leave_by_drive_only">%1$s de carro</string>
     <string name="leave_by_drive_only_approx">~%1$s de carro</string>
+    <string name="settings_developer_show">Mostrar opções do desenvolvedor</string>
+    <string name="settings_developer_show_description">Desative para ocultar esta página de novo; toque em Versão sete vezes para trazê-la de volta</string>
+    <string name="settings_developer_enabled">Opções do desenvolvedor ativadas</string>
+    <string name="settings_developer_already">As opções do desenvolvedor já estão ativadas</string>
+    <plurals name="settings_developer_taps_left">
+        <item quantity="one">Falta %1$d toque para as opções do desenvolvedor</item>
+        <item quantity="many">Faltam %1$d toques para as opções do desenvolvedor</item>
+        <item quantity="other">Faltam %1$d toques para as opções do desenvolvedor</item>
+    </plurals>
 </resources>

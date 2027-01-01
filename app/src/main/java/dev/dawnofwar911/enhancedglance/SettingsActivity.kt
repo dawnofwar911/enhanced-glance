@@ -172,11 +172,13 @@ class SettingsActivity : ComponentActivity() {
         // installs the new build); any page of the tree but the home and search.
         // glance-settings v1: Origami's "open Enhanced Glance at this section" (layout, cards, ...);
         // an unknown section opens the home.
-        val startRoute = if (intent?.action == GlanceSettings.ACTION_OPEN_EG_SETTINGS) {
+        // Developer options isn't opened by a link while it is hidden (DeveloperOptions).
+        val linkedRoute = if (intent?.action == GlanceSettings.ACTION_OPEN_EG_SETTINGS) {
             SettingsRoutes.deepLink(GlanceSettingsRules.routeFor(intent?.getStringExtra(GlanceSettings.EXTRA_SECTION)))
         } else {
             SettingsRoutes.deepLink(intent?.getStringExtra(EXTRA_ROUTE))
         }
+        val startRoute = linkedRoute.takeUnless { it == SettingsRoutes.DEVELOPER && !DeveloperOptions.shown(this).value }
         if (savedInstanceState == null && intent?.getBooleanExtra(UpdateLinks.EXTRA_INSTALL_UPDATE, false) == true) {
             AppUpdater.get(this).downloadAndInstall()
         }
@@ -355,7 +357,11 @@ private fun SettingsRoot(onExit: () -> Unit, initialRoute: String? = null) {
         val touchRange = minOf(constraints.maxWidth * 0.5f, with(density) { SettingsMotion.TOUCH_RANGE.toPx() })
         val touchSlop = with(density) { SettingsMotion.TOUCH_SLOP.toPx() }
         // The motion log (About › Developer options): a frame counter over the pages, every frame in logcat.
-        remember { SettingsMotionDebug.load(context) }
+        // It is only switched on there, so while that page is hidden (the default) it stays off.
+        remember {
+            SettingsMotionDebug.load(context)
+            if (SettingsMotionDebug.enabled && !DeveloperOptions.shown(context).value) SettingsMotionDebug.set(context, false)
+        }
 
         // The row a search result opened, highlighted on its page until the next page change.
         var highlight by remember { mutableStateOf<String?>(null) }

@@ -304,6 +304,14 @@ internal object SettingsSearch {
             o("debug_report", ABOUT, keywords = "bug logs report troubleshooting"),
             o("motion_log", DEVELOPER, keywords = "animation frame debug developer"),
             o("f1_replay", DEVELOPER, keywords = "formula 1 replay speed developer status"),
+            o("developer_options", DEVELOPER, keywords = "developer options debug hide testing"),
         )
     }
+
+    /**
+     * Whether [option] is listed by search: Developer options' rows only while that page is shown
+     * (tap the version seven times; DeveloperOptions), so search never reveals the hidden page.
+     */
+    fun searchable(option: Option, developerShown: Boolean): Boolean =
+        developerShown || SettingsRoutes.pathOf(option.route).none { it == SettingsRoutes.DEVELOPER }
 }
