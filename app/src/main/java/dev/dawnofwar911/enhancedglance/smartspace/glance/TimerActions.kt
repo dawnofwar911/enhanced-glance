@@ -56,6 +56,11 @@ object TimerActions {
         /** An alarm's snooze: marks a notification as an alarm, never a timer. */
         SNOOZE,
         OTHER,
+        /**
+         * Opens the clock app's ringing screen (the notification's content intent): a ringing
+         * timer whose notification offers nothing that stops it.
+         */
+        OPEN,
     }
 
     /** What the card is showing. */
@@ -78,6 +83,26 @@ object TimerActions {
 
     /** A button the card shows: the action it fires, and whether it is the one to press (Stop). */
     data class Pick(val action: Action, val role: Role, val primary: Boolean)
+
+    /**
+     * What a ringing timer's Stop can fall back to when its Notification.actions offer nothing
+     * that stops it: a Stop / Dismiss button drawn inside its own views ([viewButtons], indexes
+     * from [VIEW_INDEX_BASE] down), then its delete intent (what swiping it away sends), then its
+     * content intent (opens the ringing screen: the button says Open).
+     */
+    data class Fallback(
+        val viewButtons: List<Action> = emptyList(),
+        val deleteIntent: Boolean = false,
+        val contentIntent: Boolean = false,
+    )
+
+    /** Pseudo action indexes for [Fallback]: not in Notification.actions. */
+    const val DELETE_INTENT_INDEX = -1
+    const val CONTENT_INTENT_INDEX = -2
+    /** A button drawn in the notification's views: [VIEW_INDEX_BASE] - its position among them. */
+    const val VIEW_INDEX_BASE = -10
+
+    fun isViewIndex(index: Int) = index <= VIEW_INDEX_BASE
 
     // Notification.Action.SEMANTIC_ACTION_* (stable framework values).
     const val SEMANTIC_NONE = 0
@@ -107,7 +132,7 @@ object TimerActions {
         "verwijderen", "anuluj", "usun", "excluir", "remover", "apagar",
     )
     private val STOP = listOf(
-        "stop", "dismiss", "turn off", "silence", "mute", "done", "stopp", "beenden", "ausschalten",
+        "stop", "dismiss", "close", "turn off", "silence", "mute", "done", "stopp", "beenden", "ausschalten",
         "verwerfen", "schliessen", "arreter", "arret", "ignorer", "desactiver", "fermer", "couper",
         "detener", "parar", "descartar", "desactivar", "silenciar", "interrompi", "ferma",
         "ignora", "disattiva", "chiudi", "stoppen", "negeren", "uitzetten", "sluiten",
@@ -167,7 +192,7 @@ object TimerActions {
      * - paused: Resume, then Cancel (else Reset, Stop).
      * Nothing when the app offers none of these: a tap on the card still opens the clock app.
      */
-    fun pick(state: State, actions: List<Action>): List<Pick> {
+    fun pick(state: State, actions: List<Action>, fallback: Fallback = Fallback()): List<Pick> {
         val usable = actions.filterNot { it.needsInput }
         fun first(vararg roles: Role): Pick? = roles.firstNotNullOfOrNull { role ->
             usable.firstOrNull { it.role == role }?.let { Pick(it, role, primary = false) }
@@ -176,7 +201,14 @@ object TimerActions {
             State.RINGING -> {
                 val stop = first(Role.STOP, Role.CANCEL, Role.RESET)
                     ?: usable.singleOrNull()?.takeIf { it.role == Role.OTHER }?.let { Pick(it, Role.STOP, primary = false) }
-                listOfNotNull(stop?.copy(primary = true), stop?.let { first(Role.ADD_TIME, Role.RESTART) })
+                    ?: fallbackStop(fallback)
+                val second = stop?.takeIf { it.role != Role.OPEN }?.let {
+                    first(Role.ADD_TIME, Role.RESTART)
+                        ?: fallback.viewButtons.takeIf { _ -> isViewIndex(it.action.index) }
+                            ?.firstOrNull { b -> b.role == Role.ADD_TIME || b.role == Role.RESTART }
+                            ?.let { b -> Pick(b, b.role, primary = false) }
+                }
+                listOfNotNull(stop?.copy(primary = true), second)
             }
             State.RUNNING -> {
                 val pause = first(Role.PAUSE)
@@ -185,6 +217,18 @@ object TimerActions {
             State.PAUSED -> listOfNotNull(first(Role.RESUME), first(Role.CANCEL, Role.RESET, Role.STOP))
         }
         return picks.distinctBy { it.action.index }.take(MAX_BUTTONS)
+    }
+
+    /** A ringing timer's Stop when its actions have none ([Fallback]). */
+    private fun fallbackStop(fallback: Fallback): Pick? {
+        val view = fallback.viewButtons.firstOrNull { it.role == Role.STOP }
+            ?: fallback.viewButtons.firstOrNull { it.role == Role.CANCEL || it.role == Role.RESET }
+        return when {
+            view != null -> Pick(view, Role.STOP, primary = false)
+            fallback.deleteIntent -> Pick(Action(DELETE_INTENT_INDEX, ""), Role.STOP, primary = false)
+            fallback.contentIntent -> Pick(Action(CONTENT_INTENT_INDEX, "", opensActivity = true), Role.OPEN, primary = false)
+            else -> null
+        }
     }
 
     /**

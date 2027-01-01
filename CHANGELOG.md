@@ -18,6 +18,14 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   when Origami hosts the Glance. The debug report's Phone timers section lists each timer
   notification's buttons. The new words in German, French, Spanish, Italian, Brazilian Portuguese,
   Dutch and Polish are machine translations (corrections welcome).
+- **Stop a ringing Samsung timer**: a finished Samsung Clock timer now shows **Stop** on the card
+  (it showed "Time's up" with no buttons on nightly 235). A timer is recognised as ringing from more
+  signs (a full-screen or insistent alert, an alert channel, Dismiss / Stop / Close buttons, even in
+  the notification's own layout, or the same notification turning from running to finished), while
+  alarms (Snooze, alarm channel or wording) are still left alone. When the clock app's notification
+  has no button that stops it, Stop uses the button drawn in its layout or dismisses it as a swipe
+  would; failing both, the card offers **Open** (the clock app's ringing screen). The debug report's
+  Phone timers section now keeps the last 20 clock-app notification events and how each was read.
 
 ### Changed
 - **Readable Updates sheet** (after an update, and About › Updates before **Download update**): it

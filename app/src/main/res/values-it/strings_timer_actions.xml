@@ -9,6 +9,8 @@
     <string name="timer_action_reset">Azzera</string>
     <string name="timer_action_restart">Riavvia</string>
     <string name="timer_action_add_minute">+1:00</string>
+    <!-- A ringing timer whose notification has no button that stops it: opens the clock app's ringing screen -->
+    <string name="timer_action_open">Apri</string>
     <!-- Toast: the clock app no longer offers that button (the timer was stopped or changed meanwhile) -->
     <string name="timer_action_gone">Il timer è già cambiato</string>
     <!-- A ringing timer's card: when it ended ("Ended 14:02") -->

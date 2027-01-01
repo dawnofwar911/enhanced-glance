@@ -24,6 +24,7 @@ import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 import android.os.Handler
 import android.os.Looper
+import dev.dawnofwar911.enhancedglance.smartspace.glance.PhoneTimerEvents
 import dev.dawnofwar911.enhancedglance.smartspace.glance.TimerSources
 
 /**
@@ -63,11 +64,14 @@ class GlanceNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         GlanceNotifications.posted(sbn)
+        // Enhanced Glance: clock-app / timer-like events for the debug report (PhoneTimerEvents)
+        PhoneTimerEvents.recordPosted(applicationContext, sbn)
         if (relevant(sbn)) scheduleRedraw()
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         GlanceNotifications.removed(sbn)
+        PhoneTimerEvents.recordRemoved(applicationContext, sbn)
         if (relevant(sbn)) scheduleRedraw()
     }
 
@@ -79,6 +83,7 @@ class GlanceNotificationListener : NotificationListenerService() {
             TimerSources.mayAffectTimers(sbn.packageName, n.category) ||
             n.category == android.app.Notification.CATEGORY_ALARM ||
             n.category == android.app.Notification.CATEGORY_PROGRESS ||
+            PhoneTimerEvents.loggable(sbn) ||
             n.extras?.getBoolean(android.app.Notification.EXTRA_CHRONOMETER_COUNT_DOWN) == true
     }
 
