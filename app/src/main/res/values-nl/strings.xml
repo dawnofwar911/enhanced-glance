@@ -994,7 +994,7 @@
     <string name="settings_updates_automatic">Automatisch</string>
     <string name="settings_updates_no_daily_check">geen dagelijkse controle</string>
     <string name="whats_new_switch">Laat zien wat er nieuw is na de updates.</string>
-    <string name="whats_new_switch_description">Opent de release-opmerkingen eenmaal na elke update.</string>
+    <string name="whats_new_switch_description">Opent eenmaal na elke update: bij nightlies de wijzigingen sinds je vorige build, bij een stabiele release de releaseopmerkingen</string>
     <plurals name="backup_preview_settings">
         <item quantity="one">%1$d instelling</item>
         <item quantity="other">%1$d instellingen</item>

@@ -17,8 +17,11 @@
 package dev.dawnofwar911.enhancedglance
 
 import dev.dawnofwar911.enhancedglance.FirstRun.Step
+import dev.dawnofwar911.enhancedglance.update.UpdateChanges
+import dev.dawnofwar911.enhancedglance.update.UpdateVersion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,24 +64,92 @@ class FirstRunTest {
         assertEquals(withFollow, FirstRun.steps(footballOn = false, f1On = true))
     }
 
+    private val nightly221 = UpdateVersion.installed(221, "1.0.0-a814867")
+    private val nightly222 = UpdateVersion.installed(222, "1.1.0-b1c2d3e")
+    private val stable = UpdateVersion.installed(230, "1.1.0")
+    private val stableNotes = FirstRun.notesKey(listOf("Updates sheet (#50)", "What's on the TV (#45)"))
+
+    private fun after(
+        lastSeenBuild: Int = 221,
+        lastSeenVersion: String? = "1.0.0-a814867",
+        lastSeenNotesKey: String? = null,
+        current: UpdateVersion.BuildId = nightly222,
+        currentCode: Int = current.build,
+        currentVersion: String = "1.1.0-b1c2d3e",
+        currentNotesKey: String = FirstRun.notesKey(listOf("Previous nightly's notes (#49)")),
+        existing: Boolean = true,
+        enabled: Boolean = true,
+    ) = FirstRun.afterUpdate(
+        lastSeenBuild, lastSeenVersion, lastSeenNotesKey, current, currentCode, currentVersion, currentNotesKey, existing, enabled,
+    )
+
     @Test
-    fun whatsNew_afterAnUpdateOnly() {
-        assertTrue(FirstRun.shouldShowWhatsNew(lastSeen = 108, current = 112, existing = true, hasNotes = true))
-        assertFalse(FirstRun.shouldShowWhatsNew(lastSeen = 112, current = 112, existing = true, hasNotes = true))
+    fun nightlyUpdate_onlyTheUpdatesSheet_neverTheReleaseNotes() {
+        // The Enhanced Feed bug: a nightly showed the old release notes sheet (as well as the commits).
+        assertEquals(FirstRun.AfterUpdate.UPDATES, after())
+        // Even with notes the user never saw, a nightly gets the Updates sheet and nothing else.
+        assertEquals(FirstRun.AfterUpdate.UPDATES, after(lastSeenNotesKey = null, currentNotesKey = stableNotes))
+        // And without bundled notes (the commits come from GitHub).
+        assertEquals(FirstRun.AfterUpdate.UPDATES, after(currentNotesKey = ""))
+    }
+
+    @Test
+    fun nightlyUpdate_rangeStartsAtTheBuildLastSeen() {
+        val from = FirstRun.lastSeen(221, "1.0.0-a814867")
+        assertEquals("a814867", from.sha)
+        assertEquals(UpdateChanges.Range("a814867", "b1c2d3e"), UpdateChanges.range(from, nightly222))
+        assertEquals(UpdateChanges.Header(false, "#221", "#222"), UpdateChanges.header(from, nightly222))
+        // From a stable release to a nightly: its tag ... the nightly's commit.
+        assertEquals(UpdateChanges.Range("v1.1.0", "b1c2d3e"), UpdateChanges.range(FirstRun.lastSeen(230, "1.1.0"), nightly222))
+        // An install from before the versionName was kept: build number only, no range (the notes show).
+        val old = FirstRun.lastSeen(221, null)
+        assertEquals(221, old.build)
+        assertNull(UpdateChanges.range(old, nightly222))
+        assertEquals(FirstRun.AfterUpdate.UPDATES, after(lastSeenVersion = null))
+    }
+
+    @Test
+    fun seenBuild_neverAgain() {
+        // Marked seen at the launch that showed it: the same build opens nothing the next time.
+        assertEquals(FirstRun.AfterUpdate.NONE, after(lastSeenBuild = 222, lastSeenVersion = "1.1.0-b1c2d3e"))
+        assertEquals(FirstRun.AfterUpdate.NONE, after(lastSeenBuild = 222, lastSeenVersion = null))
         // A downgrade or reinstall of an older build
-        assertFalse(FirstRun.shouldShowWhatsNew(lastSeen = 112, current = 110, existing = true, hasNotes = true))
+        assertEquals(FirstRun.AfterUpdate.NONE, after(lastSeenBuild = 225, lastSeenVersion = "1.1.0-0000000"))
+        assertEquals(
+            FirstRun.AfterUpdate.NONE,
+            after(lastSeenBuild = 230, lastSeenVersion = "1.1.0", lastSeenNotesKey = stableNotes, current = stable, currentVersion = "1.1.0", currentNotesKey = stableNotes),
+        )
     }
 
     @Test
-    fun whatsNew_freshInstallNo_existingInstallOnce() {
-        assertFalse(FirstRun.shouldShowWhatsNew(lastSeen = 0, current = 112, existing = false, hasNotes = true))
-        assertTrue(FirstRun.shouldShowWhatsNew(lastSeen = 0, current = 112, existing = true, hasNotes = true))
+    fun stableUpdate_releaseNotesOnlyWhenTheyChanged() {
+        assertEquals(
+            FirstRun.AfterUpdate.RELEASE_NOTES,
+            after(current = stable, currentVersion = "1.1.0", currentNotesKey = stableNotes, lastSeenNotesKey = null),
+        )
+        // The same notes were shown for an earlier build of this release: nothing.
+        assertEquals(
+            FirstRun.AfterUpdate.NONE,
+            after(current = stable, currentVersion = "1.1.0", currentNotesKey = stableNotes, lastSeenNotesKey = stableNotes),
+        )
+        // No notes bundled: nothing (and never the Updates sheet on a stable release).
+        assertEquals(FirstRun.AfterUpdate.NONE, after(current = stable, currentVersion = "1.1.0", currentNotesKey = ""))
     }
 
     @Test
-    fun whatsNew_neverWithoutNotesOrForALocalBuild() {
-        assertFalse(FirstRun.shouldShowWhatsNew(lastSeen = 108, current = 112, existing = true, hasNotes = false))
-        assertFalse(FirstRun.shouldShowWhatsNew(lastSeen = 0, current = 1, existing = true, hasNotes = true))
+    fun freshInstallNo_existingInstallOnce_localNever_switchOff() {
+        assertEquals(FirstRun.AfterUpdate.NONE, after(lastSeenBuild = 0, lastSeenVersion = null, existing = false))
+        assertEquals(FirstRun.AfterUpdate.UPDATES, after(lastSeenBuild = 0, lastSeenVersion = null, existing = true))
+        val local = UpdateVersion.installed(1, "1.1.0-local")
+        assertEquals(FirstRun.AfterUpdate.NONE, after(current = local, currentCode = 1, currentVersion = "1.1.0-local"))
+        assertEquals(FirstRun.AfterUpdate.NONE, after(enabled = false))
+    }
+
+    @Test
+    fun notesKey_emptyForNoNotes_changesWithTheNotes() {
+        assertEquals("", FirstRun.notesKey(emptyList()))
+        assertTrue(FirstRun.notesKey(listOf("a")) != FirstRun.notesKey(listOf("b")))
+        assertEquals(FirstRun.notesKey(listOf("a", "b")), FirstRun.notesKey(listOf("a", "b")))
     }
 
     @Test

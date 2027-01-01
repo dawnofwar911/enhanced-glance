@@ -124,6 +124,7 @@ import dev.dawnofwar911.enhancedglance.widget.GlanceUpdater
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 import dev.dawnofwar911.enhancedglance.update.AppUpdater
 import dev.dawnofwar911.enhancedglance.update.UpdateLinks
+import dev.dawnofwar911.enhancedglance.update.UpdateVersion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 
@@ -141,8 +142,16 @@ class SettingsActivity : ComponentActivity() {
     /** The first-run setup is showing (first launch, or Settings › About › Run setup again). */
     private val setupVisible = MutableStateFlow(false)
 
-    /** The What's new sheet is showing (once after an update). */
-    private val whatsNewVisible = MutableStateFlow(false)
+    /**
+     * The sheet showing once after an update: the Updates sheet on a nightly, the release notes on a
+     * stable release whose notes are new, or none (FirstRun.afterUpdate). Never both.
+     */
+    private val afterUpdate = MutableStateFlow(FirstRun.AfterUpdate.NONE)
+
+    /** The versionCode and versionName seen before this build (the Updates sheet's range starts there). */
+    private var updatedFromBuild = 0
+    private var updatedFromVersion: String? = null
+    private val updatedFrom: UpdateVersion.BuildId get() = FirstRun.lastSeen(updatedFromBuild, updatedFromVersion)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -173,23 +182,42 @@ class SettingsActivity : ComponentActivity() {
         }
         if (savedInstanceState != null) {
             setupVisible.value = savedInstanceState.getBoolean(STATE_SETUP, false)
-            whatsNewVisible.value = savedInstanceState.getBoolean(STATE_WHATS_NEW, false)
+            afterUpdate.value = FirstRun.AfterUpdate.entries.getOrNull(savedInstanceState.getInt(STATE_AFTER_UPDATE, 0))
+                ?: FirstRun.AfterUpdate.NONE
+            updatedFromBuild = savedInstanceState.getInt(STATE_UPDATED_FROM_BUILD, 0)
+            updatedFromVersion = savedInstanceState.getString(STATE_UPDATED_FROM_VERSION)
         } else {
             setupVisible.value = startRoute == null && FirstRun.shouldShowSetup(install)
-            whatsNewVisible.value = !setupVisible.value && FirstRunPrefs.whatsNewEnabled(this) && FirstRun.shouldShowWhatsNew(
-                lastSeen = FirstRunPrefs.lastSeenBuild(this),
-                current = BuildConfig.VERSION_CODE,
-                existing = install.existing,
-                hasNotes = ReleaseNotes.read(this).isNotEmpty(),
-            )
-            FirstRunPrefs.setLastSeenBuild(this, BuildConfig.VERSION_CODE)
+            val lastSeenBuild = FirstRunPrefs.lastSeenBuild(this)
+            val lastSeenVersion = FirstRunPrefs.lastSeenVersion(this)
+            val current = installedBuild()
+            val notesKey = FirstRun.notesKey(ReleaseNotes.read(this))
+            afterUpdate.value = if (setupVisible.value) {
+                FirstRun.AfterUpdate.NONE
+            } else {
+                FirstRun.afterUpdate(
+                    lastSeenBuild = lastSeenBuild,
+                    lastSeenVersion = lastSeenVersion,
+                    lastSeenNotesKey = FirstRunPrefs.lastSeenNotes(this),
+                    current = current,
+                    currentCode = BuildConfig.VERSION_CODE,
+                    currentVersion = BuildConfig.VERSION_NAME,
+                    currentNotesKey = notesKey,
+                    existing = install.existing,
+                    enabled = FirstRunPrefs.whatsNewEnabled(this),
+                )
+            }
+            updatedFromBuild = lastSeenBuild
+            updatedFromVersion = lastSeenVersion
+            // Seen now, whichever sheet (if any) shows, so neither opens again for this build.
+            FirstRunPrefs.markSeen(this, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME, notesKey.takeIf { current.isStable })
         }
         setContent {
             SettingsTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     val tick by resumed.collectAsState()
                     val setup by setupVisible.collectAsState()
-                    val whatsNew by whatsNewVisible.collectAsState()
+                    val sheet by afterUpdate.collectAsState()
                     CompositionLocalProvider(
                         LocalResumeTick provides tick,
                         LocalRunSetup provides { setupVisible.value = true },
@@ -216,7 +244,16 @@ class SettingsActivity : ComponentActivity() {
                                 }
                             }
                         }
-                        if (whatsNew && !setup) WhatsNewSheet(onDismiss = { whatsNewVisible.value = false })
+                        if (!setup) {
+                            when (sheet) {
+                                FirstRun.AfterUpdate.UPDATES -> UpdatedSheet(
+                                    from = updatedFrom,
+                                    onDismiss = { afterUpdate.value = FirstRun.AfterUpdate.NONE },
+                                )
+                                FirstRun.AfterUpdate.RELEASE_NOTES -> WhatsNewSheet(onDismiss = { afterUpdate.value = FirstRun.AfterUpdate.NONE })
+                                FirstRun.AfterUpdate.NONE -> Unit
+                            }
+                        }
                     }
                 }
             }
@@ -242,7 +279,9 @@ class SettingsActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(STATE_SETUP, setupVisible.value)
-        outState.putBoolean(STATE_WHATS_NEW, whatsNewVisible.value)
+        outState.putInt(STATE_AFTER_UPDATE, afterUpdate.value.ordinal)
+        outState.putInt(STATE_UPDATED_FROM_BUILD, updatedFromBuild)
+        outState.putString(STATE_UPDATED_FROM_VERSION, updatedFromVersion)
     }
 
     override fun onResume() {
@@ -268,7 +307,9 @@ class SettingsActivity : ComponentActivity() {
         const val EXTRA_ROUTE = "route"
 
         private const val STATE_SETUP = "setup_visible"
-        private const val STATE_WHATS_NEW = "whats_new_visible"
+        private const val STATE_AFTER_UPDATE = "after_update_sheet"
+        private const val STATE_UPDATED_FROM_BUILD = "updated_from_build"
+        private const val STATE_UPDATED_FROM_VERSION = "updated_from_version"
     }
 }
 

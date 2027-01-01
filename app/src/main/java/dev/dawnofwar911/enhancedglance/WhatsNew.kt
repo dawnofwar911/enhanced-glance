@@ -51,6 +51,8 @@ internal object FirstRunPrefs {
     private const val FILE = "first_run"
     private const val KEY_SETUP_DONE = "setup_done"
     private const val KEY_LAST_SEEN_BUILD = "last_seen_build"
+    private const val KEY_LAST_SEEN_VERSION = "last_seen_version"
+    private const val KEY_LAST_SEEN_NOTES = "last_seen_notes"
     private const val KEY_WHATS_NEW_ENABLED = "whats_new_enabled"
 
     private fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -61,7 +63,22 @@ internal object FirstRunPrefs {
 
     fun lastSeenBuild(context: Context): Int = prefs(context).getInt(KEY_LAST_SEEN_BUILD, 0)
 
-    fun setLastSeenBuild(context: Context, build: Int) = prefs(context).edit().putInt(KEY_LAST_SEEN_BUILD, build).apply()
+    /** The versionName last seen ("1.1.0-abc1234", "1.1.0"); null on an install from before it was kept. */
+    fun lastSeenVersion(context: Context): String? = prefs(context).getString(KEY_LAST_SEEN_VERSION, null)
+
+    /** The key ([FirstRun.notesKey]) of the stable release notes last shown; null when none were. */
+    fun lastSeenNotes(context: Context): String? = prefs(context).getString(KEY_LAST_SEEN_NOTES, null)
+
+    /**
+     * Marks this build seen, so neither sheet opens for it again: its versionCode and versionName, and
+     * on a stable release the key of its notes (kept across nightlies, so a stable release with the
+     * same notes doesn't show them twice).
+     */
+    fun markSeen(context: Context, build: Int, version: String, stableNotesKey: String?) = prefs(context).edit().apply {
+        putInt(KEY_LAST_SEEN_BUILD, build)
+        putString(KEY_LAST_SEEN_VERSION, version)
+        if (!stableNotesKey.isNullOrEmpty()) putString(KEY_LAST_SEEN_NOTES, stableNotesKey)
+    }.apply()
 
     /** About › Updates › Show what's new after updates (on by default). */
     fun whatsNewEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_WHATS_NEW_ENABLED, true)

@@ -10,6 +10,7 @@
     <string name="update_changes_offline">Nie udało się połączyć z GitHubem, aby wyświetlić zmiany, więc oto informacje o wydaniu.</string>
     <string name="update_changes_unavailable">Lista zmian nie jest dostępna dla tej kompilacji, więc oto informacje o wydaniu.</string>
     <string name="update_changes_no_range">To jest własna kompilacja, więc oto informacje o wydaniu.</string>
+    <string name="update_changes_no_previous">Nie wiadomo, z której kompilacji nastąpiła aktualizacja, więc oto informacje o tym wydaniu.</string>
     <string name="update_changes_no_notes">Brak informacji o wydaniu dla tej kompilacji.</string>
     <string name="update_changes_more">Wcześniejsze zmiany na GitHubie: %1$d</string>
     <string name="update_changes_download">Pobierz aktualizację</string>

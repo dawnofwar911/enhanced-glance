@@ -151,6 +151,24 @@ class UpdateVersionTest {
     }
 
     @Test
+    fun nightlyNamedFromAppVersion_updaterReadsOnlyTheSha() {
+        // Nightlies are "<appVersion>-<sha>" (gradle.properties appVersion=1.1.0), no longer "1.0.0-<sha>".
+        val nightly = UpdateVersion.installed(222, "1.1.0-B1C2D3E")
+        assertEquals(BuildId(222, "b1c2d3e"), nightly)
+        assertFalse(nightly.isStable)
+        assertEquals("build 222 · b1c2d3e", nightly.display)
+        assertEquals("1.1.0-B1C2D3E (222)", UpdateVersion.versionText(222, "1.1.0-B1C2D3E"))
+        // A pre-release style appVersion with its own '-' still reads the sha after the last one.
+        assertEquals("b1c2d3e", UpdateVersion.installed(222, "1.2.0-rc1-b1c2d3e").sha)
+        assertEquals(BuildId(0, ""), UpdateVersion.installed(1, "1.1.0-local"))
+        // The prefix changing between builds (1.0.0-... installed, 1.1.0-... offered) changes nothing.
+        val old = UpdateVersion.installed(221, "1.0.0-a814867")
+        assertTrue(UpdateVersion.isNewer(BuildId(222, "b1c2d3e"), old))
+        assertFalse(UpdateVersion.isNewer(BuildId(221, "a814867"), UpdateVersion.installed(221, "1.1.0-a814867")))
+        assertEquals(UpdateVersion.Verdict.NEWER, UpdateVersion.verdict(UpdateVersion.Channel.NIGHTLY, BuildId(222, "b1c2d3e"), old))
+    }
+
+    @Test
     fun stableReleaseInstalled() {
         val stable = UpdateVersion.installed(160, "1.0.0")
         assertEquals(BuildId(160, "", "1.0.0"), stable)

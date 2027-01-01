@@ -10,6 +10,7 @@
     <string name="update_changes_offline">GitHub was niet bereikbaar om de wijzigingen te tonen, dus hier zijn de releaseopmerkingen.</string>
     <string name="update_changes_unavailable">De lijst met wijzigingen is niet beschikbaar voor deze build, dus hier zijn de releaseopmerkingen.</string>
     <string name="update_changes_no_range">Dit is een eigen build, dus hier zijn de releaseopmerkingen.</string>
+    <string name="update_changes_no_previous">De build waarvan je hebt bijgewerkt is onbekend, dus hier zijn de releaseopmerkingen van deze build.</string>
     <string name="update_changes_no_notes">Geen releaseopmerkingen voor deze build.</string>
     <string name="update_changes_more">%1$d eerdere wijzigingen op GitHub</string>
     <string name="update_changes_download">Update downloaden</string>

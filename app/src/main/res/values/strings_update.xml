@@ -36,5 +36,5 @@
     <string name="settings_updates_automatic">Automatic</string>
     <string name="settings_updates_no_daily_check">no daily check</string>
     <string name="whats_new_switch">Show what\'s new after updates</string>
-    <string name="whats_new_switch_description">Opens the release notes once after each update</string>
+    <string name="whats_new_switch_description">Opens once after each update: the changes since your last build on nightlies, the release notes on a stable release</string>
 </resources>

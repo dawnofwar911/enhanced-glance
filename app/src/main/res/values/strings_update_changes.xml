@@ -10,6 +10,7 @@
     <string name="update_changes_offline">Couldn\'t reach GitHub to list the changes, so here are the release notes.</string>
     <string name="update_changes_unavailable">The list of changes isn\'t available for this build, so here are the release notes.</string>
     <string name="update_changes_no_range">This is a build of your own, so here are the release notes.</string>
+    <string name="update_changes_no_previous">The build you updated from isn\'t known, so here are this build\'s release notes.</string>
     <string name="update_changes_no_notes">No release notes for this build.</string>
     <string name="update_changes_more">%1$d earlier changes on GitHub</string>
     <string name="update_changes_download">Download update</string>

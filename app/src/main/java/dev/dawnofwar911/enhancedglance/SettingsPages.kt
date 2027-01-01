@@ -1295,7 +1295,7 @@ internal fun AboutPage(onOpen: (String) -> Unit) {
             ClickablePreference(
                 label = stringResource(R.string.settings_about_version),
                 icon = Icons.Rounded.Info,
-                // "1.0.0" for a stable release; "1.0.0-abc1234 (151)" for a nightly
+                // "1.1.0" for a stable release; "1.1.0-abc1234 (151)" for a nightly (appVersion-sha)
                 subtitle = UpdateVersion.versionText(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME),
                 onClick = null,
             )

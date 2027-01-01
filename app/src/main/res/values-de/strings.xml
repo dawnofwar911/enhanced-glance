@@ -994,7 +994,7 @@
     <string name="settings_updates_automatic">Automatisch</string>
     <string name="settings_updates_no_daily_check">keine tägliche Kontrolle</string>
     <string name="whats_new_switch">Zeigen Sie die Neuerungen nach den Updates an.</string>
-    <string name="whats_new_switch_description">Öffnet die Versionshinweise einmal nach jedem Update</string>
+    <string name="whats_new_switch_description">Öffnet sich einmal nach jedem Update: bei Nightlies die Änderungen seit deinem letzten Build, bei einer stabilen Version die Versionshinweise</string>
     <plurals name="backup_preview_settings">
         <item quantity="one">%1$d Einstellung</item>
         <item quantity="other">%1$d Einstellungen</item>

@@ -26,6 +26,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -64,6 +65,7 @@ import dev.dawnofwar911.enhancedglance.R
 import dev.dawnofwar911.enhancedglance.update.AppUpdater
 import dev.dawnofwar911.enhancedglance.update.UpdateChanges
 import dev.dawnofwar911.enhancedglance.update.UpdateState
+import dev.dawnofwar911.enhancedglance.update.UpdateVersion
 
 /**
  * The Updates sheet (Origami's ChangesDialog, dawnofwar911/origami @ 619582e1): "Updates", the
@@ -85,9 +87,55 @@ internal fun UpdatesSheet(
     var result by remember(available) { mutableStateOf<UpdateChanges.Result?>(null) }
     LaunchedEffect(available) { result = updater.changesFor(available) }
     val installed = updater.installed
-    val header = UpdateChanges.header(installed, available.latest)
-    val range = UpdateChanges.range(installed, available.latest)
+    ChangesSheet(
+        headerLine = headerText(UpdateChanges.header(installed, available.latest)),
+        range = UpdateChanges.range(installed, available.latest),
+        result = result,
+        onDismiss = onDismiss,
+    ) {
+        OutlinedButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+        Spacer(Modifier.width(8.dp))
+        Button(onClick = {
+            onDownload()
+            onDismiss()
+        }) { Text(stringResource(R.string.update_changes_download)) }
+    }
+}
 
+/**
+ * The same Updates sheet once after a nightly (or main / pull request) build was installed: the
+ * commits from [from], the build seen before, to the installed one ("Build #221 → #222"), with this
+ * build's bundled notes when GitHub can't list them or the previous build isn't known. Done closes it.
+ * It replaces the release notes sheet after a nightly update (a stable release still gets those).
+ */
+@Composable
+internal fun UpdatedSheet(from: UpdateVersion.BuildId, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val updater = remember { AppUpdater.get(context) }
+    var result by remember(from) { mutableStateOf<UpdateChanges.Result?>(null) }
+    LaunchedEffect(from) { result = updater.changesSinceLastSeen(from, ReleaseNotes.read(context)) }
+    val installed = updater.installed
+    val header = UpdateChanges.header(from, installed)
+    ChangesSheet(
+        headerLine = if (header.from.isEmpty()) stringResource(R.string.update_installed, installed.display) else headerText(header),
+        range = UpdateChanges.range(from, installed),
+        result = result,
+        onDismiss = onDismiss,
+    ) {
+        Button(onClick = onDismiss) { Text(stringResource(R.string.setup_done)) }
+    }
+}
+
+/** The sheet both share: "Updates", [headerLine], the commit cards (or the notes) and [buttons]. */
+@Composable
+private fun ChangesSheet(
+    headerLine: String,
+    range: UpdateChanges.Range?,
+    result: UpdateChanges.Result?,
+    onDismiss: () -> Unit,
+    buttons: @Composable RowScope.() -> Unit,
+) {
+    val context = LocalContext.current
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier
@@ -101,7 +149,7 @@ internal fun UpdatesSheet(
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    headerText(header),
+                    headerLine,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
@@ -179,14 +227,8 @@ internal fun UpdatesSheet(
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.End,
-            ) {
-                OutlinedButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
-                Spacer(Modifier.width(8.dp))
-                Button(onClick = {
-                    onDownload()
-                    onDismiss()
-                }) { Text(stringResource(R.string.update_changes_download)) }
-            }
+                content = buttons,
+            )
         }
     }
 }
@@ -266,6 +308,7 @@ private fun fallbackReason(why: UpdateChanges.Why): Int = when (why) {
     UpdateChanges.Why.OFFLINE -> R.string.update_changes_offline
     UpdateChanges.Why.UNAVAILABLE -> R.string.update_changes_unavailable
     UpdateChanges.Why.NO_RANGE -> R.string.update_changes_no_range
+    UpdateChanges.Why.NO_PREVIOUS -> R.string.update_changes_no_previous
 }
 
 /** "8m", "3h", "2d" like Origami's ChangesDialog; the date itself when it can't be read. */
