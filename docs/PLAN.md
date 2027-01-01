@@ -1145,3 +1145,52 @@ again). App-side only, no workflow change; Enhanced Feed gets the same change wi
   and `DeveloperOptions.set(false)` cancels any tap message.
 - [x] Search lists the switch first among the page's rows (still only while shown); summary
   "Testing tools: motion log, F1 replays, live status" in all 8 languages.
+
+### Stop a finished timer from the card (`timer-actions`, 1 Jan 2027)
+
+A phone timer that has finished (ringing) in Samsung Clock, Google Clock, AOSP DeskClock or another
+clock app can be stopped from the Glance timer card; a running or paused one gets Pause / Resume /
+Cancel where its clock app offers them. The card fires the clock app's **own** notification action
+PendingIntent (Notification.actions, from the notification listener), as a tap in the shade would.
+
+- [x] What the clock apps offer (`smartspace/glance/TimerActions.kt` header): AOSP DeskClock
+  (`TimerNotificationBuilder`, read from source) running Pause + "+1:00", paused Resume + Reset,
+  ringing (full-screen heads-up) Stop + "+1:00", several ringing "Stop all", missed Reset; service
+  PendingIntents, no semantic actions. Google Clock: same code base (inferred, unverified on a
+  device). Samsung Clock: running Pause + Cancel, paused Resume + Cancel, ringing Dismiss (Restart on
+  some builds), per Samsung's support pages; rings for 5 minutes (Samsung community moderator).
+- [x] `TimerActions` (pure, `TimerActionsTest`): `classify` by `Notification.Action.getSemanticAction()`
+  only when the title says nothing (MUTE → stop, DELETE → cancel; few apps set one) and otherwise by
+  title in the 8 app languages plus common others, lower-cased, accents off, words matched at a word
+  start ("restart" isn't "start", "nonstop" isn't "stop"); roles stop / pause / resume / cancel /
+  reset / add_time / restart / snooze / other. `looksRinging`: a stop and no pause / resume / snooze.
+  `pick`: ringing Stop (primary; else Cancel / Reset, else the app's only action) + "+1:00" or
+  Restart; running Pause + Cancel (else Reset, Stop, "+1:00"); paused Resume + Cancel (else Reset,
+  Stop); never an action with RemoteInput; none found → no buttons, the tap opens the clock app as
+  before. `resolve`: at press time the same index and title, else the first action with the role.
+- [x] Finished state (`TimerProvider.ringingTimer`, step 0a, before every other path): a clock app's
+  (or any app's `alarm`-category) notification with ringing-style actions **and** timer evidence:
+  posted from 5 s before to 2 min after a timer this app was seen running to (`recentEnds`, by
+  package, with its label), "Time's up" in its texts or content views (8 languages), timer words, or
+  a timer channel (AOSP `TimerModelNotification`). An alarm (Snooze) or an upcoming-alarm "Dismiss
+  now" without such evidence is left alone. `GlanceTimers.Timer.ringing` keeps it "Time's up" for up
+  to an hour (`RINGING_HOLD_MS`) while the notification stays, instead of the 10 min grace a
+  chronometer-only end gets. Card: "Time's up", support "Ended 14:02" (`glance_bold_timer_ended`),
+  the label from the notification or from the running timer. A past chronometer / metric end (the
+  old path) is Ringing as before and gets the same buttons.
+- [x] Buttons: `GlanceButton.timer` (`TimerCall`: notification key, role, action index and title,
+  opens-activity) + `primary`; ids `button.timer.<role>`; labels from the app's strings
+  (`timer_action_*`, 8 languages) except +1:00 / unknown roles, which keep the clock app's title.
+  Pressed by `PhoneTimerActions.press`: looks the notification up again, re-resolves, sends with the
+  Android 14+ background-activity-start opt-in, debounced; gone → toast `timer_action_gone`, redraw.
+  Widget: the existing pill buttons (1-row and 2-row, stack fill-ins too) via GlanceActionReceiver;
+  an action that opens an activity goes through GlanceButtonActivity. Primary label in bold.
+- [x] Origami hosting: the launcher contract already carries buttons (id, label, house, pendingIntent;
+  Origami presses `performAction(targetId, id)`), so the timer buttons show and work hosted with no
+  contract change. Additive keys `primary` and `role` documented in LAUNCHER_API.md; a request for
+  Origami to draw `primary` filled is in the PR description. No origami-core change needed.
+- [x] Debug report, Phone timers: each candidate's `actions:` (index, title for clock apps only,
+  semantic action, role, input / activity flags, ringing-style, fullScreen, timer channel), the
+  `path=ringing (evidence)` trace and `buttons:` picked (`*` = primary).
+- [ ] Device test (Samsung Clock on the Fold): finished timer shows Time's up + Stop and Stop
+  silences it; running Pause / Cancel; paused Resume / Cancel; hosted in Origami too.

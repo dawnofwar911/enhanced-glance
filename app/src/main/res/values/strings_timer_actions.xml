@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Enhanced Glance: a phone timer's buttons, the clock app's own actions (TimerActions) -->
+    <string name="timer_action_stop">Stop</string>
+    <string name="timer_action_pause">Pause</string>
+    <string name="timer_action_resume">Resume</string>
+    <string name="timer_action_cancel">Cancel</string>
+    <string name="timer_action_reset">Reset</string>
+    <string name="timer_action_restart">Restart</string>
+    <string name="timer_action_add_minute">+1:00</string>
+    <!-- Toast: the clock app no longer offers that button (the timer was stopped or changed meanwhile) -->
+    <string name="timer_action_gone">That timer has already changed</string>
+    <!-- A ringing timer's card: when it ended ("Ended 14:02") -->
+    <string name="glance_bold_timer_ended">Ended %1$s</string>
+</resources>

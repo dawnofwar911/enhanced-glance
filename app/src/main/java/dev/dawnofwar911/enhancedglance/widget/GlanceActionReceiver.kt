@@ -110,7 +110,10 @@ class GlanceActionReceiver : BroadcastReceiver() {
         fun buttonPending(context: Context, target: SmartspaceTarget, index: Int): PendingIntent {
             val button = target.glanceButtons.getOrNull(index)
             val buttonId = GlanceBundles.buttonIds(target.glanceButtons).getOrNull(index)
-            if (button == null || buttonId == null || button.confirm) return GlanceButtonActivity.pending(context, target.id, buttonId.orEmpty())
+            // A timer action that opens one of the clock app's screens needs an activity to start it from.
+            if (button == null || buttonId == null || button.confirm || button.timer?.opensActivity == true) {
+                return GlanceButtonActivity.pending(context, target.id, buttonId.orEmpty())
+            }
             return PendingIntent.getBroadcast(
                 context,
                 ("${target.id}/$buttonId".hashCode()) and 0x7fffffff,

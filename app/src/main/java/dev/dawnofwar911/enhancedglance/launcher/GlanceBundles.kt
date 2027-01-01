@@ -133,6 +133,20 @@ object GlanceBundles {
     const val KEY_URL = "url"
     const val KEY_CONFIRM = "confirm"
     const val KEY_HOUSE = "house"
+
+    /**
+     * Button (additive, 2027-01-01): true on the one button to press, a ringing phone timer's
+     * Stop, which a launcher may draw with more weight (filled instead of tonal). Absent = false.
+     */
+    const val KEY_PRIMARY = "primary"
+
+    /**
+     * Button (additive, 2027-01-01): what a phone timer's button does, "stop" | "pause" |
+     * "resume" | "cancel" | "reset" | "add_time" | "restart" | "other" (TimerActions.Role), for a
+     * launcher's icon or accessibility text. Absent on every other button. Pressed like any other
+     * button (performAction with its id, or its pendingIntent).
+     */
+    const val KEY_ROLE = "role"
     // Button "id" (v1 final) reuses KEY_ID.
 
     /**
@@ -173,7 +187,7 @@ object GlanceBundles {
      * The stable ids of a card's buttons, in order: unique within the card, the same on every
      * render while the card shows the same buttons. Posted cards: "button.action1"/"button.action2";
      * Cast: "button.cast.play|pause|next"; Home Assistant: "button.ha.<service>"; the phone's own
-     * media session: "button.media.play|pause|next".
+     * media session: "button.media.play|pause|next"; a phone timer: "button.timer.stop|pause|...".
      */
     /** The button of [target] whose stable id ([buttonIds]) is [buttonId], or null when it is gone. */
     fun findButton(target: SmartspaceTarget, buttonId: String): GlanceButton? =
@@ -183,6 +197,7 @@ object GlanceBundles {
         val seen = HashSet<String>()
         return buttons.mapIndexed { i, b ->
             val base = BUTTON_ID_PREFIX + when {
+                b.timer != null -> "timer." + b.timer.role.name.lowercase(Locale.ROOT)
                 b.media != null -> "media." + b.media.command.name.lowercase(Locale.ROOT)
                 b.cast != null -> "cast." + b.cast.command.name.lowercase(Locale.ROOT)
                 b.homeAssistant != null -> "ha." + b.homeAssistant.service
@@ -262,7 +277,10 @@ object GlanceBundles {
                             putBoolean(KEY_CONFIRM, b.confirm)
                             // A Now Playing play/pause/next (the phone's session, Cast or Home
                             // Assistant): no url, pressed inside Enhanced Glance
-                            putBoolean(KEY_HOUSE, b.media != null || b.cast != null || b.homeAssistant != null)
+                            putBoolean(KEY_HOUSE, b.media != null || b.cast != null || b.homeAssistant != null || b.timer != null)
+                            // A phone timer's Stop / Pause / Resume / Cancel: the clock app's own action
+                            if (b.primary) putBoolean(KEY_PRIMARY, true)
+                            b.timer?.let { putString(KEY_ROLE, it.role.name.lowercase(Locale.ROOT)) }
                             // Opens Enhanced Glance's own confirm (when asked for) and presses it
                             putParcelable(KEY_PENDING_INTENT, GlanceButtonActivity.pending(context, t.id, ids[i]))
                         }

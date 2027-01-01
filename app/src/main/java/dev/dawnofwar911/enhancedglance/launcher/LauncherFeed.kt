@@ -218,6 +218,7 @@ object LauncherFeed {
             t.glanceButtons.forEach { b ->
                 append(b.label).append('|').append(b.url).append('|').append(b.confirm).append('|')
                 append(b.media).append('|').append(b.cast).append('|').append(b.homeAssistant).append('|')
+                append(b.timer).append('|').append(b.primary).append('|')
             }
             append('\n')
         }

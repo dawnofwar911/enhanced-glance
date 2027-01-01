@@ -247,11 +247,13 @@ Button Bundle (`GlanceButton`, up to two per card, drawn as Origami's tonal pill
 
 | Key | Type | |
 | --- | --- | --- |
-| `id` | String | **v1 final.** Stable id, unique within its card, the same on every render while the card shows that button. Always starts `button.`: `button.action1` / `button.action2` (a posted card's buttons), `button.media.play` / `.pause` / `.next` (the phone's own media session), `button.cast.play` / `.pause` / `.next`, `button.ha.media_play_pause` / `button.ha.media_next_track`. Treat it as opaque |
+| `id` | String | **v1 final.** Stable id, unique within its card, the same on every render while the card shows that button. Always starts `button.`: `button.action1` / `button.action2` (a posted card's buttons), `button.media.play` / `.pause` / `.next` (the phone's own media session), `button.cast.play` / `.pause` / `.next`, `button.ha.media_play_pause` / `button.ha.media_next_track`, `button.timer.stop` / `.pause` / `.resume` / `.cancel` / `.reset` / `.add_time` / `.restart` / `.other` (a phone timer's clock app action). Treat it as opaque |
 | `label` | String | the button's text |
 | `url` | String? | https url a posted card's button POSTs to; null on a house player's button |
 | `confirm` | boolean | the sender asked for "Are you sure?" before pressing |
-| `house` | boolean | a Now Playing button (the phone's session, Cast or Home Assistant: play, pause, next): no url, Enhanced Glance sends it |
+| `house` | boolean | a Now Playing button (the phone's session, Cast or Home Assistant: play, pause, next) or a phone timer's button: no url, Enhanced Glance sends it |
+| `primary` | boolean? | additive (1 Jan 2027): the one button to press, a ringing phone timer's **Stop**; draw it with more weight (Enhanced Glance's widget sets it in bold; a filled pill suits a launcher). Absent = false |
+| `role` | String? | additive (1 Jan 2027), phone timer buttons only: `stop` / `pause` / `resume` / `cancel` / `reset` / `add_time` / `restart` / `other`, for an icon or accessibility text. Pressed like any other button |
 | `pendingIntent` | PendingIntent | opens Enhanced Glance's own confirm dialog when `confirm` is set, then presses; send it while you are in front. Kept for compatibility |
 
 The date card is a normal target with `featureType = FEATURE_WEATHER`, an empty title and the
@@ -288,7 +290,8 @@ the bound app). Without it Android drops the start silently and the call still r
 Use it as the fallback when your own `send` throws (`PendingIntent.CanceledException`: the card
 changed), not as the first choice.
 
-**Buttons (they don't open anything; they POST or drive a speaker).** Route them by id:
+**Buttons (they don't open anything; they POST, drive a speaker, or fire a clock app's own
+timer action).** Route them by id:
 
 - No `confirm`: `performAction(targetId, button.id)`. Enhanced Glance presses it and shows the
   result as a toast ("Done" / "Couldn't reach …").
@@ -300,6 +303,13 @@ changed), not as the first choice.
   `getActionIntent(targetId, button.id)` returns, `kind = "button"`) as above. It opens Enhanced
   Glance's own small confirm dialog, then presses. It's an activity, so send it while you are in
   front, with the opt-in.
+
+A phone timer's button (`button.timer.*`, `house`, no `confirm`) fires the clock app's own
+notification action PendingIntent (Stop, Pause, Resume, Cancel...) from Enhanced Glance's
+notification listener, looked up again at press time, so a timer that moved on is never sent the
+wrong action ("That timer has already changed" toast). The clock apps' actions start a service or
+broadcast, which needs nothing from the launcher; an action that would open one of the clock app's
+screens is best sent through the button's `pendingIntent` (in front, with the opt-in).
 
 A launcher should not POST a button's `url` itself: house buttons have none, and Enhanced Glance
 debounces, de-duplicates in-flight requests and reports the result.

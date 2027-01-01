@@ -814,7 +814,17 @@ object GlanceRenderer {
             val button = buttons.getOrNull(i)
             views.setViewVisibility(id, if (button != null) View.VISIBLE else View.GONE)
             if (button == null) return@forEachIndexed
-            views.setTextViewText(id, button.label)
+            // A ringing timer's Stop is the one to press: set in bold (a widget's text takes only framework spans)
+            views.setTextViewText(
+                id,
+                if (button.primary) {
+                    android.text.SpannableString(button.label).apply {
+                        setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                } else {
+                    button.label
+                },
+            )
             views.setTextColor(id, colors.primary)
             views.setInt(id, "setBackgroundResource", if (colors.darkText) R.drawable.glance_button_pill_dark else R.drawable.glance_button_pill)
             if (taps == Taps.STACK) {
