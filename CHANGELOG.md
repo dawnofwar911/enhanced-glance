@@ -7,6 +7,27 @@ every build in between is on the rolling `glance-nightly` pre-release.
 
 On the `glance-nightly` build until tested; not in a stable release yet.
 
+### Changed
+- **Wide Glance uses its space (Origami, unfolded).** Enhanced Glance now tells Origami how much
+  each card's detail panel can hold from the Glance's real size instead of fixed amounts: a
+  full-width Glance gets as many forecast hours, figures and chart bars as its width holds (9 hours
+  rather than 7 in Wide card), and a tall one as many rows as its height holds (up to 8 rather than
+  4 or 5). A 1-row Card + tiles Glance gets 2 tiles instead of 3 squeezed ones.
+- **Fuller panels**: the forecast shows up to 12 hours (everything fetched) with today's conditions
+  and high / low above it where the Glance is tall enough; F1's live card shows the weekend's
+  sessions and the top 3 of the standings until live timing has cars (it was empty), and the
+  countdown lists the top 3 rather than only the leader; lists (F1 order, standings, results) carry
+  up to 8 rows and countdowns up to 4, each layout showing what fits; Travel's home time shows the
+  clock at home (the card already says how far behind it is); football shows the competition.
+- **Preview cards**: fuller samples for the wide layouts (four different tasks, Travel with the
+  weather, F1 live with a panel, the forecast across 12 hours).
+
+### Fixed
+- **Preview cards in Origami no longer flash an empty Glance between samples.** The preview used to
+  re-order every card every 4 seconds, so Origami rebuilt them all each time; launchers now get the
+  samples in one fixed order for the whole preview and page through them with their own swipe (the
+  Enhanced Glance widget still cycles them).
+
 ## 1.1.3 (1 January 2027)
 
 ### Fixed

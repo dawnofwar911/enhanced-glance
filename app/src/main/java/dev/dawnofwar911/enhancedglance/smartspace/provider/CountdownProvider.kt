@@ -125,9 +125,12 @@ class CountdownProvider(context: Context) :
 
     private companion object {
         const val REQUEST_SETTINGS = 0x5C00
-        /** The wide panel shows countdowns this far off and the soonest [PANEL_COUNT] of them. */
+        /**
+         * The wide panel shows countdowns this far off and the soonest [PANEL_COUNT] of them (the
+         * contract's 4 figures; each layout shows as many as its width holds).
+         */
         const val PANEL_LEAD_DAYS = 3650
-        const val PANEL_COUNT = 3
+        const val PANEL_COUNT = 4
         /** On the day like a birthday (5); further off, a little lower each week, never above the calendar. */
         fun score(days: Long): Float = when {
             days == 0L -> 5f

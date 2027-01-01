@@ -93,4 +93,8 @@
     <string name="settings_wide_plate">Tile plates</string>
     <string name="settings_wide_plate_description">A soft plate behind each tile while the plate is off</string>
     <string name="settings_wide_stack_note">With Stack swipe or automatic rotation, the tiles show the cards after the front card, not after the one in view.</string>
+    <!-- Tasks' sample card (Preview cards): more tasks for the wide panel's list -->
+    <string name="wide_sample_task_bins">Put the bins out</string>
+    <string name="wide_sample_task_dentist">Book the dentist</string>
+    <string name="wide_sample_task_parcel">Return the parcel</string>
 </resources>

@@ -94,4 +94,8 @@
     <string name="settings_wide_plate">Fondo de mosaicos</string>
     <string name="settings_wide_plate_description">Un fondo suave detrás de cada mosaico mientras el fondo está desactivado</string>
     <string name="settings_wide_stack_note">Con el deslizamiento en pila o la rotación automática, los mosaicos muestran las tarjetas después de la principal, no de la que se ve.</string>
+    <!-- Tasks' sample card (Preview cards): more tasks for the wide panel's list -->
+    <string name="wide_sample_task_bins">Sacar la basura</string>
+    <string name="wide_sample_task_dentist">Pedir cita con el dentista</string>
+    <string name="wide_sample_task_parcel">Devolver el paquete</string>
 </resources>

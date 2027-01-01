@@ -65,6 +65,17 @@ object GlancePreview {
         }.sortedByDescending { it.score }
     }
 
+    /**
+     * The preview's cards for a launcher that draws them itself (Origami, Smartspacer): every
+     * sample, marked as in [frame], in the samples' own fixed order whatever frame the widget is
+     * on. A launcher pages the cards with its own pager (Origami doesn't rotate them), so
+     * re-ordering them every [FRAME_MS] only made it rebuild every card and cross-fade, with an
+     * empty Glance between two samples; now its cards change when the preview starts and ends
+     * (and a sample's text in place, e.g. a clock).
+     */
+    fun forLauncher(samples: List<SmartspaceTarget>, sampleLabel: String): List<SmartspaceTarget> =
+        samples.mapIndexed { i, t -> mark(t, sampleLabel).copy(score = FRONT_SCORE - i) }
+
     /** When the next frame starts. */
     fun nextFrameAt(endsAt: Long, now: Long): Long {
         val start = endsAt - DURATION_MS

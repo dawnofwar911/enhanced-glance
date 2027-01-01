@@ -387,6 +387,8 @@ class FootballProvider(context: Context) :
                 middle,
                 GlanceWide.Stat(value = away, sub = context.getString(R.string.wide_away)),
             ),
+            // Enhanced Glance: the competition as a pill under the score (left out when the card shows it).
+            chips = listOfNotNull(m.competition?.takeIf { it.isNotBlank() }),
         )
     }
 

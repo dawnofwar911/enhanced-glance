@@ -99,7 +99,8 @@ object GlanceWideBundles {
     fun addWide(context: Context, feed: Bundle, targets: List<SmartspaceTarget>, space: GlanceWideWire.HostSpace?) {
         if (space == null) return
         val settings = settings(context)
-        val wide = GlanceWideWire.feedWide(space, GlanceWideWire.layouts(space, settings)) ?: return
+        val layouts = GlanceWideWire.layouts(space, settings)
+        val wide = GlanceWideWire.feedWide(space, layouts) ?: return
         val res = context.resources
         val pkg = context.packageName
         val bundles = targets.map { t ->
@@ -108,6 +109,7 @@ object GlanceWideBundles {
                 settings,
                 hourIcon = { id -> runCatching { Icon.createWithResource(pkg, id) }.getOrNull() },
                 hourIconName = { id -> GlanceWideWire.iconNameForEntry(runCatching { res.getResourceEntryName(id) }.getOrNull()) },
+                layouts = layouts,
             )?.let { toBundle(it) }
         }.toMutableList()
         val feedWide = toBundle(wide)

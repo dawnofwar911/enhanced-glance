@@ -135,7 +135,9 @@ class TravelProvider(context: Context) :
                     sub = "${symbol(m.to)}10 = ${symbol(m.from)}${GlanceWidePanels.money(10 / m.rate)}",
                 )
             },
-            offset?.let { GlanceWide.Stat(value = TravelMode.offsetLabel(it), label = context.getString(R.string.wide_time_at_home), sub = homeTimeText(it)) },
+            // The clock at home ("21:26") with how far off it is under it: the card's subtitle
+            // already says "Home is 1 h behind", so the panel adds the time itself.
+            offset?.let { GlanceWide.Stat(value = homeClock(it), label = context.getString(R.string.wide_time_at_home), sub = TravelMode.offsetLabel(it)) },
             weather?.let {
                 GlanceWide.Stat(
                     value = it,
@@ -165,6 +167,10 @@ class TravelProvider(context: Context) :
     }
 
     private fun symbol(code: String): String = runCatching { Currency.getInstance(code).getSymbol(Locale.getDefault()) }.getOrDefault(code)
+
+    /** The time at home now, [hours] from the time here, in the user's clock format. */
+    private fun homeClock(hours: Double, now: Long = System.currentTimeMillis()): String =
+        GlanceUnits.timeFormat(context).format(java.util.Date(now + Math.round(hours * HOUR)))
 
     /** "Home is 1 h behind" / "Home is 5 h 30 min ahead". */
     private fun homeTimeText(hours: Double): String {
@@ -215,7 +221,12 @@ class TravelProvider(context: Context) :
                 headline = context.getString(R.string.travel_sample_rate),
                 support = context.getString(R.string.travel_sample_support),
             ),
-            wide = widePanel(Money("GBP", "EUR", 1.2), -1.0, null, null),
+            wide = widePanel(
+                Money("GBP", "EUR", 1.2),
+                -1.0,
+                SAMPLE_WEATHER,
+                "${SAMPLE_WEATHER.text} ${context.getString(conditionFor(SAMPLE_WEATHER.kind))}",
+            ),
         ),
     )
 
@@ -224,6 +235,9 @@ class TravelProvider(context: Context) :
         const val REQUEST_SETTINGS = 0x7A00
         const val HOUR = 60 * 60 * 1000L
         const val SCORE = 1.5f
+
+        /** The sample card's weather ("22°C Sunny", as its subtitle), with a range for the panel. */
+        val SAMPLE_WEATHER = GlanceWeather.Current(22.0, 0, isDay = true, fahrenheit = false, high = 25.0, low = 16.0)
     }
 }
 

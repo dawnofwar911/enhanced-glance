@@ -28,6 +28,7 @@ import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceLocation
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceNet
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBackoff
+import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWeather
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWeatherLog
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWeatherLogStore
@@ -179,7 +180,11 @@ class WeatherProvider(context: Context) :
                 extra = GlanceWeather.rainText(h.rainChance),
             )
         }
-        return GlanceWide.Detail.Hourly(hours)
+        // Today's conditions and range above the hours, where the Glance is tall enough for it
+        // (GlanceWideWire.fitHeight leaves it out of a 1-row Glance).
+        val range = current.high?.let { h -> current.low?.let { l -> context.getString(R.string.wide_high_low, Math.round(h).toInt(), Math.round(l).toInt()) } }
+        val caption = listOfNotNull(context.getString(conditionFor(current.kind)), range).joinToString(GlanceBold.SEPARATOR)
+        return GlanceWide.Detail.Hourly(hours, caption = caption)
     }
 
     private fun degrees(value: Double) = "${Math.round(value)}°"
@@ -189,9 +194,10 @@ class WeatherProvider(context: Context) :
 
     private fun sampleWeather(now: Long): GlanceWeather.Current {
         val hour = now - now % 3_600_000L
-        val codes = listOf(3, 3, 61, 61, 2, 1, 1)
-        val temps = listOf(9.0, 9.0, 10.0, 10.0, 10.0, 9.0, 8.0)
-        val rain = listOf(10, 10, 60, 40, 10, 0, 0)
+        // Enhanced Glance: as many hours as the wide panel can show (HOURS).
+        val codes = listOf(3, 3, 61, 61, 2, 1, 1, 1, 2, 3, 3)
+        val temps = listOf(9.0, 9.0, 10.0, 10.0, 10.0, 9.0, 8.0, 7.0, 6.0, 5.0, 4.0)
+        val rain = listOf(10, 10, 60, 40, 10, 0, 0, 0, 10, 20, 30)
         val hours = codes.indices.map { i -> GlanceWeather.Hour(hour + (i + 1) * 3_600_000L, temps[i], codes[i], true, rain[i]) }
         return GlanceWeather.Current(9.0, 2, isDay = true, fahrenheit = false, hours = hours, high = 10.0, low = 3.0)
     }
@@ -244,8 +250,11 @@ class WeatherProvider(context: Context) :
                 .onFailure { Log.w(TAG, "last good reading not saved: ${it.javaClass.simpleName}") }
         }
 
-        /** Hours after "Now" on the wide panel (the compact one shows fewer). */
-        const val HOURS = 6
+        /**
+         * Hours after "Now" on the wide panel: all the forecast has (12 hours are fetched), up to
+         * the contract's 12 with "Now"; each layout shows as many as its width holds (its room).
+         */
+        const val HOURS = 11
         const val WEATHER_SEARCH = "https://www.google.com/search?q=weather"
         val WEATHER_COMPONENT = ComponentName(
             "com.google.android.googlequicksearchbox",

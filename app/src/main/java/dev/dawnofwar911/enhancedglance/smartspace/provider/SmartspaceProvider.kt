@@ -105,6 +105,11 @@ class SmartspaceProvider private constructor(private val context: Context) {
         val redrawAt: Long?,
         val fetchAt: Long?,
         val requiresSetup: List<SmartspaceDataSource>,
+        /**
+         * Enhanced Glance: the cards for launchers when they differ from the widget's [targets]
+         * (Preview cards: a fixed order rather than a new front card every frame, GlancePreview.forLauncher).
+         */
+        val launcherTargets: List<SmartspaceTarget>? = null,
     )
 
     suspend fun collect(network: Boolean, liveNetwork: Boolean = false): Result = withContext(Dispatchers.Default) {
@@ -118,11 +123,13 @@ class SmartspaceProvider private constructor(private val context: Context) {
                     .onFailure { Log.d(TAG, "sample() failed", it) }
                     .getOrDefault(emptyList())
             }
+            val label = context.getString(R.string.smartspace_sample)
             return@withContext Result(
-                targets = GlancePreview.frame(samples, context.getString(R.string.smartspace_sample), endsAt, now),
+                targets = GlancePreview.frame(samples, label, endsAt, now),
                 redrawAt = GlancePreview.nextFrameAt(endsAt, now),
                 fetchAt = null,
                 requiresSetup = emptyList(),
+                launcherTargets = GlancePreview.forLauncher(samples, label),
             )
         }
         val cached = withContext(Dispatchers.IO) { GlanceCardCache.load(context, now) }

@@ -66,7 +66,7 @@ object GlanceUpdater {
         try {
             val result = SmartspaceProvider.get(app).collect(network, liveNetwork = liveNetwork && scroll == null)
             val prefs = GlancePrefs.get(app).snapshot()
-            if (scroll == null) LauncherFeed.publish(app, result.targets, GlanceWideBundles.settingsOf(prefs))
+            if (scroll == null) LauncherFeed.publish(app, result.launcherTargets ?: result.targets, GlanceWideBundles.settingsOf(prefs))
             ids.forEach { id ->
                 val sizes = sizesOf(manager, id)
                 // Stack swipe: an unchanged render is not sent (a new StackView would end a swipe

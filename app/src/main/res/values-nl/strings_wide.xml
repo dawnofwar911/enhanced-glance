@@ -93,4 +93,8 @@
     <string name="settings_wide_plate">Tegelachtergrond</string>
     <string name="settings_wide_plate_description">Een zachte achtergrond achter elke tegel zolang de achtergrond uit staat</string>
     <string name="settings_wide_stack_note">Met stapelvegen of automatisch wisselen tonen de tegels de kaarten na de voorste kaart, niet na de getoonde.</string>
+    <!-- Tasks' sample card (Preview cards): more tasks for the wide panel's list -->
+    <string name="wide_sample_task_bins">Kliko buiten zetten</string>
+    <string name="wide_sample_task_dentist">Tandarts bellen</string>
+    <string name="wide_sample_task_parcel">Pakket terugsturen</string>
 </resources>

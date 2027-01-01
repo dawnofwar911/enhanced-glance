@@ -139,8 +139,17 @@ class TasksProvider(context: Context) :
 
     override fun sample(now: Long): List<SmartspaceTarget> {
         val app = GlanceTasks.APPS.first()
-        val t = GlanceTasks.Task(app, 1, context.getString(R.string.tasks_sample), now + 3_600_000L, allDay = false)
-        return listOf(target(GlanceTasks.Summary(emptyList(), listOf(t, t.copy(id = 2)))))
+        val hour = 3_600_000L
+        val t = GlanceTasks.Task(app, 1, context.getString(R.string.tasks_sample), now + hour, allDay = false)
+        // Enhanced Glance: one overdue and three due today, each different, so the wide list shows
+        // what it does (overdue first in the accent colour, then the day's with their times).
+        val overdue = GlanceTasks.Task(app, 2, context.getString(R.string.wide_sample_task_parcel), now - 26 * hour, allDay = false)
+        val today = listOf(
+            t,
+            GlanceTasks.Task(app, 3, context.getString(R.string.wide_sample_task_bins), now + 3 * hour, allDay = false),
+            GlanceTasks.Task(app, 4, context.getString(R.string.wide_sample_task_dentist), now + 5 * hour, allDay = false),
+        )
+        return listOf(target(GlanceTasks.Summary(listOf(overdue), today)))
     }
 
     companion object {

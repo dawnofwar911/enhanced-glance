@@ -605,6 +605,25 @@ origami-core `fixtures/glance-wide-v1/` (this repo's `core/` submodule). Enhance
   from the back of the order if it ever were not). `tileTitle` / `tileSubtitle` and `tileIds` are
   not sent: the header lines are the tiles' text (the host turns the empty date-card title into the
   live date) and tiles follow Tiles show.
+- **Room and tiles from the real size** (additive, 2 Jan 2027; no new keys): `room` and `tileCount`
+  are worked out from the surface's `widthDp` / `heightDp` / `fontScale` (`GlanceWideWire.roomFor`,
+  `tileCountFor`) rather than fixed per layout. The panel's size is the host's geometry (section
+  5.3: A half the width; B 45 % of the hero's 60 %; C half the width of the hero's 62.5 % of the
+  height, 12 dp gaps); from it: hours = width / 44 dp (2..12), stats = width / 68 dp (1..4), chips
+  = width / 80 dp (1..4), bars = width / 4 dp (12..48), rows = (height - 18) / 26 dp but never
+  fewer than the v1 room (up to 8; the host shows the rows that fit, whole), chartStats 2 only on a
+  panel at least 120 dp tall. B's `tileCount` is how many 40 dp tiles the height stacks (1..3; a
+  1-row ~88 dp Glance gets 2); A 0, C 4. At fixture 01's 828 x 236 dp B keeps the compact width
+  figures (3 stats, 4 hours, 2 chips) with 8 rows, 48 bars and 2 chart figures; fixture 01's `room`
+  (the v1 defaults) is the only key `GlanceWideWireTest` doesn't compare. Sizes in dp at font scale 1.
+- **Panel contents**: sources put up to `GlanceWide.MAX_PANEL_ROWS` (8) rows and 4 countdown figures in
+  a panel and the forecast up to 12 hours, each layout showing what its room holds. The forecast
+  (`hourly`) carries a `caption` (today's conditions and high / low; `caption` is optional on every
+  panel type, section 4.3) only when every wide layout's panel is at least 120 dp tall
+  (`GlanceWideWire.fitHeight`), so a 1-row Glance keeps the hours alone.
+- **Preview cards**: launchers get the samples in one fixed order for the whole preview
+  (`GlancePreview.forLauncher`, `SmartspaceProvider.Result.launcherTargets`), not a new front card
+  every 4 s (the widget still cycles): re-ordering made a host rebuild every card each frame.
 - **Hosted by Origami**: `OrigamiGlanceHost` calls Origami's `getHost` on every resume of this
   app's screens and on `GLANCE_HOST_CHANGED`. Hosted = Origami is home and `getHost` answers
   version 1 with `hosting` (`GlanceHostRule`, tested). While hosted and no Enhanced Glance widget is

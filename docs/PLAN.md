@@ -1251,3 +1251,44 @@ Enhanced Feed gets the same fix.
   (after an update) composes nothing until its list is loaded; `ChangesSheet` has no loading state.
   What's new reads bundled notes synchronously, so it needed no change.
 - [x] Strings in all 8 languages (7 machine-translated, the same wording as Enhanced Feed's).
+
+### Wide Glance uses its space (`wide-space`, 2 Jan 2027)
+
+A screen recording of Preview cards in Origami's full-width Glance on an unfolded Fold (a 1-row
+strip, ~830 x 88 dp) showed most of the width and height unused: the card's title block on the
+left, a small panel mid-right, gaps elsewhere, and an empty frame between samples. Enhanced Glance
+decides WHAT each card shows; Origami lays it out and draws it (glance-wide v1), so this is the
+Enhanced Glance half. Audit (panel as sent before this change, at that size):
+
+| Card | Panel before | Unused | Now |
+| --- | --- | --- | --- |
+| Date / weather | hourly, Now + 6 hours | width (Card: 9 fit), no range | Now + up to 11 hours (room by width), caption "conditions · H / L" when ≥ 120 dp tall |
+| Calendar | rows: rest of today (up to 24) | height capped at 4 / 5 rows | rows by height (up to 8) |
+| Tasks | rows with checkbox and due time; sample two identical rows | height; sample | rows by height; sample: 1 overdue + 3 today, all different |
+| F1 countdown | rows: next 3 sessions + leader | standings | sessions + top 3 standings |
+| F1 live | rows: top 5 cars; **none before timing has cars** | whole panel empty ("Lap data soon") | top 8 cars; before cars: sessions + top 3 standings; sample has a panel |
+| F1 results | standings or results, 4 rows | height | up to 8 rows |
+| Travel | stats money / time offset / weather; time and weather dropped as repeats of the subtitle | 2 of 3 figures (sample showed only money) | home clock ("21:26", offset under it) + weather with H / L; sample has weather |
+| Timers | rows, all timers merged | (host's countdown size) | unchanged; Origami request 3 |
+| Now playing | none with one player; rows "what plays where" with several | width | unchanged; Origami request 4 |
+| Football | stats home / score or kick-off / away | pills | + competition chip |
+| Countdowns | boxed stats, soonest 3 | 4th figure on wide | soonest 4 (room by width) |
+| Energy, carbon, rain, UV, golden hour, battery | charts | figures above bars off in B | chart figures whenever the panel is ≥ 120 dp tall |
+| Birthdays, parcel, leave by, flight, warnings, posted, devices | rows / steps / stats / note | height / width | room by size |
+
+- [x] `GlanceWideWire.roomFor(kind, width, height, fontScale)` / `panelSize` / `tileCountFor`: room
+  and B's tile count from the surface (section 13 of LAUNCHER_API.md has the numbers); the v1
+  fixed rooms stay for unknown sizes and the widget.
+- [x] `GlanceWide.Detail.Hourly.caption`, left out by `GlanceWideWire.fitHeight` when any layout's
+  panel is under 120 dp; encoded as the panel's optional `caption`.
+- [x] Sources fill their panels (`GlanceWide.MAX_PANEL_ROWS`), F1 `weekendRows`, Travel `homeClock`,
+  football competition chip, countdowns 4, weather 11 hours; fuller samples (3 new sample strings in
+  8 languages, machine-translated).
+- [x] Preview: `GlancePreview.forLauncher` (fixed order) published to launchers through
+  `SmartspaceProvider.Result.launcherTargets`; the widget keeps `frame`.
+- [x] Tests: `GlanceWideWireTest.roomAtFixtureSpace`, `sizeClasses` (1-row 830 x 88 B → 2 tiles, no
+  chart figures; A → 9 hours, 4 figures; 2-row B → 3 tiles; 3-row C → 4 tiles, more rows; large
+  font → fewer), `hourlyCaptionFitsHeight`; `GlancePreviewLauncherTest`.
+- [ ] Origami (not changed here; requests in the PR): bigger panel text scaled to the Glance's
+  height, the card's own block using the height, a big ticking countdown for a single timer row,
+  Now playing art and controls across the panel, and its preview hand-off (fade) between cards.
