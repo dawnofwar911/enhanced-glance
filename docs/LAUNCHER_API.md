@@ -688,15 +688,15 @@ unchanged, launcher API stays 2. Enhanced Glance still decides **what** (the lay
 - **Origami's host settings**: `OrigamiGlanceHost` reads `settingsVersion` (≥ 1) and `hostSettings`
   (version 1) from `getHost`, plus the measured `inner` surface; an older Origami without them is
   feature-detected (`GlanceSettingsRules.hostSettings` = null) and gets glance-wide v1 behaviour.
-  Hosted (Origami home **and** `hosting`, unchanged) with host settings: Appearance shows one
-  **Size and position** row ("Set in Origami · 2 rows · full width on the inner screen · plate", from
-  `hostSettings`) that opens Origami's page (`dev.dawnofwar911.origami.action.OPEN_GLANCE_SETTINGS`,
+  Hosted (Origami home **and** `hosting`, unchanged) with host settings: one **Size and backdrop**
+  link row (settings home: "Height, width, background · Origami"; top of Layout: "Set in Origami";
+  no mirrored values) that opens Origami's page (`dev.dawnofwar911.origami.action.OPEN_GLANCE_SETTINGS`,
   `section` size / look / placement / layout; since Origami's settings stage E, PR #74, all four open
-  Origami's one **Size and position** page, so the section only matters to an older Origami); the wide layouts are radio rows with a fit mark computed with the
-  contract's section 5 rule (`fitLayout`, `grow`, `shownNow`: "Needs 3 rows in Origami (both
-  screens)", "Needs Full width in Origami", "Resize the Glance
-  on the home screen", and "Showing Card + tiles until then" on the chosen one) and **Make Glance
-  bigger**: `startActivityForResult(REQUEST_GLANCE_SIZE)` with `minWidthDp` / `minHeightDp` (floats)
+  Origami's one **Size and position** page, so the section only matters to an older Origami); Layout's
+  wide layouts are radio rows (heading "Wide layout", grey "Inner screen") with a grey fit mark
+  computed with the contract's section 5 rule (`fitLayout`, `grow`, `shownNow`: "Needs 3 rows on
+  the inner screen", "Needs Full width in Origami", "Resize the Glance on the home screen", and
+  "Showing Card + tiles until then" on the chosen one) and **Make bigger**: `startActivityForResult(REQUEST_GLANCE_SIZE)` with `minWidthDp` / `minHeightDp` (floats)
   and `reason` (the layout's name). This app never resizes anything. The result
   (`GlanceSizeRequest.outcome`, JVM-tested in `GlanceSizeRequestTest`):
   - `RESULT_CANCELED` with boolean extra `origami_opened_size_page` = true (Origami stage E, PR #74;
@@ -719,6 +719,10 @@ unchanged, launcher API stays 2. Enhanced Glance still decides **what** (the lay
   Hosted by an older Origami: as before, plus "Set the Glance size in Origami" (its
   `APPLICATION_PREFERENCES`). Not hosted: standalone, as before (one hint line when Origami is
   installed but not home).
+- **Deep links in** (`OPEN_GLANCE_SETTINGS` to this app, `GlanceSettingsRules.routeFor`): section
+  `layout` (Origami's "Content and layout" link) and the layout keys open the **Layout** page,
+  `header` Layout › Date & time, `cards` / `content` Cards, `units` Look and units › Units & formats.
+  Section names are unchanged; only this app's pages moved (Jan 2027).
 - **Tests**: `GlanceSettingsRulesTest`: the schema equals `get-settings.json` (A1), setSetting
   `tiles` / `hexagon` as `set-setting.json` (A2), every `fit-cases.json` case and request (A3), and
   the caller check for both methods (A4), plus host settings feature detection and deep-link sections.

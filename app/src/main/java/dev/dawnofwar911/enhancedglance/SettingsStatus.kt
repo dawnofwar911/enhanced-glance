@@ -16,8 +16,7 @@
 
 package dev.dawnofwar911.enhancedglance
 
-import dev.dawnofwar911.core.protocol.GlanceSettings
-import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsRules
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 
 /**
  * The health check, the status card at the top of the settings home (docs/SETTINGS.md): each
@@ -150,33 +149,27 @@ internal object SettingsStatus {
     enum class Plate { OFF, ON, FROSTED }
 
     /**
-     * What Appearance's line on the settings home says after the colours: the paging (Taps, Swipe
-     * or rotation) and the plate of this app's widget when Origami doesn't host; while it hosts,
-     * the Glance Origami draws (its rows and its plate from glance-settings v1 hostSettings),
-     * because the widget's Plate and paging don't reach that Glance (`GlanceHostRule.Backing`).
-     * An older Origami (no hostSettings) says nothing about its size or plate.
+     * What Look and units' line on the settings home says between the colours and the units: this
+     * app's widget paging (Taps, Swipe or rotation) and plate when Origami doesn't host; nothing
+     * while it hosts, because the widget's Plate and paging don't reach the Glance Origami draws
+     * (`GlanceHostRule.Backing`) and Origami's size and background have their own row (Size and
+     * backdrop). Alex's Fold, 2 Jan 2027: hosted, the line said "Swipe · no plate" from the widget.
      */
-    data class AppearanceLine(val paging: Boolean, val rows: Int?, val plate: Plate?)
+    data class LookLine(val paging: Boolean, val plate: Plate?)
 
-    fun appearanceLine(hosted: Boolean, host: GlanceSettingsRules.HostSettings?, widgetPlate: Boolean): AppearanceLine = when {
-        !hosted -> AppearanceLine(paging = true, rows = null, plate = if (widgetPlate) Plate.ON else Plate.OFF)
-        host == null -> AppearanceLine(paging = false, rows = null, plate = null)
-        else -> AppearanceLine(paging = false, rows = host.rows, plate = plate(host))
-    }
+    fun lookLine(hosted: Boolean, widgetPlate: Boolean): LookLine =
+        if (hosted) LookLine(paging = false, plate = null) else LookLine(paging = true, plate = if (widgetPlate) Plate.ON else Plate.OFF)
 
     /**
-     * Appearance › Size and position while Origami hosts: one row for Origami's part, "Set in
-     * Origami · 2 rows · full width on the inner screen · plate". Full width is named only when on
-     * (it is also what turns Origami's wide layouts on); Placement isn't part of the line.
+     * Layout's line on the settings home, "Card + tiles · In order": the wide layout, then what
+     * its tiles show ([GlanceWide.TILES_NEXT] or [GlanceWide.TILES_PINNED]); Wide card has no
+     * tiles, so only its name. Stored values are read as the widget reads them ([GlanceWide.layoutOf]).
      */
-    data class HostLook(val rows: Int, val fullWidth: Boolean, val plate: Plate)
+    data class LayoutLine(val layout: String, val tiles: String?)
 
-    fun hostLook(host: GlanceSettingsRules.HostSettings): HostLook =
-        HostLook(host.rows, host.width == GlanceSettings.WIDTH_FULL, plate(host))
-
-    private fun plate(host: GlanceSettingsRules.HostSettings): Plate = when {
-        !host.plate -> Plate.OFF
-        host.plateFrosted -> Plate.FROSTED
-        else -> Plate.ON
+    fun layoutLine(layout: String?, tiles: String?): LayoutLine {
+        val l = GlanceWide.layoutOf(layout)
+        val t = if (tiles == GlanceWide.TILES_PINNED) GlanceWide.TILES_PINNED else GlanceWide.TILES_NEXT
+        return LayoutLine(l, t.takeIf { l != GlanceWide.LAYOUT_CARD })
     }
 }

@@ -3,5 +3,4 @@
 <resources>
     <string name="glance_host_group_widget">Widget Enhanced Glance</string>
     <string name="glance_host_widget_note">Uniquement pour le widget Enhanced Glance ; la section « En un coup d’œil » d’Origami utilise les réglages d’Origami.</string>
-    <string name="glance_host_hosted_note">Origami affiche vos cartes dans sa section « En un coup d’œil ». Sa taille, son fond et le passage d’une carte à l’autre se règlent dans Origami ; les cartes affichées, leur ordre et la disposition large se règlent ici.</string>
 </resources>

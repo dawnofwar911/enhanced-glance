@@ -78,7 +78,6 @@
     <string name="wide_api_posted">Gepostet um %s</string>
     <string name="wide_api_expires">Verschwindet um %s</string>
     <string name="wide_api_stays">Bleibt, bis sie entfernt wird</string>
-    <string name="settings_group_wide">Breite Bildschirme</string>
     <string name="settings_wide_description">Gilt, wenn das Widget mindestens 600 dp breit ist, etwa auf dem inneren Bildschirm eines aufgeklappten Handys. Schmale Widgets und der Außenbildschirm bleiben unverändert.</string>
     <string name="settings_wide_layout">Breites Layout</string>
     <string name="settings_wide_card">Breite Karte</string>

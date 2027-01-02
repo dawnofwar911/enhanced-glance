@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.CropLandscape
 import androidx.compose.material.icons.rounded.Height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,8 +42,8 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -60,14 +61,14 @@ import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 
 /*
  * glance-settings v1 (Origami docs/contracts/glance-settings-v1.md, section 4 state a): while
- * Origami hosts the Glance and speaks glance-settings v1, Appearance shows Origami's part as one
- * row, "Size and position · Set in Origami · 2 rows · …", which opens Origami's Size and position
- * page, and the wide layouts with a mark when they don't fit the Glance Origami draws, and "Make
- * Glance bigger", which asks Origami (since Origami's settings stage E, PR #74, it opens its Size
- * and position page; nothing changes here until the user applies it there). While Origami's Width
- * isn't Full width its wide layouts are off, and Wide layout is one row saying so that opens that
- * page. An older Origami (no hostSettings) gets a plain "Set the Glance size in Origami" link
- * instead; not hosted, nothing of this shows.
+ * Origami hosts the Glance and speaks glance-settings v1, Origami's part is one link row, "Size and
+ * backdrop" (on the settings home and at the top of Layout), which opens Origami's Size and
+ * position page (height, width, background), and Layout's wide layouts carry a grey mark when they
+ * don't fit the Glance Origami draws, and "Make bigger", which asks Origami (since Origami's
+ * settings stage E, PR #74, it opens its Size and position page; nothing changes here until the
+ * user applies it there). While Origami's Width isn't Full width its wide layouts are off, and
+ * Wide layout is one row saying so that opens that page. An older Origami (no hostSettings) gets a
+ * plain "Set the Glance size in Origami" link instead; not hosted, nothing of this shows.
  */
 
 private const val TAG = "GlanceSettings"
@@ -108,36 +109,32 @@ internal fun plateSummary(plate: SettingsStatus.Plate): String = stringResource(
 )
 
 /**
- * Origami's part of the Glance as one row, named like the Origami page it opens: "Size and
- * position", grey line "Set in Origami · 2 rows · full width on the inner screen · plate"
- * ([SettingsStatus.hostLook]). A tap opens Origami's Size and position page (Origami 1.0.0: one
- * page with the live preview, Height, Width, Placement and the plate).
+ * Origami's part of the Glance as one link row: "Size and backdrop" with the grey line [subtitle]
+ * ("Height, width, background · Origami" on the settings home, "Set in Origami" with no icon at the
+ * top of Layout) and the open-in-new mark, since it leaves this app. A tap opens Origami's Size and position page
+ * (Origami 1.0.0: the live preview, Height, Width, Placement and Background). No values are
+ * mirrored here: Origami owns them (settings map, 2 Jan 2027).
  */
 @Composable
-internal fun OrigamiSizeGroup(hs: GlanceSettingsRules.HostSettings) {
+internal fun SizeAndBackdropRow(subtitle: String, icon: ImageVector? = Icons.Rounded.CropLandscape) {
     val context = LocalContext.current
-    val look = SettingsStatus.hostLook(hs)
-    val line = listOfNotNull(
-        stringResource(R.string.glance_settings_set_in_origami),
-        pluralStringResource(R.plurals.glance_settings_rows, look.rows, look.rows),
-        stringResource(R.string.glance_settings_full_width_inner).takeIf { look.fullWidth },
-        plateSummary(look.plate),
-    ).joinToString(" \u00b7 ")
-    PreferenceGroup {
-        ClickablePreference(
-            label = stringResource(R.string.glance_settings_size_and_position),
-            icon = Icons.Rounded.Height,
-            subtitle = line,
-            endWidget = {
-                Icon(
-                    Icons.AutoMirrored.Rounded.OpenInNew,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            },
-        ) { openOrigamiGlanceSettings(context, GlanceSettings.SECTION_SIZE) }
-    }
+    ClickablePreference(
+        label = stringResource(R.string.glance_settings_size_backdrop),
+        icon = icon,
+        subtitle = subtitle,
+        endWidget = { OpenInNewMark() },
+    ) { openOrigamiGlanceSettings(context, GlanceSettings.SECTION_SIZE) }
+}
+
+/** The grey open-in-new mark at the end of a row that opens another app. */
+@Composable
+internal fun OpenInNewMark() {
+    Icon(
+        Icons.AutoMirrored.Rounded.OpenInNew,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(20.dp),
+    )
 }
 
 /** Hosted by an older Origami (glance-wide v1 only): a plain link to Origami's settings for the size. */
@@ -178,9 +175,11 @@ private fun layoutTitle(layout: String): String = stringResource(
 )
 
 /**
- * Wide layout while Origami hosts (glance-settings v1): one radio row per layout with its fit mark
+ * Layout › Wide layout while Origami hosts (glance-settings v1), under the group's "Wide layout"
+ * heading (grey "Inner screen" at its end): one radio row per layout with its grey fit mark
  * against Origami's Glance ([host]'s hostSettings and measured inner surface, the contract's
- * section 5 rule), "Showing Card + tiles until then" on the chosen one, and Make Glance bigger,
+ * section 5 rule), "Showing Card + tiles until then" on the chosen one, and Make bigger (a tonal
+ * button in the row, origami-core DESIGN.md 4.4),
  * which sends REQUEST_GLANCE_SIZE to Origami ([GlanceSizeRequest.outcome]): RESULT_OK (an older
  * Origami that resized in its dialog) chooses the layout; RESULT_CANCELED with
  * origami_opened_size_page (Origami stage E opened its Size and position page) shows "Finish in
@@ -244,16 +243,17 @@ internal fun HostedWideLayoutRows(layout: String, host: OrigamiGlanceHost.State,
     if (!hs.wideAllowed) {
         // Origami's wide layouts are off (its Width isn't Full width): the blocker is on Origami's
         // page, so one row says so and opens it (DESIGN.md 4.7); the chosen layout is kept.
-        val label = stringResource(R.string.settings_wide_layout)
+        // Under the Wide layout heading: the chosen layout, kept for when Full width is back.
         PreferenceTemplate(
-            title = { Text(label) },
+            title = { Text(layoutTitle(layout)) },
             description = { Text(stringResource(R.string.glance_settings_needs_width)) },
-            highlighted = isHighlighted(label),
+            highlighted = isHighlighted(stringResource(R.string.settings_wide_layout)),
             onClick = { openOrigamiGlanceSettings(context, GlanceSettings.SECTION_SIZE) },
         )
         return
     }
-    PreferenceTemplate(title = { Text(stringResource(R.string.settings_wide_layout)) })
+    // A search for Wide layout flashes the first layout (the heading names the group).
+    val searched = isHighlighted(stringResource(R.string.settings_wide_layout))
     listOf(GlanceWide.LAYOUT_CARD, GlanceWide.LAYOUT_TILES, GlanceWide.LAYOUT_DASHBOARD).forEach { option ->
         val selected = option == layout
         val fit = GlanceSettingsRules.fitLayout(option, size, host.inner, hs.wideAllowed)
@@ -312,7 +312,7 @@ internal fun HostedWideLayoutRows(layout: String, host: OrigamiGlanceHost.State,
                 }
             },
             endWidget = makeBigger,
-            highlighted = isHighlighted(title),
+            highlighted = isHighlighted(title) || (searched && option == GlanceWide.LAYOUT_CARD),
             onClick = { if (!selected) setPref(context, GlancePrefs.wideLayout, option) },
         )
     }

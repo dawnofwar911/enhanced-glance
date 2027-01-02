@@ -57,7 +57,7 @@ object GlanceSettingsRules {
     private val LAYOUTS = listOf(GlanceWide.LAYOUT_CARD, GlanceWide.LAYOUT_TILES, GlanceWide.LAYOUT_DASHBOARD)
     private val TILE_MODES = listOf(GlanceWide.TILES_NEXT, GlanceWide.TILES_PINNED)
 
-    /** The schema's values: the wide layout and what the tiles show (Appearance › Wide screens). */
+    /** The schema's values: the wide layout and what the tiles show (Layout › Wide layout). */
     data class Values(val layout: String, val tiles: String)
 
     fun values(layout: String?, tiles: String?): Values = Values(
@@ -243,9 +243,9 @@ object GlanceSettingsRules {
 
     /** This app's settings route for an OPEN_GLANCE_SETTINGS [section]; null (the settings home) when unknown. */
     fun routeFor(section: String?): String? = when (section) {
-        SECTION_LAYOUT, KEY_LAYOUT, KEY_TILES, TARGET_PINNED, KEY_PINNED -> "appearance"
+        SECTION_LAYOUT, KEY_LAYOUT, KEY_TILES, TARGET_PINNED, KEY_PINNED -> "layout"
         TARGET_CARDS, SECTION_CONTENT -> "cards"
-        TARGET_HEADER -> "appearance/date_time"
+        TARGET_HEADER -> "layout/date_time"
         TARGET_UNITS -> "appearance/units"
         else -> null
     }

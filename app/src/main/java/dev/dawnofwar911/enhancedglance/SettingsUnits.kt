@@ -26,7 +26,7 @@ import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import dev.dawnofwar911.enhancedglance.units.UnitChoices
 
 /*
- * Appearance › Units & formats: temperature, distance and the 12 / 24-hour clock, each "Follow
+ * Look and units › Units & formats: temperature, distance and the 12 / 24-hour clock, each "Follow
  * phone" by default, applied on every card (units/GlanceUnits). Each is a radio group on the page.
  */
 

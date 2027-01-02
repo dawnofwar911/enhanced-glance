@@ -32,7 +32,7 @@ import dev.dawnofwar911.core.protocol.SigningPins
 /**
  * glance-settings v1, section 2: `content://<package>.glancesettings`, call() only. Origami reads
  * the typed schema of the options that decide the wide layout (getSettings) and writes one back
- * (setSetting: the same pref Appearance › Wide screens writes). Only Origami, signed by one of its
+ * (setSetting: the same pref Layout › Wide layout writes). Only Origami, signed by one of its
  * release pins, gets an answer ([GlanceSettingsRules.callerIsOrigami]); anything else gets null.
  * The rules are pure Kotlin in [GlanceSettingsRules]; [GlanceSettingsSync] keeps the revision,
  * sends the change broadcast and owns the [GlanceSettingsStore] that keeps every call fast.

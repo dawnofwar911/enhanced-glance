@@ -258,10 +258,11 @@ internal fun HealthCard(prefs: Preferences, tick: Int, onNavigate: (String) -> U
         issues.forEach { issue -> HealthIssueRow(issue, onNavigate) }
         when {
             Issue.NO_WIDGET in issues -> Unit
+            // Named when it is Origami (it hosts through glance-wide v1), else "your home app".
             height == SettingsStatus.Height.NONE -> ClickablePreference(
-                label = stringResource(R.string.health_launcher_shows),
+                label = stringResource(if (host.hosted) R.string.health_origami_shows else R.string.health_launcher_shows),
                 icon = Icons.Rounded.Home,
-                subtitle = stringResource(R.string.health_launcher_shows_description),
+                subtitle = stringResource(if (host.hosted) R.string.health_origami_shows_description else R.string.health_launcher_shows_description),
                 onClick = null,
             )
             else -> {

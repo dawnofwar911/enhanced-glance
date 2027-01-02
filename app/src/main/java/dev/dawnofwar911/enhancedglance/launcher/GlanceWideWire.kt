@@ -55,7 +55,7 @@ object GlanceWideWire {
         val surfaces: List<Surface>,
     )
 
-    /** The wide settings this app decides WHAT with (Appearance › Wide screens). */
+    /** The wide settings this app decides WHAT with (Layout › Wide layout). */
     data class Settings(val layout: String, val tileMode: String, val pinned: Set<String>)
 
     /** The layout this app wants on one surface (section 4.1's layout Bundle). */

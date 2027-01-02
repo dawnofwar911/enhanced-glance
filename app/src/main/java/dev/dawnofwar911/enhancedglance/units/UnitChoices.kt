@@ -19,7 +19,7 @@ package dev.dawnofwar911.enhancedglance.units
 import java.util.Locale
 
 /**
- * Units and formats (Appearance › Units & formats): temperature °C / °F, distance km / mi and the
+ * Units and formats (Look and units › Units & formats): temperature °C / °F, distance km / mi and the
  * 12 / 24-hour clock, each "Follow phone" by default. The choice logic, pure Kotlin and unit tested
  * on the JVM (UnitChoicesTest); [GlanceUnits] applies it on the phone.
  */

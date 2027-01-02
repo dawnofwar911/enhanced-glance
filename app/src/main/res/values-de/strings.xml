@@ -676,7 +676,8 @@
     <string name="settings_status_notifications_description">Timer, aktuelle Wiedergabe, Wallet-Pässe und Pakete werden über Benachrichtigungen angezeigt.</string>
     <string name="settings_cards">Karten</string>
     <string name="settings_cards_summary">%1$d von %2$d am</string>
-    <string name="settings_appearance">Aussehen</string>
+    <string name="settings_appearance">Aussehen und Einheiten</string>
+    <string name="settings_layout">Layout</string>
     <string name="settings_f1">Formel 1</string>
     <string name="settings_football">Fußball</string>
     <string name="settings_connections">Verbindungen</string>
@@ -898,6 +899,8 @@
     <string name="health_octopus_description">Octopus Energy ist aktiviert, aber die Karte benötigt Ihren Schlüssel.</string>
     <string name="health_launcher_shows">Wird von Ihrer Home-App angezeigt</string>
     <string name="health_launcher_shows_description">Ihre Home-App zeigt die Karten in ihrer eigenen Übersichtsansicht an.</string>
+    <string name="health_origami_shows">Angezeigt von Origami</string>
+    <string name="health_origami_shows_description">Die Karten erscheinen in Origamis At a Glance</string>
     <string name="health_open">Offen</string>
     <string name="whats_new_title">Was ist neu</string>
     <string name="whats_new_row">Was ist neu</string>
@@ -1100,23 +1103,20 @@
     <string name="glance_settings_cards_summary">Was angezeigt wird und in welcher Reihenfolge</string>
     <string name="glance_settings_header">Datum und Uhrzeit</string>
     <string name="glance_settings_set_in_origami">In Origami festgelegt</string>
-    <string name="glance_settings_full_width_inner">volle Breite auf dem inneren Bildschirm</string>
-    <string name="glance_settings_size_and_position">Größe und Position</string>
+    <string name="glance_settings_size_backdrop">Größe und Hintergrund</string>
+    <string name="glance_settings_size_backdrop_summary">Höhe, Breite, Hintergrund · Origami</string>
+    <string name="glance_settings_inner_screen">Innenbildschirm</string>
     <string name="glance_settings_finish_in_origami">In Origami abschließen</string>
-    <string name="glance_settings_needs_rows">Braucht %1$d Reihen in Origami (beide Bildschirme)</string>
+    <string name="glance_settings_needs_rows">Braucht %1$d Reihen auf dem Innenbildschirm</string>
     <string name="glance_settings_needs_width">Braucht volle Breite in Origami</string>
     <string name="glance_settings_needs_both">Braucht volle Breite und %1$d Reihen in Origami</string>
     <string name="glance_settings_resize">Ändere die Größe des Glance auf dem Startbildschirm</string>
     <string name="glance_settings_too_big">Zu groß für den Glance auf diesem Bildschirm</string>
     <string name="glance_settings_showing_until">Bis dahin wird %1$s angezeigt</string>
-    <string name="glance_settings_make_bigger">Glance vergrößern</string>
+    <string name="glance_settings_make_bigger">Vergrößern</string>
     <string name="glance_settings_size_in_origami">Glance-Größe in Origami festlegen</string>
     <string name="glance_settings_size_in_origami_summary">Höhe, Breite und Hintergrund sind Einstellungen von Origami</string>
     <string name="glance_settings_origami_hint">Origami kann diesen Glance auf seinem Startbildschirm zeigen.</string>
-    <plurals name="glance_settings_rows">
-        <item quantity="one">%d Reihe</item>
-        <item quantity="other">%d Reihen</item>
-    </plurals>
     <string name="commute_drive_to_label">%1$s bis %2$s</string>
     <string name="leave_by_drive_only">%1$s Fahrt</string>
     <string name="leave_by_drive_only_approx">~%1$s Fahrt</string>

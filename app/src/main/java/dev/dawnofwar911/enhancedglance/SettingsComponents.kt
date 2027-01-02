@@ -267,10 +267,11 @@ internal fun PreferenceGroup(
     heading: String? = null,
     modifier: Modifier = Modifier,
     description: String? = null,
+    headingHint: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier) {
-        PreferenceGroupHeading(heading)
+        PreferenceGroupHeading(heading, headingHint)
         Column(
             Modifier
                 .padding(horizontal = 16.dp)
@@ -282,10 +283,12 @@ internal fun PreferenceGroup(
 }
 
 @Composable
-internal fun PreferenceGroupHeading(heading: String?) {
+internal fun PreferenceGroupHeading(heading: String?, hint: String? = null) {
     if (heading != null) {
-        Column(
-            verticalArrangement = Arrangement.Center,
+        // [hint]: the screen a whole group applies to ("Inner screen"), grey at the end of the
+        // heading, as Origami's screen hint (origami-core DESIGN.md 4.1); never a pill.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .height(48.dp)
                 .padding(horizontal = 32.dp)
@@ -296,8 +299,16 @@ internal fun PreferenceGroupHeading(heading: String?) {
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
+            if (hint != null) {
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp),
+                )
+            }
         }
     } else {
         Spacer(Modifier.requiredHeight(8.dp))
@@ -825,6 +836,7 @@ internal fun RadioPreference(
     selected: Boolean,
     description: String? = null,
     enabled: Boolean = true,
+    highlighted: Boolean = false,
     onClick: () -> Unit,
 ) {
     PreferenceTemplate(
@@ -840,7 +852,7 @@ internal fun RadioPreference(
                 RadioButton(selected = selected, onClick = null, enabled = enabled)
             }
         },
-        highlighted = isHighlighted(label),
+        highlighted = highlighted || isHighlighted(label),
         onClick = onClick,
     )
 }

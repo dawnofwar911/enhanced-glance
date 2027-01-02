@@ -79,7 +79,6 @@
     <string name="wide_api_posted">Publicada a las %s</string>
     <string name="wide_api_expires">Desaparece a las %s</string>
     <string name="wide_api_stays">Se queda hasta que se quite</string>
-    <string name="settings_group_wide">Pantallas anchas</string>
     <string name="settings_wide_description">Se usa cuando el widget tiene al menos 600 dp de ancho, como en la pantalla interior de un teléfono desplegado. Los widgets estrechos y la pantalla exterior no cambian.</string>
     <string name="settings_wide_layout">Diseño ancho</string>
     <string name="settings_wide_card">Tarjeta ancha</string>

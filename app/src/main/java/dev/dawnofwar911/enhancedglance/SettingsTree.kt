@@ -53,8 +53,11 @@ internal object SettingsRoutes {
     const val DEVICES = "cards/devices"
     const val EARBUDS = "cards/devices/earbuds"
 
+    const val LAYOUT = "layout"
+    const val DATE_TIME = "layout/date_time"
+
+    /** Look and units (its route kept from when the page was called Appearance). */
     const val APPEARANCE = "appearance"
-    const val DATE_TIME = "appearance/date_time"
     const val UNITS = "appearance/units"
 
     const val CONNECTIONS = "connections"
@@ -73,7 +76,7 @@ internal object SettingsRoutes {
     const val BACKUP = "about/backup"
 
     /** The home's categories, in the order it lists them. */
-    val CATEGORIES = listOf(CARDS, APPEARANCE, CONNECTIONS, API, LAUNCHER, ABOUT)
+    val CATEGORIES = listOf(CARDS, LAYOUT, APPEARANCE, CONNECTIONS, API, LAUNCHER, ABOUT)
 
     /** Every page but the home. */
     val ALL = listOf(
@@ -81,7 +84,8 @@ internal object SettingsRoutes {
         CARDS, CALENDAR, LEAVE_BY, COMMUTE, COUNTDOWNS, TRAVEL, TASKS, WEATHER, WARNINGS, UV, POLLEN, TIMERS, GOOGLE_HOME_TIMERS, NEXT_ALARM,
         SPORT, F1, F1_SESSIONS, F1_LIVE, F1_ALERTS, FOOTBALL, FOOTBALL_ADD, NOW_PLAYING, ENERGY, ENERGY_PRICES,
         DEVICES, EARBUDS,
-        APPEARANCE, DATE_TIME, UNITS,
+        LAYOUT, DATE_TIME,
+        APPEARANCE, UNITS,
         CONNECTIONS, HOME_ASSISTANT, GOOGLE_HOME, ENERGY_ACCOUNT,
         API, API_TRUSTED,
         LAUNCHER,
@@ -245,22 +249,24 @@ internal object SettingsSearch {
             o("device_low_nudge", EARBUDS, "device_battery_low_nudge", keywords = "battery low charge"),
             o("device_low_level", EARBUDS, "device_battery_low", keywords = "battery percent"),
             o("torch", DEVICES, "enable_smartspace_torch", keywords = "flashlight torch"),
-            // Appearance
-            o("colours", APPEARANCE, "glance_colour_source", keywords = "colour color theme launcher origami system"),
+            // Layout
+            o("size_backdrop", LAYOUT, keywords = "origami height rows width full background plate frosted size position"),
+            o("wide_layout", LAYOUT, "glance_wide_layout", keywords = "wide fold unfolded inner screen tablet tiles dashboard full width"),
+            o("wide_tiles", LAYOUT, "glance_wide_tiles", keywords = "wide tiles next in order pinned fold"),
+            o("wide_pinned", LAYOUT, "glance_wide_pinned", keywords = "wide tiles pin pinned cards fold"),
+            o("show_date", DATE_TIME, "smartspace_show_date", keywords = "header"),
+            o("calendar_system", DATE_TIME, "smartspace_calendar", keywords = "gregorian persian lunar"),
+            o("show_time", DATE_TIME, "smartspace_show_time", keywords = "clock header"),
+            // Look and units
+            o("colours", APPEARANCE, "glance_colour_source", keywords = "appearance colour color theme launcher origami system"),
             o("widget_height", APPEARANCE, keywords = "size rows resize bold"),
             o("bold_plate", APPEARANCE, "pref_foldGlanceBoldPlate", keywords = "background plate"),
             o("plate_opacity", APPEARANCE, "glance_plate_opacity", keywords = "plate transparency"),
+            o("wide_plate", APPEARANCE, "glance_wide_plate", keywords = "wide tiles plate background fold"),
             o("text_colour", APPEARANCE, "glance_text_color", keywords = "text color light dark"),
             o("paging", APPEARANCE, "glance_widget_paging", keywords = "taps stack swipe"),
             o("rotate", APPEARANCE, "glance_auto_rotate", keywords = "rotate automatic"),
             o("rotate_interval", APPEARANCE, "glance_rotate_seconds", keywords = "rotate seconds"),
-            o("wide_layout", APPEARANCE, "glance_wide_layout", keywords = "wide fold unfolded inner screen tablet tiles dashboard full width"),
-            o("wide_tiles", APPEARANCE, "glance_wide_tiles", keywords = "wide tiles next pinned fold"),
-            o("wide_pinned", APPEARANCE, "glance_wide_pinned", keywords = "wide tiles pin pinned cards fold"),
-            o("wide_plate", APPEARANCE, "glance_wide_plate", keywords = "wide tiles plate background fold"),
-            o("show_date", DATE_TIME, "smartspace_show_date", keywords = "header"),
-            o("calendar_system", DATE_TIME, "smartspace_calendar", keywords = "gregorian persian lunar"),
-            o("show_time", DATE_TIME, "smartspace_show_time", keywords = "clock header"),
             o("time_format", UNITS, "smartspace_time_format", keywords = "12 24 hour clock am pm units formats"),
             o("language", APPEARANCE, keywords = "language translation locale deutsch français español italiano nederlands polski português"),
             o("units_temperature", UNITS, "units_temperature", keywords = "celsius fahrenheit degrees units weather"),
@@ -325,16 +331,18 @@ internal object SettingsSearch {
         val hasSupplier: Boolean = true,
         /** Earbuds & watch battery › Nudge when low. */
         val lowBatteryNudge: Boolean = true,
-        /** Appearance › Background plate. */
+        /** Look and units › Background plate. */
         val boldPlate: Boolean = false,
-        /** Appearance › Moving between cards is Stack swipe. */
+        /** Look and units › Moving between cards is Stack swipe. */
         val stack: Boolean = false,
-        /** Appearance › Rotate automatically. */
+        /** Look and units › Rotate automatically. */
         val autoRotate: Boolean = false,
-        /** Appearance › Wide layout is Card + tiles or Dashboard (not Wide card). */
+        /** Layout › Wide layout is Card + tiles or Dashboard (not Wide card). */
         val wideTiles: Boolean = true,
-        /** Appearance › Tiles show pinned cards first. */
+        /** Layout › Tiles show pinned cards first. */
         val widePinned: Boolean = false,
+        /** Origami hosts the Glance and speaks glance-settings v1, so Layout has its Size and backdrop row. */
+        val origamiSize: Boolean = false,
     )
 
     const val WARNING_SOURCE_AUTO = "auto"
@@ -354,7 +362,9 @@ internal object SettingsSearch {
         "rotate_interval" -> !state.stack && state.autoRotate
         "wide_tiles" -> state.wideTiles
         "wide_pinned" -> state.wideTiles && state.widePinned
-        "wide_plate" -> state.wideTiles && !state.boldPlate
+        // Under the widget's Plate on Look and units, while it is off (the layout is on another page).
+        "wide_plate" -> !state.boldPlate
+        "size_backdrop" -> state.origamiSize
         else -> true
     }
 

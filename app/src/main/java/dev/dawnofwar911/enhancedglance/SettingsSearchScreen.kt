@@ -63,7 +63,7 @@ internal fun SettingsSearchScreen(onOpen: (route: String, title: String) -> Unit
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     // glance-wide v1: while Origami draws the cards, the widget-only options are hidden (no widget
-    // placed) or listed under "Enhanced Glance widget" (one placed too), as on Appearance.
+    // placed) or listed under "Enhanced Glance widget" (one placed too), as on Look and units.
     val host by OrigamiGlanceHost.state.collectAsState()
     val tick = LocalResumeTick.current
     val widgets = remember(tick) { AppHealth.widgetCount(context) }
@@ -72,7 +72,9 @@ internal fun SettingsSearchScreen(onOpen: (route: String, title: String) -> Unit
     val developer by remember { DeveloperOptions.shown(context) }.collectAsState()
     // Rows hidden on their page because a setting there is off are left out too (DESIGN.md 4.7).
     val prefs = prefsState()
-    val shown = prefs?.let { searchShown(context, it) } ?: SettingsSearch.Shown()
+    // Layout › Size and backdrop only while Origami hosts and speaks glance-settings v1.
+    val origamiSize = host.hosted && host.hostSettings != null
+    val shown = (prefs?.let { searchShown(context, it) } ?: SettingsSearch.Shown()).copy(origamiSize = origamiSize)
     val entries = remember(mode, developer, shown) {
         SettingsSearch.OPTIONS
             .filter { GlanceHostRule.searchable(it.id, mode) && SettingsSearch.searchable(it, developer) && SettingsSearch.applies(it.id, shown) }
@@ -159,8 +161,9 @@ internal fun routeTitleRes(route: String): Int? = when (route) {
     SettingsRoutes.ENERGY_PRICES -> R.string.settings_energy_prices
     SettingsRoutes.DEVICES -> R.string.settings_group_phone
     SettingsRoutes.EARBUDS -> R.string.smartspace_headphone_battery
-    SettingsRoutes.APPEARANCE -> R.string.settings_appearance
+    SettingsRoutes.LAYOUT -> R.string.settings_layout
     SettingsRoutes.DATE_TIME -> R.string.settings_date_time
+    SettingsRoutes.APPEARANCE -> R.string.settings_appearance
     SettingsRoutes.UNITS -> R.string.units_title
     SettingsRoutes.CONNECTIONS -> R.string.settings_connections
     SettingsRoutes.HOME_ASSISTANT -> R.string.glance_ha_heading
@@ -267,6 +270,7 @@ internal fun searchTitleRes(id: String): Int? = when (id) {
     "device_low_nudge" -> R.string.device_battery_low_nudge
     "device_low_level" -> R.string.device_battery_low_level
     "torch" -> R.string.smartspace_torch
+    "size_backdrop" -> R.string.glance_settings_size_backdrop
     "colours" -> R.string.settings_colours
     "widget_height" -> R.string.settings_widget_height
     "bold_plate" -> R.string.glance_bold_plate

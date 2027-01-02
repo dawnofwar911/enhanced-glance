@@ -14,21 +14,18 @@
     <string name="glance_settings_cards_summary">What shows, and in which order</string>
     <string name="glance_settings_header">Date and time</string>
     <string name="glance_settings_set_in_origami">Set in Origami</string>
-    <string name="glance_settings_full_width_inner">full width on the inner screen</string>
-    <string name="glance_settings_size_and_position">Size and position</string>
+    <string name="glance_settings_size_backdrop">Size and backdrop</string>
+    <string name="glance_settings_size_backdrop_summary">Height, width, background · Origami</string>
+    <string name="glance_settings_inner_screen">Inner screen</string>
     <string name="glance_settings_finish_in_origami">Finish in Origami</string>
-    <string name="glance_settings_needs_rows">Needs %1$d rows in Origami (both screens)</string>
+    <string name="glance_settings_needs_rows">Needs %1$d rows on the inner screen</string>
     <string name="glance_settings_needs_width">Needs Full width in Origami</string>
     <string name="glance_settings_needs_both">Needs Full width and %1$d rows in Origami</string>
     <string name="glance_settings_resize">Resize the Glance on the home screen</string>
     <string name="glance_settings_too_big">Too big for the Glance on this screen</string>
     <string name="glance_settings_showing_until">Showing %1$s until then</string>
-    <string name="glance_settings_make_bigger">Make Glance bigger</string>
+    <string name="glance_settings_make_bigger">Make bigger</string>
     <string name="glance_settings_size_in_origami">Set the Glance size in Origami</string>
     <string name="glance_settings_size_in_origami_summary">Its height, width and background are Origami\'s settings</string>
     <string name="glance_settings_origami_hint">Origami can draw this Glance on its home screen.</string>
-    <plurals name="glance_settings_rows">
-        <item quantity="one">%d row</item>
-        <item quantity="other">%d rows</item>
-    </plurals>
 </resources>

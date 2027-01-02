@@ -78,7 +78,7 @@ object GlanceWideBundles {
         }
     }
 
-    /** The wide settings (Appearance › Wide screens): the last render's, else read now. */
+    /** The wide settings (Layout › Wide layout): the last render's, else read now. */
     fun settings(context: Context): GlanceWideWire.Settings =
         LauncherFeed.wideSettings ?: settingsOf(kotlinx.coroutines.runBlocking { GlancePrefs.get(context).snapshot() })
 
