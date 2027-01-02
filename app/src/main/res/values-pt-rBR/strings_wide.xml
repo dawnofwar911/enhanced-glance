@@ -87,10 +87,10 @@
     <string name="settings_wide_dashboard">Painel</string>
     <string name="settings_wide_dashboard_note">Precisa do widget com cerca de 3 linhas de altura; mais baixo, aparece como Cartão + blocos.</string>
     <string name="settings_wide_tiles_show">Os blocos mostram</string>
-    <string name="settings_wide_tiles_next">Próximos</string>
+    <string name="settings_wide_tiles_next">Em ordem</string>
     <string name="settings_wide_tiles_pinned">Fixados</string>
     <string name="settings_wide_pinned">Cartões fixados</string>
-    <string name="settings_wide_pinned_none">Nenhum: os próximos cartões</string>
+    <string name="settings_wide_pinned_none">Nenhum: todos os cartões em ordem</string>
     <string name="settings_wide_plate">Fundo dos blocos</string>
     <string name="settings_wide_plate_description">Um fundo suave atrás de cada bloco enquanto o fundo está desativado</string>
     <string name="settings_wide_stack_note">Com o deslize em pilha ou a rotação automática, os blocos mostram os cartões depois do principal, não do que está à vista.</string>

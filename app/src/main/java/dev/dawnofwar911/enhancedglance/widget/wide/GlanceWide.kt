@@ -25,7 +25,7 @@ package dev.dawnofwar911.enhancedglance.widget.wide
  * Three layouts, a setting (Appearance › Wide layout, [GlancePrefs.wideLayout]):
  * - [LAYOUT_CARD] "Wide card" (A): one card at a time, full width, its detail panel on the right;
  * - [LAYOUT_TILES] "Card + tiles" (B, the default): the card with a compact panel (60%) and the
- *   next 3 cards as one-line tiles beside it (40%);
+ *   other cards as one-line tiles beside it (40%), always in one order ([tileOrder]);
  * - [LAYOUT_DASHBOARD] "Dashboard" (C): the wide card on top and 4 tiles under it, from
  *   [DASHBOARD_MIN_HEIGHT_DP] tall (3 rows); shorter, it is drawn as B.
  *
@@ -126,22 +126,27 @@ object GlanceWide {
     }
 
     /**
-     * Which cards fill the tiles, as indices into the pages, for the card at [current] in front.
-     * [TILES_NEXT]: the cards after it, in order, wrapping round. [TILES_PINNED]: the cards whose
-     * source ([sources], one per page) is in [pinned], in page order, then the next cards to fill
-     * any tile left. The card in front is never a tile, and no card shows twice.
+     * The one order the tiles list the cards in, as indices into the pages: page order, or with
+     * [TILES_PINNED] the cards whose source ([sources], one per page) is in [pinned] first (in page
+     * order), then the rest in page order. It doesn't depend on the card in front, so paging never
+     * reshuffles the tiles; it changes only when the cards do (2 Jan 2027 recording: the wide Glance
+     * felt like two widgets when the list rotated with every swipe).
+     */
+    fun tileOrder(sources: List<String>, mode: String, pinned: Set<String>): List<Int> {
+        val all = sources.indices.toList()
+        if (mode != TILES_PINNED || pinned.isEmpty()) return all
+        return all.filter { sources[it] in pinned } + all.filter { sources[it] !in pinned }
+    }
+
+    /**
+     * Which cards fill the tiles, as indices into the pages, for the card at [current] in front:
+     * [tileOrder] without the card in front, the first [count]. No card shows twice.
      */
     fun tiles(sources: List<String>, current: Int, count: Int, mode: String, pinned: Set<String>): List<Int> {
         val n = sources.size
         if (n <= 1 || count <= 0) return emptyList()
         val front = current.coerceIn(0, n - 1)
-        val next = (1 until n).map { (front + it) % n }
-        val order = if (mode == TILES_PINNED && pinned.isNotEmpty()) {
-            next.filter { sources[it] in pinned }.sortedBy { it } + next.filter { sources[it] !in pinned }
-        } else {
-            next
-        }
-        return order.take(count)
+        return tileOrder(sources, mode, pinned).filter { it != front }.take(count)
     }
 
     // -----------------------------------------------------------------------------------------

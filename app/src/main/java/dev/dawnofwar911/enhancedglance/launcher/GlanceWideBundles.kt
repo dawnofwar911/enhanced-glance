@@ -17,6 +17,8 @@
 package dev.dawnofwar911.enhancedglance.launcher
 
 import android.content.Context
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.os.Bundle
 import android.os.Parcel
@@ -86,6 +88,23 @@ object GlanceWideBundles {
         pinned = prefs[GlancePrefs.widePinned],
     )
 
+    /** What the host draws in a card's box (its headline, eyebrow and visuals), for GlanceWideWire.fitWidth. */
+    fun faceOf(target: SmartspaceTarget): GlanceWideWire.Face = GlanceWideWire.Face(
+        headline = target.bold?.headline ?: target.headerAction?.title,
+        eyebrow = target.bold?.eyebrow,
+        visuals = target.bold?.visuals?.size ?: 0,
+        bold = target.bold != null,
+    )
+
+    /** Text widths in dp, measured with the system font (the host draws with a similar sans). */
+    private val measure = GlanceWideWire.TextWidth { text, sp, bold ->
+        Paint().apply {
+            isAntiAlias = true
+            typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            textSize = sp
+        }.measureText(text, 0, text.length)
+    }
+
     /** The card's source for pinned tiles; the plain date card counts as the weather's (as the widget's tiles). */
     fun sourceOf(target: SmartspaceTarget): String =
         target.source.ifEmpty { if (GlanceRenderer.isDateCard(target)) GlanceRenderer.WEATHER_SOURCE else "" }
@@ -103,13 +122,18 @@ object GlanceWideBundles {
         val wide = GlanceWideWire.feedWide(space, layouts) ?: return
         val res = context.resources
         val pkg = context.packageName
-        val bundles = targets.map { t ->
+        val cards = targets.map { t -> GlanceWideWire.Card(t.id, sourceOf(t), t.wide, GlanceRenderer.shownTexts(t), faceOf(t)) }
+        // One tiles list for every card, so paging never reshuffles the tiles.
+        val tileIds = GlanceWideWire.tileIds(cards, settings, layouts)
+        val bundles = cards.map { card ->
             GlanceWideWire.targetWide(
-                GlanceWideWire.Card(t.id, sourceOf(t), t.wide, GlanceRenderer.shownTexts(t)),
+                card,
                 settings,
                 hourIcon = { id -> runCatching { Icon.createWithResource(pkg, id) }.getOrNull() },
                 hourIconName = { id -> GlanceWideWire.iconNameForEntry(runCatching { res.getResourceEntryName(id) }.getOrNull()) },
                 layouts = layouts,
+                tileIds = tileIds,
+                measure = measure,
             )?.let { toBundle(it) }
         }.toMutableList()
         val feedWide = toBundle(wide)

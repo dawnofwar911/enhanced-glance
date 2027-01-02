@@ -87,10 +87,10 @@
     <string name="settings_wide_dashboard">Dashboard</string>
     <string name="settings_wide_dashboard_note">Serve un widget alto circa 3 righe; se più basso, viene mostrato come Scheda + riquadri.</string>
     <string name="settings_wide_tiles_show">I riquadri mostrano</string>
-    <string name="settings_wide_tiles_next">Successive</string>
+    <string name="settings_wide_tiles_next">In ordine</string>
     <string name="settings_wide_tiles_pinned">Fissate</string>
     <string name="settings_wide_pinned">Schede fissate</string>
-    <string name="settings_wide_pinned_none">Nessuna: le schede successive</string>
+    <string name="settings_wide_pinned_none">Nessuna: tutte le schede in ordine</string>
     <string name="settings_wide_plate">Sfondo dei riquadri</string>
     <string name="settings_wide_plate_description">Uno sfondo leggero dietro ogni riquadro quando lo sfondo è disattivato</string>
     <string name="settings_wide_stack_note">Con lo scorrimento a pila o la rotazione automatica, i riquadri mostrano le schede dopo quella in primo piano, non dopo quella visibile.</string>

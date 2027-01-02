@@ -351,7 +351,7 @@ Enhanced Glance (home)                 [search]
     Moving between cards Paging (segmented: Taps / Swipe), Rotate automatically (+ interval,
                          Taps only)
     Wide screens         Wide layout (Wide card / Card + tiles / Dashboard); with tiles: Tiles show
-                         (segmented: Next cards / Pinned), Pinned cards (Pinned only), Tile plates
+                         (segmented: In order / Pinned), Pinned cards (Pinned only), Tile plates
                          (while the plate is off)
     Header               Date & time ▸
       Date & time        Date: Date, Calendar; Time: Time, Time format (→ Units & formats)

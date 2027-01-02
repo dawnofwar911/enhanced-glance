@@ -87,10 +87,10 @@
     <string name="settings_wide_dashboard">Panel</string>
     <string name="settings_wide_dashboard_note">Necesita el widget de unas 3 filas de alto; si es más bajo, se muestra como Tarjeta + mosaicos.</string>
     <string name="settings_wide_tiles_show">Los mosaicos muestran</string>
-    <string name="settings_wide_tiles_next">Siguientes</string>
+    <string name="settings_wide_tiles_next">En orden</string>
     <string name="settings_wide_tiles_pinned">Fijadas</string>
     <string name="settings_wide_pinned">Tarjetas fijadas</string>
-    <string name="settings_wide_pinned_none">Ninguna: las siguientes</string>
+    <string name="settings_wide_pinned_none">Ninguna: todas en orden</string>
     <string name="settings_wide_plate">Fondo de mosaicos</string>
     <string name="settings_wide_plate_description">Un fondo suave detrás de cada mosaico mientras el fondo está desactivado</string>
     <string name="settings_wide_stack_note">Con el deslizamiento en pila o la rotación automática, los mosaicos muestran las tarjetas después de la principal, no de la que se ve.</string>

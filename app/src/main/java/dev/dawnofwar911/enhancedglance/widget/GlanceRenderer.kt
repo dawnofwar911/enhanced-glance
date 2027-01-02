@@ -430,8 +430,9 @@ object GlanceRenderer {
         context.resources.getDimension(R.dimen.glance_wide_gap) / context.resources.displayMetrics.density
 
     /**
-     * Wide B and C: the tiles of the page whose card is [current] ([GlanceWide.tiles]): the next
-     * cards, or the pinned sources first. A tile opens its card. With the plate setting on, the tiles
+     * Wide B and C: the tiles of the page whose card is [current] ([GlanceWide.tiles]): the other
+     * cards in one order that paging never changes, the pinned sources first with Pinned. A tile
+     * opens its card. With the plate setting on, the tiles
      * sit on the widget's one plate as a light tint only (Origami's tint-only small cards on its
      * frosted plate, never a second plate); while it is off each gets a soft plate of its own
      * ("Tile plates", on by default). Each tile's line is fitted whole to the tile's width.

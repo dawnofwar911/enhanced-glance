@@ -1407,3 +1407,28 @@ Enhanced Glance half. Audit (panel as sent before this change, at that size):
 - [ ] Origami (not changed here; requests in the PR): bigger panel text scaled to the Glance's
   height, the card's own block using the height, a big ticking countdown for a single timer row,
   Now playing art and controls across the panel, and its preview hand-off (fade) between cards.
+
+### Wide Glance reads as one widget (`wide-one-widget`, 2 Jan 2027)
+
+Two recordings of Origami's full-width Glance on the unfolded Fold (Card + tiles, 2 rows): the card
+and its panel slid at different offsets, the tiles on the right reshuffled on every swipe, and the
+match card was cut ("Man C…", "Ma… 4:3… Sp…", "Sun 4:30 …"). Root causes:
+
+| What | Cause | Whose |
+| --- | --- | --- |
+| Card and panel slide apart | Origami pages the columns separately: the card is its ViewPager page, the panel and tiles are windows that translate by their own width + gap and clip to their own box (`GlancePagerMotion`). Enhanced Glance already sends the panel on the card's own target, one unit per card | Origami |
+| Tiles reshuffle | `tileMode` `next` is "the cards after the one in front, wrapping round", so the list rotated with every card; and Origami slides the tiles to a peer set | Enhanced Glance (order), Origami (slide) |
+| Match card cut | Its panel (home / kick-off / away) repeated the teams beside a card with two 64 dp crests in 55 % of the hero; neither fits (card room ~77 dp for the headline, figures ~64 dp columns) | Enhanced Glance |
+
+- [x] `GlanceWide.tileOrder` / `tiles`: one order (page order; pinned sources first with Pinned)
+  whichever card is in front, for the widget's tiles and the wire; Tiles show's first choice is now
+  "In order" (8 languages).
+- [x] `GlanceWideWire.tileIds`: the same list on every card (`tileIds`, section 4.2), so Origami's
+  fill never rotates.
+- [x] `GlanceWideWire.fitWidth` (`Face`, `cardFits`, `statsFit`, `TextWidth`): a panel is left out
+  when the card fits the hero alone but not beside it, or when its figures don't fit whole; charts
+  drop only their figures. Measured on device with the system font (`GlanceWideBundles.measure`).
+- [x] Tests: `GlanceWideTest` tiles rows edited; `GlanceWideWireTest.tilesStayInOneOrder`,
+  `panelMakesRoomForTheCard` (table); `GlanceWideFixturesTest` no longer checks the fixtures'
+  host-side tile fill (never reached now that every card sends `tileIds`).
+- [ ] Origami: card + panel as one page, tiles still (request in the PR).

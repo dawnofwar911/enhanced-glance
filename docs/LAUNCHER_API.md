@@ -602,9 +602,17 @@ origami-core `fixtures/glance-wide-v1/` (this repo's `core/` submodule). Enhance
   cut to the contract's limits (8 rows, 4 stats and chips, 12 hours, 6 steps, 48 bars, 12 labels,
   80 characters) rather than to a layout's room; the host caps each layout to its room. Forecast
   hours carry a resource `icon` and its `iconName`. The payload is kept under 64 KB (panels dropped
-  from the back of the order if it ever were not). `tileTitle` / `tileSubtitle` and `tileIds` are
-  not sent: the header lines are the tiles' text (the host turns the empty date-card title into the
-  live date) and tiles follow Tiles show.
+  from the back of the order if it ever were not). `tileTitle` / `tileSubtitle` are not sent: the
+  header lines are the tiles' text (the host turns the empty date-card title into the live date).
+- **Tiles in one order, panels that fit** (2 Jan 2027; no new keys): every card carries the same
+  `tileIds` (`GlanceWideWire.tileIds`: the cards in page order, the pinned sources first with Tiles
+  show › Pinned, at most 8) whenever a layout has tiles, so the host's rule (skip the card in front,
+  keep the order) lists the other cards in one order while paging instead of the `next` fill's
+  rotation. A card's panel is left out when the card's headline or eyebrow (beside its visuals) would
+  be cut beside it but fits the hero alone, and a `stats` panel when its figures don't fit their
+  columns whole; a chart then drops only its figures (`GlanceWideWire.fitWidth`, measured with the
+  system font at the host's sizes: card 55 % of B's hero / half in A and C, 40 dp inset, 64 dp
+  visuals, headline 24 sp bold block or 16 sp 1-row, figures 22 sp bold x the panel's text scale).
 - **Room and tiles from the real size** (additive, 2 Jan 2027; no new keys): `room` and `tileCount`
   are worked out from the surface's `widthDp` / `heightDp` / `fontScale` (`GlanceWideWire.roomFor`,
   `tileCountFor`) rather than fixed per layout. The panel's size is the host's geometry (section

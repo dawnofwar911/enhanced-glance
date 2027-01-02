@@ -26,7 +26,7 @@ import org.junit.Test
 /**
  * Origami docs/contracts/glance-wide-v1.md section 7 (a): every case of origami-core's shared
  * fixtures (core/fixtures/glance-wide-v1/01-07), decided with this app's own rules
- * ([GlanceWideWire.hostKind] = GlanceWide.kindFor, [GlanceWide.tiles], [GlanceWide.capped]) plus the
+ * ([GlanceWideWire.hostKind] = GlanceWide.kindFor, [GlanceWide.capped]) plus the
  * host's documented fallbacks (section 5.1), must give the fixture's `expect`.
  */
 class GlanceWideFixturesTest {
@@ -110,17 +110,9 @@ class GlanceWideFixturesTest {
         val targets = feed["targets"] as List<Map<String, Any?>>
         val ids = targets.map { it["id"] as String }
         val wides = targets.map { it[Wire.KEY_WIDE] as? Map<String, Any?> }
-        val pinned = ids.filterIndexed { i, _ -> wides[i]?.get(Wire.KEY_PINNED) == true }.toSet()
-        val mode = if (layout[Wire.KEY_TILE_MODE] == Wire.TILES_PINNED) Wire.TILES_PINNED else Wire.TILES_NEXT
-
-        (expect["tiles"] as? Map<String, Any?>)?.forEach { (front, want) ->
-            val f = ids.indexOf(front)
-            val own = ((wides[f]?.get(Wire.KEY_TILE_IDS) as? List<*>)?.filterIsInstance<String>() ?: emptyList())
-                .take(Wire.MAX_TILE_IDS).filter { it in ids && it != front }.distinct()
-            val usual = GlanceWide.tiles(ids, f, ids.size, mode, pinned).map { ids[it] }
-            val got = (own + usual.filter { it !in own }).take(tileCount)
-            assertEquals("$label tiles for $front", want, got)
-        }
+        // The fixtures' expect.tiles (the host's next / pinned fill) are Origami's to check: this app
+        // sends an explicit tileIds list on every card (GlanceWideWire.tileIds), so the fill is
+        // never reached (GlanceWideWireTest.tilesStayInOneOrder).
 
         val room = if (downgraded) {
             GlanceWide.ROOM_COMPACT

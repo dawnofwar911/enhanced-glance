@@ -88,10 +88,10 @@
     <string name="settings_wide_dashboard">Pulpit</string>
     <string name="settings_wide_dashboard_note">Wymaga widżetu o wysokości ok. 3 rzędów; niższy wyświetla się jako Karta + kafelki.</string>
     <string name="settings_wide_tiles_show">Kafelki pokazują</string>
-    <string name="settings_wide_tiles_next">Kolejne</string>
+    <string name="settings_wide_tiles_next">Po kolei</string>
     <string name="settings_wide_tiles_pinned">Przypięte</string>
     <string name="settings_wide_pinned">Przypięte karty</string>
-    <string name="settings_wide_pinned_none">Brak: kolejne karty</string>
+    <string name="settings_wide_pinned_none">Brak: wszystkie karty po kolei</string>
     <string name="settings_wide_plate">Tło kafelków</string>
     <string name="settings_wide_plate_description">Delikatne tło pod każdym kafelkiem, gdy tło jest wyłączone</string>
     <string name="settings_wide_stack_note">Przy przesuwaniu stosu lub automatycznej zmianie kafelki pokazują karty po pierwszej karcie, a nie po widocznej.</string>

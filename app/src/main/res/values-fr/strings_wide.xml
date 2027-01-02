@@ -87,10 +87,10 @@
     <string name="settings_wide_dashboard">Tableau de bord</string>
     <string name="settings_wide_dashboard_note">Le widget doit faire environ 3 rangées de haut ; plus bas, il s\'affiche en Carte + vignettes.</string>
     <string name="settings_wide_tiles_show">Les vignettes affichent</string>
-    <string name="settings_wide_tiles_next">Suivantes</string>
+    <string name="settings_wide_tiles_next">Dans l\'ordre</string>
     <string name="settings_wide_tiles_pinned">Épinglées</string>
     <string name="settings_wide_pinned">Cartes épinglées</string>
-    <string name="settings_wide_pinned_none">Aucune : les cartes suivantes</string>
+    <string name="settings_wide_pinned_none">Aucune : toutes les cartes dans l\'ordre</string>
     <string name="settings_wide_plate">Fond des vignettes</string>
     <string name="settings_wide_plate_description">Un fond discret derrière chaque vignette quand le fond est désactivé</string>
     <string name="settings_wide_stack_note">Avec le balayage en pile ou la rotation automatique, les vignettes affichent les cartes après la première carte, pas après celle affichée.</string>
