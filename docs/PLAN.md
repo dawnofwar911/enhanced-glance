@@ -1146,6 +1146,31 @@ points to them (README, this plan, `app/src/test/README.md`) and was audited aga
 - [ ] Migration tests (`SettingsCleanupMigrationTest`, `GlanceHostKeyMigrationTest`, F1 top-3
   migration) go in the PR that removes their migration.
 
+## CI: what builds (`ci/skip-non-app-builds`, 2 Jan 2027)
+`.github/workflows/build.yml` runs on every pull request and push to main (no `paths-ignore`, so
+every pull request gets a green check), but a change that can't reach the app builds nothing. Its
+first step, **What changed**, lists the changed files and picks a mode (shown in the run summary):
+
+| Mode | When | Runs | Skips |
+|---|---|---|---|
+| full | any path not on the two allow-lists below: `src/main` of any module (even its `*.md`, which ship), the `core` submodule, `*.gradle*`, `gradle/`, `gradle.properties`, settings, `signing/`, proguard rules, the workflows, `tools/`, `licenses/`, anything new | unit tests, lint, signed APK, artifacts; on main the `glance-nightly` release | nothing |
+| tests | only `*/src/test/**` and `*/src/androidTest/**`, maybe with docs | unit tests and their reports | lint (the app is unchanged), APK, signing, artifacts, nightly |
+| docs | only `docs/**`, `*.md` outside `src/main`, `LICENSE`, `NOTICE`, `.github/ISSUE_TEMPLATE/**` | the check itself (seconds) | everything else |
+
+- The non-build paths are an allow-list: a path not matched by it counts as app-affecting and builds in full. Widen the list in build.yml (What changed) and here together.
+- A pull request compares its merge result with the base branch. A push to main compares with the
+  commit the current `glance-nightly` APK was built from (the sha in its asset name), not with the
+  previous push: a docs push that cancels a running app build (the workflow's concurrency group)
+  still builds and publishes that app change, and a failed app build is retried by the next push.
+  When that commit isn't found or isn't an ancestor, and for a manual run, it builds in full.
+- A skipped run publishes nothing, so `glance-nightly`, its notes and the in-app updater (which reads that
+  release) stay exactly as they were. Build numbers are still the run number + 100: a skipped run
+  uses up its number, so nightly numbers can jump but only ever go up. The next full build's notes
+  still list every pull request merged since the previous nightly, docs ones included.
+- `release.yml` is unaffected: it builds and signs the stable APK on the tagged commit itself (it
+  doesn't reuse a nightly APK), with a build number above build.yml's latest run and `glance-nightly`, so a
+  tag on a commit that never got a nightly works the same.
+
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download
    `EnhancedGlance-1.0.0.apk`; for every build as it lands, use **glance-nightly** instead (or point
