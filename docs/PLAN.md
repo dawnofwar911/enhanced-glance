@@ -7,6 +7,9 @@ Glance is the single source of truth for Glance behaviour**. Only the wire value
 the launcher contract are shared ([CONTRACT.md](CONTRACT.md)). Package `dev.dawnofwar911.enhancedglance`, minSdk 31 (Android 12, needed for
 responsive widget layouts), target 37.
 
+Design language: shared with Origami and Enhanced Feed in origami-core's DESIGN.md; read
+[DESIGN.md](DESIGN.md) before any UI work.
+
 ## Architecture
 
 The engine kept the folder and class names it was ported with.
@@ -1077,6 +1080,33 @@ Matches Enhanced Feed (EF #45 hidden Developer options page, #46 toast that keep
   and the debug report stays in Troubleshooting. A motion log left on while the page is hidden is
   switched off when the settings open, so its overlay can't be stranded.
 - [x] New strings in all 8 languages (the 7 translations machine-translated).
+
+### Shared design doc (`docs/design-pointer`, 2 Jan 2027)
+
+Origami merged one design document for all three apps (origami-core PR #13, `DESIGN.md`). Enhanced
+Glance points to it from `docs/DESIGN.md` and fixes its drift items (section 7) only where the
+document gives a canonical answer.
+
+- [x] `docs/DESIGN.md` pointer (link + "read before any UI work"); README and this plan link it.
+- [x] D5 buttons (4.4): a button inside a row is tonal, so **Make Glance bigger** and **Finish in
+  Origami** (Set in Origami layout rows, `SettingsGlanceHosted`) are `FilledTonalButton`s, not
+  outlined. A confirm pair is `TextButton` Cancel + filled button, so the Updates sheet's Cancel and
+  the multi-choice sheet's Cancel (`MultiChoicePreference`) are
+  `TextButton`s, not outlined.
+- [x] D2 ticks: kept. The selected segment keeps its check (Alex, 2 Jan 2027); `SegmentedPreference`
+  unchanged.
+- [ ] D1 segmented style: EG uses classic outlined M3 `SegmentedButton`; Origami uses the expressive
+  connected `ToggleButton` row. The document leaves the choice to Alex; no change until he picks.
+- [ ] D9 settings motion: nothing to change in EG (it already uses the frame-tested
+  `SettingsFrames`); the follow-up is on Origami's side (port `SettingsFrames` if its text overlaps).
+- [ ] D10 font: the document says leave for now (EG keeps the system font); undecided whether EG
+  should follow Origami Sans when using the launcher's colours.
+- [ ] D13 greyed instead of hidden (House › Find with / Leave out, Date › Calendar, Weather warnings
+  regions, Energy thresholds, Devices › Low battery level): the document has a canonical rule (4.7,
+  hide with `AnimatedVisibility`, keep the stored value), but it was outside this change's scope;
+  a separate PR.
+- [ ] Countdown dialog's date field is a full-width `OutlinedButton` acting as a field, not a
+  confirm or row button; the document doesn't cover it, left as is.
 
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download

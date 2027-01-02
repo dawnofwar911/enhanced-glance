@@ -68,7 +68,6 @@ import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -658,7 +657,7 @@ internal fun MultiChoicePreference(
                     Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    OutlinedButton(onClick = { open = false }) {
+                    TextButton(onClick = { open = false }) {
                         Text(stringResource(android.R.string.cancel))
                     }
                     Spacer(Modifier.size(8.dp))

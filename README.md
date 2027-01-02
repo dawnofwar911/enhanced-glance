@@ -9,6 +9,9 @@ shares with launchers is in [docs/CONTRACT.md](docs/CONTRACT.md).
 Status: **1.0.0**, the first stable release (30 Dec 2026). What changed: [CHANGELOG.md](CHANGELOG.md);
 how it is built: [docs/PLAN.md](docs/PLAN.md).
 
+Design language (shared with Origami and Enhanced Feed; read before any UI work):
+[docs/DESIGN.md](docs/DESIGN.md).
+
 ## Features
 
 - Calendar countdowns, next alarm (Sleep as Android, Google and Samsung Clock), weather and rain soon

@@ -8,6 +8,10 @@ every build in between is on the rolling `glance-nightly` pre-release.
 On the `glance-nightly` build until tested; not in a stable release yet.
 
 ### Changed
+- **Buttons follow the shared design language.** Make Glance bigger and Finish in Origami (Set in
+  Origami) are tonal buttons instead of outlined ones, and Cancel in the Updates sheet and in
+  multi-choice sheets is a text button next to the filled one. Enhanced Glance now links the design
+  document it shares with Origami and Enhanced Feed (`docs/DESIGN.md`).
 - **Wide Glance uses its space (Origami, unfolded).** Enhanced Glance now tells Origami how much
   each card's detail panel can hold from the Glance's real size instead of fixed amounts: a
   full-width Glance gets as many forecast hours, figures and chart bars as its width holds (9 hours
