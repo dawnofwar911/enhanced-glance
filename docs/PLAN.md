@@ -1153,11 +1153,11 @@ first step, **What changed**, lists the changed files and picks a mode (shown in
 
 | Mode | When | Runs | Skips |
 |---|---|---|---|
-| full | any file that can change the APK: `app/src/main` (or any module's `src/main`), the `core` submodule, `*.gradle*`, `gradle/`, `gradle.properties`, `settings.gradle.kts`, `signing/`, proguard rules, the workflows, or any file not listed below | unit tests, lint, signed APK, artifacts; on main the `glance-nightly` release | nothing |
-| tests | only test sources (`*/src/test/**`, `*/src/androidTest/**`), maybe with docs | unit tests and their reports | lint (the app is unchanged), APK, signing, artifacts, nightly |
-| docs | only `docs/**`, `*.md` outside `src/main`, `LICENSE`, `NOTICE`, `licenses/`, `tools/` (outside the Gradle build), `.gitignore`, `.github` issue / pull request templates | the check itself (seconds) | everything else |
+| full | any path not on the two allow-lists below: `src/main` of any module (even its `*.md`, which ship), the `core` submodule, `*.gradle*`, `gradle/`, `gradle.properties`, settings, `signing/`, proguard rules, the workflows, `tools/`, `licenses/`, anything new | unit tests, lint, signed APK, artifacts; on main the `glance-nightly` release | nothing |
+| tests | only `*/src/test/**` and `*/src/androidTest/**`, maybe with docs | unit tests and their reports | lint (the app is unchanged), APK, signing, artifacts, nightly |
+| docs | only `docs/**`, `*.md` outside `src/main`, `LICENSE`, `NOTICE`, `.github/ISSUE_TEMPLATE/**` | the check itself (seconds) | everything else |
 
-- A file nobody listed counts as full: when in doubt, it builds.
+- The non-build paths are an allow-list: a path not matched by it counts as app-affecting and builds in full. Widen the list in build.yml (What changed) and here together.
 - A pull request compares its merge result with the base branch. A push to main compares with the
   commit the current `glance-nightly` APK was built from (the sha in its asset name), not with the
   previous push: a docs push that cancels a running app build (the workflow's concurrency group)

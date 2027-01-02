@@ -40,14 +40,15 @@ jobs:
           # Full history and tags, for the release notes (merged pull requests since the last nightly)
           fetch-depth: 0
 
-      # What this run builds (docs/PLAN.md "CI: what builds"). The changed files decide:
-      # - full: anything that can change the APK (app or other modules' src/main, the core submodule,
-      #   build scripts, gradle/, gradle.properties, settings, signing/, proguard, the workflows) or
-      #   any file not listed below: tests, lint, signed APK, artifacts and, on main, the nightly.
-      # - tests: only unit or instrumented test sources (*/src/test, */src/androidTest), maybe with
-      #   docs: unit tests only; no lint, APK, signing, artifacts or nightly.
-      # - docs: only docs/, *.md outside src/main, LICENSE, NOTICE, licenses/, tools/ (outside the
-      #   Gradle build), .gitignore, .github issue/PR templates: a quick green pass, nothing built.
+      # What this run builds (docs/PLAN.md "CI: what builds"). An allow-list of non-build paths:
+      # - docs: docs/**, *.md (anywhere but src/main, whose files ship in the APK), LICENSE, NOTICE,
+      #   .github/ISSUE_TEMPLATE/**.
+      # - tests: */src/test/**, */src/androidTest/**.
+      # Every other path (src/main, the core submodule, build scripts, gradle/, signing/, proguard,
+      # the workflows, and anything new or unlisted) is app-affecting.
+      # Mode: full when any path is app-affecting (tests, lint, signed APK, artifacts and, on main,
+      # the nightly); tests when test sources changed and nothing app-affecting (unit tests only; no
+      # lint, APK, signing, artifacts or nightly); docs when only docs changed (a quick green pass).
       # A pull request compares the merge result with its base. A push to main compares with the
       # commit the current nightly APK was built from (the sha in its asset name), so a docs push
       # that cancelled a running app build still builds and publishes that change, and a skipped
@@ -93,10 +94,8 @@ jobs:
           import re, sys
           paths = [p.strip() for p in open(sys.argv[1], encoding="utf-8") if p.strip()]
           MAIN = re.compile(r"(^|/)src/main/")
-          TESTS = re.compile(r"(^|/)src/(test|androidTest|testFixtures)/")
-          DOCS = re.compile(
-              r"^(docs/|tools/|licenses/|\.github/ISSUE_TEMPLATE/|\.github/PULL_REQUEST_TEMPLATE)"
-              r"|\.md$|^(LICENSE|NOTICE)(\.txt)?$|^\.gitignore$")
+          TESTS = re.compile(r"(^|/)src/(test|androidTest)/")
+          DOCS = re.compile(r"^docs/|\.md$|^(LICENSE|NOTICE)$|^\.github/ISSUE_TEMPLATE/")
           def kind(p):
               if MAIN.search(p):
                   return "full"
