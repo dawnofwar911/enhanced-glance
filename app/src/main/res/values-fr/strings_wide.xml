@@ -87,7 +87,7 @@
     <string name="settings_wide_dashboard">Tableau de bord</string>
     <string name="settings_wide_dashboard_note">Le widget doit faire environ 3 rangées de haut ; plus bas, il s\'affiche en Carte + vignettes.</string>
     <string name="settings_wide_tiles_show">Les vignettes affichent</string>
-    <string name="settings_wide_tiles_next">Cartes suivantes</string>
+    <string name="settings_wide_tiles_next">Suivantes</string>
     <string name="settings_wide_tiles_pinned">Épinglées</string>
     <string name="settings_wide_pinned">Cartes épinglées</string>
     <string name="settings_wide_pinned_none">Aucune : les cartes suivantes</string>

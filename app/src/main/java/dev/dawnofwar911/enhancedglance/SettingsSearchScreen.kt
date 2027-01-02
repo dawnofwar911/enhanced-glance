@@ -16,6 +16,7 @@
 
 package dev.dawnofwar911.enhancedglance
 
+import android.content.Context
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -30,6 +31,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.datastore.preferences.core.Preferences
+import dev.dawnofwar911.enhancedglance.energy.EnergySuppliers
 import dev.dawnofwar911.enhancedglance.launcher.GlanceHostRule
 import dev.dawnofwar911.enhancedglance.launcher.OrigamiGlanceHost
 import androidx.compose.runtime.getValue
@@ -44,6 +47,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
+import dev.dawnofwar911.enhancedglance.prefs.get
+import dev.dawnofwar911.enhancedglance.widget.GlanceRenderer
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 
 /**
  * Settings › Search (the search button on the home, docs/SETTINGS.md "Search"): every option of
@@ -63,9 +70,12 @@ internal fun SettingsSearchScreen(onOpen: (route: String, title: String) -> Unit
     val mode = GlanceHostRule.widgetOptions(host.hosted, widgets)
     // Developer options' rows are left out while that page is hidden (DeveloperOptions).
     val developer by remember { DeveloperOptions.shown(context) }.collectAsState()
-    val entries = remember(mode, developer) {
+    // Rows hidden on their page because a setting there is off are left out too (DESIGN.md 4.7).
+    val prefs = prefsState()
+    val shown = prefs?.let { searchShown(context, it) } ?: SettingsSearch.Shown()
+    val entries = remember(mode, developer, shown) {
         SettingsSearch.OPTIONS
-            .filter { GlanceHostRule.searchable(it.id, mode) && SettingsSearch.searchable(it, developer) }
+            .filter { GlanceHostRule.searchable(it.id, mode) && SettingsSearch.searchable(it, developer) && SettingsSearch.applies(it.id, shown) }
             .mapNotNull { option ->
                 val title = searchTitleRes(option.id) ?: return@mapNotNull null
                 val crumb = breadcrumb(context, option.route).let { b ->
@@ -313,3 +323,17 @@ internal fun searchTitleRes(id: String): Int? = when (id) {
     "developer_options" -> R.string.settings_developer_show
     else -> null
 }
+
+/** The stored settings that decide which dependent rows are on their pages ([SettingsSearch.applies]). */
+private fun searchShown(context: Context, prefs: Preferences) = SettingsSearch.Shown(
+    houseInclude = prefs[GlancePrefs.houseNowPlaying],
+    showDate = prefs[GlancePrefs.showDate],
+    warningSource = prefs[GlancePrefs.weatherWarningSource],
+    hasSupplier = EnergySuppliers.resolve(context, prefs[GlancePrefs.energySupplier]) != null,
+    lowBatteryNudge = prefs[GlancePrefs.deviceBatteryLowNudge],
+    boldPlate = prefs[GlancePrefs.boldPlate],
+    stack = prefs[GlancePrefs.widgetPaging] == GlanceRenderer.PAGING_STACK,
+    autoRotate = prefs[GlancePrefs.autoRotate],
+    wideTiles = GlanceWide.layoutOf(prefs[GlancePrefs.wideLayout]) != GlanceWide.LAYOUT_CARD,
+    widePinned = prefs[GlancePrefs.wideTiles] == GlanceWide.TILES_PINNED,
+)

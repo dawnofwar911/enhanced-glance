@@ -86,7 +86,7 @@
     <string name="settings_wide_dashboard">Dashboard</string>
     <string name="settings_wide_dashboard_note">Heeft een widget van ongeveer 3 rijen hoog nodig; lager wordt het Kaart + tegels.</string>
     <string name="settings_wide_tiles_show">Tegels tonen</string>
-    <string name="settings_wide_tiles_next">Volgende kaarten</string>
+    <string name="settings_wide_tiles_next">Volgende</string>
     <string name="settings_wide_tiles_pinned">Vastgezet</string>
     <string name="settings_wide_pinned">Vastgezette kaarten</string>
     <string name="settings_wide_pinned_none">Geen: de volgende kaarten</string>

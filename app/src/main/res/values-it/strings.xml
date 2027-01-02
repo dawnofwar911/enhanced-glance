@@ -799,7 +799,6 @@
     <string name="settings_energy_prices_summary_window">Il più economico %1$s h</string>
     <string name="settings_group_cheapest_window">Finestra più economica</string>
     <string name="settings_group_price_levels">livelli di prezzo</string>
-    <string name="settings_energy_prices_note">I livelli di prezzo richiedono un fornitore con prezzi (Octopus Energy).</string>
     <string name="settings_earbuds_switch">Utilizzare gli auricolari e la batteria dell\'orologio</string>
     <string name="settings_earbuds_nudge_at">spinta a %1$d %%</string>
     <string name="settings_earbuds_summary_plain">Solo auricolari · senza spinta</string>
@@ -807,8 +806,8 @@
     <string name="settings_group_low_battery">Batteria scarica</string>
     <string name="settings_colours_system_summary">I colori dello sfondo (predefiniti)</string>
     <string name="settings_paging">Cercapersone</string>
-    <string name="settings_paging_taps_short">Rubinetti</string>
-    <string name="settings_paging_stack_short">Stack swipe</string>
+    <string name="settings_paging_taps_short">Tocchi</string>
+    <string name="settings_paging_stack_short">Scorri</string>
     <string name="settings_group_header">Intestazione</string>
     <string name="settings_date_time">Data e ora</string>
     <string name="settings_date_time_note">Almeno uno tra data e ora deve rimanere attivo.</string>
@@ -980,10 +979,10 @@
     <string name="update_channel">Aggiornamenti dell\'app</string>
     <string name="update_notification_title">La build %1$d è disponibile</string>
     <string name="update_notification_text">Tocca per scaricare e installare</string>
-    <string name="update_source">Aggiorna il canale</string>
-    <string name="update_source_description">La versione stabile riceve le versioni testate; la versione notturna riceve ogni nuova build non appena viene unita.</string>
+    <string name="update_source">Canale di aggiornamento</string>
+    <string name="update_source_description">Versioni testate, oppure ogni nuova build appena unita</string>
     <string name="update_source_stable">Stabile</string>
-    <string name="update_source_nightly">Ogni notte</string>
+    <string name="update_source_nightly">Nightly</string>
     <string name="update_ahead_of_stable">Hai già la versione stabile più recente ( %1$s )</string>
     <string name="update_available_version">La versione %1$s è disponibile</string>
     <string name="update_ready_version">Installa la versione %1$s</string>

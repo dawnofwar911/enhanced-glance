@@ -23,7 +23,7 @@
     <string name="update_notification_title">Build %1$d is available</string>
     <string name="update_notification_text">Tap to download and install it</string>
     <string name="update_source">Update channel</string>
-    <string name="update_source_description">Stable gets tested releases; Nightly gets every new build as soon as it\'s merged</string>
+    <string name="update_source_description">Tested releases, or every new build as soon as it\'s merged</string>
     <string name="update_source_stable">Stable</string>
     <string name="update_source_nightly">Nightly</string>
     <string name="update_ahead_of_stable">You\'re ahead of the latest stable release (%1$s)</string>

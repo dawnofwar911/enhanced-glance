@@ -82,39 +82,40 @@ internal fun WarningsPage() {
                     selected = source,
                     icon = Icons.Rounded.Source,
                 ) { setPref(context, GlancePrefs.weatherWarningSource, it) }
-                ListPreference(
-                    label = stringResource(R.string.metoffice_region),
-                    options = listOf(GlanceWarnings.REGION_AUTO to stringResource(R.string.metoffice_region_auto)) +
-                        GlanceWarnings.Region.values().map { it.code to stringResource(WeatherWarningProvider.regionName(it)) },
-                    selected = prefs[GlancePrefs.weatherWarningRegion],
-                    icon = Icons.Rounded.Map,
-                    enabled = source != GlanceWarnings.Source.METEOALARM.key,
-                ) { setPref(context, GlancePrefs.weatherWarningRegion, it) }
+                // Met Office region: not while the source is MeteoAlarm (hidden, value kept; DESIGN.md 4.7).
+                ShownWhen(source != GlanceWarnings.Source.METEOALARM.key) {
+                    ListPreference(
+                        label = stringResource(R.string.metoffice_region),
+                        options = listOf(GlanceWarnings.REGION_AUTO to stringResource(R.string.metoffice_region_auto)) +
+                            GlanceWarnings.Region.values().map { it.code to stringResource(WeatherWarningProvider.regionName(it)) },
+                        selected = prefs[GlancePrefs.weatherWarningRegion],
+                        icon = Icons.Rounded.Map,
+                    ) { setPref(context, GlancePrefs.weatherWarningRegion, it) }
+                }
             }
-            // MeteoAlarm: shown always, usable unless the source is the Met Office.
-            val meteoAlarm = source != GlanceWarnings.Source.MET_OFFICE.key
-            PreferenceGroup(
-                heading = stringResource(R.string.settings_group_meteoalarm),
-                description = stringResource(R.string.settings_warnings_note),
-            ) {
-                val countries = GlanceMeteoAlarm.COUNTRIES.keys
-                    .map { it to Locale("", it).getDisplayCountry(Locale.getDefault()) }
-                    .sortedBy { it.second }
-                ListPreference(
-                    label = stringResource(R.string.warnings_country),
-                    options = listOf(GlanceWarnings.SOURCE_AUTO to stringResource(R.string.warnings_country_auto)) + countries,
-                    selected = prefs[GlancePrefs.weatherWarningCountry],
-                    icon = Icons.Rounded.Flag,
-                    enabled = meteoAlarm,
-                ) { setPref(context, GlancePrefs.weatherWarningCountry, it) }
-                val area = prefs[GlancePrefs.weatherWarningArea]
-                TextFieldPreference(
-                    label = stringResource(R.string.warnings_area),
-                    summary = area.ifBlank { stringResource(R.string.warnings_area_auto) },
-                    initial = area,
-                    icon = Icons.Rounded.Place,
-                    enabled = meteoAlarm,
-                ) { setPref(context, GlancePrefs.weatherWarningArea, it.trim()) }
+            // MeteoAlarm: not while the source is the Met Office (hidden, values kept; DESIGN.md 4.7).
+            ShownWhen(source != GlanceWarnings.Source.MET_OFFICE.key) {
+                PreferenceGroup(
+                    heading = stringResource(R.string.settings_group_meteoalarm),
+                    description = stringResource(R.string.settings_warnings_note),
+                ) {
+                    val countries = GlanceMeteoAlarm.COUNTRIES.keys
+                        .map { it to Locale("", it).getDisplayCountry(Locale.getDefault()) }
+                        .sortedBy { it.second }
+                    ListPreference(
+                        label = stringResource(R.string.warnings_country),
+                        options = listOf(GlanceWarnings.SOURCE_AUTO to stringResource(R.string.warnings_country_auto)) + countries,
+                        selected = prefs[GlancePrefs.weatherWarningCountry],
+                        icon = Icons.Rounded.Flag,
+                    ) { setPref(context, GlancePrefs.weatherWarningCountry, it) }
+                    val area = prefs[GlancePrefs.weatherWarningArea]
+                    TextFieldPreference(
+                        label = stringResource(R.string.warnings_area),
+                        summary = area.ifBlank { stringResource(R.string.warnings_area_auto) },
+                        initial = area,
+                        icon = Icons.Rounded.Place,
+                    ) { setPref(context, GlancePrefs.weatherWarningArea, it.trim()) }
+                }
             }
         }
     }

@@ -37,6 +37,8 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -106,6 +108,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -117,6 +120,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -237,6 +241,23 @@ internal fun SettingsPage(
             content()
             Spacer(Modifier.height(padding.calculateBottomPadding() + 16.dp))
         }
+    }
+}
+
+/**
+ * A row (or a whole group) shown only while it applies: it slides away (shrink + fade) when a
+ * setting on its page turns it off and comes back with its stored value (origami-core DESIGN.md
+ * 4.7, Origami's ExpandAndShrink). Nothing is reset while hidden; search leaves it out
+ * ([SettingsSearch.applies]).
+ */
+@Composable
+internal fun ShownWhen(visible: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut(),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) { content() }
     }
 }
 
@@ -863,7 +884,22 @@ internal fun segmentPosition(index: Int, count: Int): SegmentPosition = when (in
 }
 
 /**
- * A short choice as connected buttons under the row's name (Paging: Taps / Stack swipe), in
+ * Whether every label of a segmented row fits on its button in one line, so none is cut short
+ * (Alex, 2 Jan 2027: segmented labels never ellipsise). All sizes in pixels: [rowWidth] is the
+ * row's width, [rowPadding] the list item's start + end padding, [gap] the space between buttons,
+ * [buttonPadding] a button's start + end content padding and [check] the selected button's check
+ * and its gap (reserved on every button, since any of them can be the selected one).
+ */
+internal fun segmentsFit(labelWidths: List<Int>, rowWidth: Int, rowPadding: Int, gap: Int, buttonPadding: Int, check: Int): Boolean {
+    if (labelWidths.isEmpty()) return true
+    val n = labelWidths.size
+    val button = (rowWidth - rowPadding - gap * (n - 1)) / n
+    val room = button - buttonPadding - check
+    return labelWidths.all { it <= room }
+}
+
+/**
+ * A short choice as connected buttons under the row's name (Paging: Taps / Swipe), in
  * Origami's look (`OrigamiSegmentedRow`, design doc D1): a Material 3 expressive connected
  * toggle row, the chosen button filled in `primary` with an 18 dp check (D2), the others in
  * `surfaceContainerHighest`, 40 dp tall and full width.
@@ -871,6 +907,10 @@ internal fun segmentPosition(index: Int, count: Int): SegmentPosition = when (in
  * Accessibility stays as Material's segmented buttons had it: the row is a selectable group and
  * each button reads as a radio button with its label and selected state (the toggle button's own
  * checkbox semantics are replaced); each keeps the 48 dp touch target.
+ *
+ * Labels are never cut short: when any label wouldn't fit its button in one line at the current
+ * width and font size ([segmentsFit]), the row is drawn as a [ListPreference] instead. A
+ * [description] must not repeat the selected label (the buttons already show it).
  */
 @Composable
 internal fun SegmentedPreference(
@@ -879,6 +919,62 @@ internal fun SegmentedPreference(
     selected: String,
     enabled: Boolean = true,
     description: String? = null,
+    onSelect: (String) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) { SegmentedOrList(constraints.maxWidth, label, options, selected, enabled, description, onSelect) }
+}
+
+@Composable
+private fun SegmentedOrList(
+    rowWidth: Int,
+    label: String,
+    options: List<Pair<String, String>>,
+    selected: String,
+    enabled: Boolean,
+    description: String?,
+    onSelect: (String) -> Unit,
+) {
+    // A label that wouldn't fit its button (a long translation, a large font, a narrow screen) is
+    // never cut short: the row becomes a list choice (the bottom sheet of radio rows) instead.
+    val style = MaterialTheme.typography.labelLarge
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val fits = remember(options, style, density, rowWidth) {
+        with(density) {
+            segmentsFit(
+                labelWidths = options.map { (_, text) -> measurer.measure(text, style = style, maxLines = 1, softWrap = false).size.width },
+                rowWidth = rowWidth,
+                rowPadding = (SEGMENT_ROW_PADDING * 2).roundToPx(),
+                gap = ButtonGroupDefaults.ConnectedSpaceBetween.roundToPx(),
+                buttonPadding = (SEGMENT_BUTTON_PADDING * 2 + SEGMENT_SLACK).roundToPx(),
+                check = (SEGMENT_CHECK + SEGMENT_CHECK_GAP).roundToPx(),
+            )
+        }
+    }
+    if (fits) {
+        SegmentedButtonsRow(label, options, selected, enabled, description, onSelect)
+    } else {
+        ListPreference(label = label, options = options, selected = selected, description = description, enabled = enabled, onSelect = onSelect)
+    }
+}
+
+/** The list item's own start / end padding around the buttons. */
+private val SEGMENT_ROW_PADDING = 16.dp
+/** A button's start / end content padding (set on the buttons below, so the fit check matches). */
+private val SEGMENT_BUTTON_PADDING = 16.dp
+/** The selected button's check and the gap after it (D2). */
+private val SEGMENT_CHECK = 18.dp
+private val SEGMENT_CHECK_GAP = 6.dp
+/** Room for rounding and the connected shapes' inner corners. */
+private val SEGMENT_SLACK = 8.dp
+
+@Composable
+private fun SegmentedButtonsRow(
+    label: String,
+    options: List<Pair<String, String>>,
+    selected: String,
+    enabled: Boolean,
+    description: String?,
     onSelect: (String) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -937,6 +1033,7 @@ internal fun SegmentedPreference(
                                     checkedContainerColor = colors.primary,
                                     checkedContentColor = colors.onPrimary,
                                 ),
+                                contentPadding = PaddingValues(horizontal = SEGMENT_BUTTON_PADDING),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(40.dp)
@@ -944,8 +1041,8 @@ internal fun SegmentedPreference(
                                     .clearAndSetSemantics {},
                             ) {
                                 if (checked) {
-                                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
+                                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(SEGMENT_CHECK))
+                                    Spacer(Modifier.width(SEGMENT_CHECK_GAP))
                                 }
                                 Text(
                                     text = text,

@@ -163,15 +163,16 @@ internal fun EarbudsPage() {
                     onCheckedChange = { setPref(context, GlancePrefs.deviceBatteryLowNudge, it) },
                     icon = Icons.Rounded.BatteryAlert,
                 )
-                IntSliderPreference(
-                    label = stringResource(R.string.device_battery_low_level),
-                    value = prefs[GlancePrefs.deviceBatteryLow].coerceIn(5, 50),
-                    range = 5..50,
-                    step = 5,
-                    valueText = { context.getString(R.string.n_percent, it) },
-                    icon = Icons.Rounded.BatteryAlert,
-                    enabled = nudge,
-                ) { setPref(context, GlancePrefs.deviceBatteryLow, it) }
+                ShownWhen(nudge) {
+                    IntSliderPreference(
+                        label = stringResource(R.string.device_battery_low_level),
+                        value = prefs[GlancePrefs.deviceBatteryLow].coerceIn(5, 50),
+                        range = 5..50,
+                        step = 5,
+                        valueText = { context.getString(R.string.n_percent, it) },
+                        icon = Icons.Rounded.BatteryAlert,
+                    ) { setPref(context, GlancePrefs.deviceBatteryLow, it) }
+                }
             }
         }
     }

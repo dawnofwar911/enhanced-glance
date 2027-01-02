@@ -799,7 +799,6 @@
     <string name="settings_energy_prices_summary_window">El más barato %1$s h</string>
     <string name="settings_group_cheapest_window">Ventana más barata</string>
     <string name="settings_group_price_levels">Niveles de precios</string>
-    <string name="settings_energy_prices_note">Los niveles de precios necesitan un proveedor con precios (Octopus Energy).</string>
     <string name="settings_earbuds_switch">Utilizar auriculares y batería de reloj</string>
     <string name="settings_earbuds_nudge_at">empujoncito en %1$d %%</string>
     <string name="settings_earbuds_summary_plain">Solo auriculares · sin vibración</string>
@@ -807,8 +806,8 @@
     <string name="settings_group_low_battery">Batería baja</string>
     <string name="settings_colours_system_summary">Colores de tu fondo de pantalla (predeterminados)</string>
     <string name="settings_paging">Paginación</string>
-    <string name="settings_paging_taps_short">Grifos</string>
-    <string name="settings_paging_stack_short">Deslizar pilas</string>
+    <string name="settings_paging_taps_short">Toques</string>
+    <string name="settings_paging_stack_short">Deslizar</string>
     <string name="settings_group_header">Encabezamiento</string>
     <string name="settings_date_time">Fecha y hora</string>
     <string name="settings_date_time_note">Al menos uno de los dos datos (fecha y hora) permanece visible.</string>
@@ -980,10 +979,10 @@
     <string name="update_channel">Actualizaciones de la aplicación</string>
     <string name="update_notification_title">La compilación %1$d está disponible.</string>
     <string name="update_notification_text">Pulsa para descargarlo e instalarlo.</string>
-    <string name="update_source">Actualizar canal</string>
-    <string name="update_source_description">La versión estable recibe versiones probadas; la versión nocturna recibe cada nueva compilación tan pronto como se fusiona.</string>
+    <string name="update_source">Canal de actualización</string>
+    <string name="update_source_description">Versiones probadas, o cada compilación nueva en cuanto se fusiona</string>
     <string name="update_source_stable">Estable</string>
-    <string name="update_source_nightly">Nocturno</string>
+    <string name="update_source_nightly">Nightly</string>
     <string name="update_ahead_of_stable">Estás por delante de la última versión estable ( %1$s )</string>
     <string name="update_available_version">La versión %1$s está disponible</string>
     <string name="update_ready_version">Instalar la versión %1$s</string>

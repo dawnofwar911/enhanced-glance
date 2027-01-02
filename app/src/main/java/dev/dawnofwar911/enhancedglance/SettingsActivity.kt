@@ -642,7 +642,7 @@ private fun SettingsPageFor(route: String, nav: SettingsNav) {
         SettingsRoutes.F1_ALERTS -> F1AlertsPage()
         SettingsRoutes.FOOTBALL -> FootballTeamsScreen(onAddTeam = { nav.open(SettingsRoutes.FOOTBALL_ADD) })
         SettingsRoutes.FOOTBALL_ADD -> FootballAddTeamScreen()
-        SettingsRoutes.NOW_PLAYING -> NowPlayingPage()
+        SettingsRoutes.NOW_PLAYING -> NowPlayingPage(onOpen = open)
         SettingsRoutes.ENERGY -> EnergyPage(onOpen = open)
         SettingsRoutes.ENERGY_PRICES -> EnergyPricesPage()
         SettingsRoutes.DEVICES -> DevicesPage(onOpen = open)

@@ -799,7 +799,6 @@
     <string name="settings_energy_prices_summary_window">Moins cher %1$s h</string>
     <string name="settings_group_cheapest_window">Fenêtre la moins chère</string>
     <string name="settings_group_price_levels">niveaux de prix</string>
-    <string name="settings_energy_prices_note">Les niveaux de prix nécessitent un fournisseur proposant des prix (Octopus Energy).</string>
     <string name="settings_earbuds_switch">Utilisez des écouteurs et la batterie de la montre</string>
     <string name="settings_earbuds_nudge_at">coup de coude à %1$d %%</string>
     <string name="settings_earbuds_summary_plain">Écouteurs uniquement · sans repositionnement</string>
@@ -807,8 +806,8 @@
     <string name="settings_group_low_battery">Batterie faible</string>
     <string name="settings_colours_system_summary">Couleurs de votre fond d\'écran (par défaut)</string>
     <string name="settings_paging">Pagination</string>
-    <string name="settings_paging_taps_short">Robinets</string>
-    <string name="settings_paging_stack_short">Empiler le balayage</string>
+    <string name="settings_paging_taps_short">Appui</string>
+    <string name="settings_paging_stack_short">Balayage</string>
     <string name="settings_group_header">En-tête</string>
     <string name="settings_date_time">Date et heure</string>
     <string name="settings_date_time_note">Au moins une des deux variables (date et heure) reste affichée.</string>
@@ -981,9 +980,9 @@
     <string name="update_notification_title">La version %1$d est disponible</string>
     <string name="update_notification_text">Appuyez pour télécharger et installer</string>
     <string name="update_source">Chaîne de mise à jour</string>
-    <string name="update_source_description">La branche Stable reçoit les versions testées ; la branche Nightly reçoit chaque nouvelle version dès sa fusion.</string>
-    <string name="update_source_stable">Écurie</string>
-    <string name="update_source_nightly">Chaque nuit</string>
+    <string name="update_source_description">Versions testées, ou chaque nouvelle version dès sa fusion</string>
+    <string name="update_source_stable">Stable</string>
+    <string name="update_source_nightly">Nightly</string>
     <string name="update_ahead_of_stable">Vous êtes en avance sur la dernière version stable ( %1$s )</string>
     <string name="update_available_version">La version %1$s est disponible</string>
     <string name="update_ready_version">Installer la version %1$s</string>

@@ -8,6 +8,21 @@ every build in between is on the rolling `glance-nightly` pre-release.
 On the `glance-nightly` build until tested; not in a stable release yet.
 
 ### Changed
+- **Settings that don't apply are hidden, not greyed out.** They slide away while the setting they
+  depend on (on the same page) is off, keep their value, and come back when it applies again:
+  Now playing › Find them with (Cast, Home Assistant) and Devices to ignore while Include other
+  devices at home is off; Date & time › Calendar while Date is off; Weather warnings › Met Office
+  region while the source is MeteoAlarm, and the MeteoAlarm country and area while it is the Met
+  Office; Energy › Prices & window › Price levels with no supplier (None); Earbuds & watch battery ›
+  Low battery level while the nudge is off. Plate opacity, Rotate automatically and its interval,
+  and Wide › Tiles show / Pinned cards now slide in and out the same way. Settings search no longer
+  offers a row that is hidden on its page. With Home Assistant not set up, tapping its row under
+  Find them with opens Connections › Home Assistant.
+- **Short choices never cut their labels short.** Shorter labels for Moving between cards (Taps /
+  Swipe), Tiles show and Update channel in every language (with wrong translations fixed, such as
+  "Écurie" for Stable), and when a label still wouldn't fit (a narrow screen, a large font, a long
+  translation) the row becomes a list choice instead. Update channel's grey line no longer names
+  the options the buttons already show.
 - **Short choices look like Origami's.** Two- and three-way choices (Appearance › Moving between
   cards, Wide › Tiles show, Updates › Update channel) are a filled, connected button row instead of
   outlined segmented buttons: the chosen one is filled in the accent with its tick, the others

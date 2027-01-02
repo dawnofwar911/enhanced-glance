@@ -106,7 +106,6 @@
     <string name="settings_energy_prices_summary_window">Cheapest %1$s h</string>
     <string name="settings_group_cheapest_window">Cheapest window</string>
     <string name="settings_group_price_levels">Price levels</string>
-    <string name="settings_energy_prices_note">Price levels need a supplier with prices (Octopus Energy).</string>
 
     <!-- Phone & devices -->
     <string name="settings_earbuds_switch">Use Earbuds &amp; watch battery</string>
@@ -119,7 +118,7 @@
     <string name="settings_colours_system_summary">Your wallpaper colours (default)</string>
     <string name="settings_paging">Paging</string>
     <string name="settings_paging_taps_short">Taps</string>
-    <string name="settings_paging_stack_short">Stack swipe</string>
+    <string name="settings_paging_stack_short">Swipe</string>
     <string name="settings_group_header">Header</string>
     <string name="settings_date_time">Date &amp; time</string>
     <string name="settings_date_time_note">At least one of date and time stays on.</string>

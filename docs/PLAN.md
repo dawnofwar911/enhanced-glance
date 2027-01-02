@@ -1106,10 +1106,24 @@ document gives a canonical answer.
   `SettingsFrames`); the follow-up is on Origami's side (port `SettingsFrames` if its text overlaps).
 - [ ] D10 font: the document says leave for now (EG keeps the system font); undecided whether EG
   should follow Origami Sans when using the launcher's colours.
-- [ ] D13 greyed instead of hidden (House › Find with / Leave out, Date › Calendar, Weather warnings
-  regions, Energy thresholds, Devices › Low battery level): the document has a canonical rule (4.7,
-  hide with `AnimatedVisibility`, keep the stored value), but it was outside this change's scope;
-  a separate PR.
+- [x] D13 greyed instead of hidden (2 Jan 2027). Every greyed row that depended on a setting on its
+  own page is now hidden with `ShownWhen` (`AnimatedVisibility`, expand + fade, value kept) and left
+  out of search (`SettingsSearch.applies`, tested): Now playing › Find them with and Devices to
+  ignore (Include other devices), Date & time › Calendar (Date), Weather warnings › Met Office
+  region (not MeteoAlarm) and MeteoAlarm country / area (not Met Office), Energy › Prices & window ›
+  Price levels (a supplier; the supplier is chosen one page up, on Energy, whose Supplier row
+  already says "Grid carbon only" for None), Earbuds & watch battery › Low battery level (nudge).
+  The rows that were already hidden with a plain `if` (Plate opacity, Rotate automatically and its
+  interval, Wide › Tiles show / Pinned cards) now animate and are left out of search too; Tile
+  plates and Energy's tariff / account / usage rows stay plain `if`s (their content needs the value
+  that hides them) but are left out of search. Outside blockers stay visible and explain themselves
+  with a tap to fix (DESIGN.md's allowed cases; Alex's rule): Nearby devices and the F1 permission
+  rows already did; Home Assistant not set up now opens Connections › Home Assistant. Still disabled
+  on purpose (allowed): Updates' busy rows, Backup while busy, Save buttons not valid yet, the
+  football team limit, and Date & time's last-one-on guard.
+- [x] Segmented labels never truncate (Alex, 2 Jan 2027): shorter labels in every language, and
+  `SegmentedPreference` measures its labels (`segmentsFit`, tested) and falls back to a list-choice
+  row when any would ellipsise at the current width and font size.
 - [ ] Countdown dialog's date field is a full-width `OutlinedButton` acting as a field, not a
   confirm or row button; the document doesn't cover it, left as is.
 

@@ -44,4 +44,24 @@ class SegmentPositionTest {
     fun aLoneChoiceIsLeading() {
         assertEquals(listOf(LEADING), row(1))
     }
+
+    // 411 dp wide at 2.625x (a Fold's cover screen): 1079 px row, 16 dp padding each side.
+    private fun fits(vararg labels: Int) = segmentsFit(labels.toList(), rowWidth = 1000, rowPadding = 84, gap = 5, buttonPadding = 105, check = 63)
+
+    @Test
+    fun shortLabelsFitOnTheirButtons() {
+        // (1000 - 84 - 5) / 2 = 455 per button, 287 px for the label.
+        assertEquals(true, fits(200, 287))
+    }
+
+    @Test
+    fun anyLabelTooWideMakesItAListChoice() {
+        assertEquals(false, fits(120, 288))
+        assertEquals(false, fits(100, 100, 300))
+    }
+
+    @Test
+    fun noLabelsFit() {
+        assertEquals(true, segmentsFit(emptyList(), 0, 0, 0, 0, 0))
+    }
 }

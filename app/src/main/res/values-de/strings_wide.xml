@@ -86,7 +86,7 @@
     <string name="settings_wide_dashboard">Dashboard</string>
     <string name="settings_wide_dashboard_note">Braucht ein etwa 3 Zeilen hohes Widget; niedriger wird es als Karte + Kacheln gezeigt.</string>
     <string name="settings_wide_tiles_show">Kacheln zeigen</string>
-    <string name="settings_wide_tiles_next">Nächste Karten</string>
+    <string name="settings_wide_tiles_next">Nächste</string>
     <string name="settings_wide_tiles_pinned">Angeheftet</string>
     <string name="settings_wide_pinned">Angeheftete Karten</string>
     <string name="settings_wide_pinned_none">Keine: die nächsten Karten</string>
