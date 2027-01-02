@@ -772,8 +772,9 @@ internal fun DevicesPage(onOpen: (String) -> Unit) {
  * (Origami's contract, section 3.3: height, plate, plate opacity, text colour, paging, rotation,
  * tile plates) are hidden, or grouped under "Enhanced Glance widget" with a note when a widget is
  * placed too ([GlanceHostRule.widgetOptions]). Stored values never change; only what is shown.
- * With an Origami that speaks glance-settings v1, its part shows read-only ("Set in Origami",
- * [OrigamiSetGroup]) and the wide layouts carry fit marks and Make Glance bigger
+ * With an Origami that speaks glance-settings v1, its part is one row that opens its Size and
+ * position page ("Size and position · Set in Origami · 2 rows · …", [OrigamiSizeGroup]) and the
+ * wide layouts carry fit marks and Make Glance bigger
  * ([HostedWideLayoutRows]); an older Origami gets a link to its settings instead.
  */
 @Composable
@@ -800,7 +801,7 @@ internal fun AppearancePage(onOpen: (String) -> Unit) {
                 }
             }
             GlanceHostRule.WidgetOptions.GROUPED -> {
-                if (hostSettings != null) OrigamiSetGroup(hostSettings) else OrigamiSizeLinkGroup()
+                if (hostSettings != null) OrigamiSizeGroup(hostSettings) else OrigamiSizeLinkGroup()
                 PreferenceGroup(
                     heading = stringResource(R.string.glance_host_group_widget),
                     description = listOf(stringResource(R.string.glance_host_widget_note), pagingNote).joinToString("\n\n"),
@@ -811,7 +812,7 @@ internal fun AppearancePage(onOpen: (String) -> Unit) {
                 }
             }
             GlanceHostRule.WidgetOptions.HIDDEN -> if (hostSettings != null) {
-                OrigamiSetGroup(hostSettings)
+                OrigamiSizeGroup(hostSettings)
             } else {
                 // An older Origami (glance-wide v1 only): as before, plus a link to its settings.
                 PreferenceGroupDescription(stringResource(R.string.glance_host_hosted_note))

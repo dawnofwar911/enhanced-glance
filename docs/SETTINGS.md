@@ -344,7 +344,7 @@ Enhanced Glance (home)                 [search]
       Phone & devices    Battery status, Earbuds & watch battery ▸, Flashlight status
         Earbuds & watch battery  main switch; Devices: Watches too; Low battery: nudge, level
     From other apps      Cards from other apps (two targets → Cards API)
-  Appearance             "System colours · Taps · no plate"
+  Appearance             "System colours · Taps · no plate" (hosted by Origami: "System colours · 2 rows · plate", Origami's rows and plate)
     Colours              System / Use launcher's colours (radio group; only while Origami is home)
     Widget               Height (how the placed widgets are drawn, Add when none), Plate (+ opacity),
                          Text colour
@@ -435,16 +435,18 @@ Glance & Feed page is the one place to set the Glance: it draws Wide layout and 
 app's schema (`GlanceSettingsProvider`) next to its own size and look. This app's Appearance then
 shows, in place of the hosted note:
 
-- **Set in Origami** (read-only): Height *N rows* (Both screens), Width Normal / Full width (Inner
-  screen only), Placement (Both screens), Plate On / Off · Frosted glass (Both screens), Wide layouts
-  On / Off (Inner screen only; with Origami's settings stage E it follows Origami's Width: Full width
-  = on); each row and the **Size and position · Set in Origami · Open** row open Origami's **Size and
-  position** page (every section since Origami PR #74; an older Origami opens Glance & Feed at that
-  row).
-- **Wide screens › Wide layout** as three radio rows (still editable) with Origami's fit marks:
+- **Size and position** (one row, named like the Origami page it opens): grey line "Set in Origami ·
+  2 rows · full width on the inner screen · plate" (rows; full width only when on; plate, frosted
+  plate or no plate, all from Origami's hostSettings). A tap opens Origami's **Size and position**
+  page (Origami 1.0.0: live preview, Height, Width, Placement, plate; an older Origami opens Glance &
+  Feed at that row). No screen tags and no explanatory paragraph; Height, Width, Placement and the
+  plate are set there, not listed here.
+- **Wide screens › Wide layout** (the one place the wide layout shows). While Origami's wide layouts
+  are off (its Width isn't Full width) it is one row, "Wide layout · Needs Full width in Origami",
+  that opens Origami's Size and position page; the chosen layout is kept. Otherwise three radio rows
+  (still editable) with Origami's fit marks in grey:
   "Needs N rows in Origami (both screens)", "Needs Full width in Origami", "Needs Full width and N
-  rows in Origami", "Set Width to Full width in Origami" (wide off; Origami has no separate wide
-  switch any more), "Resize the Glance on the home screen" (Move
+  rows in Origami", "Resize the Glance on the home screen" (Move
   anywhere), "Too big for the Glance on this screen"; the chosen one also "Showing Card + tiles until
   then". A layout that would fit a bigger Glance has **Make Glance bigger**: Origami (stage E, PR #74)
   opens its Size and position page with the size it suggests and nothing changes until the user
@@ -457,7 +459,7 @@ shows, in place of the hosted note:
 
 | Origami | What Appearance shows while hosted |
 |---|---|
-| speaks glance-settings v1 | Set in Origami + fit marks + Make Glance bigger |
+| speaks glance-settings v1 | Size and position row + Wide layout with fit marks and Make Glance bigger |
 | glance-wide v1 only (older) | the hosted note + "Set the Glance size in Origami" (Origami's settings); no fit marks, no Make Glance bigger |
 | not home / not hosting | standalone, unchanged; "Origami can draw this Glance on its home screen" under Wide screens when Origami is installed |
 

@@ -23,13 +23,8 @@ import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Height
@@ -43,7 +38,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,12 +60,14 @@ import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 
 /*
  * glance-settings v1 (Origami docs/contracts/glance-settings-v1.md, section 4 state a): while
- * Origami hosts the Glance and speaks glance-settings v1, Appearance shows Origami's part (height,
- * width, placement, plate, wide layouts) read-only with "Size and position · Set in Origami ·
- * Open", and the wide layouts with a mark when they don't fit the Glance Origami draws, and "Make
+ * Origami hosts the Glance and speaks glance-settings v1, Appearance shows Origami's part as one
+ * row, "Size and position · Set in Origami · 2 rows · …", which opens Origami's Size and position
+ * page, and the wide layouts with a mark when they don't fit the Glance Origami draws, and "Make
  * Glance bigger", which asks Origami (since Origami's settings stage E, PR #74, it opens its Size
- * and position page; nothing changes here until the user applies it there). An older Origami (no hostSettings) gets a
- * plain "Set the Glance size in Origami" link instead; not hosted, nothing of this shows.
+ * and position page; nothing changes here until the user applies it there). While Origami's Width
+ * isn't Full width its wide layouts are off, and Wide layout is one row saying so that opens that
+ * page. An older Origami (no hostSettings) gets a plain "Set the Glance size in Origami" link
+ * instead; not hosted, nothing of this shows.
  */
 
 private const val TAG = "GlanceSettings"
@@ -101,108 +97,46 @@ internal fun openOrigamiSettings(context: Context) {
     }
 }
 
-/** A small tag: "Both screens", "Inner screen only". */
+/** The plate as a summary names it ("no plate", "plate", "frosted plate"), on the settings home and here. */
 @Composable
-internal fun ScreenTag(text: String) {
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-        )
-    }
-}
-
-@Composable
-private fun tagFor(screen: String): String = stringResource(
-    if (screen == GlanceSettings.SCREEN_INNER) R.string.glance_settings_inner_only else R.string.glance_settings_both_screens,
+internal fun plateSummary(plate: SettingsStatus.Plate): String = stringResource(
+    when (plate) {
+        SettingsStatus.Plate.OFF -> R.string.settings_appearance_summary_no_plate
+        SettingsStatus.Plate.ON -> R.string.settings_appearance_summary_plate
+        SettingsStatus.Plate.FROSTED -> R.string.settings_appearance_summary_frosted_plate
+    },
 )
 
-/** One read-only line of "Set in Origami": its name, the value, the screen tag; a tap opens Origami at [section]. */
+/**
+ * Origami's part of the Glance as one row, named like the Origami page it opens: "Size and
+ * position", grey line "Set in Origami · 2 rows · full width on the inner screen · plate"
+ * ([SettingsStatus.hostLook]). A tap opens Origami's Size and position page (Origami 1.0.0: one
+ * page with the live preview, Height, Width, Placement and the plate).
+ */
 @Composable
-private fun HostRow(label: String, value: String, screen: String, section: String) {
+internal fun OrigamiSizeGroup(hs: GlanceSettingsRules.HostSettings) {
     val context = LocalContext.current
-    PreferenceTemplate(
-        title = { Text(label) },
-        description = { Text(value) },
-        endWidget = { ScreenTag(tagFor(screen)) },
-        onClick = { openOrigamiGlanceSettings(context, section) },
-    )
-}
-
-/** "Set in Origami": Origami's part of the Glance, read-only; each row opens that setting in Origami. */
-@Composable
-internal fun OrigamiSetGroup(hs: GlanceSettingsRules.HostSettings) {
-    val context = LocalContext.current
-    val on = stringResource(R.string.glance_settings_on)
-    val off = stringResource(R.string.glance_settings_off)
-    PreferenceGroup(
-        heading = stringResource(R.string.glance_settings_set_in_origami),
-        description = stringResource(R.string.glance_settings_set_in_origami_note),
-    ) {
-        HostRow(
-            stringResource(R.string.glance_settings_height),
-            pluralStringResource(R.plurals.glance_settings_rows, hs.rows, hs.rows),
-            GlanceSettings.SCREEN_BOTH,
-            GlanceSettings.SECTION_SIZE,
-        )
-        HostRow(
-            stringResource(R.string.glance_settings_width),
-            stringResource(if (hs.width == GlanceSettings.WIDTH_FULL) R.string.glance_settings_width_full else R.string.glance_settings_width_normal),
-            GlanceSettings.SCREEN_INNER,
-            GlanceSettings.SECTION_SIZE,
-        )
-        HostRow(
-            stringResource(R.string.glance_settings_placement),
-            stringResource(
-                when (hs.placement) {
-                    GlanceSettingsRules.PLACEMENT_FREE -> R.string.glance_settings_placement_free
-                    GlanceSettingsRules.PLACEMENT_EVERY_PAGE -> R.string.glance_settings_placement_every_page
-                    else -> R.string.glance_settings_placement_pinned
-                },
-            ),
-            GlanceSettings.SCREEN_BOTH,
-            GlanceSettings.SECTION_PLACEMENT,
-        )
-        HostRow(
-            stringResource(R.string.glance_settings_plate),
-            listOfNotNull(if (hs.plate) on else off, stringResource(R.string.glance_settings_frosted).takeIf { hs.plate && hs.plateFrosted })
-                .joinToString(" \u00b7 "),
-            GlanceSettings.SCREEN_BOTH,
-            GlanceSettings.SECTION_LOOK,
-        )
-        HostRow(
-            stringResource(R.string.glance_settings_wide_layouts),
-            if (hs.wideAllowed) on else off,
-            GlanceSettings.SCREEN_INNER,
-            GlanceSettings.SECTION_LAYOUT,
-        )
-        // Where this app points to Origami: "Size and position · Set in Origami · Open" (Origami stage E).
+    val look = SettingsStatus.hostLook(hs)
+    val line = listOfNotNull(
+        stringResource(R.string.glance_settings_set_in_origami),
+        pluralStringResource(R.plurals.glance_settings_rows, look.rows, look.rows),
+        stringResource(R.string.glance_settings_full_width_inner).takeIf { look.fullWidth },
+        plateSummary(look.plate),
+    ).joinToString(" \u00b7 ")
+    PreferenceGroup {
         ClickablePreference(
             label = stringResource(R.string.glance_settings_size_and_position),
             icon = Icons.Rounded.Height,
-            subtitle = stringResource(R.string.glance_settings_set_in_origami),
-            endWidget = { OpenInOrigamiTag() },
+            subtitle = line,
+            endWidget = {
+                Icon(
+                    Icons.AutoMirrored.Rounded.OpenInNew,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            },
         ) { openOrigamiGlanceSettings(context, GlanceSettings.SECTION_SIZE) }
-    }
-}
-
-/** "Open" with the open-in-new mark, at the end of a row that opens Origami. */
-@Composable
-private fun OpenInOrigamiTag() {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            stringResource(R.string.glance_settings_open),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Icon(
-            Icons.AutoMirrored.Rounded.OpenInNew,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(18.dp),
-        )
     }
 }
 
@@ -223,7 +157,7 @@ internal fun OrigamiSizeLinkGroup() {
 @Composable
 private fun fitText(fit: Fit): String? = when (fit) {
     Fit.Fits -> null
-    Fit.WideOff -> stringResource(R.string.glance_settings_turn_on_wide)
+    Fit.WideOff -> stringResource(R.string.glance_settings_needs_width)
     is Fit.CantFit -> stringResource(
         if (fit.why == GlanceSettingsRules.WHY_FREE) R.string.glance_settings_resize else R.string.glance_settings_too_big,
     )
@@ -283,14 +217,6 @@ internal fun HostedWideLayoutRows(layout: String, host: OrigamiGlanceHost.State,
             GlanceSizeRequest.Outcome.DECLINED -> Unit
         }
     }
-    PreferenceTemplate(
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.settings_wide_layout))
-                ScreenTag(stringResource(R.string.glance_settings_inner_only))
-            }
-        },
-    )
     val size = hs.size.let { if (hs.canResize) it else it.copy(placement = GlanceSettingsRules.PLACEMENT_FREE) }
     // Waiting on Origami's page: every fresh getHost (GLANCE_HOST_CHANGED, resume) decides.
     LaunchedEffect(awaiting, size, host.inner, hs.wideAllowed) {
@@ -315,6 +241,19 @@ internal fun HostedWideLayoutRows(layout: String, host: OrigamiGlanceHost.State,
             GlanceSizeRequest.Wait.KEEP_WAITING -> Unit
         }
     }
+    if (!hs.wideAllowed) {
+        // Origami's wide layouts are off (its Width isn't Full width): the blocker is on Origami's
+        // page, so one row says so and opens it (DESIGN.md 4.7); the chosen layout is kept.
+        val label = stringResource(R.string.settings_wide_layout)
+        PreferenceTemplate(
+            title = { Text(label) },
+            description = { Text(stringResource(R.string.glance_settings_needs_width)) },
+            highlighted = isHighlighted(label),
+            onClick = { openOrigamiGlanceSettings(context, GlanceSettings.SECTION_SIZE) },
+        )
+        return
+    }
+    PreferenceTemplate(title = { Text(stringResource(R.string.settings_wide_layout)) })
     listOf(GlanceWide.LAYOUT_CARD, GlanceWide.LAYOUT_TILES, GlanceWide.LAYOUT_DASHBOARD).forEach { option ->
         val selected = option == layout
         val fit = GlanceSettingsRules.fitLayout(option, size, host.inner, hs.wideAllowed)
@@ -324,10 +263,7 @@ internal fun HostedWideLayoutRows(layout: String, host: OrigamiGlanceHost.State,
         val title = layoutTitle(option)
         val description: (@Composable () -> Unit)? = if (mark != null) {
             {
-                Column {
-                    Text(mark, color = MaterialTheme.colorScheme.tertiary)
-                    if (until != null) Text(until, color = MaterialTheme.colorScheme.tertiary)
-                }
+                Text(listOfNotNull(mark, until).joinToString("\n"))
             }
         } else {
             null

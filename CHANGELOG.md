@@ -7,6 +7,19 @@ every build in between is on the rolling `glance-nightly` pre-release.
 
 On the `glance-nightly` build until tested; not in a stable release yet.
 
+### Changed
+- **Appearance is clearer while Origami shows your Glance.** Origami's part is one row, **Size and
+  position**, with a short line of what it's set to ("Set in Origami · 2 rows · full width on the
+  inner screen · plate") that opens Origami's Size and position page, in place of five read-only
+  rows, screen tags that looked like buttons and a paragraph. The wide layout shows once, under
+  Wide screens; while Origami's wide layouts are off it says "Needs Full width in Origami" and opens
+  that page.
+
+### Fixed
+- **Appearance's line on the settings home said "no plate" while Origami drew a plate.** It read
+  this app's own widget plate; while Origami shows the Glance it now gives Origami's rows and
+  plate. Wrong translations of "plate" (number plate, dish) fixed.
+
 ## 1.2.0 (2 January 2027)
 
 ### Changed
