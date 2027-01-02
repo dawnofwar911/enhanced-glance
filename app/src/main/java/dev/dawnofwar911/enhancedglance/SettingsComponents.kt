@@ -2,6 +2,10 @@
  * Copyright (c) 2024, Lawnchair
  * Copyright (c) 2026 dawnofwar911 (Origami / Enhanced Glance changes)
  *
+ * SegmentedPreference's connected button row is adapted from Origami's OrigamiSegmentedRow
+ * (github.com/dawnofwar911/origami, lawnchair/src/app/lawnchair/ui/preferences/components/
+ * controls/OrigamiChoiceRows.kt, Copyright (C) 2026 dawnofwar911, Apache License 2.0).
+ *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -44,8 +48,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -55,6 +61,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -71,15 +78,14 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
@@ -104,6 +110,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -844,9 +852,25 @@ internal fun CheckboxPreference(
     )
 }
 
+/** Where a button sits in a connected row, which picks its shape (Origami's mapping). */
+internal enum class SegmentPosition { LEADING, MIDDLE, TRAILING }
+
+/** The first button is leading, the last trailing, the rest middle (a lone button is leading). */
+internal fun segmentPosition(index: Int, count: Int): SegmentPosition = when (index) {
+    0 -> SegmentPosition.LEADING
+    count - 1 -> SegmentPosition.TRAILING
+    else -> SegmentPosition.MIDDLE
+}
+
 /**
- * A short choice as Material's segmented buttons under the row's name (Paging: Taps / Stack swipe).
- * Each button keeps the 48 dp touch target.
+ * A short choice as connected buttons under the row's name (Paging: Taps / Stack swipe), in
+ * Origami's look (`OrigamiSegmentedRow`, design doc D1): a Material 3 expressive connected
+ * toggle row, the chosen button filled in `primary` with an 18 dp check (D2), the others in
+ * `surfaceContainerHighest`, 40 dp tall and full width.
+ *
+ * Accessibility stays as Material's segmented buttons had it: the row is a selectable group and
+ * each button reads as a radio button with its label and selected state (the toggle button's own
+ * checkbox semantics are replaced); each keeps the 48 dp touch target.
  */
 @Composable
 internal fun SegmentedPreference(
@@ -857,6 +881,8 @@ internal fun SegmentedPreference(
     description: String? = null,
     onSelect: (String) -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
     PreferenceTemplate(
         title = { Text(label) },
         enabled = enabled,
@@ -866,15 +892,69 @@ internal fun SegmentedPreference(
         description = {
             Column {
                 if (description != null) Text(description)
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp, bottom = 4.dp)
+                        .selectableGroup(),
+                ) {
                     options.forEachIndexed { index, (value, text) ->
-                        SegmentedButton(
-                            selected = value == selected,
-                            onClick = { onSelect(value) },
-                            enabled = enabled,
-                            shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                            label = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        )
+                        val checked = value == selected
+                        val pick = {
+                            if (!checked) {
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                onSelect(value)
+                            }
+                        }
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .semantics(mergeDescendants = true) { contentDescription = text }
+                                .selectable(
+                                    selected = checked,
+                                    enabled = enabled,
+                                    role = Role.RadioButton,
+                                    interactionSource = null,
+                                    indication = null,
+                                    onClick = pick,
+                                ),
+                        ) {
+                            ToggleButton(
+                                checked = checked,
+                                onCheckedChange = { pick() },
+                                enabled = enabled,
+                                shapes = when (segmentPosition(index, options.size)) {
+                                    SegmentPosition.LEADING -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    SegmentPosition.TRAILING -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    SegmentPosition.MIDDLE -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                },
+                                colors = ToggleButtonDefaults.colors(
+                                    containerColor = colors.surfaceContainerHighest,
+                                    contentColor = colors.onSurface,
+                                    checkedContainerColor = colors.primary,
+                                    checkedContentColor = colors.onPrimary,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(40.dp)
+                                    // The radio-button semantics on the Box above speak for it.
+                                    .clearAndSetSemantics {},
+                            ) {
+                                if (checked) {
+                                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                }
+                                Text(
+                                    text = text,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
                 }
             }

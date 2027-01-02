@@ -8,6 +8,10 @@ every build in between is on the rolling `glance-nightly` pre-release.
 On the `glance-nightly` build until tested; not in a stable release yet.
 
 ### Changed
+- **Short choices look like Origami's.** Two- and three-way choices (Appearance › Moving between
+  cards, Wide › Tiles show, Updates › Update channel) are a filled, connected button row instead of
+  outlined segmented buttons: the chosen one is filled in the accent with its tick, the others
+  tonal. TalkBack still reads each as a radio button with its selected state.
 - **Buttons follow the shared design language.** Make Glance bigger and Finish in Origami (Set in
   Origami) are tonal buttons instead of outlined ones, and Cancel in the Updates sheet and in
   multi-choice sheets is a text button next to the filled one. Enhanced Glance now links the design

@@ -1095,8 +1095,13 @@ document gives a canonical answer.
   `TextButton`s, not outlined.
 - [x] D2 ticks: kept. The selected segment keeps its check (Alex, 2 Jan 2027); `SegmentedPreference`
   unchanged.
-- [ ] D1 segmented style: EG uses classic outlined M3 `SegmentedButton`; Origami uses the expressive
-  connected `ToggleButton` row. The document leaves the choice to Alex; no change until he picks.
+- [x] D1 segmented style: Origami's look everywhere (Alex, 2 Jan 2027). `SegmentedPreference` is
+  now the Material 3 expressive connected `ToggleButton` row copied from Origami's
+  `OrigamiSegmentedRow`: selected `primary` / `onPrimary` with the 18 dp check (D2), unselected
+  `surfaceContainerHighest`, 40 dp, full width, connected leading / middle / trailing shapes
+  (`segmentPosition`, tested). Accessibility kept: selectable group, each segment a radio button
+  with its label and selected state, 48 dp touch target. Covers Paging, Wide › Tiles show and
+  Update channel (the only segmented uses).
 - [ ] D9 settings motion: nothing to change in EG (it already uses the frame-tested
   `SettingsFrames`); the follow-up is on Origami's side (port `SettingsFrames` if its text overlaps).
 - [ ] D10 font: the document says leave for now (EG keeps the system font); undecided whether EG
