@@ -98,9 +98,7 @@ class FirstRunTest {
         val from = FirstRun.lastSeen(221, "1.0.0-a814867")
         assertEquals("a814867", from.sha)
         assertEquals(UpdateChanges.Range("a814867", "b1c2d3e"), UpdateChanges.range(from, nightly222))
-        assertEquals(UpdateChanges.Header(false, "#221", "#222"), UpdateChanges.header(from, nightly222))
-        // From a stable release to a nightly: its tag ... the nightly's commit.
-        assertEquals(UpdateChanges.Range("v1.1.0", "b1c2d3e"), UpdateChanges.range(FirstRun.lastSeen(230, "1.1.0"), nightly222))
+        assertEquals("1.1.0", FirstRun.lastSeen(230, "1.1.0").version)
         // An install from before the versionName was kept: build number only, no range (the notes show).
         val old = FirstRun.lastSeen(221, null)
         assertEquals(221, old.build)

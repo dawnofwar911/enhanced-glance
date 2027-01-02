@@ -13,7 +13,7 @@ import org.junit.Test
  * to the fields the parser reads; app/src/test/resources/football/). org.json is the real
  * library here (testImplementation), not the Android stub.
  */
-class GlanceFootballParseTest {
+class GlanceFootballTest {
 
     private fun fixture(name: String): String =
         requireNotNull(javaClass.classLoader?.getResourceAsStream("football/$name")) { "missing $name" }

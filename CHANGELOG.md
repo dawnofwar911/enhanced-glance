@@ -51,6 +51,13 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   samples in one fixed order for the whole preview and page through them with their own swipe (the
   Enhanced Glance widget still cycles them).
 
+### Internal
+- **Tests: edit before you add.** The test suite follows the testing rules shared with Origami and
+  Enhanced Feed (origami-core TESTING.md; linked from the README and docs/PLAN.md) and was audited
+  against them (docs/TESTS_AUDIT.md): 636 tests in 87 files became 613 in 85 with nothing left
+  unchecked. The Wallet, parcel and Now Playing cases run from their JSON tables, timer parsing tests
+  sit with the class they test, and single checks moved to their class's file.
+
 ## 1.1.3 (1 January 2027)
 
 ### Fixed

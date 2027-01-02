@@ -16,10 +16,8 @@
 
 package dev.dawnofwar911.enhancedglance
 
-import dev.dawnofwar911.enhancedglance.smartspace.glance.TimerSources
 import dev.dawnofwar911.enhancedglance.smartspace.glance.TimerViewsScan
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -89,26 +87,17 @@ class TimerViewsScanTest {
         assertEquals(base, TimerViewsScan.scan(p.words())!!.base)
     }
 
-    @Test fun futureBaseCountsDownEvenWithoutTheFlag() {
-        val chrono = TimerViewsScan.Chrono(base = 1_060_000L, countDown = null, started = true)
-        assertEquals(10_060_000L, TimerViewsScan.endsAt(chrono, nowWall = 10_000_000L, nowElapsed = 1_000_000L))
-    }
-
-    @Test fun pastBaseCountingUpIsAStopwatch() {
-        val chrono = TimerViewsScan.Chrono(base = 900_000L, countDown = false, started = true)
-        assertNull(TimerViewsScan.endsAt(chrono, nowWall = 10_000_000L, nowElapsed = 1_000_000L))
-        val unknown = chrono.copy(countDown = null)
-        assertNull(TimerViewsScan.endsAt(unknown, nowWall = 10_000_000L, nowElapsed = 1_000_000L))
-    }
-
-    @Test fun pastBaseCountingDownHasEnded() {
-        val chrono = TimerViewsScan.Chrono(base = 990_000L, countDown = true, started = true)
-        assertEquals(9_990_000L, TimerViewsScan.endsAt(chrono, nowWall = 10_000_000L, nowElapsed = 1_000_000L))
-    }
-
-    @Test fun baseMoreThanADayAwayIsIgnored() {
-        val chrono = TimerViewsScan.Chrono(base = 1_000_000L + 2 * 86_400_000L, countDown = true, started = true)
-        assertNull(TimerViewsScan.endsAt(chrono, nowWall = 10_000_000L, nowElapsed = 1_000_000L))
+    /** When a chronometer's base says the timer ends (nowWall 10 000 000, nowElapsed 1 000 000). */
+    @Test fun endsAtFromTheBase() {
+        data class Row(val why: String, val chrono: TimerViewsScan.Chrono, val endsAt: Long?)
+        val rows = listOf(
+            Row("future base counts down even without the flag", TimerViewsScan.Chrono(1_060_000L, countDown = null, started = true), 10_060_000L),
+            Row("past base counting up is a stopwatch", TimerViewsScan.Chrono(900_000L, countDown = false, started = true), null),
+            Row("past base, direction unknown: a stopwatch", TimerViewsScan.Chrono(900_000L, countDown = null, started = true), null),
+            Row("past base counting down has ended", TimerViewsScan.Chrono(990_000L, countDown = true, started = true), 9_990_000L),
+            Row("a base more than a day away is ignored", TimerViewsScan.Chrono(1_000_000L + 2 * 86_400_000L, countDown = true, started = true), null),
+        )
+        for (r in rows) assertEquals(r.why, r.endsAt, TimerViewsScan.endsAt(r.chrono, nowWall = 10_000_000L, nowElapsed = 1_000_000L))
     }
 
     @Test fun noChronometerNoResult() {
@@ -120,24 +109,30 @@ class TimerViewsScanTest {
         assertNull(TimerViewsScan.scan(FakeParcel().int(7).words()))
     }
 
-    @Test fun samsungBareTimerTextsHoldNoTimeLeft() {
-        // One UI 9 Samsung Clock: title "Timer", no text; secondary info carries the end clock time.
-        assertFalse(TimerSources.hasTime("Timer"))
-        assertNull(TimerSources.remainingFromText("Timer"))
-        assertTrue(TimerSources.hasTime("15 m / 7:58 am"))
+    // --- the chip view's texts (a paused timer's time left, see PausedTimersTest.resolveOrder) ---
+
+    @Test fun readsChipTextsFromAndroid12PlusParcel() {
+        // RemoteViews header, then setText reflection actions: CHAR_SEQUENCE (10), TextUtils kind 1, String8
+        val p = FakeParcel().int(2).string8("com.example.clock").int(0x7f0d0042).int(0).int(0)
+        p.int(2).int(0x7f0a0010).string8("setText").int(10).int(1).string8("Timer")
+        p.int(2).int(0x7f0a0011).string8("setText").int(10).int(1).string8("12:49")
+        p.int(2).int(0x7f0a0020).string8("setBase").int(6).long(5_000_000L)
+        assertEquals(listOf("Timer", "12:49"), TimerViewsScan.texts(p.words()))
     }
 
-    @Test fun textRemaining() {
-        assertEquals(532_000L, TimerSources.remainingFromText("Timer 8:52"))
-        assertEquals(3_872_000L, TimerSources.remainingFromText("1:04:32 left"))
-        assertNull(TimerSources.remainingFromText("0:00"))
+    @Test fun readsChipTextsFromOlderString16Parcel() {
+        val p = FakeParcel()
+        p.int(2).int(7).string16("setText").int(10).int(1).string16("1:02:03")
+        p.int(2).int(8).string16("setText").int(10).int(0).string16("Timer").int(0) // spanned, no spans
+        assertEquals(listOf("1:02:03", "Timer"), TimerViewsScan.texts(p.words()))
     }
 
-    @Test fun futureWhenIsTheEnd() {
-        val now = 1_800_000_000_000L
-        assertEquals(now + 532_000L, TimerSources.endFromWhen(now + 532_000L, now))
-        assertNull(TimerSources.endFromWhen(now - 3_000L, now)) // when = posted time
-        assertNull(TimerSources.endFromWhen(now + 500L, now))
-        assertNull(TimerSources.endFromWhen(now + 2 * 86_400_000L, now))
+    @Test fun chipTextWithoutKindWordAndNoTexts() {
+        val p = FakeParcel().int(2).int(7).string8("setText").int(10).string8("Paused")
+        assertEquals(listOf("Paused"), TimerViewsScan.texts(p.words()))
+        assertTrue(TimerViewsScan.texts(IntArray(0)).isEmpty())
+        assertTrue(TimerViewsScan.texts(FakeParcel().int(2).int(7).string8("setText").words()).isEmpty())
+        val noText = FakeParcel().int(2).int(7).string8("setBase").int(6).long(1L)
+        assertTrue(TimerViewsScan.texts(noText.words()).isEmpty())
     }
 }

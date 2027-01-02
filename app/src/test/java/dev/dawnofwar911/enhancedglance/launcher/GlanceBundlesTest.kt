@@ -4,6 +4,7 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceButton
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceCast
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceHomeAssistant
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceTimers
+import dev.dawnofwar911.enhancedglance.smartspace.glance.TimerActions
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceBold
 import dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceSubtitle
 import dev.dawnofwar911.enhancedglance.smartspace.model.SmartspaceAction
@@ -33,6 +34,17 @@ class GlanceBundlesTest {
         assertEquals(
             listOf("button.media.pause", "button.media.pause.2", "button.cast.next", "button.ha.media_play_pause"),
             GlanceBundles.buttonIds(house),
+        )
+        // A clock app's timer buttons: by role, whatever the app calls them
+        fun timer(role: TimerActions.Role, i: Int) = GlanceButton(
+            label = role.name,
+            url = null,
+            confirm = false,
+            timer = GlanceButton.TimerCall("0|com.sec.android.app.clockpackage|1|null|10000", role, i, role.name),
+        )
+        assertEquals(
+            listOf("button.timer.stop", "button.timer.restart"),
+            GlanceBundles.buttonIds(listOf(timer(TimerActions.Role.STOP, 0), timer(TimerActions.Role.RESTART, 1))),
         )
     }
 

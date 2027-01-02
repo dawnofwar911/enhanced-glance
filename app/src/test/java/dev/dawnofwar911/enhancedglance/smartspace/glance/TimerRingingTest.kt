@@ -69,9 +69,6 @@ class TimerRingingTest {
     @Test fun finishedWithDismissAndRestart() {
         assertTrue(ringing(samsung("Dismiss", "Restart", channel = null, wasTimer = true)))
         assertTrue(ringing(samsung("Stop", "Restart", channel = "Timer")))
-        val picks = TimerActions.pick(State.RINGING, listOf(Action(0, "Dismiss"), Action(1, "Restart")))
-        assertEquals(listOf(Role.STOP, Role.RESTART), picks.map { it.role })
-        assertTrue(picks[0].primary)
     }
 
     @Test fun fullScreenAlarmCategoryTimer() {
@@ -114,7 +111,6 @@ class TimerRingingTest {
         assertTrue(TimerRinging.hasTimerWords("Minutnik"))
         assertTrue(TimerRinging.hasAlarmWords("Wecker"))
         assertFalse(TimerRinging.hasAlarmWords("Timer"))
-        assertEquals(Role.STOP, TimerActions.classify("Close"))
     }
 
     @Test fun stopFallsBackWhenTheActionsHaveNone() {

@@ -12,6 +12,11 @@ how it is built: [docs/PLAN.md](docs/PLAN.md).
 Design language (shared with Origami and Enhanced Feed; read before any UI work):
 [docs/DESIGN.md](docs/DESIGN.md).
 
+Tests (shared rules with Origami and Enhanced Feed, **Tests: edit before you add**; read before
+adding a test): origami-core
+[TESTING.md](https://github.com/dawnofwar911/origami-core/blob/main/TESTING.md). This repo's audit
+against them: [docs/TESTS_AUDIT.md](docs/TESTS_AUDIT.md).
+
 ## Features
 
 - Calendar countdowns, next alarm (Sleep as Android, Google and Samsung Clock), weather and rain soon

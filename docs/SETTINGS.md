@@ -596,7 +596,7 @@ replaces the settings in one DataStore edit and writes each key or sign-in the f
 its store (`OctopusCredentials`, `HomeAssistantCredentials`, `GoogleHomeCredentials`,
 `GlanceCardStore.restoreKey`); a wrong password or a changed file says so and leaves the dialog
 open, and **Settings only** restores everything else without them. `GlancePrefs.ALL` lists every
-setting (`BackupCoverageTest` fails when a new one is missing); logic JVM-tested in
+setting (`GlanceBackupTest` fails when a new one is missing); logic JVM-tested in
 `GlanceBackupTest` and `BackupSecretsTest` (round trip, wrong password, tampered file, schema 1).
 
 ## Units & formats (`SettingsUnits.kt`, `units/UnitChoices.kt`, `units/GlanceUnits.kt`)

@@ -125,4 +125,16 @@ class GlanceTimersTest {
         assertEquals("Timer · %s left", GlanceTimers.chronometerFormat { "Timer · $it left" })
         assertEquals("50%% · %s", GlanceTimers.chronometerFormat { "50% · $it" })
     }
+
+    @Test fun aRingingTimerStaysRingingWhileItsAppSaysSo() {
+        val t = 10_000_000L
+        val ringing = GlanceTimers.Timer("k", null, endsAt = t - 20 * 60_000L, ringing = true)
+        // Past the 10 min grace a chronometer-only timer gets, but the app still shows it ringing
+        assertEquals(GlanceTimers.State.Ringing, GlanceTimers.stateOf(ringing, t))
+        assertNull(GlanceTimers.stateOf(ringing.copy(ringing = false), t))
+        assertNull(GlanceTimers.stateOf(ringing, t + GlanceTimers.RINGING_HOLD_MS))
+        // Ringing comes first among timers
+        val running = GlanceTimers.Timer("r", null, endsAt = t + 60_000L)
+        assertEquals(ringing, GlanceTimers.mostUrgent(listOf(running, ringing), t))
+    }
 }

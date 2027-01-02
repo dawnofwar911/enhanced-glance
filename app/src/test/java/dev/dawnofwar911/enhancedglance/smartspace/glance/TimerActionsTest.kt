@@ -16,7 +16,6 @@
 
 package dev.dawnofwar911.enhancedglance.smartspace.glance
 
-import dev.dawnofwar911.enhancedglance.launcher.GlanceBundles
 import dev.dawnofwar911.enhancedglance.smartspace.glance.TimerActions.Action
 import dev.dawnofwar911.enhancedglance.smartspace.glance.TimerActions.Role
 import dev.dawnofwar911.enhancedglance.smartspace.glance.TimerActions.State
@@ -36,6 +35,7 @@ class TimerActionsTest {
         assertEquals(Role.STOP, TimerActions.classify("Stop"))
         assertEquals(Role.STOP, TimerActions.classify("STOP ALL"))
         assertEquals(Role.STOP, TimerActions.classify("Dismiss"))
+        assertEquals(Role.STOP, TimerActions.classify("Close"))
         assertEquals(Role.PAUSE, TimerActions.classify("Pause"))
         assertEquals(Role.RESUME, TimerActions.classify("Resume"))
         assertEquals(Role.RESUME, TimerActions.classify("Start"))
@@ -128,6 +128,7 @@ class TimerActionsTest {
         assertEquals(listOf(Role.STOP, Role.RESTART), roles(samsung))
         assertEquals(1, samsung[0].action.index)
         assertTrue(samsung[0].primary)
+        assertEquals(listOf(Role.STOP, Role.RESTART), roles(TimerActions.pick(State.RINGING, actions("Dismiss", "Restart"))))
     }
 
     @Test fun ringingFallsBackToCancelOrTheOnlyAction() {
@@ -175,30 +176,5 @@ class TimerActionsTest {
         assertEquals("schliessen", TimerActions.normalise("Schließen"))
         assertEquals("wylacz", TimerActions.normalise("Wyłącz"))
         assertEquals("", TimerActions.normalise(null))
-    }
-
-    @Test fun timerButtonsHaveStableIds() {
-        fun timer(role: Role, i: Int) = GlanceButton(
-            label = role.name,
-            url = null,
-            confirm = false,
-            timer = GlanceButton.TimerCall("0|com.sec.android.app.clockpackage|1|null|10000", role, i, role.name),
-        )
-        assertEquals(
-            listOf("button.timer.stop", "button.timer.restart"),
-            GlanceBundles.buttonIds(listOf(timer(Role.STOP, 0), timer(Role.RESTART, 1))),
-        )
-    }
-
-    @Test fun aRingingTimerStaysRingingWhileItsAppSaysSo() {
-        val now = 10_000_000L
-        val ringing = GlanceTimers.Timer("k", null, endsAt = now - 20 * 60_000L, ringing = true)
-        // Past the 10 min grace a chronometer-only timer gets, but the app still shows it ringing
-        assertEquals(GlanceTimers.State.Ringing, GlanceTimers.stateOf(ringing, now))
-        assertNull(GlanceTimers.stateOf(ringing.copy(ringing = false), now))
-        assertNull(GlanceTimers.stateOf(ringing, now + GlanceTimers.RINGING_HOLD_MS))
-        // Ringing comes first among timers
-        val running = GlanceTimers.Timer("r", null, endsAt = now + 60_000L)
-        assertEquals(ringing, GlanceTimers.mostUrgent(listOf(running, ringing), now))
     }
 }

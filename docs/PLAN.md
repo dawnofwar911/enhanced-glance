@@ -10,6 +10,11 @@ responsive widget layouts), target 37.
 Design language: shared with Origami and Enhanced Feed in origami-core's DESIGN.md; read
 [DESIGN.md](DESIGN.md) before any UI work.
 
+Tests: shared with Origami and Enhanced Feed in origami-core's
+[TESTING.md](https://github.com/dawnofwar911/origami-core/blob/main/TESTING.md). **Tests: edit
+before you add**: extend the test file named after the class, a bug fix is a new table row, one place
+per rule, and each PR says tests added / changed / removed. Audit: [TESTS_AUDIT.md](TESTS_AUDIT.md).
+
 ## Architecture
 
 The engine kept the folder and class names it was ported with.
@@ -584,7 +589,7 @@ What is still shared (wire values and the launcher contract, not logic) is in [C
   - Origami's retired public `fold-ci` certificate is no longer trusted for `set_host_key`; only
     `origami-release` (v3 lineage) is (`HostKeyPolicy`, `HostKeyPolicyTest`).
   - docs/PARITY.md retired for [CONTRACT.md](CONTRACT.md); the shared golden fixtures became
-    Enhanced Glance's own regression cases (`app/src/test/resources/cases/`, `RegressionCasesTest`).
+    Enhanced Glance's own regression cases (`app/src/test/resources/cases/`, run by `GlanceNoticesTest` and `NowPlayingMatchTest` since the 2 Jan 2027 test audit).
   - Weather stays Open-Meteo (decided 2026-12-29). Followed football teams are Enhanced Glance's
     own list (`glance_prefs`), separate from Enhanced Feed's.
 - [x] **Launcher host key removed** (2026-12-29, `eg-hostkey-removal`; Origami PR #40, `d2d370f`,
@@ -1126,6 +1131,20 @@ document gives a canonical answer.
   row when any would ellipsise at the current width and font size.
 - [ ] Countdown dialog's date field is a full-width `OutlinedButton` acting as a field, not a
   confirm or row button; the document doesn't cover it, left as is.
+
+### Tests: edit before you add (`tests/edit-before-you-add`, 2 Jan 2027)
+
+Origami added shared testing rules for all three apps (origami-core `TESTING.md`). Enhanced Glance
+points to them (README, this plan, `app/src/test/README.md`) and was audited against them
+([TESTS_AUDIT.md](TESTS_AUDIT.md)).
+
+- [x] 636 tests in 87 files → 613 in 85, no rule left unasserted: the JSON regression cases are
+  `GlanceNoticesTest` / `NowPlayingMatchTest` (hand-written copies removed, `RegressionCasesTest`
+  gone), `TimerSources` / `TimerViewsScan` tests back in their own files with one `endsAt` table,
+  single asserts moved to their class's file, `BackupCoverageTest` folded into `GlanceBackupTest`,
+  `GlanceFootballParseTest` renamed `GlanceFootballTest`.
+- [ ] Migration tests (`SettingsCleanupMigrationTest`, `GlanceHostKeyMigrationTest`, F1 top-3
+  migration) go in the PR that removes their migration.
 
 ## Install / sideload
 1. On the phone, open the repo's **Releases → v1.0.0** (or the latest release) and download

@@ -30,6 +30,7 @@ class UpdateVersionTest {
         assertNull(UpdateVersion.parseAsset("EnhancedGlance-main-66.apk"))
         assertNull(UpdateVersion.parseAsset("Other-main-66-34fdfd8.apk"))
         assertNull(UpdateVersion.parseAsset("EnhancedGlance-main-66-34fdfd8.apk.idsig"))
+        assertNull(UpdateVersion.parseAsset("EnhancedGlance-main-201-xyz1234.apk")) // not hex
     }
 
     @Test
@@ -45,6 +46,7 @@ class UpdateVersionTest {
     @Test
     fun readsTheInstalledBuild() {
         assertEquals(BuildId(66, "34fdfd8"), UpdateVersion.installed(66, "0.1.0-34fdfd8"))
+        assertEquals(BuildId(200, "abcdef1"), UpdateVersion.installed(200, "1.0.0-ABCDEF1")) // any case
         assertEquals(BuildId(0, ""), UpdateVersion.installed(1, "0.1.0-local"))
         assertEquals("local", UpdateVersion.installed(1, "0.1.0-local").label)
         assertEquals("66 · 34fdfd8", BuildId(66, "34fdfd8").label)

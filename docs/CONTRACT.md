@@ -23,7 +23,7 @@ in a normal PR, together with the other apps' bumps.
 | Packages (`Packages`), Signing pins (`SigningPins`), Glass keys (`GlassKeys`) | `Packages`, `SigningPins`, `GlassKeys` | Not used here. No launcher key is accepted and nothing is signature-checked against Origami, so Origami's key rotation to `origami-release-2` (`56:D4:D1:B3:…:B4:97`, v0.1.2) needs no change. `GlassKeys` is Enhanced Feed's feed overlay protocol. `HostKey` was removed from core in v0.1.1. |
 
 `core/fixtures/` is not run by Enhanced Glance. Its own regression cases for Wallet / parcel
-notices and Now Playing matching are `app/src/test/resources/cases/` (`RegressionCasesTest`),
+notices and Now Playing matching are `app/src/test/resources/cases/` (`GlanceNoticesTest`, `NowPlayingMatchTest`),
 changed together with the code they cover.
 
 ## Launcher contract

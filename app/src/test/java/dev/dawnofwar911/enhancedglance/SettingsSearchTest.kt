@@ -128,19 +128,6 @@ class SettingsSearchTest {
     }
 
     @Test
-    fun `every row search can hide is in the index`() {
-        val ids = options.map { it.id }.toSet()
-        val off = SettingsSearch.Shown(
-            houseInclude = false, showDate = false, warningSource = "meteoalarm", hasSupplier = false,
-            lowBatteryNudge = false, boldPlate = true, stack = true, autoRotate = false, wideTiles = false,
-        )
-        val hidden = options.map { it.id }.filterNot { SettingsSearch.applies(it, off) } +
-            options.map { it.id }.filterNot { SettingsSearch.applies(it, off.copy(warningSource = "metoffice")) }
-        assertTrue(hidden.isNotEmpty())
-        assertTrue(ids.containsAll(hidden))
-    }
-
-    @Test
     fun `the warning sources search reads match the stored ones`() {
         assertEquals(SettingsSearch.WARNING_SOURCE_AUTO, dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWarnings.SOURCE_AUTO)
         assertEquals(SettingsSearch.WARNING_SOURCE_MET_OFFICE, dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWarnings.Source.MET_OFFICE.key)
