@@ -31,6 +31,7 @@
     <string name="settings_off">Off</string>
     <string name="settings_appearance_summary_plate">plate</string>
     <string name="settings_appearance_summary_no_plate">no plate</string>
+    <string name="settings_appearance_summary_frosted_plate">frosted plate</string>
     <string name="settings_appearance_summary_rotate">rotates every %1$d s</string>
     <string name="settings_connections_ha" translatable="false">Home Assistant</string>
     <string name="settings_connections_google_home" translatable="false">Google Home</string>

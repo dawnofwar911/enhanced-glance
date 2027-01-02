@@ -16,6 +16,9 @@
 
 package dev.dawnofwar911.enhancedglance
 
+import dev.dawnofwar911.core.protocol.GlanceSettings
+import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsRules
+
 /**
  * The health check, the status card at the top of the settings home (docs/SETTINGS.md): each
  * missing or revoked permission that a source which is on needs, a notification listener Android
@@ -142,4 +145,38 @@ internal object SettingsStatus {
 
     /** "n of m on": how many of the [enabled] sources are on, and how many there are. */
     fun sourcesOn(enabled: List<Boolean>): Pair<Int, Int> = enabled.count { it } to enabled.size
+
+    /** The Glance's backing as a summary names it: "no plate", "plate", "frosted plate". */
+    enum class Plate { OFF, ON, FROSTED }
+
+    /**
+     * What Appearance's line on the settings home says after the colours: the paging (Taps, Swipe
+     * or rotation) and the plate of this app's widget when Origami doesn't host; while it hosts,
+     * the Glance Origami draws (its rows and its plate from glance-settings v1 hostSettings),
+     * because the widget's Plate and paging don't reach that Glance (`GlanceHostRule.Backing`).
+     * An older Origami (no hostSettings) says nothing about its size or plate.
+     */
+    data class AppearanceLine(val paging: Boolean, val rows: Int?, val plate: Plate?)
+
+    fun appearanceLine(hosted: Boolean, host: GlanceSettingsRules.HostSettings?, widgetPlate: Boolean): AppearanceLine = when {
+        !hosted -> AppearanceLine(paging = true, rows = null, plate = if (widgetPlate) Plate.ON else Plate.OFF)
+        host == null -> AppearanceLine(paging = false, rows = null, plate = null)
+        else -> AppearanceLine(paging = false, rows = host.rows, plate = plate(host))
+    }
+
+    /**
+     * Appearance › Size and position while Origami hosts: one row for Origami's part, "Set in
+     * Origami · 2 rows · full width on the inner screen · plate". Full width is named only when on
+     * (it is also what turns Origami's wide layouts on); Placement isn't part of the line.
+     */
+    data class HostLook(val rows: Int, val fullWidth: Boolean, val plate: Plate)
+
+    fun hostLook(host: GlanceSettingsRules.HostSettings): HostLook =
+        HostLook(host.rows, host.width == GlanceSettings.WIDTH_FULL, plate(host))
+
+    private fun plate(host: GlanceSettingsRules.HostSettings): Plate = when {
+        !host.plate -> Plate.OFF
+        host.plateFrosted -> Plate.FROSTED
+        else -> Plate.ON
+    }
 }

@@ -106,6 +106,7 @@ import androidx.datastore.preferences.core.Preferences
 import dev.dawnofwar911.core.protocol.GlanceSettings
 import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsRules
 import dev.dawnofwar911.enhancedglance.launcher.GlanceSmartspacer
+import dev.dawnofwar911.enhancedglance.launcher.OrigamiGlanceHost
 import dev.dawnofwar911.enhancedglance.notify.GlanceNotifications
 import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import dev.dawnofwar911.enhancedglance.prefs.get
@@ -738,6 +739,8 @@ private fun SettingsHome(selected: String?, onNavigate: (String) -> Unit) {
         val google by remember { GoogleHomeCredentials.get(context) }.signedIn.collectAsState()
         val octopus by remember { OctopusCredentials.get(context) }.config.collectAsState()
         val smartspacer = remember(tick) { GlanceSmartspacer.isInstalled(context) }
+        // While Origami hosts, Appearance's line describes the Glance Origami draws (its plate).
+        val host by OrigamiGlanceHost.state.collectAsState()
 
         PreferenceGroup {
             PreferenceCategory(
@@ -749,7 +752,7 @@ private fun SettingsHome(selected: String?, onNavigate: (String) -> Unit) {
             PreferenceCategory(
                 label = stringResource(R.string.settings_appearance),
                 icon = Icons.Rounded.Palette,
-                description = appearanceSummary(prefs),
+                description = appearanceSummary(prefs, host),
                 isSelected = selected == SettingsRoutes.APPEARANCE,
             ) { onNavigate(SettingsRoutes.APPEARANCE) }
         }
@@ -793,8 +796,13 @@ private fun SettingsHome(selected: String?, onNavigate: (String) -> Unit) {
     }
 }
 
+/**
+ * Appearance's line on the settings home: the colours, then the widget's paging and plate; while
+ * Origami hosts, its rows and plate instead (SettingsStatus.appearanceLine). Reading this app's
+ * widget Plate while hosted said "no plate" under Origami's plate.
+ */
 @Composable
-private fun appearanceSummary(prefs: Preferences): String {
+private fun appearanceSummary(prefs: Preferences, host: OrigamiGlanceHost.State): String {
     val colours = stringResource(
         if (rememberColourState(prefs[GlancePrefs.colourSource]).choice == ColourChoice.LAUNCHER) {
             R.string.settings_appearance_summary_launcher
@@ -802,15 +810,16 @@ private fun appearanceSummary(prefs: Preferences): String {
             R.string.settings_appearance_summary_system
         },
     )
-    val paging = if (prefs[GlancePrefs.widgetPaging] == GlanceRenderer.PAGING_STACK) {
-        stringResource(R.string.settings_paging_stack_short)
-    } else if (prefs[GlancePrefs.autoRotate]) {
-        stringResource(R.string.settings_appearance_summary_rotate, prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30))
-    } else {
-        stringResource(R.string.settings_paging_taps_short)
+    val line = SettingsStatus.appearanceLine(host.hosted, host.hostSettings.takeIf { host.hosted }, prefs[GlancePrefs.boldPlate])
+    val paging = when {
+        !line.paging -> null
+        prefs[GlancePrefs.widgetPaging] == GlanceRenderer.PAGING_STACK -> stringResource(R.string.settings_paging_stack_short)
+        prefs[GlancePrefs.autoRotate] -> stringResource(R.string.settings_appearance_summary_rotate, prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30))
+        else -> stringResource(R.string.settings_paging_taps_short)
     }
-    val plate = stringResource(if (prefs[GlancePrefs.boldPlate]) R.string.settings_appearance_summary_plate else R.string.settings_appearance_summary_no_plate)
-    return "$colours · $paging · $plate"
+    val rows = line.rows?.let { pluralStringResource(R.plurals.glance_settings_rows, it, it) }
+    val plate = line.plate?.let { plateSummary(it) }
+    return listOfNotNull(colours, paging, rows, plate).joinToString(" \u00b7 ")
 }
 
 @Composable
