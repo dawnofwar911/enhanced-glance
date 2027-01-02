@@ -86,10 +86,10 @@
     <string name="settings_wide_dashboard">Dashboard</string>
     <string name="settings_wide_dashboard_note">Needs the widget about 3 rows tall; shorter, it shows as Card + tiles.</string>
     <string name="settings_wide_tiles_show">Tiles show</string>
-    <string name="settings_wide_tiles_next">Next cards</string>
+    <string name="settings_wide_tiles_next">In order</string>
     <string name="settings_wide_tiles_pinned">Pinned</string>
     <string name="settings_wide_pinned">Pinned cards</string>
-    <string name="settings_wide_pinned_none">None: the next cards</string>
+    <string name="settings_wide_pinned_none">None: all cards in order</string>
     <string name="settings_wide_plate">Tile plates</string>
     <string name="settings_wide_plate_description">A soft plate behind each tile while the plate is off</string>
     <string name="settings_wide_stack_note">With Swipe or automatic rotation, the tiles show the cards after the front card, not after the one in view.</string>

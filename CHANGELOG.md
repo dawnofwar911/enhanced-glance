@@ -7,6 +7,15 @@ every build in between is on the rolling `glance-nightly` pre-release.
 
 On the `glance-nightly` build until tested; not in a stable release yet.
 
+### Fixed
+- **Wide Glance tiles stay in one order.** On a wide Glance (Card + tiles or Dashboard, in the widget
+  and in Origami) the tiles list the other cards in one order that swiping never reshuffles: page
+  order, or your pinned cards first. Wide › Tiles show's first choice is now "In order".
+- **Wide cards are never cut beside their panel.** When a card wouldn't fit beside its detail panel
+  (a match card with both crests and the teams), or the panel's figures wouldn't fit their columns,
+  the panel is left out and the card gets the room. Charts keep their bars and drop only the
+  figures that don't fit.
+
 ## 1.2.0 (2 January 2027)
 
 ### Changed

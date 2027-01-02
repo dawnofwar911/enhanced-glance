@@ -248,6 +248,72 @@ class GlanceWideWireTest {
         assertNull(GlanceWideWire.targetWide(GlanceWideWire.Card("timer", "TimerProvider", repeat, listOf("Pasta", "4:32 left")), tilesNext))
     }
 
+    /**
+     * The tiles keep one order while paging (EG 2 Jan 2027 recording: the list reshuffled on every
+     * swipe): every card carries the same tileIds, in page order (pinned first with Pinned), at most
+     * 8; none without tiles.
+     */
+    @Test fun tilesStayInOneOrder() {
+        val s = space("01-tiles-next.json")
+        val cards = listOf(
+            GlanceWideWire.Card("warn", "WeatherWarningProvider", null),
+            GlanceWideWire.Card("match", "FootballProvider", null),
+            GlanceWideWire.Card("date", "WeatherProvider", null),
+            GlanceWideWire.Card("alarm", "NextAlarmProvider", null),
+        )
+        val ids = GlanceWideWire.tileIds(cards, tilesNext, GlanceWideWire.layouts(s, tilesNext))
+        assertEquals(listOf("warn", "match", "date", "alarm"), ids)
+        val pinnedMode = tilesNext.copy(tileMode = Wire.TILES_PINNED)
+        assertEquals(listOf("date", "warn", "match", "alarm"), GlanceWideWire.tileIds(cards, pinnedMode, GlanceWideWire.layouts(s, pinnedMode)))
+        val wideCard = tilesNext.copy(layout = Wire.LAYOUT_CARD)
+        assertTrue(GlanceWideWire.tileIds(cards, wideCard, GlanceWideWire.layouts(s, wideCard)).isEmpty())
+        val many = (1..10).map { GlanceWideWire.Card("c$it", "S$it", null) }
+        assertEquals(Wire.MAX_TILE_IDS, GlanceWideWire.tileIds(many, tilesNext, GlanceWideWire.layouts(s, tilesNext)).size)
+        // A card with no panel and no pin still carries the list (otherwise the host's fill rotates).
+        val torch = GlanceWideWire.targetWide(GlanceWideWire.Card("torch", "TorchProvider", null), tilesNext, tileIds = ids)!!
+        assertEquals(ids, torch[Wire.KEY_TILE_IDS])
+    }
+
+    /** Text widths for the fit rules: an average glyph of 0.55 em (0.6 bold). */
+    private val estimate = GlanceWideWire.TextWidth { text, sp, bold -> text.length * sp * if (bold) 0.6f else 0.55f }
+
+    /**
+     * Nothing in the card's box or the panel's figures is cut (EG 2 Jan 2027 recording: the match
+     * card read "Man C…" beside "Ma… 4:3… Sp…"). At 828 x 236 dp, Card + tiles.
+     */
+    @Test fun panelMakesRoomForTheCard() {
+        val layouts = GlanceWideWire.layouts(space("01-tiles-next.json"), tilesNext)
+        val match = GlanceWide.Detail.Stats(
+            listOf(GlanceWide.Stat("Man City", sub = "Home"), GlanceWide.Stat("4:30 pm", sub = "Sunday"), GlanceWide.Stat("Spurs", sub = "Away")),
+        )
+        val until = GlanceWide.Detail.Stats(listOf(GlanceWide.Stat("Sun 11 am", label = "Until", accent = true)), caption = "Highland, Moray")
+        val agenda = GlanceWide.Detail.Rows(listOf(GlanceWide.Row("Lunch", lead = "12:30")))
+        val drive = GlanceWide.Detail.Stats(
+            listOf(GlanceWide.Stat("1 h 25 min", label = "Drive"), GlanceWide.Stat("9:35 am", label = "Arrive"), GlanceWide.Stat("Heavy traffic", label = "Roads")),
+        )
+        fun face(headline: String, eyebrow: String? = null, visuals: Int = 0) = GlanceWideWire.Face(headline, eyebrow, visuals, bold = true)
+        // Each row: label, card, panel, whether the panel is kept.
+        listOf(
+            Triple("crests + teams: the card takes the hero", face("Man City v Spurs", "Premier League", 2) to match, false),
+            Triple("warning fits beside its panel", face("Yellow warning", "Weather warning") to until, true),
+            Triple("a title too long even alone keeps its panel", face("Quarterly planning review with the whole engineering team") to agenda, true),
+            Triple("figures too wide for their columns", face("Leave by 8:10") to drive, false),
+        ).forEach { (label, input, kept) ->
+            val (f, d) = input
+            val out = GlanceWideWire.fitWidth(d, f, layouts, estimate)
+            assertEquals(label, if (kept) d else null, out)
+        }
+        // A chart keeps its bars and loses figures that don't fit beside the ring.
+        val ring = GlanceWide.Detail.Chart(
+            GlanceWide.ChartData(GlanceWide.ChartKind.RING, listOf(80f)),
+            stats = listOf(GlanceWide.Stat("80%", label = "Battery"), GlanceWide.Stat("3 h 20 min", label = "Left")),
+        )
+        assertEquals(ring.copy(stats = emptyList()), GlanceWideWire.fitWidth(ring, face("Phone"), layouts, estimate))
+        // Without a measure or a layout nothing changes.
+        assertEquals(match, GlanceWideWire.fitWidth(match, face("Man City v Spurs", visuals = 2), layouts, null))
+        assertEquals(match, GlanceWideWire.fitWidth(match, face("Man City v Spurs", visuals = 2), emptyList(), estimate))
+    }
+
     @Test fun hourIcons() {
         val hourly = GlanceWide.Detail.Hourly(listOf(GlanceWide.Hour("Now", 7, "7°", now = true), GlanceWide.Hour("10:00", 8, "8°", "10%")))
         val m = GlanceWideWire.encodeDetail(hourly, hourIcon = { "icon$it" }, hourIconName = { if (it == 7) "partly_cloudy" else null })!!

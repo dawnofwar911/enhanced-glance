@@ -71,11 +71,18 @@ class GlanceWideTest {
     }
 
     @Test
-    fun `next tiles follow the card in front and wrap round`() {
+    fun `tiles keep one order whichever card is in front`() {
         val sources = listOf("Weather", "Calendar", "Energy", "Parcel", "F1")
-        assertEquals(listOf(1, 2, 3), GlanceWide.tiles(sources, 0, 3, GlanceWide.TILES_NEXT, emptySet()))
-        assertEquals(listOf(4, 0, 1), GlanceWide.tiles(sources, 3, 3, GlanceWide.TILES_NEXT, emptySet()))
-        assertEquals(listOf(4, 0, 1, 2), GlanceWide.tiles(sources, 3, 4, GlanceWide.TILES_NEXT, emptySet()))
+        // Each row: the card in front, tile count, tiles. The others in page order, never rotated
+        // (EG 2 Jan 2027 recording: the list reshuffled on every swipe).
+        listOf(
+            Triple(0, 3, listOf(1, 2, 3)),
+            Triple(3, 3, listOf(0, 1, 2)),
+            Triple(3, 4, listOf(0, 1, 2, 4)),
+            Triple(4, 3, listOf(0, 1, 2)),
+        ).forEach { (front, count, want) ->
+            assertEquals("front $front", want, GlanceWide.tiles(sources, front, count, GlanceWide.TILES_NEXT, emptySet()))
+        }
         // Fewer cards than tiles: each other card once, never the one in front.
         assertEquals(listOf(0), GlanceWide.tiles(listOf("A", "B"), 1, 3, GlanceWide.TILES_NEXT, emptySet()))
         assertTrue(GlanceWide.tiles(listOf("A"), 0, 3, GlanceWide.TILES_NEXT, emptySet()).isEmpty())
@@ -84,13 +91,14 @@ class GlanceWideTest {
     }
 
     @Test
-    fun `pinned tiles come first in page order, then the next cards`() {
+    fun `pinned tiles come first in page order, then the rest in page order`() {
         val sources = listOf("Weather", "Calendar", "Energy", "Parcel", "F1")
         val pinned = setOf("Weather", "F1")
+        assertEquals(listOf(0, 4, 1, 2, 3), GlanceWide.tileOrder(sources, GlanceWide.TILES_PINNED, pinned))
         assertEquals(listOf(0, 4, 2), GlanceWide.tiles(sources, 1, 3, GlanceWide.TILES_PINNED, pinned))
         // The pinned card in front isn't a tile too.
         assertEquals(listOf(4, 1, 2), GlanceWide.tiles(sources, 0, 3, GlanceWide.TILES_PINNED, pinned))
-        // Nothing pinned is the same as the next cards.
+        // Nothing pinned is the same as in order.
         assertEquals(
             GlanceWide.tiles(sources, 2, 3, GlanceWide.TILES_NEXT, emptySet()),
             GlanceWide.tiles(sources, 2, 3, GlanceWide.TILES_PINNED, emptySet()),

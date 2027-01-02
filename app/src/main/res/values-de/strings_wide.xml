@@ -86,10 +86,10 @@
     <string name="settings_wide_dashboard">Dashboard</string>
     <string name="settings_wide_dashboard_note">Braucht ein etwa 3 Zeilen hohes Widget; niedriger wird es als Karte + Kacheln gezeigt.</string>
     <string name="settings_wide_tiles_show">Kacheln zeigen</string>
-    <string name="settings_wide_tiles_next">Nächste</string>
+    <string name="settings_wide_tiles_next">Der Reihe nach</string>
     <string name="settings_wide_tiles_pinned">Angeheftet</string>
     <string name="settings_wide_pinned">Angeheftete Karten</string>
-    <string name="settings_wide_pinned_none">Keine: die nächsten Karten</string>
+    <string name="settings_wide_pinned_none">Keine: alle Karten der Reihe nach</string>
     <string name="settings_wide_plate">Kachel-Hintergrund</string>
     <string name="settings_wide_plate_description">Ein dezenter Hintergrund hinter jeder Kachel, solange der Hintergrund aus ist</string>
     <string name="settings_wide_stack_note">Mit Stapel-Wischen oder automatischem Wechsel zeigen die Kacheln die Karten nach der vordersten Karte, nicht nach der angezeigten.</string>

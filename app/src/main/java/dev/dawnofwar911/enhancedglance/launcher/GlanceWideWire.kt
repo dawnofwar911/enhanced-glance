@@ -68,19 +68,34 @@ object GlanceWideWire {
         val tileMode: String,
         val heroShare: Float?,
         val room: GlanceWide.Room,
+        /** The surface's font scale (not sent: [fitWidth] measures with it). */
+        val fontScale: Float = 1f,
     )
 
-    /** One card as the wide payload needs it: its id, the source it came from and its panel. */
     /**
      * A card as the payload needs it. [shown] is what the card itself says (its header's title and
      * subtitle, its 2-row headline and support when set), which its panel leaves out ([GlanceWide.dedupe]).
+     * [face] is what the host draws of the card beside its panel ([fitWidth]).
      */
     data class Card(
         val id: String,
         val source: String,
         val detail: GlanceWide.Detail?,
         val shown: List<CharSequence?> = emptyList(),
+        val face: Face? = null,
     )
+
+    /**
+     * What the host draws in the card's box: its [headline] (the 2-row headline, else the header's
+     * title), the [eyebrow] over it, and the [visuals] at its end (team crests, art; [bold]: the card
+     * has a 2-row look, so the host draws the bold block on a tall enough Glance).
+     */
+    data class Face(val headline: CharSequence?, val eyebrow: CharSequence?, val visuals: Int, val bold: Boolean)
+
+    /** The width (dp) [text] takes at [sp] (font scale included), [bold] or not. */
+    fun interface TextWidth {
+        fun dp(text: CharSequence, sp: Float, bold: Boolean): Float
+    }
 
     // -----------------------------------------------------------------------------------------
     // Host space
@@ -249,6 +264,7 @@ object GlanceWideWire {
                         else -> null
                     },
                     room = roomFor(kind, s.widthDp, s.heightDp, s.fontScale),
+                    fontScale = s.fontScale.takeIf { it > 0f } ?: 1f,
                 )
             }
             .take(Wire.MAX_SURFACES)
@@ -289,10 +305,12 @@ object GlanceWideWire {
     // Per card (section 4.2)
 
     /**
-     * A card's wide map: its panel (informational), its detail panel, and pinned when its source is
-     * pinned. Null when it has neither a panel nor a pin (the host then draws the card alone).
+     * A card's wide map: its panel (informational), its detail panel, pinned when its source is
+     * pinned, and the [tileIds] the tiles show while it is in front (the same list on every card,
+     * [tileIds]). Null when it has none of them (the host then draws the card alone).
      * [hourIcon] turns a forecast hour's drawable into an Icon (or null); [hourIconName] gives the
-     * drawable's symbolic name.
+     * drawable's symbolic name. With [measure], a panel that would squeeze the card or its own
+     * figures is left out or cut down ([fitWidth]).
      */
     fun targetWide(
         card: Card,
@@ -300,19 +318,36 @@ object GlanceWideWire {
         hourIcon: (Int) -> Any? = { null },
         hourIconName: (Int) -> String? = { null },
         layouts: List<Layout> = emptyList(),
+        tileIds: List<String> = emptyList(),
+        measure: TextWidth? = null,
     ): Map<String, Any>? {
         // The panel is for more than the card says: what its title or subtitle shows is left out.
-        val shown = fitHeight(GlanceWide.dedupe(card.detail, card.shown), layouts)
+        val shown = fitWidth(fitHeight(GlanceWide.dedupe(card.detail, card.shown), layouts), card.face, layouts, measure)
         val detail = shown?.let { encodeDetail(it, hourIcon, hourIconName) }
         val pinned = card.source.isNotEmpty() && card.source in settings.pinned
-        if (detail == null && !pinned) return null
+        if (detail == null && !pinned && tileIds.isEmpty()) return null
         return buildMap {
             if (detail != null) {
                 put(Wire.KEY_DETAIL, detail)
                 put(Wire.KEY_PANEL, panelName(card.source, shown!!))
             }
             if (pinned) put(Wire.KEY_PINNED, true)
+            if (tileIds.isNotEmpty()) put(Wire.KEY_TILE_IDS, tileIds)
         }
+    }
+
+    /**
+     * The tiles' one list for every card (section 4.2 `tileIds`, which wins over `tileMode`): the
+     * cards' ids in [GlanceWide.tileOrder], at most [Wire.MAX_TILE_IDS]. The host skips the card in
+     * front, so the other cards keep one order while paging instead of rotating with the card in
+     * front (the `next` fill). Empty when no layout has tiles.
+     */
+    fun tileIds(cards: List<Card>, settings: Settings, layouts: List<Layout>): List<String> {
+        if (layouts.none { it.tileCount > 0 } || cards.size <= 1) return emptyList()
+        return GlanceWide.tileOrder(cards.map { it.source }, settings.tileMode, settings.pinned)
+            .map { cards[it].id }
+            .distinct()
+            .take(Wire.MAX_TILE_IDS)
     }
 
     /**
@@ -321,15 +356,142 @@ object GlanceWideWire {
      */
     fun fitHeight(detail: GlanceWide.Detail?, layouts: List<Layout>): GlanceWide.Detail? {
         if (detail !is GlanceWide.Detail.Hourly || detail.caption == null || layouts.isEmpty()) return detail
-        val short = layouts.any { l ->
-            val kind = when (l.layout) {
-                Wire.LAYOUT_CARD -> GlanceWide.Kind.WIDE_CARD
-                Wire.LAYOUT_DASHBOARD -> GlanceWide.Kind.DASHBOARD
-                else -> GlanceWide.Kind.WIDE_TILES
-            }
-            panelSize(kind, l.forWidthDp, l.forHeightDp).second < TALL_PANEL_DP
-        }
+        val short = layouts.any { l -> panelSize(kindOf(l.layout), l.forWidthDp, l.forHeightDp).second < TALL_PANEL_DP }
         return if (short) detail.copy(caption = null) else detail
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Nothing in the card's box or the panel's figures is cut (origami-core DESIGN.md: labels never
+    // truncate). The host's sizes at font scale 1 (Origami GlanceWideModel.geometry, GlanceWideSpace,
+    // GlanceWideViews, fold_glance_bold_dimens.xml):
+
+    /** The card's share of the hero beside a panel: B 55 %, A and C half. */
+    private const val CARD_SHARE_TILES = 0.55f
+    private const val CARD_SHARE = 0.5f
+
+    /** The card's text inset, both sides together (the bold plate's 20 dp each side). */
+    const val CARD_PADDING_DP = 40f
+
+    /** A visual at the card's end (64 dp), the gap before the first (16 dp) and between two (8 dp). */
+    const val VISUAL_DP = 64f
+    const val VISUAL_GAP_DP = 16f
+    const val VISUAL_PAIR_GAP_DP = 8f
+
+    /** The card's headline at its smallest: the bold block's 24 sp, the 1-row title's 16 sp. */
+    const val HEADLINE_MIN_SP = 24f
+    const val TITLE_MIN_SP = 16f
+
+    /** The eyebrow (14 sp) and its icon with its gap (16 + 6 dp). */
+    const val EYEBROW_SP = 14f
+    const val EYEBROW_ICON_DP = 22f
+
+    /** The host draws the bold block from this hero height (GlanceWideSpace.BOLD_MIN_HERO_DP). */
+    const val BOLD_MIN_HERO_DP = 80f
+
+    /** A figure's value (22 sp bold) and its label and line under it (12 sp), x the panel's text scale; 8 dp between figures. */
+    const val STAT_VALUE_SP = 22f
+    const val STAT_LINE_SP = 12f
+    const val STAT_GAP_DP = 8f
+
+    /** A boxed figure's plate insets, both sides together. */
+    const val STAT_BOX_PADDING_DP = 24f
+
+    /** The panel's text scale: 1.0 up to 88 dp tall, 1.4 from 236 dp (GlanceWideSpace.panelScale). */
+    fun panelScale(heightDp: Float): Float {
+        if (heightDp.isNaN() || heightDp <= 88f) return 1f
+        val t = ((heightDp - 88f) / (236f - 88f)).coerceIn(0f, 1f)
+        return (Math.round((1f + t * 0.4f) / 0.05f) * 0.05f).coerceIn(1f, 1.4f)
+    }
+
+    /** Text is measured with this much to spare (the host's font can run a little wider). */
+    const val FIT_SLACK = 1.05f
+
+    /** The hero of a [kind] layout [width] x [height] dp, as the host lays it out (width to height). */
+    fun heroSize(kind: GlanceWide.Kind, width: Float, height: Float): Pair<Float, Float> = when (kind) {
+        GlanceWide.Kind.WIDE_TILES -> (width - HOST_GAP_DP) * GlanceWide.TILES_HERO_SHARE to height
+        GlanceWide.Kind.DASHBOARD -> width to (height - HOST_GAP_DP) * GlanceWide.DASHBOARD_HERO_SHARE
+        else -> width to height
+    }
+
+    /** The card's box width in a [kind] layout [width] dp wide: its share of the hero beside a [panel], else the whole hero. */
+    fun cardWidth(kind: GlanceWide.Kind, width: Float, height: Float, panel: Boolean): Float {
+        val hero = heroSize(kind, width, height).first
+        if (!panel) return hero
+        return hero * if (kind == GlanceWide.Kind.WIDE_TILES) CARD_SHARE_TILES else CARD_SHARE
+    }
+
+    /**
+     * Whether the card's [face] fits whole in a box [cardWidth] dp wide and [heroHeight] tall: its
+     * headline on one line at its smallest size (the bold block's on a hero [BOLD_MIN_HERO_DP] tall,
+     * else the 1-row title's) and its eyebrow, each beside the visuals at its end.
+     */
+    fun cardFits(face: Face, cardWidth: Float, heroHeight: Float, fontScale: Float, measure: TextWidth): Boolean {
+        val v = face.visuals.coerceIn(0, 2)
+        val visuals = if (v == 0) 0f else VISUAL_GAP_DP + VISUAL_DP * v + if (v == 2) VISUAL_PAIR_GAP_DP else 0f
+        val room = cardWidth - CARD_PADDING_DP - visuals
+        val bold = face.bold && heroHeight >= BOLD_MIN_HERO_DP
+        fun fits(text: CharSequence?, sp: Float, extra: Float = 0f) =
+            text.isNullOrBlank() || measure.dp(text, sp * fontScale, false) * FIT_SLACK + extra <= room
+        return fits(face.headline, if (bold) HEADLINE_MIN_SP else TITLE_MIN_SP) &&
+            (!bold || fits(face.eyebrow, EYEBROW_SP, EYEBROW_ICON_DP))
+    }
+
+    /**
+     * Whether a row of [stats] fits whole, side by side, across a panel [panelWidth] x [panelHeight]
+     * dp ([boxed]: each on its plate): every value, label and line under it in its column at the
+     * panel's text scale.
+     */
+    fun statsFit(stats: List<GlanceWide.Stat>, boxed: Boolean, panelWidth: Float, panelHeight: Float, fontScale: Float, measure: TextWidth): Boolean {
+        if (stats.isEmpty()) return true
+        val scale = panelScale(panelHeight)
+        val n = stats.size
+        val column = (panelWidth - STAT_GAP_DP * scale * (n - 1)) / n - if (boxed) STAT_BOX_PADDING_DP else 0f
+        fun fits(text: String?, sp: Float, bold: Boolean) =
+            text.isNullOrBlank() || measure.dp(text, sp * scale * fontScale, bold) * FIT_SLACK <= column
+        return stats.all { fits(it.value, STAT_VALUE_SP, true) && fits(it.label, STAT_LINE_SP, false) && fits(it.sub, STAT_LINE_SP, false) }
+    }
+
+    /**
+     * [detail] as it fits beside the card in every one of [layouts] (the card and its panel are one
+     * page: neither may be cut). Left out (null, so the card takes the whole hero) when the card's
+     * [face] fits the hero alone but not beside the panel (the football card: two crests, the teams
+     * and the kick-off), or when the panel's figures don't fit its width whole; a chart keeps its
+     * bars and loses the figures that don't fit. Unchanged without [measure] or layouts.
+     */
+    fun fitWidth(detail: GlanceWide.Detail?, face: Face?, layouts: List<Layout>, measure: TextWidth?): GlanceWide.Detail? {
+        if (detail == null || measure == null || layouts.isEmpty()) return detail
+        var out: GlanceWide.Detail = detail
+        for (l in layouts) {
+            val kind = kindOf(l.layout)
+            val w = l.forWidthDp
+            val h = l.forHeightDp
+            val heroHeight = heroSize(kind, w, h).second
+            if (face != null &&
+                !cardFits(face, cardWidth(kind, w, h, panel = true), heroHeight, l.fontScale, measure) &&
+                cardFits(face, cardWidth(kind, w, h, panel = false), heroHeight, l.fontScale, measure)
+            ) {
+                return null
+            }
+            val (pw, ph) = panelSize(kind, w, h)
+            out = when (val d = out) {
+                is GlanceWide.Detail.Stats ->
+                    if (statsFit(d.stats.take(l.room.stats), d.boxed, pw, ph, l.fontScale, measure)) d else return null
+                is GlanceWide.Detail.Chart -> {
+                    val shown = d.stats.take((if (d.chart.kind == GlanceWide.ChartKind.RING) l.room.stats - 1 else l.room.chartStats).coerceAtLeast(0))
+                    // The ring's figures sit beside it: about half the panel.
+                    val room = if (d.chart.kind == GlanceWide.ChartKind.RING) pw / 2f else pw
+                    if (statsFit(shown, false, room, ph, l.fontScale, measure)) d else d.copy(stats = emptyList())
+                }
+                else -> d
+            }
+        }
+        return out
+    }
+
+    private fun kindOf(layout: String): GlanceWide.Kind = when (layout) {
+        Wire.LAYOUT_CARD -> GlanceWide.Kind.WIDE_CARD
+        Wire.LAYOUT_DASHBOARD -> GlanceWide.Kind.DASHBOARD
+        else -> GlanceWide.Kind.WIDE_TILES
     }
 
     /** What the panel is (informational): "agenda", "hourly", "f1_standings", "timers"… */
