@@ -39,9 +39,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -131,7 +131,7 @@ private fun HostRow(label: String, value: String, screen: String, section: Strin
     )
 }
 
-/** "Set in Origami": Origami's part of the Glance, read-only, with Change in Origami. */
+/** "Set in Origami": Origami's part of the Glance, read-only; each row opens that setting in Origami. */
 @Composable
 internal fun OrigamiSetGroup(hs: GlanceSettingsRules.HostSettings) {
     val context = LocalContext.current
@@ -335,13 +335,13 @@ internal fun HostedWideLayoutRows(layout: String, host: OrigamiGlanceHost.State,
         val makeBigger: (@Composable () -> Unit)? = if (fit is Fit.NeedsBigger && awaiting == option) {
             {
                 // Origami's Size and position page is open (or was): finish there.
-                OutlinedButton(onClick = { openOrigamiGlanceSettings(context, GlanceSettings.SECTION_SIZE) }) {
+                FilledTonalButton(onClick = { openOrigamiGlanceSettings(context, GlanceSettings.SECTION_SIZE) }) {
                     Text(stringResource(R.string.glance_settings_finish_in_origami))
                 }
             }
         } else if (fit is Fit.NeedsBigger) {
             {
-                OutlinedButton(onClick = {
+                FilledTonalButton(onClick = {
                     val (minW, minH) = GlanceSettingsRules.requires(option)
                     val intent = Intent(GlanceSettings.ACTION_REQUEST_GLANCE_SIZE)
                         .setPackage(Packages.ORIGAMI)

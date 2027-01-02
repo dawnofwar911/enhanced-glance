@@ -39,8 +39,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -97,7 +97,7 @@ internal fun UpdatesSheet(
         result = result,
         onDismiss = onDismiss,
     ) {
-        OutlinedButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+        TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
         Spacer(Modifier.width(8.dp))
         Button(onClick = {
             onDownload()
