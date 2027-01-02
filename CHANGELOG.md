@@ -7,6 +7,8 @@ every build in between is on the rolling `glance-nightly` pre-release.
 
 On the `glance-nightly` build until tested; not in a stable release yet.
 
+## 1.2.0 (2 January 2027)
+
 ### Changed
 - **Settings that don't apply are hidden, not greyed out.** They slide away while the setting they
   depend on (on the same page) is off, keep their value, and come back when it applies again:
