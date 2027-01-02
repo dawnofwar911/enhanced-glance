@@ -136,8 +136,10 @@ Origami's design language, copied from Origami's Compose preference components
   "Card n of m", and decorative icons are hidden from TalkBack.
 - **One header everywhere**: every page uses the same `SettingsPage` header, Origami's large
   collapsing title with the round tonal back button. Scrolled down, it collapses to the small
-  title on `surfaceContainerHighest`, where the round button blends into the bar (as in Origami and
-  Enhanced Feed); that is the same header, not a second style.
+  title; that is the same header, not a second style. The bar (and the status bar area behind it)
+  stays the page's background when content scrolls under it, on one screen and in both panes of
+  the unfolded Fold, so the two halves of the top never differ (`SettingsTopBar`, as Enhanced Feed;
+  Origami still turns a scrolled bar `surfaceContainerHighest`).
 - **Large screens**: at 840 dp wide and up (the unfolded Fold, landscape tablets) the home stays on
   the left (420 dp) and the chosen page opens on the right, with the open category highlighted, as
   Origami does. Top-level pages have no back arrow there. Pages change with the same shared-axis
