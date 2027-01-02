@@ -1467,3 +1467,20 @@ match card was cut ("Man C…", "Ma… 4:3… Sp…", "Sun 4:30 …"). Root caus
   `panelMakesRoomForTheCard` (table); `GlanceWideFixturesTest` no longer checks the fixtures'
   host-side tile fill (never reached now that every card sends `tileIds`).
 - [ ] Origami: card + panel as one page, tiles still (request in the PR).
+
+### Settings top bar keeps the page colour (`top-bar-scroll-colour`, 2 Jan 2027)
+
+Screenshot from the unfolded Fold: with Cards open in the right pane and scrolled, the right pane's
+top bar (title and status bar area) turned lighter while the left pane's top stayed the page colour,
+so the two halves of the top differed. Root cause: the settings scaffold's top bar set Material's
+`scrolledContainerColor` (`surfaceContainerHigh` on the pinned two-pane bar, `surfaceContainerHighest`
+on the collapsing one, copied from Origami's `TopBar`), which the bar switches to as soon as content
+scrolls under it. Only the pane that scrolled changed; the left home list is short and never does.
+origami-core DESIGN.md has no scrolled-header rule (4.1 only says "Large collapsing title").
+
+- [x] `SettingsTopBar`: container and scrolled container are both the page's `background`, single
+  pane and both panes, status bar area included. Used by every settings page's bar (`SettingsPage`, search included).
+- [x] Tests: `SettingsTopBarTest.scrolledBarKeepsThePageColour` (table: dark, light, a System-like
+  scheme whose containers differ from the background). Added 1, changed 0, removed 0.
+- [ ] Origami's settings do the same (its `TopBar` uses `surfaceContainerHighest` when scrolled);
+  not changed here. DESIGN.md 4.1 could gain the rule so all three match.

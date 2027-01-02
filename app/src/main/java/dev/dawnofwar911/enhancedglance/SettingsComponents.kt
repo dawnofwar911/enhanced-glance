@@ -214,9 +214,7 @@ internal fun SettingsPage(
                     navigationIcon = navigationIcon,
                     actions = actionsRow,
                     scrollBehavior = scrollBehavior,
-                    colors = TopAppBarDefaults.topAppBarColors().copy(
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ),
+                    colors = SettingsTopBar.colors(),
                 )
             } else {
                 LargeTopAppBar(
@@ -224,9 +222,7 @@ internal fun SettingsPage(
                     navigationIcon = navigationIcon,
                     actions = actionsRow,
                     scrollBehavior = scrollBehavior,
-                    colors = TopAppBarDefaults.topAppBarColors().copy(
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    ),
+                    colors = SettingsTopBar.colors(),
                 )
             }
         },

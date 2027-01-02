@@ -21,6 +21,10 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   With no widget placed, the status row says **Shown by Origami**.
 
 ### Fixed
+- **Settings header no longer changes colour when you scroll.** On the unfolded Fold, scrolling
+  the right pane turned its title bar and the status bar above it a lighter shade while the left
+  pane stayed the page colour. The header now keeps the page's colour on every settings page, on
+  one screen and in both panes.
 - **The settings home said "no plate" while Origami drew a plate.** It read this app's own widget
   plate; while Origami shows the Glance, Look and units' line now leaves the widget's plate and
   paging out. Wrong translations of "plate" (number plate, dish) fixed.
