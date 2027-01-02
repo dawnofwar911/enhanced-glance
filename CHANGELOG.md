@@ -52,6 +52,10 @@ On the `glance-nightly` build until tested; not in a stable release yet.
   Enhanced Glance widget still cycles them).
 
 ### Internal
+- **CI builds only what can reach the app.** A pull request or push that changes only docs
+  (docs/, Markdown, LICENSE/NOTICE, issue templates) passes in seconds without building, and one
+  that changes only tests runs the unit tests without building an APK; neither publishes a new
+  `glance-nightly`. Everything else builds as before (docs/PLAN.md "CI: what builds").
 - **Tests: edit before you add.** The test suite follows the testing rules shared with Origami and
   Enhanced Feed (origami-core TESTING.md; linked from the README and docs/PLAN.md) and was audited
   against them (docs/TESTS_AUDIT.md): 636 tests in 87 files became 613 in 85 with nothing left
