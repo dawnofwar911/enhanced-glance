@@ -87,7 +87,7 @@
     <string name="settings_wide_dashboard">Dashboard</string>
     <string name="settings_wide_dashboard_note">Serve un widget alto circa 3 righe; se più basso, viene mostrato come Scheda + riquadri.</string>
     <string name="settings_wide_tiles_show">I riquadri mostrano</string>
-    <string name="settings_wide_tiles_next">Schede successive</string>
+    <string name="settings_wide_tiles_next">Successive</string>
     <string name="settings_wide_tiles_pinned">Fissate</string>
     <string name="settings_wide_pinned">Schede fissate</string>
     <string name="settings_wide_pinned_none">Nessuna: le schede successive</string>

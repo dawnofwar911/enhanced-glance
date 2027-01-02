@@ -799,7 +799,6 @@
     <string name="settings_energy_prices_summary_window">Günstigste %1$s h</string>
     <string name="settings_group_cheapest_window">Günstigstes Fenster</string>
     <string name="settings_group_price_levels">Preisniveau</string>
-    <string name="settings_energy_prices_note">Für die Preisentwicklung wird ein Lieferant mit Preisen benötigt (Octopus Energy).</string>
     <string name="settings_earbuds_switch">Verwenden Sie Ohrhörer und Uhrenbatterie</string>
     <string name="settings_earbuds_nudge_at">Anstoß bei %1$d %%</string>
     <string name="settings_earbuds_summary_plain">Nur Ohrhörer · kein Anstupsen</string>
@@ -807,8 +806,8 @@
     <string name="settings_group_low_battery">Niedriger Batteriestand</string>
     <string name="settings_colours_system_summary">Ihre Hintergrundbildfarben (Standard)</string>
     <string name="settings_paging">Paging</string>
-    <string name="settings_paging_taps_short">Wasserhähne</string>
-    <string name="settings_paging_stack_short">Stapelwisch</string>
+    <string name="settings_paging_taps_short">Tippen</string>
+    <string name="settings_paging_stack_short">Wischen</string>
     <string name="settings_group_header">Kopfzeile</string>
     <string name="settings_date_time">Datum und Uhrzeit</string>
     <string name="settings_date_time_note">Mindestens eine der Optionen Datum und Uhrzeit bleibt aktiviert.</string>
@@ -981,9 +980,9 @@
     <string name="update_notification_title">Build %1$d ist verfügbar</string>
     <string name="update_notification_text">Zum Herunterladen und Installieren tippen</string>
     <string name="update_source">Update-Kanal</string>
-    <string name="update_source_description">Die Stable-Version erhält getestete Releases; die Nightly-Version erhält jeden neuen Build, sobald er zusammengeführt wurde.</string>
+    <string name="update_source_description">Getestete Versionen oder jeder neue Build, sobald er zusammengeführt ist</string>
     <string name="update_source_stable">Stabil</string>
-    <string name="update_source_nightly">Nacht</string>
+    <string name="update_source_nightly">Nightly</string>
     <string name="update_ahead_of_stable">Sie haben eine neuere stabile Version als die vorherige ( %1$s )</string>
     <string name="update_available_version">Version %1$s ist verfügbar</string>
     <string name="update_ready_version">Installieren Sie Version %1$s</string>

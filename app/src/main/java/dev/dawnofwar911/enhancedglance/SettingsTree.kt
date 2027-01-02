@@ -310,6 +310,55 @@ internal object SettingsSearch {
     }
 
     /**
+     * What decides whether a row that depends on another setting of its page is shown (origami-core
+     * DESIGN.md 4.7: a row that doesn't apply is hidden, keeps its value and is left out of search).
+     * Read from the stored settings by the search screen; the defaults are the stored defaults.
+     */
+    data class Shown(
+        /** Now playing › Include other devices at home. */
+        val houseInclude: Boolean = true,
+        /** Date & time › Date. */
+        val showDate: Boolean = true,
+        /** Weather warnings › Source ("auto", "metoffice", "meteoalarm"). */
+        val warningSource: String = WARNING_SOURCE_AUTO,
+        /** Energy › Supplier is set (not None). */
+        val hasSupplier: Boolean = true,
+        /** Earbuds & watch battery › Nudge when low. */
+        val lowBatteryNudge: Boolean = true,
+        /** Appearance › Background plate. */
+        val boldPlate: Boolean = false,
+        /** Appearance › Moving between cards is Stack swipe. */
+        val stack: Boolean = false,
+        /** Appearance › Rotate automatically. */
+        val autoRotate: Boolean = false,
+        /** Appearance › Wide layout is Card + tiles or Dashboard (not Wide card). */
+        val wideTiles: Boolean = true,
+        /** Appearance › Tiles show pinned cards first. */
+        val widePinned: Boolean = false,
+    )
+
+    const val WARNING_SOURCE_AUTO = "auto"
+    const val WARNING_SOURCE_MET_OFFICE = "metoffice"
+    const val WARNING_SOURCE_METEOALARM = "meteoalarm"
+
+    /** Whether the row [id] applies (is on its page) in [state]; rows not listed always apply. */
+    fun applies(id: String, state: Shown): Boolean = when (id) {
+        "house_cast", "house_ha", "house_ignore" -> state.houseInclude
+        "calendar_system" -> state.showDate
+        "warnings_region" -> state.warningSource != WARNING_SOURCE_METEOALARM
+        "warnings_country", "warnings_area" -> state.warningSource != WARNING_SOURCE_MET_OFFICE
+        "energy_cheap", "energy_peak", "energy_tariff", "energy_account_link", "energy_usage" -> state.hasSupplier
+        "device_low_level" -> state.lowBatteryNudge
+        "plate_opacity" -> state.boldPlate
+        "rotate" -> !state.stack
+        "rotate_interval" -> !state.stack && state.autoRotate
+        "wide_tiles" -> state.wideTiles
+        "wide_pinned" -> state.wideTiles && state.widePinned
+        "wide_plate" -> state.wideTiles && !state.boldPlate
+        else -> true
+    }
+
+    /**
      * Whether [option] is listed by search: Developer options' rows only while that page is shown
      * (tap the version seven times; DeveloperOptions), so search never reveals the hidden page.
      */

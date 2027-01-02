@@ -596,7 +596,7 @@ internal fun SportPage(onOpen: (String) -> Unit) {
 
 /** Cards › Now playing (Origami's HouseNowPlayingPreferences under the Now playing switch). */
 @Composable
-internal fun NowPlayingPage() {
+internal fun NowPlayingPage(onOpen: (String) -> Unit) {
     val prefs = prefsState() ?: return
     val tick = LocalResumeTick.current
     val context = LocalContext.current
@@ -615,27 +615,30 @@ internal fun NowPlayingPage() {
                     description = stringResource(R.string.glance_house_include_description),
                 )
             }
-            PreferenceGroup(heading = stringResource(R.string.settings_group_find_with)) {
-                PrefSwitch(
-                    GlancePrefs.houseCast,
-                    prefs,
-                    stringResource(R.string.glance_house_source_cast),
-                    Icons.Rounded.Cast,
-                    description = stringResource(R.string.glance_house_source_cast_description),
-                    enabled = include,
-                )
-                PrefSwitch(
-                    GlancePrefs.houseHomeAssistant,
-                    prefs,
-                    stringResource(R.string.glance_house_source_ha),
-                    Icons.Rounded.Home,
-                    description = stringResource(if (haConfigured) R.string.glance_house_source_ha_description else R.string.settings_house_needs_ha),
-                    enabled = include,
-                )
-                if (include && cast) NearbyDevicesRow(tick)
+            // Only while Include is on: hidden (values kept) when it's off, DESIGN.md 4.7.
+            ShownWhen(include) {
+                PreferenceGroup(heading = stringResource(R.string.settings_group_find_with)) {
+                    PrefSwitch(
+                        GlancePrefs.houseCast,
+                        prefs,
+                        stringResource(R.string.glance_house_source_cast),
+                        Icons.Rounded.Cast,
+                        description = stringResource(R.string.glance_house_source_cast_description),
+                    )
+                    // Home Assistant not set up: the row says so and a tap opens its connection.
+                    PrefSwitch(
+                        GlancePrefs.houseHomeAssistant,
+                        prefs,
+                        stringResource(R.string.glance_house_source_ha),
+                        Icons.Rounded.Home,
+                        description = stringResource(if (haConfigured) R.string.glance_house_source_ha_description else R.string.settings_house_needs_ha),
+                        onClick = if (haConfigured) null else ({ onOpen(SettingsRoutes.HOME_ASSISTANT) }),
+                    )
+                    ShownWhen(cast && GoogleHomeTimerProvider.needsLocalNetworkPermission()) { NearbyDevicesRow(tick) }
+                }
             }
             PreferenceGroup(heading = stringResource(R.string.settings_group_leave_out)) {
-                HouseIgnoreRow(prefs, scanCast = include && cast, enabled = include)
+                ShownWhen(include) { HouseIgnoreRow(prefs, scanCast = include && cast) }
                 // Enhanced Glance: paused TVs and speakers (and a TV's posted report) clear after this.
                 IntSliderPreference(
                     label = stringResource(R.string.glance_house_idle),
@@ -655,7 +658,7 @@ internal fun NowPlayingPage() {
  * name; speakers only seen through shared controls are listed too.
  */
 @Composable
-private fun HouseIgnoreRow(prefs: Preferences, scanCast: Boolean, enabled: Boolean) {
+private fun HouseIgnoreRow(prefs: Preferences, scanCast: Boolean) {
     val context = LocalContext.current
     val ignored = prefs[GlancePrefs.houseIgnored]
     val allowed = prefs[GlancePrefs.houseAllowed]
@@ -683,7 +686,6 @@ private fun HouseIgnoreRow(prefs: Preferences, scanCast: Boolean, enabled: Boole
         label = stringResource(R.string.glance_house_ignore),
         icon = Icons.Rounded.VisibilityOff,
         subtitle = summary + "\n" + stringResource(R.string.glance_house_ignore_description),
-        enabled = enabled,
     ) { open = true }
     if (open) {
         var selected by remember { mutableStateOf(discovered.filter { (id, name) -> isIgnored(id, name) }.map { it.first }.toSet()) }
@@ -877,7 +879,7 @@ private fun WidgetLookItems(prefs: Preferences, tick: Int) {
         Icons.Rounded.CropSquare,
         description = stringResource(R.string.glance_bold_plate_description),
     )
-    if (prefs[GlancePrefs.boldPlate]) {
+    ShownWhen(prefs[GlancePrefs.boldPlate]) {
         IntSliderPreference(
             label = stringResource(R.string.settings_plate_opacity),
             value = prefs[GlancePrefs.plateOpacity].coerceIn(10, 90),
@@ -911,9 +913,9 @@ private fun PagingItems(prefs: Preferences, stack: Boolean) {
         ),
         selected = if (stack) GlanceRenderer.PAGING_STACK else GlanceRenderer.PAGING_TAPS,
     ) { setPref(context, GlancePrefs.widgetPaging, it) }
-    if (!stack) {
+    ShownWhen(!stack) {
         PrefSwitch(GlancePrefs.autoRotate, prefs, stringResource(R.string.settings_rotate), Icons.Rounded.Autorenew)
-        if (prefs[GlancePrefs.autoRotate]) {
+        ShownWhen(prefs[GlancePrefs.autoRotate]) {
             IntSliderPreference(
                 label = stringResource(R.string.settings_rotate_interval),
                 value = prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30),
@@ -974,7 +976,7 @@ private fun WideLayoutGroup(
             icon = Icons.Rounded.Dashboard,
             description = if (layout == GlanceWide.LAYOUT_DASHBOARD) stringResource(R.string.settings_wide_dashboard_note) else null,
         ) { setPref(context, GlancePrefs.wideLayout, it) }
-        if (tiles) {
+        ShownWhen(tiles) {
             val pinnedMode = prefs[GlancePrefs.wideTiles] == GlanceWide.TILES_PINNED
             SegmentedPreference(
                 label = stringResource(R.string.settings_wide_tiles_show),
@@ -984,7 +986,7 @@ private fun WideLayoutGroup(
                 ),
                 selected = if (pinnedMode) GlanceWide.TILES_PINNED else GlanceWide.TILES_NEXT,
             ) { setPref(context, GlancePrefs.wideTiles, it) }
-            if (pinnedMode) {
+            ShownWhen(pinnedMode) {
                 val sources = remember {
                     SmartspaceProvider.get(context).dataSources
                         .filter { it !is OnboardingProvider }
@@ -1068,17 +1070,18 @@ internal fun DateTimePage(onOpen: (String) -> Unit) {
                 onCheckedChange = { if (it || !minimum) setPref(context, GlancePrefs.showDate, it) },
                 icon = Icons.Rounded.CalendarToday,
             )
-            ListPreference(
-                label = stringResource(R.string.smartspace_calendar),
-                options = listOf(
-                    "gregorian" to stringResource(R.string.smartspace_calendar_gregorian),
-                    "persian" to stringResource(R.string.smartspace_calendar_persian),
-                    "lunar" to stringResource(R.string.smartspace_calendar_lunar),
-                ),
-                selected = prefs[GlancePrefs.calendar],
-                icon = Icons.Rounded.CalendarMonth,
-                enabled = showDate,
-            ) { setPref(context, GlancePrefs.calendar, it) }
+            ShownWhen(showDate) {
+                ListPreference(
+                    label = stringResource(R.string.smartspace_calendar),
+                    options = listOf(
+                        "gregorian" to stringResource(R.string.smartspace_calendar_gregorian),
+                        "persian" to stringResource(R.string.smartspace_calendar_persian),
+                        "lunar" to stringResource(R.string.smartspace_calendar_lunar),
+                    ),
+                    selected = prefs[GlancePrefs.calendar],
+                    icon = Icons.Rounded.CalendarMonth,
+                ) { setPref(context, GlancePrefs.calendar, it) }
+            }
         }
         PreferenceGroup(
             heading = stringResource(R.string.smartspace_time),

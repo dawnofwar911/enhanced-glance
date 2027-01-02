@@ -799,7 +799,6 @@
     <string name="settings_energy_prices_summary_window">Mais barato %1$s h</string>
     <string name="settings_group_cheapest_window">Janela mais barata</string>
     <string name="settings_group_price_levels">Níveis de preços</string>
-    <string name="settings_energy_prices_note">Os níveis de preços exigem um fornecedor com preços definidos (Octopus Energy).</string>
     <string name="settings_earbuds_switch">Use fones de ouvido e a bateria do relógio.</string>
     <string name="settings_earbuds_nudge_at">cutucar em %1$d %%</string>
     <string name="settings_earbuds_summary_plain">Apenas fones de ouvido · sem toque</string>
@@ -807,8 +806,8 @@
     <string name="settings_group_low_battery">Bateria fraca</string>
     <string name="settings_colours_system_summary">Suas cores de papel de parede (padrão)</string>
     <string name="settings_paging">Chamada</string>
-    <string name="settings_paging_taps_short">Torneiras</string>
-    <string name="settings_paging_stack_short">Deslize em pilha</string>
+    <string name="settings_paging_taps_short">Toques</string>
+    <string name="settings_paging_stack_short">Deslizar</string>
     <string name="settings_group_header">Cabeçalho</string>
     <string name="settings_date_time">Data e hora</string>
     <string name="settings_date_time_note">Pelo menos um dos dois, data e hora, permanece aceso.</string>
@@ -981,9 +980,9 @@
     <string name="update_notification_title">A versão %1$d está disponível</string>
     <string name="update_notification_text">Toque para baixar e instalar.</string>
     <string name="update_source">Canal de atualização</string>
-    <string name="update_source_description">A versão estável recebe versões testadas; a versão noturna recebe todas as novas compilações assim que são integradas.</string>
+    <string name="update_source_description">Versões testadas, ou cada nova compilação assim que é integrada</string>
     <string name="update_source_stable">Estável</string>
-    <string name="update_source_nightly">Noturno</string>
+    <string name="update_source_nightly">Nightly</string>
     <string name="update_ahead_of_stable">Você está à frente da versão estável mais recente ( %1$s )</string>
     <string name="update_available_version">A versão %1$s está disponível</string>
     <string name="update_ready_version">Instalar versão %1$s</string>

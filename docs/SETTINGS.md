@@ -26,8 +26,13 @@ Origami's design language, copied from Origami's Compose preference components
   as a two-target row (the name opens the card's page, the switch behind a divider toggles the card:
   Leave by, Morning commute, Countdowns, Weather warnings, UV index, Pollen, Google Home timers, Next alarm,
   Formula 1, Football, Earbuds & watch battery, Cards from other apps); cards with no options stay
-  plain switch rows. Short choices are Origami's connected segmented buttons (Paging: Taps / Stack swipe; filled
-  accent with a tick on the chosen one); choices with
+  plain switch rows. Short choices are Origami's connected segmented buttons (Paging: Taps / Swipe; filled
+  accent with a tick on the chosen one); their labels are never cut short: when any label wouldn't
+  fit its button at the current width and font size (`segmentsFit`), the row is a list choice
+  instead, and the grey line under it never repeats the selected label. A row that depends on a
+  setting on its page that is off is hidden, not greyed out (`ShownWhen`: slides away, keeps its
+  value, left out of search; origami-core DESIGN.md 4.7); a blocker outside the page (a
+  permission, an account) keeps a visible row that says why with a tap to fix. Choices with
   explanations or three or more options are radio groups on the page (Colours, Alarm app, Pollen
   level) or open a bottom sheet of radio buttons (the rest); multiple choices are a checklist on the
   page (F1's Live card shows) or a sheet of checkboxes; sliders show the value beside the name.
@@ -148,7 +153,8 @@ Origami's design language, copied from Origami's Compose preference components
   the results. `SettingsSearchTest` fails when a stored setting (any `GlancePrefs` key but the
   app's own bookkeeping) isn't indexed, when an option has no name or an unknown page, and when a
   page with options can't be reached. While Developer options is hidden, search lists none of its
-  rows (`SettingsSearch.searchable`).
+  rows (`SettingsSearch.searchable`), and a row hidden on its page because a setting there is off
+  isn't listed either (`SettingsSearch.applies`, read from the stored settings).
 - **Developer options** (About › Troubleshooting; `SettingsDeveloper.kt`, `VersionTaps.kt`), as in
   Enhanced Feed: hidden by default, existing installs included. Tap **Version** seven times, each
   within 1.5 s; the last three taps show "You are N taps away from developer options" (one Toast,
@@ -342,7 +348,7 @@ Enhanced Glance (home)                 [search]
     Colours              System / Use launcher's colours (radio group; only while Origami is home)
     Widget               Height (how the placed widgets are drawn, Add when none), Plate (+ opacity),
                          Text colour
-    Moving between cards Paging (segmented: Taps / Stack swipe), Rotate automatically (+ interval,
+    Moving between cards Paging (segmented: Taps / Swipe), Rotate automatically (+ interval,
                          Taps only)
     Wide screens         Wide layout (Wide card / Card + tiles / Dashboard); with tiles: Tiles show
                          (segmented: Next cards / Pinned), Pinned cards (Pinned only), Tile plates
@@ -505,7 +511,7 @@ went (the page tree above has the rest):
 | Battery status, Flashlight status | Phone & apps | Cards › Phone & devices |
 | Earbuds & watch battery + watches, nudge, level | switch, rows inline | Phone & devices (two targets) → Earbuds & watch battery page |
 | Cards from other apps (`enable_smartspace_app_cards`) | Phone & apps | Cards › From other apps (two targets → Cards API) and the Cards API main switch (same pref) |
-| Paging (`glance_widget_paging`) | sheet | Appearance › Moving between cards, segmented Taps / Stack swipe |
+| Paging (`glance_widget_paging`) | sheet | Appearance › Moving between cards, segmented Taps / Swipe |
 | Colours (`glance_colour_source`) | Appearance, sheet | Appearance › Colours, radio group |
 | Date, calendar, time, time format | Appearance › Date & time group | Appearance › Header › Date & time page |
 | Home Assistant, Google Home | Connections, groups | Connections › a page each |

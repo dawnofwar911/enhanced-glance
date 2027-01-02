@@ -799,7 +799,6 @@
     <string name="settings_energy_prices_summary_window">Najtańsze %1$s godz.</string>
     <string name="settings_group_cheapest_window">Najtańsze okno</string>
     <string name="settings_group_price_levels">Poziomy cen</string>
-    <string name="settings_energy_prices_note">Poziomy cen wymagają dostawcy znającego ceny (Octopus Energy).</string>
     <string name="settings_earbuds_switch">Użyj słuchawek dousznych i baterii zegarka</string>
     <string name="settings_earbuds_nudge_at">szturchnąć w %1$d %%</string>
     <string name="settings_earbuds_summary_plain">Tylko słuchawki douszne · bez podrażniania</string>
@@ -807,8 +806,8 @@
     <string name="settings_group_low_battery">Niski poziom baterii</string>
     <string name="settings_colours_system_summary">Kolory tapety (domyślne)</string>
     <string name="settings_paging">Stronicowanie</string>
-    <string name="settings_paging_taps_short">Opukanie</string>
-    <string name="settings_paging_stack_short">Przesunięcie stosu</string>
+    <string name="settings_paging_taps_short">Dotyk</string>
+    <string name="settings_paging_stack_short">Przesuń</string>
     <string name="settings_group_header">Chodnikowiec</string>
     <string name="settings_date_time">Data i godzina</string>
     <string name="settings_date_time_note">Przynajmniej jedna z wartości daty i godziny pozostaje taka sama.</string>
@@ -980,10 +979,10 @@
     <string name="update_channel">Aktualizacje aplikacji</string>
     <string name="update_notification_title">Wersja %1$d jest dostępna</string>
     <string name="update_notification_text">Kliknij, aby pobrać i zainstalować</string>
-    <string name="update_source">Aktualizuj kanał</string>
-    <string name="update_source_description">Wersja stabilna otrzymuje wersje testowe; wersja nocna otrzymuje każdą nową kompilację zaraz po jej scaleniu</string>
+    <string name="update_source">Kanał aktualizacji</string>
+    <string name="update_source_description">Przetestowane wydania albo każda nowa kompilacja zaraz po scaleniu</string>
     <string name="update_source_stable">Stabilny</string>
-    <string name="update_source_nightly">Nocny</string>
+    <string name="update_source_nightly">Nightly</string>
     <string name="update_ahead_of_stable">Jesteś przed najnowszą stabilną wersją ( %1$s )</string>
     <string name="update_available_version">Wersja %1$s jest dostępna</string>
     <string name="update_ready_version">Zainstaluj wersję %1$s</string>

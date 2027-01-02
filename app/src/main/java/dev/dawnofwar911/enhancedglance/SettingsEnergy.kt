@@ -211,29 +211,27 @@ internal fun EnergyPricesPage() {
                 icon = Icons.Rounded.Schedule,
             ) { setPref(context, GlancePrefs.energyWindowHours, it) }
         }
-        // Price levels only mean something for a supplier with prices.
-        PreferenceGroup(
-            heading = stringResource(R.string.settings_group_price_levels),
-            description = stringResource(R.string.settings_energy_prices_note),
-        ) {
-            SliderPreference(
-                label = stringResource(R.string.energy_cheap_threshold),
-                value = prefs[GlancePrefs.octopusCheapPence],
-                valueRange = 0f..30f,
-                step = 0.5f,
-                valueText = { "${pence(it)}p" },
-                icon = Icons.Rounded.ArrowDownward,
-                enabled = supplier != null,
-            ) { setPref(context, GlancePrefs.octopusCheapPence, it) }
-            SliderPreference(
-                label = stringResource(R.string.energy_peak_threshold),
-                value = prefs[GlancePrefs.octopusPeakPence],
-                valueRange = 15f..60f,
-                step = 1f,
-                valueText = { "${pence(it, 0)}p" },
-                icon = Icons.Rounded.ArrowUpward,
-                enabled = supplier != null,
-            ) { setPref(context, GlancePrefs.octopusPeakPence, it) }
+        // Price levels only mean something for a supplier with prices: with None (grid carbon only,
+        // chosen on the Energy page) they're hidden, values kept (DESIGN.md 4.7).
+        ShownWhen(supplier != null) {
+            PreferenceGroup(heading = stringResource(R.string.settings_group_price_levels)) {
+                SliderPreference(
+                    label = stringResource(R.string.energy_cheap_threshold),
+                    value = prefs[GlancePrefs.octopusCheapPence],
+                    valueRange = 0f..30f,
+                    step = 0.5f,
+                    valueText = { "${pence(it)}p" },
+                    icon = Icons.Rounded.ArrowDownward,
+                ) { setPref(context, GlancePrefs.octopusCheapPence, it) }
+                SliderPreference(
+                    label = stringResource(R.string.energy_peak_threshold),
+                    value = prefs[GlancePrefs.octopusPeakPence],
+                    valueRange = 15f..60f,
+                    step = 1f,
+                    valueText = { "${pence(it, 0)}p" },
+                    icon = Icons.Rounded.ArrowUpward,
+                ) { setPref(context, GlancePrefs.octopusPeakPence, it) }
+            }
         }
     }
 }

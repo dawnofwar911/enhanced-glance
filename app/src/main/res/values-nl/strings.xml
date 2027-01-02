@@ -799,7 +799,6 @@
     <string name="settings_energy_prices_summary_window">Goedkoopste %1$s h</string>
     <string name="settings_group_cheapest_window">Goedkoopste raam</string>
     <string name="settings_group_price_levels">Prijsniveaus</string>
-    <string name="settings_energy_prices_note">Voor prijsniveaus is een leverancier met prijzen nodig (Octopus Energy).</string>
     <string name="settings_earbuds_switch">Gebruik de oordopjes en de batterij van het horloge.</string>
     <string name="settings_earbuds_nudge_at">duwtje op %1$d %%</string>
     <string name="settings_earbuds_summary_plain">Alleen oordopjes · geen irritatie</string>
@@ -807,8 +806,8 @@
     <string name="settings_group_low_battery">Batterij bijna leeg</string>
     <string name="settings_colours_system_summary">Uw behangkleuren (standaard)</string>
     <string name="settings_paging">Paging</string>
-    <string name="settings_paging_taps_short">Kranen</string>
-    <string name="settings_paging_stack_short">Stapel veegbeweging</string>
+    <string name="settings_paging_taps_short">Tikken</string>
+    <string name="settings_paging_stack_short">Vegen</string>
     <string name="settings_group_header">Koptekst</string>
     <string name="settings_date_time">Datum en tijd</string>
     <string name="settings_date_time_note">Ten minste één van de velden datum en tijd blijft behouden.</string>
@@ -981,9 +980,9 @@
     <string name="update_notification_title">Build %1$d is beschikbaar</string>
     <string name="update_notification_text">Tik om het te downloaden en te installeren.</string>
     <string name="update_source">Updatekanaal</string>
-    <string name="update_source_description">De stabiele versie ontvangt geteste releases; de nightly-versie ontvangt elke nieuwe build zodra deze is samengevoegd.</string>
+    <string name="update_source_description">Geteste releases, of elke nieuwe build zodra die is samengevoegd</string>
     <string name="update_source_stable">Stabiel</string>
-    <string name="update_source_nightly">\'s Nachts</string>
+    <string name="update_source_nightly">Nightly</string>
     <string name="update_ahead_of_stable">Je loopt voor op de nieuwste stabiele release ( %1$s )</string>
     <string name="update_available_version">Versie %1$s is beschikbaar</string>
     <string name="update_ready_version">Installeer versie %1$s</string>

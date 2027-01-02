@@ -105,4 +105,45 @@ class SettingsSearchTest {
             "glance_front_card_id",
         )
     }
+
+    @Test
+    fun `rows hidden on their page are left out of search, and come back when they apply`() {
+        val all = options.map { it.id }
+        val defaults = SettingsSearch.Shown()
+        fun hidden(state: SettingsSearch.Shown) = all.filterNot { SettingsSearch.applies(it, state) }.toSet()
+        // House: Find with and Devices to ignore only while Include other devices is on.
+        assertEquals(setOf("house_cast", "house_ha", "house_ignore"), hidden(defaults.copy(houseInclude = false, boldPlate = true, autoRotate = true, widePinned = true)) - setOf("wide_plate"))
+        assertTrue("calendar_system" in hidden(defaults.copy(showDate = false)))
+        assertTrue("calendar_system" !in hidden(defaults))
+        // Weather warnings: the Met Office region with MeteoAlarm, MeteoAlarm's rows with the Met Office.
+        assertEquals(setOf("warnings_region"), hidden(defaults.copy(warningSource = "meteoalarm")).filter { it.startsWith("warnings") }.toSet())
+        assertEquals(setOf("warnings_country", "warnings_area"), hidden(defaults.copy(warningSource = "metoffice")).filter { it.startsWith("warnings") }.toSet())
+        assertTrue(hidden(defaults).none { it.startsWith("warnings") })
+        // Energy price levels need a supplier; Low battery level needs the nudge.
+        assertTrue(hidden(defaults.copy(hasSupplier = false, lowBatteryNudge = false)).containsAll(listOf("energy_cheap", "energy_peak", "device_low_level")))
+        assertTrue(hidden(defaults).none { it in setOf("energy_cheap", "energy_peak", "device_low_level") })
+        // Appearance: rotation only with Taps, its interval only while rotating.
+        assertTrue(hidden(defaults.copy(stack = true, autoRotate = true)).containsAll(listOf("rotate", "rotate_interval")))
+        assertTrue("rotate_interval" !in hidden(defaults.copy(autoRotate = true)))
+    }
+
+    @Test
+    fun `every row search can hide is in the index`() {
+        val ids = options.map { it.id }.toSet()
+        val off = SettingsSearch.Shown(
+            houseInclude = false, showDate = false, warningSource = "meteoalarm", hasSupplier = false,
+            lowBatteryNudge = false, boldPlate = true, stack = true, autoRotate = false, wideTiles = false,
+        )
+        val hidden = options.map { it.id }.filterNot { SettingsSearch.applies(it, off) } +
+            options.map { it.id }.filterNot { SettingsSearch.applies(it, off.copy(warningSource = "metoffice")) }
+        assertTrue(hidden.isNotEmpty())
+        assertTrue(ids.containsAll(hidden))
+    }
+
+    @Test
+    fun `the warning sources search reads match the stored ones`() {
+        assertEquals(SettingsSearch.WARNING_SOURCE_AUTO, dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWarnings.SOURCE_AUTO)
+        assertEquals(SettingsSearch.WARNING_SOURCE_MET_OFFICE, dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWarnings.Source.MET_OFFICE.key)
+        assertEquals(SettingsSearch.WARNING_SOURCE_METEOALARM, dev.dawnofwar911.enhancedglance.smartspace.glance.GlanceWarnings.Source.METEOALARM.key)
+    }
 }

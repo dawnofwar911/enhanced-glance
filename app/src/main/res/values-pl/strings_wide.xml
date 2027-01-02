@@ -88,7 +88,7 @@
     <string name="settings_wide_dashboard">Pulpit</string>
     <string name="settings_wide_dashboard_note">Wymaga widżetu o wysokości ok. 3 rzędów; niższy wyświetla się jako Karta + kafelki.</string>
     <string name="settings_wide_tiles_show">Kafelki pokazują</string>
-    <string name="settings_wide_tiles_next">Kolejne karty</string>
+    <string name="settings_wide_tiles_next">Kolejne</string>
     <string name="settings_wide_tiles_pinned">Przypięte</string>
     <string name="settings_wide_pinned">Przypięte karty</string>
     <string name="settings_wide_pinned_none">Brak: kolejne karty</string>
