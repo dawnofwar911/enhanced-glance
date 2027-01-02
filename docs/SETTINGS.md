@@ -26,7 +26,8 @@ Origami's design language, copied from Origami's Compose preference components
   as a two-target row (the name opens the card's page, the switch behind a divider toggles the card:
   Leave by, Morning commute, Countdowns, Weather warnings, UV index, Pollen, Google Home timers, Next alarm,
   Formula 1, Football, Earbuds & watch battery, Cards from other apps); cards with no options stay
-  plain switch rows. Short choices are segmented buttons (Paging: Taps / Stack swipe); choices with
+  plain switch rows. Short choices are Origami's connected segmented buttons (Paging: Taps / Stack swipe; filled
+  accent with a tick on the chosen one); choices with
   explanations or three or more options are radio groups on the page (Colours, Alarm app, Pollen
   level) or open a bottom sheet of radio buttons (the rest); multiple choices are a checklist on the
   page (F1's Live card shows) or a sheet of checkboxes; sliders show the value beside the name.
