@@ -79,7 +79,6 @@
     <string name="wide_api_posted">Publiée à %s</string>
     <string name="wide_api_expires">Disparaît à %s</string>
     <string name="wide_api_stays">Reste jusqu\'à sa suppression</string>
-    <string name="settings_group_wide">Écrans larges</string>
     <string name="settings_wide_description">S\'applique quand le widget fait au moins 600 dp de large, par exemple sur l\'écran intérieur d\'un téléphone déplié. Les widgets étroits et l\'écran externe ne changent pas.</string>
     <string name="settings_wide_layout">Disposition large</string>
     <string name="settings_wide_card">Carte large</string>

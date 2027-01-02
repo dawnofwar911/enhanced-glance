@@ -78,7 +78,6 @@
     <string name="wide_api_posted">Posted at %s</string>
     <string name="wide_api_expires">Goes at %s</string>
     <string name="wide_api_stays">Stays until it\'s removed</string>
-    <string name="settings_group_wide">Wide screens</string>
     <string name="settings_wide_description">Used when the widget is at least 600 dp wide, such as on an unfolded phone\'s inner screen. Narrow widgets and the cover screen stay as they are.</string>
     <string name="settings_wide_layout">Wide layout</string>
     <string name="settings_wide_card">Wide card</string>

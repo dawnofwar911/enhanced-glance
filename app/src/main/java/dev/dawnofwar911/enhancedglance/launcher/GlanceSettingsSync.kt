@@ -44,7 +44,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * glance-settings v1 on Android: the schema's `revision` (kept in a small file, bumped whenever a
- * schema value changes, from Appearance or from Origami's setSetting) and the change broadcast
+ * schema value changes, from Layout or from Origami's setSetting) and the change broadcast
  * [GlanceSettings.ACTION_SETTINGS_CHANGED], sent to Origami's package only, about 500 ms
  * after the last change, while the process lives (it always does when a setting changes: the
  * settings screen or the provider call is running).

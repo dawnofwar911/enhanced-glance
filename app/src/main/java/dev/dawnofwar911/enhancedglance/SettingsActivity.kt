@@ -80,6 +80,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SportsMotorsports
+import androidx.compose.material.icons.rounded.SpaceDashboard
 import androidx.compose.material.icons.rounded.SportsSoccer
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.FilledTonalButton
@@ -98,7 +99,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -120,7 +120,9 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.OctopusCredentials
 import dev.dawnofwar911.enhancedglance.smartspace.glance.PermissionRequestActivity
 import dev.dawnofwar911.enhancedglance.smartspace.glance.googlehome.GoogleHomeCredentials
 import dev.dawnofwar911.enhancedglance.smartspace.provider.SmartspaceProvider
+import dev.dawnofwar911.enhancedglance.units.GlanceUnits
 import dev.dawnofwar911.enhancedglance.widget.GlanceRenderer
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import dev.dawnofwar911.enhancedglance.widget.GlanceUpdater
 import dev.dawnofwar911.enhancedglance.widget.GlanceWidgetProvider
 import dev.dawnofwar911.enhancedglance.update.AppUpdater
@@ -648,8 +650,9 @@ private fun SettingsPageFor(route: String, nav: SettingsNav) {
         SettingsRoutes.ENERGY_PRICES -> EnergyPricesPage()
         SettingsRoutes.DEVICES -> DevicesPage(onOpen = open)
         SettingsRoutes.EARBUDS -> EarbudsPage()
-        SettingsRoutes.APPEARANCE -> TopLevel { AppearancePage(onOpen = open) }
+        SettingsRoutes.LAYOUT -> TopLevel { LayoutPage(onOpen = open) }
         SettingsRoutes.DATE_TIME -> DateTimePage(onOpen = open)
+        SettingsRoutes.APPEARANCE -> TopLevel { AppearancePage(onOpen = open) }
         SettingsRoutes.UNITS -> UnitsPage()
         SettingsRoutes.CONNECTIONS -> TopLevel { ConnectionsPage(onOpen = open) }
         SettingsRoutes.HOME_ASSISTANT -> HomeAssistantPage()
@@ -739,7 +742,8 @@ private fun SettingsHome(selected: String?, onNavigate: (String) -> Unit) {
         val google by remember { GoogleHomeCredentials.get(context) }.signedIn.collectAsState()
         val octopus by remember { OctopusCredentials.get(context) }.config.collectAsState()
         val smartspacer = remember(tick) { GlanceSmartspacer.isInstalled(context) }
-        // While Origami hosts, Appearance's line describes the Glance Origami draws (its plate).
+        // While Origami hosts, its size and background are one link row, and Look and units' line
+        // leaves out the widget's own paging and plate.
         val host by OrigamiGlanceHost.state.collectAsState()
 
         PreferenceGroup {
@@ -750,13 +754,23 @@ private fun SettingsHome(selected: String?, onNavigate: (String) -> Unit) {
                 isSelected = selected == SettingsRoutes.CARDS,
             ) { onNavigate(SettingsRoutes.CARDS) }
             PreferenceCategory(
-                label = stringResource(R.string.settings_appearance),
-                icon = Icons.Rounded.Palette,
-                description = appearanceSummary(prefs, host),
-                isSelected = selected == SettingsRoutes.APPEARANCE,
-            ) { onNavigate(SettingsRoutes.APPEARANCE) }
+                label = stringResource(R.string.settings_layout),
+                icon = Icons.Rounded.SpaceDashboard,
+                description = layoutSummary(prefs),
+                isSelected = selected == SettingsRoutes.LAYOUT,
+            ) { onNavigate(SettingsRoutes.LAYOUT) }
+            // Origami's part (glance-settings v1, while it hosts): opens its Size and position page.
+            if (host.hosted && host.hostSettings != null) {
+                SizeAndBackdropRow(stringResource(R.string.glance_settings_size_backdrop_summary))
+            }
         }
         PreferenceGroup {
+            PreferenceCategory(
+                label = stringResource(R.string.settings_appearance),
+                icon = Icons.Rounded.Palette,
+                description = lookSummary(prefs, host),
+                isSelected = selected == SettingsRoutes.APPEARANCE,
+            ) { onNavigate(SettingsRoutes.APPEARANCE) }
             val connected = listOfNotNull(
                 stringResource(R.string.settings_connections_ha).takeIf { ha?.complete == true },
                 stringResource(R.string.settings_connections_google_home).takeIf { google },
@@ -797,29 +811,48 @@ private fun SettingsHome(selected: String?, onNavigate: (String) -> Unit) {
 }
 
 /**
- * Appearance's line on the settings home: the colours, then the widget's paging and plate; while
- * Origami hosts, its rows and plate instead (SettingsStatus.appearanceLine). Reading this app's
- * widget Plate while hosted said "no plate" under Origami's plate.
+ * Look and units' line on the settings home, "System colours · °C · 24-hour": the colours (only
+ * while the Colours choice is shown, i.e. Origami is home), then this app's widget paging and plate
+ * when Origami doesn't host (SettingsStatus.lookLine), then the temperature unit and the clock.
  */
 @Composable
-private fun appearanceSummary(prefs: Preferences, host: OrigamiGlanceHost.State): String {
-    val colours = stringResource(
-        if (rememberColourState(prefs[GlancePrefs.colourSource]).choice == ColourChoice.LAUNCHER) {
-            R.string.settings_appearance_summary_launcher
-        } else {
-            R.string.settings_appearance_summary_system
-        },
-    )
-    val line = SettingsStatus.appearanceLine(host.hosted, host.hostSettings.takeIf { host.hosted }, prefs[GlancePrefs.boldPlate])
+private fun lookSummary(prefs: Preferences, host: OrigamiGlanceHost.State): String {
+    val context = LocalContext.current
+    val choice = rememberColourState(prefs[GlancePrefs.colourSource]).choice
+    val colours = when (choice) {
+        ColourChoice.SYSTEM_HIDDEN -> null
+        ColourChoice.LAUNCHER -> stringResource(R.string.settings_appearance_summary_launcher)
+        else -> stringResource(R.string.settings_appearance_summary_system)
+    }
+    val line = SettingsStatus.lookLine(host.hosted, prefs[GlancePrefs.boldPlate])
     val paging = when {
         !line.paging -> null
         prefs[GlancePrefs.widgetPaging] == GlanceRenderer.PAGING_STACK -> stringResource(R.string.settings_paging_stack_short)
         prefs[GlancePrefs.autoRotate] -> stringResource(R.string.settings_appearance_summary_rotate, prefs[GlancePrefs.rotateSeconds].coerceIn(3, 30))
         else -> stringResource(R.string.settings_paging_taps_short)
     }
-    val rows = line.rows?.let { pluralStringResource(R.plurals.glance_settings_rows, it, it) }
     val plate = line.plate?.let { plateSummary(it) }
-    return listOfNotNull(colours, paging, rows, plate).joinToString(" \u00b7 ")
+    GlanceUnits.update(prefs)
+    val temperature = if (GlanceUnits.fahrenheit()) "\u00b0F" else "\u00b0C"
+    val clock = stringResource(if (GlanceUnits.is24Hour(context)) R.string.units_clock_24_short else R.string.units_clock_12_short)
+    return listOfNotNull(colours, paging, plate, temperature, clock).joinToString(" \u00b7 ")
+}
+
+/** Layout's line on the settings home, "Card + tiles · In order" (SettingsStatus.layoutLine). */
+@Composable
+private fun layoutSummary(prefs: Preferences): String {
+    val line = SettingsStatus.layoutLine(prefs[GlancePrefs.wideLayout], prefs[GlancePrefs.wideTiles])
+    val layout = stringResource(
+        when (line.layout) {
+            GlanceWide.LAYOUT_CARD -> R.string.settings_wide_card
+            GlanceWide.LAYOUT_DASHBOARD -> R.string.settings_wide_dashboard
+            else -> R.string.settings_wide_tiles
+        },
+    )
+    val tiles = line.tiles?.let {
+        stringResource(if (it == GlanceWide.TILES_PINNED) R.string.settings_wide_tiles_pinned else R.string.settings_wide_tiles_next)
+    }
+    return listOfNotNull(layout, tiles).joinToString(" \u00b7 ")
 }
 
 @Composable

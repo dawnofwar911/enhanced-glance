@@ -22,7 +22,7 @@ package dev.dawnofwar911.enhancedglance.widget.wide
  * 1-row and 2-row cards exactly as they were. Pure Kotlin, so the choices are JVM-tested
  * (GlanceWideTest); GlanceWideViews draws them and GlanceRenderer wires them in.
  *
- * Three layouts, a setting (Appearance › Wide layout, [GlancePrefs.wideLayout]):
+ * Three layouts, a setting (Layout › Wide layout, [GlancePrefs.wideLayout]):
  * - [LAYOUT_CARD] "Wide card" (A): one card at a time, full width, its detail panel on the right;
  * - [LAYOUT_TILES] "Card + tiles" (B, the default): the card with a compact panel (60%) and the
  *   other cards as one-line tiles beside it (40%), always in one order ([tileOrder]);

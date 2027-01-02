@@ -320,10 +320,12 @@ class GlanceSettingsRulesTest {
     }
 
     @Test fun deepLinkSections() {
-        assertEquals("appearance", GlanceSettingsRules.routeFor("layout"))
-        assertEquals("appearance", GlanceSettingsRules.routeFor("pinned"))
+        // Origami's "Content and layout" link (section layout) opens the Layout page.
+        assertEquals("layout", GlanceSettingsRules.routeFor("layout"))
+        assertEquals("layout", GlanceSettingsRules.routeFor("pinned"))
         assertEquals("cards", GlanceSettingsRules.routeFor("cards"))
-        assertEquals("appearance/date_time", GlanceSettingsRules.routeFor("header"))
+        assertEquals("layout/date_time", GlanceSettingsRules.routeFor("header"))
+        assertEquals("appearance/units", GlanceSettingsRules.routeFor("units"))
         assertNull(GlanceSettingsRules.routeFor("hexagon"))
         assertNull(GlanceSettingsRules.routeFor(null))
     }

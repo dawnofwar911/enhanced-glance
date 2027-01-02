@@ -3,5 +3,4 @@
 <resources>
     <string name="glance_host_group_widget">Widżet Enhanced Glance</string>
     <string name="glance_host_widget_note">Tylko dla widżetu Enhanced Glance; skrót „W skrócie” w Origami korzysta z ustawień Origami.</string>
-    <string name="glance_host_hosted_note">Origami pokazuje Twoje karty w swoim skrócie „W skrócie”. Rozmiar, tło i przewijanie ustawiasz w Origami; to, które karty się pojawiają, ich kolejność i szeroki układ ustawiasz tutaj.</string>
 </resources>

@@ -676,7 +676,8 @@
     <string name="settings_status_notifications_description">Timers, \'nu aan het spelen\', Wallet-passen en pakketten ontvang je via meldingen.</string>
     <string name="settings_cards">Kaarten</string>
     <string name="settings_cards_summary">%1$d van %2$d op</string>
-    <string name="settings_appearance">Verschijning</string>
+    <string name="settings_appearance">Uiterlijk en eenheden</string>
+    <string name="settings_layout">Indeling</string>
     <string name="settings_f1">Formule 1</string>
     <string name="settings_football">Voetbal</string>
     <string name="settings_connections">Verbindingen</string>
@@ -898,6 +899,8 @@
     <string name="health_octopus_description">Octopus Energy is beschikbaar, maar je hebt je sleutel nodig voor de kaart.</string>
     <string name="health_launcher_shows">Weergegeven door je startscherm-app</string>
     <string name="health_launcher_shows_description">Je startscherm-app toont de kaarten in een overzichtelijke weergave.</string>
+    <string name="health_origami_shows">Getoond door Origami</string>
+    <string name="health_origami_shows_description">Kaarten verschijnen in de At a Glance van Origami</string>
     <string name="health_open">Open</string>
     <string name="whats_new_title">Wat is er nieuw?</string>
     <string name="whats_new_row">Wat is er nieuw?</string>
@@ -1100,23 +1103,20 @@
     <string name="glance_settings_cards_summary">Wat er wordt getoond, en in welke volgorde</string>
     <string name="glance_settings_header">Datum en tijd</string>
     <string name="glance_settings_set_in_origami">Ingesteld in Origami</string>
-    <string name="glance_settings_full_width_inner">volle breedte op het binnenscherm</string>
-    <string name="glance_settings_size_and_position">Grootte en positie</string>
+    <string name="glance_settings_size_backdrop">Grootte en achtergrond</string>
+    <string name="glance_settings_size_backdrop_summary">Hoogte, breedte, achtergrond · Origami</string>
+    <string name="glance_settings_inner_screen">Binnenscherm</string>
     <string name="glance_settings_finish_in_origami">Afronden in Origami</string>
-    <string name="glance_settings_needs_rows">Heeft %1$d rijen nodig in Origami (beide schermen)</string>
+    <string name="glance_settings_needs_rows">Heeft %1$d rijen nodig op het binnenscherm</string>
     <string name="glance_settings_needs_width">Heeft volle breedte nodig in Origami</string>
     <string name="glance_settings_needs_both">Heeft volle breedte en %1$d rijen nodig in Origami</string>
     <string name="glance_settings_resize">Wijzig het formaat van de Glance op het startscherm</string>
     <string name="glance_settings_too_big">Te groot voor de Glance op dit scherm</string>
     <string name="glance_settings_showing_until">Tot die tijd wordt %1$s getoond</string>
-    <string name="glance_settings_make_bigger">Glance groter maken</string>
+    <string name="glance_settings_make_bigger">Groter maken</string>
     <string name="glance_settings_size_in_origami">Stel de grootte van de Glance in Origami in</string>
     <string name="glance_settings_size_in_origami_summary">Hoogte, breedte en achtergrond zijn instellingen van Origami</string>
     <string name="glance_settings_origami_hint">Origami kan deze Glance op zijn startscherm tonen.</string>
-    <plurals name="glance_settings_rows">
-        <item quantity="one">%d rij</item>
-        <item quantity="other">%d rijen</item>
-    </plurals>
     <string name="commute_drive_to_label">%1$s naar %2$s</string>
     <string name="leave_by_drive_only">%1$s rijden</string>
     <string name="leave_by_drive_only_approx">~%1$s rijden</string>

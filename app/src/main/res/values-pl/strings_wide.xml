@@ -80,7 +80,6 @@
     <string name="wide_api_posted">Opublikowano o %s</string>
     <string name="wide_api_expires">Zniknie o %s</string>
     <string name="wide_api_stays">Zostaje, dopóki nie zostanie usunięta</string>
-    <string name="settings_group_wide">Szerokie ekrany</string>
     <string name="settings_wide_description">Używane, gdy widżet ma co najmniej 600 dp szerokości, np. na wewnętrznym ekranie rozłożonego telefonu. Wąskie widżety i ekran zewnętrzny pozostają bez zmian.</string>
     <string name="settings_wide_layout">Układ szeroki</string>
     <string name="settings_wide_card">Szeroka karta</string>

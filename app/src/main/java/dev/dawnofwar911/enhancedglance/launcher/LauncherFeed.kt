@@ -63,7 +63,7 @@ object LauncherFeed {
     val listeners = RemoteCallbackList<IGlanceListener>()
 
     /**
-     * The wide settings of the last render (Appearance › Wide screens), for the glance-wide payload
+     * The wide settings of the last render (Layout › Wide layout), for the glance-wide payload
      * (GlanceWideBundles); null until the first render of this process.
      */
     @Volatile var wideSettings: GlanceWideWire.Settings? = null

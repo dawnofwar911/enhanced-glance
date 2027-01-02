@@ -112,7 +112,7 @@ class SettingsSearchTest {
         val defaults = SettingsSearch.Shown()
         fun hidden(state: SettingsSearch.Shown) = all.filterNot { SettingsSearch.applies(it, state) }.toSet()
         // House: Find with and Devices to ignore only while Include other devices is on.
-        assertEquals(setOf("house_cast", "house_ha", "house_ignore"), hidden(defaults.copy(houseInclude = false, boldPlate = true, autoRotate = true, widePinned = true)) - setOf("wide_plate"))
+        assertEquals(setOf("house_cast", "house_ha", "house_ignore"), hidden(defaults.copy(houseInclude = false, boldPlate = true, autoRotate = true, widePinned = true, origamiSize = true)) - setOf("wide_plate"))
         assertTrue("calendar_system" in hidden(defaults.copy(showDate = false)))
         assertTrue("calendar_system" !in hidden(defaults))
         // Weather warnings: the Met Office region with MeteoAlarm, MeteoAlarm's rows with the Met Office.
@@ -125,6 +125,13 @@ class SettingsSearchTest {
         // Appearance: rotation only with Taps, its interval only while rotating.
         assertTrue(hidden(defaults.copy(stack = true, autoRotate = true)).containsAll(listOf("rotate", "rotate_interval")))
         assertTrue("rotate_interval" !in hidden(defaults.copy(autoRotate = true)))
+        // Tile plates sits under the widget's Plate (Look and units): only while the plate is off,
+        // whatever the wide layout (that is on the Layout page).
+        assertTrue("wide_plate" in hidden(defaults.copy(boldPlate = true)))
+        assertTrue("wide_plate" !in hidden(defaults.copy(wideTiles = false)))
+        // Layout › Size and backdrop only while Origami hosts and speaks glance-settings v1.
+        assertTrue("size_backdrop" in hidden(defaults))
+        assertTrue("size_backdrop" !in hidden(defaults.copy(origamiSize = true)))
     }
 
     @Test

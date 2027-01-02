@@ -1168,6 +1168,41 @@ Origami 1.0.0's one **Size and position** page (origami-core DESIGN.md 2, 4.1, 4
   "frosted plate" and "full width on the inner screen" added (7 machine-translated); wrong "plate"
   translations (number plate, dish) fixed. No origami-core or contract change. Untested on device.
 
+### Layout page and Look and units (`settings/layout-page`, 2 Jan 2027)
+
+The settings map of the three apps (v1 mocks `eg-home`, `eg-layout`; v2 rejected as too extreme):
+Origami owns where, how big and what sits behind the Glance; Enhanced Glance owns what it shows and
+how it's laid out, and shows Origami's part only as one link row.
+
+- [x] New **Layout** page (`SettingsRoutes.LAYOUT`, `LayoutPage`): Size and backdrop ↗ at the top
+  while hosted; **Wide layout** group (heading with grey "Inner screen" while hosted, no pill;
+  `PreferenceGroup(headingHint)`) of radio rows Wide card / Card + tiles / Dashboard (standalone
+  too, in place of the sheet), Tiles show (In order / Pinned) and Pinned cards; **Header** › Date &
+  time (route now `layout/date_time`).
+- [x] Home: Cards, Layout ("Card + tiles · In order", `SettingsStatus.layoutLine`), **Size and
+  backdrop ↗** ("Height, width, background · Origami", only while Origami hosts and speaks
+  glance-settings v1; opens Origami's Size and position page, whose Background covers the backdrop
+  since Origami 1.0.0), then Look and units, Connections, Cards API, Launcher mode; About.
+- [x] **Appearance → Look and units** (route id `appearance` kept): Colours, Formats (Units &
+  formats, Language), and the widget-only groups (shown standalone; grouped as "Enhanced Glance
+  widget" while hosted with a widget placed; hidden otherwise). Line "System colours · °C ·
+  24-hour" (`SettingsStatus.lookLine`: the widget's paging and plate only when not hosted).
+- [x] Standalone keeps the widget's own size and backdrop (Height, Plate, opacity) on Look and
+  units; Tile plates moved under Plate (hidden while the plate is on, same page; it draws only with
+  tiles, on the Layout page).
+- [x] Fit line grey "Needs N rows on the inner screen"; button **Make bigger** (kept tonal: a button
+  inside a row is `FilledTonalButton`, origami-core DESIGN.md 4.4; the mock drew a text button).
+- [x] `OPEN_GLANCE_SETTINGS` section `layout` (Origami's "Content and layout") → Layout page;
+  `header` → Layout › Date & time (`GlanceSettingsRules.routeFor`). No contract change.
+- [x] Health card with no widget while hosted: "Shown by Origami · Cards show in Origami's At a
+  Glance".
+- [x] Search: wide rows and Date & time under Layout; `size_backdrop` (hosted + v1 only);
+  `wide_plate` under Look and units, shown while the plate is off.
+- [x] Strings: 6 new and 3 changed in all 8 languages (7 machine-translated); 5 unused removed
+  (`glance_settings_full_width_inner`, `glance_settings_size_and_position`, `glance_host_hosted_note`,
+  `settings_group_wide`, plurals `glance_settings_rows`). `SettingsStatus.hostLook` removed.
+- [ ] On device: check the Layout heading hint and the home link row on the Fold (untested).
+
 ## CI: what builds (`ci/skip-non-app-builds`, 2 Jan 2027)
 `.github/workflows/build.yml` runs on every pull request and push to main (no `paths-ignore`, so
 every pull request gets a green check), but a change that can't reach the app builds nothing. Its

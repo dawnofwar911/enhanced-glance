@@ -78,7 +78,6 @@
     <string name="wide_api_posted">Geplaatst om %s</string>
     <string name="wide_api_expires">Verdwijnt om %s</string>
     <string name="wide_api_stays">Blijft tot hij wordt verwijderd</string>
-    <string name="settings_group_wide">Brede schermen</string>
     <string name="settings_wide_description">Wordt gebruikt als de widget minstens 600 dp breed is, zoals op het binnenscherm van een opengevouwen telefoon. Smalle widgets en het buitenscherm blijven zoals ze zijn.</string>
     <string name="settings_wide_layout">Brede indeling</string>
     <string name="settings_wide_card">Brede kaart</string>

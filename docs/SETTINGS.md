@@ -144,7 +144,7 @@ Origami's design language, copied from Origami's Compose preference components
   slide inside the right pane, and predictive back from a sub-page (Cards › Sport › Football)
   shrinks only the right pane; back from a category closes the settings.
 - **Search** (the round search button on the home; `SettingsSearchScreen.kt`, the index in
-  `SettingsTree.kt`): with 37 pages the settings need it (Enhanced Feed's approach). Every option
+  `SettingsTree.kt`): with 40 pages the settings need it (Enhanced Feed's approach). Every option
   of every page is in `SettingsSearch.OPTIONS` with a stable id, its page, the stored keys it
   changes and keywords; its name is the row's own string. Every word of the query has to match the
   name, the page names above it or the keywords; names that start with the query come first. A
@@ -154,7 +154,10 @@ Origami's design language, copied from Origami's Compose preference components
   app's own bookkeeping) isn't indexed, when an option has no name or an unknown page, and when a
   page with options can't be reached. While Developer options is hidden, search lists none of its
   rows (`SettingsSearch.searchable`), and a row hidden on its page because a setting there is off
-  isn't listed either (`SettingsSearch.applies`, read from the stored settings).
+  isn't listed either (`SettingsSearch.applies`, read from the stored settings). Layout › Size and
+  backdrop (`size_backdrop`) is listed only while Origami hosts and speaks glance-settings v1; a
+  search for Wide layout flashes the first layout row (the name is the group's heading). The rows
+  moved to Layout (wide layout, tiles, pinned, Date & time) show "Layout ›" in their breadcrumb.
 - **Developer options** (About › Troubleshooting; `SettingsDeveloper.kt`, `VersionTaps.kt`), as in
   Enhanced Feed: hidden by default, existing installs included. Tap **Version** seven times, each
   within 1.5 s; the last three taps show "You are N taps away from developer options" (one Toast,
@@ -296,7 +299,9 @@ Updates. In two panes the home marks the open page's category.
 ```
 Enhanced Glance (home)                 [search]
   Health check           every problem with a one-tap fix (permissions, listener, battery,
-                         cards not set up, no widget); then "All set · n widgets · bold two-row"
+                         cards not set up, no widget); then "All set · n widgets · bold two-row",
+                         or with no widget "Shown by Origami" ("Shown by your home app" for another
+                         home app that shows the cards)
   Cards                  "n of m on"
     Try it               Preview cards (every source's sample for two minutes)
     Categories
@@ -344,20 +349,30 @@ Enhanced Glance (home)                 [search]
       Phone & devices    Battery status, Earbuds & watch battery ▸, Flashlight status
         Earbuds & watch battery  main switch; Devices: Watches too; Low battery: nudge, level
     From other apps      Cards from other apps (two targets → Cards API)
-  Appearance             "System colours · Taps · no plate" (hosted by Origami: "System colours · 2 rows · plate", Origami's rows and plate)
-    Colours              System / Use launcher's colours (radio group; only while Origami is home)
-    Widget               Height (how the placed widgets are drawn, Add when none), Plate (+ opacity),
-                         Text colour
-    Moving between cards Paging (segmented: Taps / Swipe), Rotate automatically (+ interval,
-                         Taps only)
-    Wide screens         Wide layout (Wide card / Card + tiles / Dashboard); with tiles: Tiles show
-                         (segmented: In order / Pinned), Pinned cards (Pinned only), Tile plates
-                         (while the plate is off)
+  Layout                 "Card + tiles · In order" (the wide layout, then what its tiles show)
+    Size and backdrop ↗  (while Origami hosts, glance-settings v1) "Set in Origami", opens
+                         Origami's Size and position page; an older Origami: "Set the Glance size
+                         in Origami"
+    Wide layout          heading with a grey "Inner screen" at its end while Origami hosts; radio
+                         rows Wide card / Card + tiles / Dashboard (hosted: grey fit line, Make
+                         bigger); with tiles: Tiles show (segmented: In order / Pinned), Pinned
+                         cards (Pinned only)
     Header               Date & time ▸
       Date & time        Date: Date, Calendar; Time: Time, Time format (→ Units & formats)
+  Size and backdrop ↗    (home row, only while Origami hosts and speaks glance-settings v1)
+                         "Height, width, background · Origami", opens Origami's Size and position
+  Look and units         "System colours · °C · 24-hour" (colours only while Origami is home; not
+                         hosted also the widget's paging and plate: "Taps · no plate · °C · 24-hour")
+    Colours              System / Use launcher's colours (radio group; only while Origami is home)
     Formats              Units & formats ▸, Language (opens the phone's per-app language screen)
       Units & formats    Temperature, Distance, Time format: each a radio group, Follow phone
                          (default) / the two units
+    Widget               (not hosted) Height (how the placed widgets are drawn, Add when none),
+                         Plate (+ opacity), Tile plates (while the plate is off), Text colour
+    Moving between cards (not hosted) Paging (segmented: Taps / Swipe), Rotate automatically
+                         (+ interval, Taps only)
+    Enhanced Glance widget  (hosted, a widget placed too) the Widget and Moving between cards rows
+                         in one group with a note; hidden while hosted with no widget placed
   Connections            Home Assistant ▸, Google Home ▸, the Energy supplier's account ▸ (only when
                          the chosen supplier reads one)
     Home Assistant       Server: URL, token, connection; Forget
@@ -382,7 +397,7 @@ Enhanced Glance (home)                 [search]
   Search                 every option, with its breadcrumb
 ```
 
-## Wide screens (`SettingsPages.kt` WideLayoutGroup, `widget/wide/`)
+## Wide layout (Layout page; `SettingsPages.kt` WideLayoutGroup, `widget/wide/`)
 
 From 600 dp wide (`GlanceWide.WIDE_MIN_WIDTH_DP`: an unfolded Fold's inner screen is ~860 dp, its
 cover screen ~410 dp) the widget is drawn with one of three layouts; narrower widgets keep the 1-row
@@ -405,8 +420,11 @@ itself, so folding and unfolding switch without an update, with the same card in
   card. A tile opens its card. With **Stack swipe** or **Rotate automatically** the app is never told
   which card is in view, so the tiles show the cards after the front card; the group's note says so.
 - With the plate on, the card and every tile get the plate; with it off, only the tiles get their
-  soft plate (Tile plates). Shown only for layouts with tiles and while the plate is off.
-- In search: `wide_layout`, `wide_tiles`, `wide_pinned`, `wide_plate`.
+  soft plate (Tile plates). Tile plates sits under the widget's Plate on Look and units, shown while
+  the plate is off (it only draws with Card + tiles or Dashboard).
+- The three layouts are radio rows on the Layout page (they were a sheet on Appearance); the
+  chosen Dashboard says "Needs the widget about 3 rows tall" when not hosted.
+- In search: `wide_layout`, `wide_tiles`, `wide_pinned` (Layout), `wide_plate` (Look and units).
 - **Origami hosts** (glance-wide v1): these settings also decide what Origami's wide At a Glance
   shows (layout, tiles, pinned cards). Tile plates is widget-only and follows the rule below.
 
@@ -419,51 +437,54 @@ Stored values never change; only what is shown (Origami's contract, section 3.3)
 | Hosted? | Widget placed? | Widget-only options |
 |---|---|---|
 | no | any | shown as ever (Widget, Moving between cards, Tile plates) |
-| yes | none | hidden from Appearance and search; a note says Origami's settings own size, background and paging |
-| yes | one or more | kept, in one group **Enhanced Glance widget** with the note "Only for the Enhanced Glance widget; Origami's At a Glance uses Origami's settings"; search adds "› Enhanced Glance widget" to their breadcrumb |
+| yes | none | hidden from Look and units and search (Origami's size and background: the Size and backdrop row) |
+| yes | one or more | kept on Look and units, in one group **Enhanced Glance widget** with the note "Only for the Enhanced Glance widget; Origami's At a Glance uses Origami's settings"; search adds "› Enhanced Glance widget" to their breadcrumb |
 
 Widget-only options (search ids): Widget › Height (`widget_height`), Plate (`bold_plate`), Plate
 opacity (`plate_opacity`), Text colour (`text_colour`); Moving between cards › Paging (`paging`),
-Rotate automatically (`rotate`), Rotate interval (`rotate_interval`); Wide screens › Tile plates
-(`wide_plate`). Kept always: Wide layout, Tiles show, Pinned cards, every card setting, Date & time,
+Rotate automatically (`rotate`), Rotate interval (`rotate_interval`); Widget › Tile plates
+(`wide_plate`, under Plate). Kept always: Wide layout, Tiles show, Pinned cards, every card setting, Date & time,
 units, colours. The health check's "No widget" problem is not raised while hosted.
 
 ### Glance settings across both apps (glance-settings v1, `SettingsGlanceHosted.kt`, `launcher/GlanceSettingsRules`)
 
 While Origami hosts and speaks glance-settings v1 (its `getHost` has `hostSettings`), Origami's
 Glance & Feed page is the one place to set the Glance: it draws Wide layout and Tiles show from this
-app's schema (`GlanceSettingsProvider`) next to its own size and look. This app's Appearance then
-shows, in place of the hosted note:
+app's schema (`GlanceSettingsProvider`) next to its own size and look. This app then shows
+Origami's part as one link row and nothing mirrored (settings map, 2 Jan 2027, mocks `eg-home`
+and `eg-layout`):
 
-- **Size and position** (one row, named like the Origami page it opens): grey line "Set in Origami ·
-  2 rows · full width on the inner screen · plate" (rows; full width only when on; plate, frosted
-  plate or no plate, all from Origami's hostSettings). A tap opens Origami's **Size and position**
-  page (Origami 1.0.0: live preview, Height, Width, Placement, plate; an older Origami opens Glance &
-  Feed at that row). No screen tags and no explanatory paragraph; Height, Width, Placement and the
-  plate are set there, not listed here.
-- **Wide screens › Wide layout** (the one place the wide layout shows). While Origami's wide layouts
-  are off (its Width isn't Full width) it is one row, "Wide layout · Needs Full width in Origami",
-  that opens Origami's Size and position page; the chosen layout is kept. Otherwise three radio rows
-  (still editable) with Origami's fit marks in grey:
-  "Needs N rows in Origami (both screens)", "Needs Full width in Origami", "Needs Full width and N
-  rows in Origami", "Resize the Glance on the home screen" (Move
-  anywhere), "Too big for the Glance on this screen"; the chosen one also "Showing Card + tiles until
-  then". A layout that would fit a bigger Glance has **Make Glance bigger**: Origami (stage E, PR #74)
-  opens its Size and position page with the size it suggests and nothing changes until the user
-  applies it there; meanwhile the row's button reads **Finish in Origami** (it reopens that page), and
-  once Origami's new size arrives (GLANCE_HOST_CHANGED) and the layout fits, it is selected here. If
-  the size changes to one that still doesn't fit, the wait ends and nothing is selected. An older
-  Origami confirms in its own dialog and the layout is selected on its OK; a plain cancel is a
-  decline and shows nothing. Tiles show and Pinned cards are unchanged.
+- **Size and backdrop ↗** (named for what it covers; it opens Origami's **Size and position**
+  page, Origami 1.0.0: live preview, Height, Width, Placement, Background). On the settings home,
+  under Layout, grey line "Height, width, background · Origami"; at the top of Layout, "Set in
+  Origami". No values, no screen tags, no paragraph. An older Origami: "Set the Glance size in
+  Origami" (its settings) at the top of Layout instead.
+- **Layout › Wide layout**: the group heading carries a grey "Inner screen" at its end (no pill).
+  While Origami's wide layouts are off (its Width isn't Full width) it is one row, the chosen
+  layout with "Needs Full width in Origami", that opens Origami's Size and position page; the
+  chosen layout is kept. Otherwise three radio rows (still editable) with Origami's fit marks in
+  grey: "Needs N rows on the inner screen", "Needs Full width in Origami", "Needs Full width and N
+  rows in Origami", "Resize the Glance on the home screen" (Move anywhere), "Too big for the Glance
+  on this screen"; the chosen one also "Showing Card + tiles until then". A layout that would fit a
+  bigger Glance has **Make bigger** (a tonal button in the row, origami-core DESIGN.md 4.4):
+  Origami (stage E, PR #74) opens its Size and position page with the size it suggests and nothing
+  changes until the user applies it there; meanwhile the row's button reads **Finish in Origami**
+  (it reopens that page), and once Origami's new size arrives (GLANCE_HOST_CHANGED) and the layout
+  fits, it is selected here. If the size changes to one that still doesn't fit, the wait ends and
+  nothing is selected. An older Origami confirms in its own dialog and the layout is selected on its
+  OK; a plain cancel is a decline and shows nothing. Tiles show and Pinned cards are unchanged.
+- Origami's **OPEN_GLANCE_SETTINGS** with section `layout` (its "Content and layout" link), or a
+  layout key, opens the Layout page; `header` opens Layout › Date & time; `cards`/`content` Cards;
+  `units` Look and units › Units & formats (`GlanceSettingsRules.routeFor`).
 - The widget-only options stay hidden (or grouped when a widget is placed), as above.
 
-| Origami | What Appearance shows while hosted |
+| Origami | What Enhanced Glance shows while hosted |
 |---|---|
-| speaks glance-settings v1 | Size and position row + Wide layout with fit marks and Make Glance bigger |
-| glance-wide v1 only (older) | the hosted note + "Set the Glance size in Origami" (Origami's settings); no fit marks, no Make Glance bigger |
-| not home / not hosting | standalone, unchanged; "Origami can draw this Glance on its home screen" under Wide screens when Origami is installed |
+| speaks glance-settings v1 | Size and backdrop ↗ (home and Layout) + Wide layout with fit marks and Make bigger |
+| glance-wide v1 only (older) | "Set the Glance size in Origami" at the top of Layout; no fit marks, no Make bigger |
+| not home / not hosting | standalone: no Size and backdrop row; the widget's size, plate and paging on Look and units; "Origami can draw this Glance on its home screen" under Wide layout when Origami is installed |
 
-Changes made in Origami (setSetting) write the same prefs, so Appearance shows them on resume.
+Changes made in Origami (setSetting) write the same prefs, so Layout shows them on resume.
 - **Charts** (no setting): energy prices and grid carbon show as bars coloured by price band
   (green at or under "Cheap power below", red from "Peak price from", the energy card's settings; carbon: green to
   120 g, red from 200 g) with a dot over now and the cheapest / greenest window underlined; rain as
@@ -478,7 +499,7 @@ Default: **System**. The system's Material You tonal palettes (`android:color/sy
 
 Opt-in: **Use launcher's colours** (`glance_colour_source` = `launcher`). The Colours choice appears only while Origami is the default home app (checked on every resume and when Origami broadcasts `COLORS_CHANGED`); otherwise it is hidden and System is used. The stored choice is kept, so it comes back by itself when Origami is home again. Origami publishes its scheme through origami-core `LauncherColors` (provider `dev.dawnofwar911.foldlauncher.colors`, `getScheme`); an Origami that doesn't publish one silently leaves the app on System (no note). Code: `LauncherColorsPayload.kt` (pure decision + payload decoding, JVM tests), `LauncherColorScheme.kt` (reader, Compose scheme).
 
-Where: Appearance › Colours (first group), a radio group: System ("Your wallpaper colours (default)") and Use launcher's colours (the label only, no summary or note). It colours the settings and the F1 standings screen; the widget itself always follows the system colours (its RemoteViews use the system colour resources).
+Where: Look and units › Colours (first group), a radio group: System ("Your wallpaper colours (default)") and Use launcher's colours (the label only, no summary or note). It colours the settings and the F1 standings screen; the widget itself always follows the system colours (its RemoteViews use the system colour resources).
 
 ## Reorganisation (30 Dec 2026)
 
@@ -563,7 +584,7 @@ English plus machine-made German, French, Spanish, Italian, Brazilian Portuguese
 `values/` file; an item whose placeholders didn't survive translation is left out and falls back to
 English). Brand and product names, sample names and placeholder-only strings are
 `translatable="false"`. `android:localeConfig` lists the languages so Android 13+ offers them in
-Settings › System › Languages › App languages. Appearance › Formats › **Language** shows the
+Settings › System › Languages › App languages. Look and units › Formats › **Language** shows the
 language picked there (`LocaleManager.applicationLocales`, "Phone's language" when none) and opens
 that screen (`ACTION_APP_LOCALE_SETTINGS`), or the phone's language settings when it isn't there.
 Lint treats `MissingTranslation` as a warning, since new strings land in English first.

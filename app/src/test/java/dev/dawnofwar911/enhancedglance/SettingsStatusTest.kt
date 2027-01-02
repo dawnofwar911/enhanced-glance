@@ -16,13 +16,12 @@
 
 package dev.dawnofwar911.enhancedglance
 
-import dev.dawnofwar911.core.protocol.GlanceSettings
-import dev.dawnofwar911.enhancedglance.SettingsStatus.AppearanceLine
 import dev.dawnofwar911.enhancedglance.SettingsStatus.Height
-import dev.dawnofwar911.enhancedglance.SettingsStatus.HostLook
+import dev.dawnofwar911.enhancedglance.SettingsStatus.LayoutLine
+import dev.dawnofwar911.enhancedglance.SettingsStatus.LookLine
 import dev.dawnofwar911.enhancedglance.SettingsStatus.Plate
-import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsRules
 import dev.dawnofwar911.enhancedglance.SettingsStatus.Issue
+import dev.dawnofwar911.enhancedglance.widget.wide.GlanceWide
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -186,48 +185,34 @@ class SettingsStatusTest {
         assertFalse(SettingsStatus.footballTeamsChosen("", legacyTeamIdStored = false))
     }
 
-    private fun host(rows: Int = 2, width: String = GlanceSettings.WIDTH_FULL, plate: Boolean = true, frosted: Boolean = false) =
-        GlanceSettingsRules.HostSettings(
-            rows = rows,
-            maxRows = 3,
-            width = width,
-            placement = GlanceSettingsRules.PLACEMENT_EVERY_PAGE,
-            plate = plate,
-            plateFrosted = frosted,
-            wideAllowed = width == GlanceSettings.WIDTH_FULL,
-            canResize = true,
-            isDefaultHome = true,
-        )
-
     @Test
-    fun appearanceLine_widgetOrOrigamisGlance() {
-        // hosted, Origami host settings, widget Plate on -> expected
+    fun lookLine_widgetOnlyWhenNotHosted() {
+        // hosted, widget Plate on -> expected
         val cases = listOf(
-            Triple(Triple(false, null, true), "widget plate on", AppearanceLine(paging = true, rows = null, plate = Plate.ON)),
-            Triple(Triple(false, host(), false), "widget plate off", AppearanceLine(paging = true, rows = null, plate = Plate.OFF)),
+            Triple(false, true, LookLine(paging = true, plate = Plate.ON)),
+            Triple(false, false, LookLine(paging = true, plate = Plate.OFF)),
             // Alex's Fold, 2 Jan 2027: hosted with Origami's plate on, the line said "Swipe · no plate"
             // from the widget's own Plate and paging, which don't reach Origami's Glance.
-            Triple(Triple(true, host(), false), "Origami plate on", AppearanceLine(paging = false, rows = 2, plate = Plate.ON)),
-            Triple(Triple(true, host(rows = 3, plate = false), true), "Origami plate off", AppearanceLine(paging = false, rows = 3, plate = Plate.OFF)),
-            Triple(Triple(true, host(frosted = true), false), "Origami frosted", AppearanceLine(paging = false, rows = 2, plate = Plate.FROSTED)),
-            // An older Origami (no hostSettings): nothing about its size or plate
-            Triple(Triple(true, null, true), "older Origami", AppearanceLine(paging = false, rows = null, plate = null)),
+            Triple(true, false, LookLine(paging = false, plate = null)),
+            Triple(true, true, LookLine(paging = false, plate = null)),
         )
-        for ((input, name, expected) in cases) {
-            val (hosted, hs, widgetPlate) = input
-            assertEquals(name, expected, SettingsStatus.appearanceLine(hosted, hs, widgetPlate))
+        for ((hosted, widgetPlate, expected) in cases) {
+            assertEquals("hosted=$hosted plate=$widgetPlate", expected, SettingsStatus.lookLine(hosted, widgetPlate))
         }
     }
 
     @Test
-    fun hostLook_rowsFullWidthAndPlate() {
+    fun layoutLine_layoutThenTiles() {
+        // stored layout, stored tiles -> expected
         val cases = listOf(
-            host() to HostLook(2, fullWidth = true, plate = Plate.ON),
-            host(rows = 1, width = GlanceSettings.WIDTH_NORMAL, plate = false) to HostLook(1, fullWidth = false, plate = Plate.OFF),
-            host(rows = 3, frosted = true) to HostLook(3, fullWidth = true, plate = Plate.FROSTED),
-            // Frosted means nothing while the plate is off
-            host(plate = false, frosted = true) to HostLook(2, fullWidth = true, plate = Plate.OFF),
+            Triple("tiles", "next", LayoutLine(GlanceWide.LAYOUT_TILES, GlanceWide.TILES_NEXT)),
+            Triple("dashboard", "pinned", LayoutLine(GlanceWide.LAYOUT_DASHBOARD, GlanceWide.TILES_PINNED)),
+            // Wide card has no tiles
+            Triple("card", "pinned", LayoutLine(GlanceWide.LAYOUT_CARD, null)),
+            // Nothing stored: the widget's defaults, Card + tiles in order
+            Triple(null, null, LayoutLine(GlanceWide.LAYOUT_TILES, GlanceWide.TILES_NEXT)),
+            Triple("hexagon", "sideways", LayoutLine(GlanceWide.LAYOUT_TILES, GlanceWide.TILES_NEXT)),
         )
-        for ((hs, expected) in cases) assertEquals(hs.toString(), expected, SettingsStatus.hostLook(hs))
+        for ((layout, tiles, expected) in cases) assertEquals("$layout/$tiles", expected, SettingsStatus.layoutLine(layout, tiles))
     }
 }

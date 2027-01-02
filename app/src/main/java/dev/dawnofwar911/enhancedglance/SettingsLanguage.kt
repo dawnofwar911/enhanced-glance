@@ -25,7 +25,7 @@ import android.provider.Settings
 import java.util.Locale
 
 /*
- * Appearance › Language: the app's language is the phone's per-app language (Android 13+, offered
+ * Look and units › Language: the app's language is the phone's per-app language (Android 13+, offered
  * from res/xml/locales_config.xml); the row opens that system screen. Older phones follow the
  * phone's language, so the row opens the phone's language settings instead.
  */

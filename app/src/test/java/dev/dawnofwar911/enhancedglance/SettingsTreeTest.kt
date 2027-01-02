@@ -16,7 +16,9 @@
 
 package dev.dawnofwar911.enhancedglance
 
+import dev.dawnofwar911.enhancedglance.launcher.GlanceSettingsRules
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,9 +39,9 @@ class SettingsTreeTest {
     }
 
     @Test
-    fun `the home lists the six categories, and Formula 1 and Football are reached through Cards › Sport`() {
+    fun `the home lists the seven categories, and Formula 1 and Football are reached through Cards › Sport`() {
         assertEquals(
-            listOf("cards", "appearance", "connections", "api", "launcher", "about"),
+            listOf("cards", "layout", "appearance", "connections", "api", "launcher", "about"),
             SettingsRoutes.CATEGORIES,
         )
         SettingsRoutes.CATEGORIES.forEach { assertEquals(SettingsRoutes.HOME, SettingsRoutes.parentOf(it)) }
@@ -64,7 +66,9 @@ class SettingsTreeTest {
         assertEquals(SettingsRoutes.CARDS, parent(SettingsRoutes.NOW_PLAYING))
         assertEquals(SettingsRoutes.ENERGY, parent(SettingsRoutes.ENERGY_PRICES))
         assertEquals(SettingsRoutes.DEVICES, parent(SettingsRoutes.EARBUDS))
-        assertEquals(SettingsRoutes.APPEARANCE, parent(SettingsRoutes.DATE_TIME))
+        // Date & time is part of what the Glance shows: under Layout since the Layout page (Jan 2027).
+        assertEquals(SettingsRoutes.LAYOUT, parent(SettingsRoutes.DATE_TIME))
+        assertEquals(SettingsRoutes.APPEARANCE, parent(SettingsRoutes.UNITS))
         assertEquals(SettingsRoutes.CONNECTIONS, parent(SettingsRoutes.HOME_ASSISTANT))
         assertEquals(SettingsRoutes.CONNECTIONS, parent(SettingsRoutes.GOOGLE_HOME))
         assertEquals(SettingsRoutes.CONNECTIONS, parent(SettingsRoutes.ENERGY_ACCOUNT))
@@ -93,6 +97,11 @@ class SettingsTreeTest {
         assertNull(SettingsRoutes.deepLink(SettingsRoutes.SEARCH))
         assertNull(SettingsRoutes.deepLink("f1"))
         assertNull(SettingsRoutes.deepLink(null))
+        // Origami's OPEN_GLANCE_SETTINGS sections land on pages of the tree (layout: the Layout page).
+        assertEquals(SettingsRoutes.LAYOUT, SettingsRoutes.deepLink(GlanceSettingsRules.routeFor(GlanceSettingsRules.SECTION_LAYOUT)))
+        listOf("pinned", "header", "units", "cards", "content").forEach {
+            assertNotNull(it, SettingsRoutes.deepLink(GlanceSettingsRules.routeFor(it)))
+        }
         // The update notification opens About › Updates.
         assertEquals(SettingsRoutes.UPDATES, SettingsRoutes.deepLink(SettingsRoutes.UPDATES))
         assertEquals(

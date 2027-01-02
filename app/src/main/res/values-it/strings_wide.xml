@@ -79,7 +79,6 @@
     <string name="wide_api_posted">Pubblicata alle %s</string>
     <string name="wide_api_expires">Sparisce alle %s</string>
     <string name="wide_api_stays">Resta finché non viene rimossa</string>
-    <string name="settings_group_wide">Schermi larghi</string>
     <string name="settings_wide_description">Si usa quando il widget è largo almeno 600 dp, ad esempio sullo schermo interno di un telefono aperto. I widget stretti e lo schermo esterno restano come sono.</string>
     <string name="settings_wide_layout">Layout largo</string>
     <string name="settings_wide_card">Scheda larga</string>

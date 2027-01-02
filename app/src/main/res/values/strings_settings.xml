@@ -21,7 +21,8 @@
     <!-- Categories -->
     <string name="settings_cards">Cards</string>
     <string name="settings_cards_summary">%1$d of %2$d on</string>
-    <string name="settings_appearance">Appearance</string>
+    <string name="settings_appearance">Look and units</string>
+    <string name="settings_layout">Layout</string>
     <string name="settings_f1">Formula 1</string>
     <string name="settings_football">Football</string>
     <string name="settings_connections">Connections</string>

@@ -79,7 +79,6 @@
     <string name="wide_api_posted">Publicado às %s</string>
     <string name="wide_api_expires">Some às %s</string>
     <string name="wide_api_stays">Fica até ser removido</string>
-    <string name="settings_group_wide">Telas largas</string>
     <string name="settings_wide_description">Usado quando o widget tem pelo menos 600 dp de largura, como na tela interna de um celular aberto. Widgets estreitos e a tela externa continuam iguais.</string>
     <string name="settings_wide_layout">Layout largo</string>
     <string name="settings_wide_card">Cartão largo</string>

@@ -3,5 +3,4 @@
 <resources>
     <string name="glance_host_group_widget">Enhanced Glance widget</string>
     <string name="glance_host_widget_note">Only for the Enhanced Glance widget; Origami\'s At a Glance uses Origami\'s settings.</string>
-    <string name="glance_host_hosted_note">Origami shows your cards in its At a Glance. Its size, background and paging are set in Origami\'s settings; which cards show, their order and the wide layout are set here.</string>
 </resources>

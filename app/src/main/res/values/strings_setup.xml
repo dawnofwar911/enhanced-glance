@@ -86,6 +86,8 @@
     <string name="health_octopus_description">Octopus Energy is on, but the card needs your key</string>
     <string name="health_launcher_shows">Shown by your home app</string>
     <string name="health_launcher_shows_description">Your home app shows the cards in its own At a Glance</string>
+    <string name="health_origami_shows">Shown by Origami</string>
+    <string name="health_origami_shows_description">Cards show in Origami\'s At a Glance</string>
     <string name="health_open">Open</string>
 
     <!-- What's new -->

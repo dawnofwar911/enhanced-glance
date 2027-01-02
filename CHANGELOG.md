@@ -8,17 +8,22 @@ every build in between is on the rolling `glance-nightly` pre-release.
 On the `glance-nightly` build until tested; not in a stable release yet.
 
 ### Changed
-- **Appearance is clearer while Origami shows your Glance.** Origami's part is one row, **Size and
-  position**, with a short line of what it's set to ("Set in Origami · 2 rows · full width on the
-  inner screen · plate") that opens Origami's Size and position page, in place of five read-only
-  rows, screen tags that looked like buttons and a paragraph. The wide layout shows once, under
-  Wide screens; while Origami's wide layouts are off it says "Needs Full width in Origami" and opens
-  that page.
+- **Settings split into Layout and Look and units.** A new **Layout** page holds what the Glance
+  shows and how it's laid out: the wide layout (Wide card, Card + tiles, Dashboard, now radio rows),
+  what the tiles show, Pinned cards and the header's Date & time. **Appearance** is now **Look and
+  units**: colours, units, language and this app's own widget. The home lists Layout with its
+  choice ("Card + tiles · In order") and Look and units with "System colours · °C · 24-hour".
+- **One row for Origami's part while it shows your Glance.** **Size and backdrop** ("Height,
+  width, background · Origami", on the home under Layout and at the top of Layout) opens Origami's
+  Size and position page; no values are repeated here. On Layout, Wide layout's heading says
+  "Inner screen" in grey, a layout that doesn't fit says "Needs 3 rows on the inner screen", and
+  its button is **Make bigger**. Origami's "Content and layout" link now opens the Layout page.
+  With no widget placed, the status row says **Shown by Origami**.
 
 ### Fixed
-- **Appearance's line on the settings home said "no plate" while Origami drew a plate.** It read
-  this app's own widget plate; while Origami shows the Glance it now gives Origami's rows and
-  plate. Wrong translations of "plate" (number plate, dish) fixed.
+- **The settings home said "no plate" while Origami drew a plate.** It read this app's own widget
+  plate; while Origami shows the Glance, Look and units' line now leaves the widget's plate and
+  paging out. Wrong translations of "plate" (number plate, dish) fixed.
 - **Wide Glance tiles stay in one order.** On a wide Glance (Card + tiles or Dashboard, in the widget
   and in Origami) the tiles list the other cards in one order that swiping never reshuffles: page
   order, or your pinned cards first. Wide › Tiles show's first choice is now "In order".
