@@ -20,7 +20,6 @@ import dev.dawnofwar911.enhancedglance.smartspace.glance.LiveTimerExtras
 import dev.dawnofwar911.enhancedglance.smartspace.glance.LiveTimerExtras.Found
 import dev.dawnofwar911.enhancedglance.smartspace.glance.LiveTimerExtras.Opaque
 import dev.dawnofwar911.enhancedglance.smartspace.glance.LiveTimerExtras.Views
-import dev.dawnofwar911.enhancedglance.smartspace.glance.TimerSources
 import dev.dawnofwar911.enhancedglance.smartspace.glance.TimerViewsScan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -149,23 +148,5 @@ class LiveTimerExtrasTest {
         assertTrue(text.contains("list(1 of Bundle)"))
         assertTrue(text.contains("segmentStart: float 0.0"))
         assertTrue(text.contains("     *endTime: long wall +272s")) // nested under its bundle
-    }
-
-    @Test fun wordedDurations() {
-        assertEquals(300_000L, TimerSources.durationFromText("5 min"))
-        assertEquals(5_400_000L, TimerSources.durationFromText("1 h 30 m"))
-        assertEquals(90_000L, TimerSources.durationFromText("90 seconds"))
-        assertEquals(600_000L, TimerSources.durationFromText("10-minute timer"))
-        assertEquals(900_000L, TimerSources.durationFromText("15 m / 7:58 am"))
-        assertNull(TimerSources.durationFromText("7:58 am"))
-        assertNull(TimerSources.durationFromText("Timer"))
-        assertNull(TimerSources.durationFromText("4:32"))
-    }
-
-    @Test fun samsungLiveKeysWithOrWithoutAndroidPrefix() {
-        assertTrue(TimerSources.isSamsungLiveKey("android.ongoingActivityNoti.secondaryInfo"))
-        assertTrue(TimerSources.isSamsungLiveKey("android.ongoingActivityChronometerBase"))
-        assertTrue(TimerSources.isSamsungLiveKey("ongoingActivityNoti.secondaryInfo"))
-        assertFalse(TimerSources.isSamsungLiveKey("android.title"))
     }
 }

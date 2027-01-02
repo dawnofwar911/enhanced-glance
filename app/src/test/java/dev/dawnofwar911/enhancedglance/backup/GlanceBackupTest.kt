@@ -17,6 +17,7 @@
 package dev.dawnofwar911.enhancedglance.backup
 
 import dev.dawnofwar911.enhancedglance.backup.GlanceBackup.Kind
+import dev.dawnofwar911.enhancedglance.prefs.GlancePrefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -109,5 +110,24 @@ class GlanceBackupTest {
         assertFalse(GlanceBackup.isBackedUp("glance_last_location"))
         assertTrue(GlanceBackup.isBackedUp("commute_work_address"))
         assertEquals("enhanced-glance-backup-2026-12-30.json", GlanceBackup.fileName("2026-12-30"))
+    }
+
+    // Every setting is in GlancePrefs.ALL, so a backup carries it; and none of them is a secret.
+
+    @Test
+    fun `every setting is backed up`() {
+        val reflected = GlancePrefs.Companion::class.java.methods
+            .filter { it.parameterCount == 0 && it.returnType == GlancePrefs.Pref::class.java }
+            .map { (it.invoke(GlancePrefs.Companion) as GlancePrefs.Pref<*>).key.name }
+            .toSet()
+        val all = GlancePrefs.ALL.map { it.key.name }.toSet()
+        assertEquals("GlancePrefs.ALL is missing settings", emptySet<String>(), reflected - all)
+        assertTrue("no setting has an unknown kind", GlancePrefs.ALL.all { GlanceBackup.Kind.of(it.default) != null })
+    }
+
+    @Test
+    fun `secrets never live in the settings`() {
+        val secretLooking = GlancePrefs.ALL.map { it.key.name }.filterNot { GlanceBackup.isBackedUp(it) } - GlanceBackup.NOT_SETTINGS
+        assertTrue("settings that look like secrets: $secretLooking", secretLooking.isEmpty())
     }
 }

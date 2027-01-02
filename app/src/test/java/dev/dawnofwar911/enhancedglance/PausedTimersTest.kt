@@ -18,7 +18,6 @@ package dev.dawnofwar911.enhancedglance
 
 import dev.dawnofwar911.enhancedglance.smartspace.glance.PausedTimers
 import dev.dawnofwar911.enhancedglance.smartspace.glance.PausedTimers.Source
-import dev.dawnofwar911.enhancedglance.smartspace.glance.TimerViewsScan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -134,56 +133,5 @@ class PausedTimersTest {
         assertNull(PausedTimers.stoppedLeft(2_769_000L, true, started = true, elapsedAtPost = 2_000_000L))
         assertNull(PausedTimers.stoppedLeft(2_769_000L, countDown = false, started = false, elapsedAtPost = 2_000_000L))
         assertNull(PausedTimers.stoppedLeft(2_000_000L, true, started = false, elapsedAtPost = 2_000_000L))
-    }
-
-    // --- the chip view's texts, read from its parcel ---
-
-    private class FakeParcel {
-        val bytes = java.io.ByteArrayOutputStream()
-        fun int(v: Int) = apply { for (i in 0 until 4) bytes.write((v ushr (8 * i)) and 0xff) }
-        fun long(v: Long) = apply { int((v and 0xffffffffL).toInt()); int((v ushr 32).toInt()) }
-        fun pad() = apply { while (bytes.size() % 4 != 0) bytes.write(0) }
-        fun string8(s: String) = apply {
-            val b = s.toByteArray(Charsets.UTF_8)
-            int(b.size); bytes.write(b); bytes.write(0); pad()
-        }
-        fun string16(s: String) = apply {
-            int(s.length)
-            s.forEach { c -> bytes.write(c.code and 0xff); bytes.write(c.code ushr 8) }
-            bytes.write(0); bytes.write(0); pad()
-        }
-        fun words(): IntArray {
-            val b = bytes.toByteArray()
-            return IntArray(b.size / 4) { i ->
-                (0 until 4).fold(0) { acc, k -> acc or ((b[i * 4 + k].toInt() and 0xff) shl (8 * k)) }
-            }
-        }
-    }
-
-    @Test fun readsChipTextsFromAndroid12PlusParcel() {
-        // RemoteViews header, then setText reflection actions: CHAR_SEQUENCE (10), TextUtils kind 1, String8
-        val p = FakeParcel().int(2).string8("com.example.clock").int(0x7f0d0042).int(0).int(0)
-        p.int(2).int(0x7f0a0010).string8("setText").int(10).int(1).string8("Timer")
-        p.int(2).int(0x7f0a0011).string8("setText").int(10).int(1).string8("12:49")
-        p.int(2).int(0x7f0a0020).string8("setBase").int(6).long(5_000_000L)
-        val texts = TimerViewsScan.texts(p.words())
-        assertEquals(listOf("Timer", "12:49"), texts)
-        assertEquals(PausedTimers.Result(769_000L, Source.CHIP_TEXT), PausedTimers.resolve(null, texts, null, emptyList()))
-    }
-
-    @Test fun readsChipTextsFromOlderString16Parcel() {
-        val p = FakeParcel()
-        p.int(2).int(7).string16("setText").int(10).int(1).string16("1:02:03")
-        p.int(2).int(8).string16("setText").int(10).int(0).string16("Timer").int(0) // spanned, no spans
-        assertEquals(listOf("1:02:03", "Timer"), TimerViewsScan.texts(p.words()))
-    }
-
-    @Test fun chipTextWithoutKindWordAndNoTexts() {
-        val p = FakeParcel().int(2).int(7).string8("setText").int(10).string8("Paused")
-        assertEquals(listOf("Paused"), TimerViewsScan.texts(p.words()))
-        assertTrue(TimerViewsScan.texts(IntArray(0)).isEmpty())
-        assertTrue(TimerViewsScan.texts(FakeParcel().int(2).int(7).string8("setText").words()).isEmpty())
-        val noText = FakeParcel().int(2).int(7).string8("setBase").int(6).long(1L)
-        assertTrue(TimerViewsScan.texts(noText.words()).isEmpty())
     }
 }

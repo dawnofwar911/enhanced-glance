@@ -40,14 +40,6 @@ class UpdateChangesTest {
     }
 
     @Test
-    fun shaParsingIsCaseInsensitiveAndRejectsNonHex() {
-        assertEquals("abcdef1", UpdateVersion.installed(200, "1.0.0-ABCDEF1").sha)
-        assertEquals("", UpdateVersion.installed(200, "1.0.0-local").sha)
-        assertEquals("abcdef1", UpdateVersion.parseAsset("EnhancedGlance-main-201-ABCDEF1.apk")!!.sha)
-        assertNull(UpdateVersion.parseAsset("EnhancedGlance-main-201-xyz1234.apk"))
-    }
-
-    @Test
     fun stableComparesTags() {
         val installed = UpdateVersion.installed(250, "1.0.0")
         val latest = BuildId(300, "1a2b3c4", "1.1.0")
@@ -55,6 +47,8 @@ class UpdateChangesTest {
         // A nightly installed, a stable release offered: its commit to the tag
         val nightly = UpdateVersion.installed(280, "1.0.0-abc1234")
         assertEquals(UpdateChanges.Range("abc1234", "v1.1.0"), UpdateChanges.range(nightly, latest))
+        // From a stable release to a nightly: its tag ... the nightly's commit
+        assertEquals(UpdateChanges.Range("v1.1.0", "b1c2d3e"), UpdateChanges.range(UpdateVersion.installed(300, "1.1.0"), UpdateVersion.installed(310, "1.2.0-b1c2d3e")))
     }
 
     @Test

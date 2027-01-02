@@ -28,6 +28,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 
 /**
  * Enhanced Glance's table-driven regression cases (app/src/test/resources/cases/\*.json): each
@@ -41,6 +43,32 @@ object RegressionCases {
         val stream = RegressionCases::class.java.classLoader?.getResourceAsStream("cases/$name")
             ?: error("Cases $name are not on the test classpath (app/src/test/resources/cases)")
         return Json.parseToJsonElement(stream.bufferedReader(Charsets.UTF_8).use { it.readText() }).jsonObject
+    }
+
+    /**
+     * Runs every case of [file]'s [sections] through its function and fails listing each case that
+     * answered differently from its "expect".
+     */
+    fun check(file: String, vararg sections: Pair<String, (JsonObject) -> JsonElement>) {
+        val table = RegressionCases.load(file)
+        val failures = mutableListOf<String>()
+        var count = 0
+        for ((section, run) in sections) {
+            val cases = table[section]?.jsonArray ?: error("$file has no \"$section\" section")
+            cases.forEachIndexed { i, element ->
+                val case = element.jsonObject
+                val expected = case["expect"] ?: error("$file $section[$i] has no \"expect\"")
+                val actual = runCatching { run(case) }.getOrElse { e -> failures += "$section[$i] threw $e"; return@forEachIndexed }
+                count++
+                if (actual != expected) {
+                    val label = (case["name"] ?: case["text"] ?: case["packageName"])?.toString() ?: "#$i"
+                    failures += "$section[$i] $label: expected $expected, got $actual"
+                }
+            }
+        }
+        println("cases: $file ${sections.joinToString { it.first }}: $count cases checked, ${failures.size} differ")
+        if (failures.isNotEmpty()) fail("$file: ${failures.size} case(s) differ:\n" + failures.joinToString("\n"))
+        assertTrue("$file has no cases", count > 0)
     }
 
     // ---- glance_notices.json ----
