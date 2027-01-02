@@ -1146,6 +1146,28 @@ points to them (README, this plan, `app/src/test/README.md`) and was audited aga
 - [ ] Migration tests (`SettingsCleanupMigrationTest`, `GlanceHostKeyMigrationTest`, F1 top-3
   migration) go in the PR that removes their migration.
 
+### Appearance while Origami hosts: one row (`settings/appearance-origami-row`, 2 Jan 2027)
+
+Alex found Appearance unclear with Origami hosting: five read-only "Set in Origami" rows that looked
+like settings, tonal screen tags that looked like buttons, "Set in Origami" three times, the wide
+layout twice, and the settings home saying "no plate" under Origami's plate. Now it matches
+Origami 1.0.0's one **Size and position** page (origami-core DESIGN.md 2, 4.1, 4.7):
+
+- [x] One row, **Size and position**, grey line "Set in Origami · 2 rows · full width on the inner
+  screen · plate" (`SettingsStatus.hostLook`), opening Origami's Size and position page. No screen
+  tags (`ScreenTag` gone), no explanatory paragraph, no read-only rows.
+- [x] Wide layout once, under Wide screens: while Origami's wide layouts are off (Width isn't Full
+  width) one row "Needs Full width in Origami" that opens that page (off-screen blocker, 4.7);
+  otherwise the radio rows, no "Inner screen only" tag, fit marks grey (not `tertiary`).
+- [x] Settings home line (`SettingsStatus.appearanceLine`): root cause of "no plate" was
+  `appearanceSummary` reading this app's widget Plate (`bold_plate`, off by default) even while
+  Origami draws the Glance, where only Origami's plate applies (`GlanceHostRule.Backing`). Hosted
+  it now says colours · Origami's rows · Origami's plate, and no paging (Origami's pager); an older
+  Origami (no hostSettings) says only the colours. Not hosted: unchanged.
+- [x] Standalone (not hosted) Appearance unchanged. 18 unused strings removed in all 8 languages;
+  "frosted plate" and "full width on the inner screen" added (7 machine-translated); wrong "plate"
+  translations (number plate, dish) fixed. No origami-core or contract change. Untested on device.
+
 ## CI: what builds (`ci/skip-non-app-builds`, 2 Jan 2027)
 `.github/workflows/build.yml` runs on every pull request and push to main (no `paths-ignore`, so
 every pull request gets a green check), but a change that can't reach the app builds nothing. Its

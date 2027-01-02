@@ -688,13 +688,13 @@ unchanged, launcher API stays 2. Enhanced Glance still decides **what** (the lay
 - **Origami's host settings**: `OrigamiGlanceHost` reads `settingsVersion` (≥ 1) and `hostSettings`
   (version 1) from `getHost`, plus the measured `inner` surface; an older Origami without them is
   feature-detected (`GlanceSettingsRules.hostSettings` = null) and gets glance-wide v1 behaviour.
-  Hosted (Origami home **and** `hosting`, unchanged) with host settings: Appearance shows **Set in
-  Origami** (height, width, placement, plate, wide layouts, each with its screen tag) read-only, with
-  a **Size and position · Set in Origami · Open** row (`dev.dawnofwar911.origami.action.OPEN_GLANCE_SETTINGS`,
+  Hosted (Origami home **and** `hosting`, unchanged) with host settings: Appearance shows one
+  **Size and position** row ("Set in Origami · 2 rows · full width on the inner screen · plate", from
+  `hostSettings`) that opens Origami's page (`dev.dawnofwar911.origami.action.OPEN_GLANCE_SETTINGS`,
   `section` size / look / placement / layout; since Origami's settings stage E, PR #74, all four open
   Origami's one **Size and position** page, so the section only matters to an older Origami); the wide layouts are radio rows with a fit mark computed with the
   contract's section 5 rule (`fitLayout`, `grow`, `shownNow`: "Needs 3 rows in Origami (both
-  screens)", "Needs Full width in Origami", "Set Width to Full width in Origami", "Resize the Glance
+  screens)", "Needs Full width in Origami", "Resize the Glance
   on the home screen", and "Showing Card + tiles until then" on the chosen one) and **Make Glance
   bigger**: `startActivityForResult(REQUEST_GLANCE_SIZE)` with `minWidthDp` / `minHeightDp` (floats)
   and `reason` (the layout's name). This app never resizes anything. The result
@@ -714,7 +714,8 @@ unchanged, launcher API stays 2. Enhanced Glance still decides **what** (the lay
   host key `glance_wide_inner`, sent as `wideAllowed` (`GlanceHost.KEY_WIDE_ALLOWED` /
   `GlanceSettings.KEY_WIDE_ALLOWED`), now follows Origami's Width (Full width = wide allowed; Move
   anywhere keeps the stored value). Same key and meaning on the wire, so no change here beyond the
-  wide-off hint, which now says "Set Width to Full width in Origami".
+  wide-off hint: while `wideAllowed` is false, Wide layout is one row, "Needs Full width in Origami",
+  that opens Origami's Size and position page.
   Hosted by an older Origami: as before, plus "Set the Glance size in Origami" (its
   `APPLICATION_PREFERENCES`). Not hosted: standalone, as before (one hint line when Origami is
   installed but not home).
